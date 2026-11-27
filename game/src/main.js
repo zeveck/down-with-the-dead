@@ -202,7 +202,7 @@ const app = {
       const x = landing ? this.tower.gen.elevatorX : null;
       this.play = new PlayScreen(this, { floor: fl, entryKind: landing ? 'elevator' : 'stairs', x });
       this.setScreen(this.play);
-      if (line) this.play.fx.say(line, this.play.floor.hero);
+      this.play.startIntro(line); // the hero shot, then the set-out line
       audio.voice(c.hero, 'setout');
     };
     this.setScreen(new RideScreen(this, 0, landing, start));

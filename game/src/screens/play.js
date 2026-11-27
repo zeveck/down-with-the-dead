@@ -5,7 +5,7 @@ import { Floor } from '../floor.js';
 import { Fx } from '../fx.js';
 import { soundEvents, audio } from '../audio.js';
 import { input } from '../input.js';
-import { promptLine } from '../ui.js';
+import { promptLine, pointer } from '../ui.js';
 import { HEROES } from '../crew.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine } from '../render.js';
 import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
@@ -65,6 +65,8 @@ export class PlayScreen {
   // ------------------------------------------------------------ update
   update(dt) {
     const f = this.floor;
+    if (this.intro) { this.updateIntro(dt); return; }
+    if (this.outro) { this.updateOutro(dt); return; }
     if (this.trans) {
       this.trans.t += dt;
       if (!this.trans.done && this.trans.t >= this.trans.mid) { this.trans.done = true; this.trans.go(); }
@@ -139,6 +141,120 @@ export class PlayScreen {
       if (e.t === 'horde') audio.music('music-z5');
     }
   }
+  // ---------------------------------------------------------- fun pass: the hero shot
+  // Each life opens on an 80s freeze-frame: letterbox bars, speed lines, the hero's
+  // card slamming in ("TAKE 3": every death is a retake). The floor waits (nothing
+  // moves), any button skips after a beat, and the set-out line follows it.
+  startIntro(line) {
+    const T = this.tower, crew = T.crewById(T.out.crewId), def = this.floor.hero.def;
+    const bio = (def.bio || '').split('.')[0];
+    this.intro = { t: 0, life: 1.6, line, name: (crew.name || def.name).toUpperCase(), bio, take: T.lifeNo || 1, def,
+      weapon: this.floor.weapon()?.name || '', seed: Math.random() * 1000 };
+    audio.sfx('hero-sting', { vary: false, max: 1, vol: 0.8 });
+  }
+  updateIntro(dt) {
+    const it = this.intro;
+    it.t += dt;
+    const any = ['confirm', 'jump', 'fire', 'kick', 'use', 'special', 'left', 'right'].some((a) => input.pressed(a)) || !!pointer.up;
+    if (it.t > 0.4 && any && it.t < it.life - 0.25) { it.t = it.life - 0.25; input.block(); }
+    if (input.pressed('pause')) { this.app.pause(); return; }
+    this.fx.update(dt * 0.15);
+    if (it.t >= it.life) {
+      this.intro = null;
+      if (it.line) this.fx.say(it.line, this.floor.hero);
+    }
+  }
+  drawIntro() {
+    const it = this.intro, t = it.t, W = view.W, def = it.def;
+    const g = this.app.g;
+    const out = Math.max(0, (t - (it.life - 0.25)) / 0.25); // 0..1 as it leaves
+    const ease = (k) => 1 - (1 - Math.min(1, Math.max(0, k))) * (1 - Math.min(1, Math.max(0, k)));
+    // the freeze-frame: the scene tinted with the hero's colour
+    g.globalAlpha = 0.35 * (1 - out); rect(0, 0, W, 270, def.color); g.globalAlpha = 1;
+    rect(0, 0, W, 270, `rgba(5,7,12,${(0.35 * (1 - out)).toFixed(3)})`);
+    // speed lines from the hero (cosmetic: they change every frame)
+    const h = this.floor.hero, hx = Math.round(h.x - this.cam.x), hy = FLOOR_Y + Math.round(h.y) - 14;
+    if (out < 1) {
+      g.strokeStyle = `rgba(244,239,230,${(0.28 * (1 - out)).toFixed(2)})`; g.lineWidth = 1;
+      g.beginPath();
+      for (let k = 0; k < 22; k++) {
+        const a = (k / 22) * Math.PI * 2 + Math.sin(it.seed + k * 7.3 + Math.floor(t * 20)) * 0.12;
+        const r0 = 38 + ((k * 13 + Math.floor(t * 30)) % 17), r1 = 400;
+        g.moveTo(Math.round(hx + Math.cos(a) * r0) + 0.5, Math.round(hy + Math.sin(a) * r0) + 0.5);
+        g.lineTo(Math.round(hx + Math.cos(a) * r1) + 0.5, Math.round(hy + Math.sin(a) * r1) + 0.5);
+      }
+      g.stroke();
+    }
+    // letterbox bars
+    const bar = Math.round(24 * ease(t / 0.15) * (1 - out));
+    rect(0, 0, W, bar, PAL.ink); rect(0, 270 - bar, W, bar, PAL.ink);
+    if (bar >= 20) {
+      text(`TAKE ${it.take}`, W - 10, 9, PAL.yellow, 'right', null, 1, true);
+      // a little clapperboard: slanted black-and-white stripes
+      const cx = W - 104; rect(cx - 1, 5, 42, 13, PAL.white); rect(cx, 6, 40, 11, PAL.ink);
+      for (let i = 0; i < 5; i++) for (let r = 0; r < 4; r++) rect(cx + 2 + i * 8 + r, 7 + r, 4, 1, PAL.white);
+      rect(cx, 12, 40, 1, PAL.white);
+      text(`FLOOR ${this.floor.n} / ${this.tower.height}`, 10, 9, PAL.grey, 'left', null);
+    }
+    // the slab with the hero's colours, sliding in from the left (and away to the right)
+    const sk = ease((t - 0.05) / 0.2), sx = Math.round(-360 + 360 * sk + out * (W + 40));
+    const y0 = 150, y1 = 210, slant = 18, wSlab = Math.min(W - 40, 360);
+    g.fillStyle = PAL.ink;
+    g.beginPath(); g.moveTo(sx - 20, y0 + 3); g.lineTo(sx + wSlab + slant + 3, y0 + 3); g.lineTo(sx + wSlab + 3, y1 + 3); g.lineTo(sx - 20, y1 + 3); g.fill();
+    g.fillStyle = def.color;
+    g.beginPath(); g.moveTo(sx - 20, y0); g.lineTo(sx + wSlab + slant, y0); g.lineTo(sx + wSlab, y1); g.lineTo(sx - 20, y1); g.fill();
+    g.fillStyle = 'rgba(5,7,12,0.45)';
+    g.beginPath(); g.moveTo(sx - 20, y0 + 20); g.lineTo(sx + wSlab + slant * 0.66, y0 + 20); g.lineTo(sx + wSlab, y1); g.lineTo(sx - 20, y1); g.fill();
+    rect(sx - 20, y0, wSlab + slant - 2, 3, def.accent);
+    // the portrait at 2x, standing on the slab, head above it
+    const pi = portrait(def.id);
+    if (pi) { const pk = ease((t - 0.12) / 0.18); const px = sx + 4 - Math.round((1 - pk) * 30); g.drawImage(pi, 0, 0, 64, 64, px, y1 - 128, 128, 128); }
+    // the name slams in (big, then settles), the tagline and the gun under it
+    const nt = t - 0.2;
+    if (nt > 0) {
+      const sc = nt < 0.06 ? 6 : 4, nx = sx + 136;
+      if (nt < 0.06 && !it.slammed) { it.slammed = true; this.fx.shake(3); }
+      text(it.name, nx, y0 + (sc === 6 ? -8 : 2), PAL.white, 'left', PAL.ink, sc, true);
+      if (nt > 0.1) {
+        text(it.bio, nx, y0 + 26, PAL.yellow, 'left', PAL.ink, 1);
+        text(`${it.weapon}  +  ${def.special.toUpperCase()}`, nx, y0 + 40, PAL.white, 'left', PAL.ink, 1);
+      }
+    }
+    if (t > 0.5 && out === 0 && !this.app.touch) text('any button: go', W - 10, 270 - 16, PAL.grey, 'right', null);
+  }
+
+  // The Street Doors burst: a white-hot flash, the dawn light pouring in, the hero
+  // frozen mid-stride with "THE STREET" over them, then the win screen.
+  startOutro() {
+    this.outro = { t: 0, life: 1.9, x: this.floor.hero.x };
+    audio.sfx('revolving-door'); audio.sfx('hero-sting', { vary: false, max: 1, vol: 0.9 });
+    this.fx.shake(6);
+    input.block();
+  }
+  updateOutro(dt) {
+    const o = this.outro;
+    o.t += dt;
+    this.fx.update(dt * 0.2);
+    if (o.t >= o.life && !o.gone) { o.gone = true; this.go(() => { this.leaveFloor(); this.app.win(); }, 0.25); this.outro = null; }
+  }
+  drawOutro() {
+    const o = this.outro, t = o.t, W = view.W, g = this.app.g;
+    // dawn: warm light from the doors' side, growing
+    const dx = Math.round(o.x - this.cam.x);
+    const k = Math.min(1, t / 0.5);
+    const gr = g.createLinearGradient(dx, 0, dx < W / 2 ? W : 0, 0);
+    gr.addColorStop(0, `rgba(255,214,150,${(0.85 * k).toFixed(2)})`); gr.addColorStop(1, `rgba(255,138,42,${(0.25 * k).toFixed(2)})`);
+    g.fillStyle = gr; g.fillRect(0, 0, W, 270);
+    if (t < 0.12) rect(0, 0, W, 270, 'rgba(255,255,240,0.9)');
+    const bar = Math.round(24 * Math.min(1, t / 0.2));
+    rect(0, 0, W, bar, PAL.ink); rect(0, 270 - bar, W, bar, PAL.ink);
+    if (t > 0.35) {
+      const sc = t < 0.42 ? 6 : 5;
+      text('THE STREET', W / 2, 92 - (sc - 5) * 6, PAL.yellow, 'center', PAL.red, sc, true);
+      if (t > 0.6) text('DAWN. YOU MADE IT OUT.', W / 2, 130, PAL.white, 'center', PAL.ink, 1);
+    }
+  }
+
   ventMoving(h) { const m = (h.walkT || 0) !== this.lastVentT; this.lastVentT = h.walkT; return m; }
 
   // Muffled groans through a closed door you're standing near, if anything
@@ -186,7 +302,7 @@ export class PlayScreen {
         break;
       }
       case 'death': this.die(req.killer, req.overload); break;
-      case 'win': audio.sfx('revolving-door'); this.go(() => { this.leaveFloor(); this.app.win(); }, 0.3); break;
+      case 'win': this.startOutro(); break;
     }
   }
 
@@ -256,7 +372,9 @@ export class PlayScreen {
     }
     this.drawPrompts(cam, oy);
     this.fx.drawScreen();
+    if (this.intro) { this.drawIntro(); return; }
     this.drawHud();
+    if (this.outro) this.drawOutro();
     if (this.trans) {
       const k = this.trans.t < this.trans.mid ? this.trans.t / this.trans.mid : 2 - this.trans.t / this.trans.mid;
       rect(0, 0, view.W, 270, `rgba(5,7,12,${Math.min(1, k).toFixed(3)})`);
