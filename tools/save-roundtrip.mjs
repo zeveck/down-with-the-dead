@@ -8,6 +8,9 @@ import { Tower } from '../game/src/tower.js';
 import { Floor, emptyDelta } from '../game/src/floor.js';
 import { HEROES } from '../game/src/crew.js';
 import { blackbox } from '../game/src/blackbox.js';
+import { variantOf } from '../game/src/mobs.js';
+import { fullFingerprint } from './lib/fingerprint.mjs';
+import { existsSync } from 'node:fs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'game', 'data');
 const ids = JSON.parse(readFileSync(join(root, 'rooms', 'index.json'), 'utf8'));
@@ -74,7 +77,9 @@ T.out.floor = 7; T.backOnRoof();                                              //
 T.sendOut(c.id);
 c.keys.push('vaultKey'); c.heavy = { type: 'one-liner', ammo: 1 }; c.hand = 'found';
 T.death({ floor: 8, roomId: 2, x: 480, killer: 'Runner' });                   // deaths, risen with keys + a legendary
-const fields = Object.keys(emptyDelta());
+// the new zombies' fields are filled on the Tall tower below (a Short tower has none of them)
+const MOB_FIELDS = ['boss', 'swarmDone', 'mobLoot'];
+const fields = Object.keys(emptyDelta()).filter((k) => !MOB_FIELDS.includes(k));
 const s1 = JSON.parse(JSON.stringify(T.serialise()));
 const used = new Set();
 for (const d of Object.values(s1.floors)) for (const k of fields) { const v = d[k]; if (v && (typeof v !== 'object' || Object.keys(v).length) && !(Array.isArray(v) && !v.length)) used.add(k); }
@@ -120,10 +125,65 @@ for (const n of [6, 8, 11]) {
     try { JSON.stringify(To.serialise()); } catch (e) { check(false, `an old save won't save again: ${e.message}`); }
   }
 }
+// ---- the new zombies: a Tall tower (mobs 1) with a hurt boss, a burst swarm and a
+// variant's drop round-trips; mid-boss adds are never saved; an old Tall save
+// (no mobs field) loads as mobs 0: the tower from before them, no bosses
+{
+  const TT = new Tower({ seed: 1 * 7919 + 50, height: 50, templates, handFloors, crew: ['deuce', 'mags', 'whisper'] });
+  check(TT.mobs === 1, 'a new Tall tower is mobs 1');
+  const ct = TT.crew[0]; TT.sendOut(ct.id);
+  const live = (n) => { TT.reachFloor(n); const fd = TT.fd(n); return new Floor(fd, TT.delta(n), { seed: TT.seed, lifeNo: TT.lifeNo, crew: ct, heroDef: HEROES[ct.hero], map: TT.mapOf(n), entryX: fd.arrivalX, entryKind: 'stairs', god: true, tower: TT }); };
+  const bossN = TT.gen.floors.find((fd) => fd && fd.boss).n;
+  let hpLeft = null;
+  {
+    const f = live(bossN);
+    const ar = f.fd.rooms[f.fd.boss.room];
+    f.hero.x = (ar.x0 + ar.x1) / 2 + 40; f.hero.lastRoom = -1;
+    for (let i = 0; i < 10; i++) f.update(none);
+    check(f.arena.state === 'on', 'the arena sealed on entry');
+    f.damageZombie(f.bossZ, 9, 1, false); f.spawnAdd('shambler', ar.x0 + 20, 90, 1);
+    hpLeft = f.bossZ.hp;
+    f.captureDelta(); TT.syncSeen();
+    check(f.doors.filter((d) => d.rooms.includes(ar.i)).every((d) => TT.delta(bossN).doors[d.id] !== 'closed'), 'a sealed arena door is saved as it was before the seal');
+  }
+  const swN = TT.gen.floors.find((fd) => fd && fd.swarm && fd.n !== bossN)?.n;
+  if (swN) { const f = live(swN); f.burstSwarm(f.swarm); f.captureDelta(); }
+  check(!!swN, 'a swarm grate on the Tall tower');
+  // a caterer (zone 1, Tall and up) drops a snack
+  let vdN = null;
+  for (let n = 3; n <= 10 && vdN === null; n++) { const fd = TT.fd(n); if (fd.zombies.some((q) => variantOf(q.id, q.type, fd.zone, q.party) === 'caterer')) vdN = n; }
+  if (vdN) { const f = live(vdN); const z = f.zombies.find((q) => q.variant === 'caterer'); f.killZombie(z, 'shot'); f.captureDelta(); check(TT.delta(vdN).mobLoot.length === 1, 'a caterer dropped a snack (mobLoot)'); }
+  TT.syncSeen();
+  const a1 = JSON.parse(JSON.stringify(TT.serialise()));
+  check(a1.mobs === 1 && a1.floors[bossN].boss && Math.abs(a1.floors[bossN].boss.hp - hpLeft) < 1e-6 && !a1.floors[bossN].boss.dead, `the boss delta saved (${JSON.stringify(a1.floors[bossN].boss)})`);
+  check(!JSON.stringify(a1).includes('-boss-a'), 'no boss adds in the save');
+  for (const k of MOB_FIELDS) check(Object.values(a1.floors).some((d) => d[k] && (!Array.isArray(d[k]) || d[k].length)), `delta field "${k}" never filled by the test`);
+  const TT2 = Tower.restore(a1, templates, handFloors);
+  const a2 = JSON.parse(JSON.stringify(TT2.serialise()));
+  check(JSON.stringify(a1) === JSON.stringify(a2), 'Tall (mobs) save -> restore -> save differs');
+  const c2 = TT2.crewById(ct.id);
+  const g = new Floor(TT2.fd(bossN), TT2.delta(bossN), { seed: TT2.seed, lifeNo: TT2.lifeNo, crew: c2, heroDef: HEROES[c2.hero], map: TT2.mapOf(bossN), entryX: TT2.fd(bossN).arrivalX, entryKind: 'stairs', god: true, tower: TT2 });
+  check(g.bossZ && Math.abs(g.bossZ.hp - hpLeft) < 1e-6 && !g.zombies.some((q) => q.add) && g.arena.state === 'idle' && !g.doors.some((d) => d.sealed), 'restored: the boss keeps its damage, no adds, the arena waits unsealed');
+  if (swN) { const h = new Floor(TT2.fd(swN), TT2.delta(swN), { seed: TT2.seed, lifeNo: TT2.lifeNo, crew: c2, heroDef: HEROES[c2.hero], map: TT2.mapOf(swN), entryX: TT2.fd(swN).arrivalX, entryKind: 'stairs', god: true, tower: TT2 }); check(!h.swarm && h.zombies.filter((q) => q.type === 'swarm').length === 5, 'restored: the swarm stays burst, its 5 crawlers saved'); }
+  // an old Tall save: written before the new zombies (no mobs, no boss fields)
+  const old = JSON.parse(JSON.stringify(a1));
+  delete old.mobs;
+  for (const d of Object.values(old.floors)) { delete d.boss; delete d.swarmDone; delete d.mobLoot; }
+  let To = null;
+  try { To = Tower.restore(old, templates, handFloors); } catch (e) { check(false, `an old Tall save throws: ${e.message}`); }
+  if (To) {
+    check(To.mobs === 0 && !To.gen.floors.some((fd) => fd && (fd.boss || fd.swarm || fd.zombies.some((q) => q.elite || ['riot', 'mascot', 'exec', 'janitor'].includes(q.type)))), 'an old Tall save is mobs 0: no bosses, swarms, elites or new kinds');
+    const bf = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-mobs-fingerprints.json');
+    if (existsSync(bf)) check(fullFingerprint(To.gen) === JSON.parse(readFileSync(bf, 'utf8')).towers['50:1'], 'an old Tall save rebuilds exactly the tower from before the new zombies');
+    try { JSON.stringify(To.serialise()); } catch (e) { check(false, `an old Tall save won't save again: ${e.message}`); }
+    check(JSON.parse(JSON.stringify(To.serialise())).mobs === 0, 'an old save stays mobs 0 when saved again');
+  }
+}
 // a second round trip after a restore (the reported bug: saving after a reload)
 const T3 = Tower.restore(s2, templates, handFloors);
 T3.mapOf(6);
 try { JSON.stringify(T3.serialise()); } catch (e) { check(false, `save after reload throws: ${e.message}`); }
 console.log(`save is ${JSON.stringify(s1).length} bytes; delta fields covered: ${[...used].length}/${fields.length}`);
 if (fails) { console.log(`FAILED (${fails})`); process.exit(1); }
+console.log('PASS (new zombies): a Tall tower with a hurt boss (delta boss), a burst swarm and a variant\'s drop round-trips, no adds saved, a sealed arena door saved as before the seal; restored, the boss keeps its damage and its arena waits unsealed; an old Tall save loads as mobs 0, the tower from before the new zombies.');
 console.log('PASS: save -> restore -> save identical; every delta field round-trips; floors rebuild the same; saving after a reload works; Arsenal: melee charges and the hand kept through a ride up, a risen body carries and drops a legendary, the Gun Rack fields round-trip, an old save (no hand, no rack) loads and fires.');
