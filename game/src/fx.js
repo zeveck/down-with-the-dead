@@ -103,7 +103,7 @@ export class Fx {
       case 'waveIn': this.dust(e.x, ROOM_H, 5); return true;
       case 'hole': for (let k = 0; k < 18; k++) this.part(e.x + cr.range(-8, 8), ROOM_H - 2, cr.range(-120, 120), cr.range(-220, -60), cr.range(1, 3), cr.pick(['#6a6e78', '#8a8f9c', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1); return true;
       case 'breachRefused': return true;
-      case 'roomClear': this.quip(floor, 0.3); this.word(e.x, e.y - 10, cr.pick(['ROOM CLEAR', 'CLEAR!', 'ALL DOWN']), PAL.green, 1); this.waves.push({ x: e.x, y: e.y + 14, r0: 4, r1: 30, t: 0, life: 0.35 }); return true;
+      case 'roomClear': this.quip(floor, 0.3); this.word(e.x, e.y - 10, cr.pick(['ROOM CLEAR!', 'CLEAR!', 'ALL DOWN!']), PAL.green, 2); this.waves.push({ x: e.x, y: e.y + 14, r0: 4, r1: 30, t: 0, life: 0.35 }); return true;
       case 'wallBreak': {
         // plaster chunks, a dust cloud, a hole: the hidden room caves open
         for (let k = 0; k < 16; k++) this.part(e.x + e.dir * cr.range(0, 6), ROOM_H - cr.range(4, 36), e.dir * cr.range(30, 170), cr.range(-170, -20), cr.range(2, 4), cr.pick(['#8a8478', '#6a6258', '#b0a898', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1);

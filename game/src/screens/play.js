@@ -135,7 +135,7 @@ export class PlayScreen {
         const hp = handPoint(h.def.id, a, 1, h.x, h.y, h.face, true);
         if (hp) { e.x = hp.x + h.face * 2; e.y = hp.y; }
       }
-      if (e.t === 'fuseFlip') h._victoryT = f.t;
+      if (e.t === 'fuseFlip' || e.t === 'rescue') h._victoryT = f.t; // a little victory pose
       if (e.t === 'horde') audio.music('music-z5');
     }
   }
