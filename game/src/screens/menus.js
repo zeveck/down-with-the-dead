@@ -3,7 +3,7 @@
 // backgrounds made of shapes (milestone 2 brings the paintings).
 import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap, disc } from '../render.js';
 import { input } from '../input.js';
-import { Menu, button, pointer, hit, drawPanel, promptLine, buttonsShownPush } from '../ui.js';
+import { Menu, Board, nearest, touchUI, TAP, button, pointer, hit, drawPanel, promptLine, buttonsShownPush } from '../ui.js';
 import { affordable } from '../workshop.js';
 import { bg, ui as uiArt, tile } from '../assets.js';
 import { drawFrame, portrait, anim, frameAt } from '../sprites.js';
@@ -45,6 +45,7 @@ function crt(x, y, w, h, t) {
 function staticNoise(x, y, w, h, n, a = 0.5) {
   for (let i = 0; i < n; i++) rect(x + cr.int(0, w - 1), y + cr.int(0, h - 1), cr.int(1, 3), 1, cr.chance(0.5) ? `rgba(200,210,230,${a})` : `rgba(20,26,46,${a + 0.1})`);
 }
+const ARM_AFTER = 0.6, ARM_QUIET = 0.3; // the Roof takes a pick only after this
 const ACTIONS_ANY = () => ['confirm', 'jump', 'fire', 'kick', 'use', 'left', 'right', 'up', 'down', 'special', 'back', 'pause'].some((a) => input.pressed(a));
 
 export class TitleScreen {
@@ -98,42 +99,125 @@ export class TitleScreen {
 
 }
 export class RoofScreen {
+  // Every time the Roof comes up (a new game, after a death, after riding back
+  // up) the player picks who goes: the crew strip has the focus, with the next
+  // in line highlighted. Moving onto a card picks them; a press on the picked
+  // card (or "Send <Name>") sends them. Presses only count once the Roof has
+  // been up a moment and nothing has been pressed for a beat, so a held or
+  // mashed button (or the press that skipped Signal Lost) never sends anyone.
   constructor(app) {
-    this.app = app; this.name = 'roof'; this.t = 0;
+    this.app = app; this.name = 'roof'; this.t = 0; this.lastPress = -1;
     const T = app.tower;
-    this.choice = 0; // index into ready crew
+    this.choice = 0; // index into ready crew: the next in line
     this.landings = [0, ...T.landingsPowered.slice().sort((a, b) => a - b)];
     this.land = this.landings.length - 1; // the deepest preselected
-    this.menu = new Menu([
-      { label: 'Send next', act: () => this.send() },
-      { label: 'Start', value: () => (this.landings[this.land] ? `Elevator to ${this.landings[this.land]}` : 'Roof door'), onSide: (d) => { this.land = (this.land + d + this.landings.length) % this.landings.length; }, act: () => { this.land = (this.land + 1) % this.landings.length; }, disabled: this.landings.length < 2 },
-      { label: 'Crew card', act: () => this.card() },
-      { label: 'Workshop', act: () => app.open('workshop') },
-      { label: 'Map', act: () => app.openMap() },
-      { label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
-      { label: 'Save and quit', act: () => app.saveAndQuit() },
-    ], { x: () => view.W - 90, y: 112, w: 160, h: 17, gap: 2, armAfter: 0.3, touch: { cols: 2, w: 84, x: () => view.W - 92, y: 22, gap: 4, wide: ['Send next', 'Start', 'Save and quit'] } });
+    const first = this.ready[0];
+    this.board = new Board({ armAfter: 0, focus: first ? `crew:${first.id}` : 'send' });
+    this.board.nav = (d) => this.navTo(d);
+    this.board.onMove = (it) => { if (it?.card) this.choice = it.k; };
     this.flash = new Set(T.lastSummary ? T.lastSummary.newRooms : []);
   }
   get ready() { return this.app.tower.ready(); }
-  card() { const c = this.ready[this.choice]; if (c) this.app.open('crewCard', { crewId: c.id }); }
+  // armed: up 0.6 s, and 0.3 s since the last press (mashing keeps it shut)
+  armed() { return this.t >= ARM_AFTER && this.t - this.lastPress >= ARM_QUIET; }
+  picked() { return this.ready[this.choice] || null; }
+  card() { const c = this.picked(); if (c) this.app.open('crewCard', { crewId: c.id }); }
   send() {
-    const c = this.ready[this.choice];
-    if (!c) return;
+    const c = this.picked();
+    if (!c || !this.armed()) return;
     this.app.sendOut(c.id, this.landings[this.land]);
+  }
+  pick(k) {
+    if (k === this.choice) { this.send(); return; }
+    this.choice = k; this.board.focus = this.cardItems()[k]?.id ?? this.board.focus;
+  }
+  // focus moves along the crew strip, up (or right off its end) to Send,
+  // and from the buttons back down or left to the picked survivor
+  navTo(d) {
+    const b = this.board, cur = b.focused(), cards = b.items.filter((i) => i.card), menu = b.items.filter((i) => !i.card);
+    if (cur?.card) {
+      const k = cards.indexOf(cur);
+      if (d === 'left' && k > 0) b.focus = cards[k - 1].id;
+      else if (d === 'right' && k < cards.length - 1) b.focus = cards[k + 1].id;
+      else if (d === 'up' || d === 'right') b.focus = 'send';
+      else return false;
+      return true;
+    }
+    const nx = nearest(menu, cur, d);
+    if (nx) { b.focus = nx.id; return true; }
+    if ((d === 'left' || d === 'down') && cards[this.choice]) { b.focus = cards[this.choice].id; return true; }
+    return false;
+  }
+  // the crew strip: front and centre in the space left of the buttons
+  layout() {
+    const touch = touchUI(), W = view.W;
+    const rd = this.ready, dead = this.app.tower.crew.filter((c) => c.status === 'dead');
+    const L = 8, R = touch ? W - 92 - 86 - 8 : W - 170 - 10, avail = R - L, gap = 6, minW = Math.max(34, touch ? TAP() : 0);
+    let shownDead = dead.length, n = rd.length + shownDead, cw = 50;
+    if (n * (cw + gap) - gap > avail) cw = Math.max(minW, Math.floor((avail + gap) / n - gap));
+    while (shownDead > 0 && n * (cw + gap) - gap > avail) { shownDead--; n--; }
+    const total = n * (cw + gap) - gap, x0 = Math.round(L + (avail - total) / 2), y = 210, h = 50;
+    return { cw, gap, x0, y, h, rd, dead: dead.slice(0, shownDead), hidden: dead.length - shownDead };
+  }
+  cardItems() {
+    const { cw, gap, x0, y, h, rd } = this.layout();
+    return rd.map((c, k) => ({ id: `crew:${c.id}`, card: true, k, label: c.name, x: x0 + k * (cw + gap), y, w: cw, h,
+      act: () => this.pick(k), draw: (r, f, down) => this.drawCard(c, r, f, down) }));
+  }
+  items() {
+    const touch = touchUI(), W = view.W, c = this.picked();
+    const defs = [
+      { id: 'send', label: c ? `Send ${c.name}` : 'Send', act: () => this.send(), disabled: !c },
+      { id: 'start', label: 'Start', value: () => (this.landings[this.land] ? `Elevator to ${this.landings[this.land]}` : 'Roof door'), onSide: (d) => { this.land = (this.land + d + this.landings.length) % this.landings.length; }, act: () => { this.land = (this.land + 1) % this.landings.length; }, disabled: this.landings.length < 2 },
+      { id: 'card', label: 'Crew card', act: () => this.card() },
+      { id: 'workshop', label: 'Workshop', act: () => this.app.open('workshop'), hasBadge: affordable(this.app.slot) },
+      { id: 'map', label: 'Map', act: () => this.app.openMap() },
+      { id: 'stats', label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
+      { id: 'quit', label: 'Save and quit', act: () => this.app.saveAndQuit() },
+    ];
+    if (!touch) defs.forEach((d, i) => Object.assign(d, { x: W - 170, y: 112 + i * 19, w: 160, h: 17 }));
+    else {
+      // two columns of tap-sized buttons on the right; Send, Start and Save and quit span both
+      const h = TAP(), g = 4, cw = 84, left = Math.round(W - 92 - (2 * cw + g) / 2), tw = 2 * cw + g;
+      let row = 0, col = 0;
+      for (const d of defs) {
+        const wide = d.id === 'send' || d.id === 'start' || d.id === 'quit';
+        if (wide) { if (col) { row++; col = 0; } Object.assign(d, { x: left, y: 22 + row * (h + g), w: tw, h }); row++; continue; }
+        Object.assign(d, { x: left + col * (cw + g), y: 22 + row * (h + g), w: cw, h });
+        if (++col === 2) { col = 0; row++; }
+      }
+    }
+    return [...this.cardItems(), ...defs];
   }
   update(dt) {
     this.t += dt;
     if (this.stats) { if (['confirm', 'back', 'pause', 'jump', 'kick'].some((a) => input.pressed(a)) || pointer.up) { this.stats = false; input.block(); pointer.up = null; } return; }
-    const nav = input.nav();
-    if (this.menu.focus === 0 && (nav === 'left' || nav === 'right')) { const n = this.ready.length; this.choice = (this.choice + (nav === 'left' ? -1 : 1) + n) % n; audio.play('ui'); }
-    // tap a crew card to pick them
-    if (pointer.up) this.cards().forEach((r, i) => { if (hit(r, pointer.up)) { if (this.choice === i) { this.card(); pointer.up = null; } else { this.choice = i; audio.play('ui'); } } });
-    if (!pointer.up && pointer.down) this.cards().forEach((r) => { if (hit(r, pointer.down)) pointer.down = null; });
-    this.menu.update(dt);
-    if (input.pressed('map')) this.app.openMap();
+    if (!this.ready.length) return;
+    this.choice = Math.min(this.choice, this.ready.length - 1);
+    // not armed yet: a press (or a tap that starts now) only keeps it shut
+    if (!this.armed()) {
+      if (['confirm', 'jump', 'fire', 'kick', 'use'].some((a) => input.pressed(a)) || pointer.down) this.lastPress = this.t;
+      pointer.down = null;
+    }
+    this.board.armAfter = this.armed() ? 0 : Infinity;
+    this.board.update(dt, this.items());
+    if (this.app.screen === this && input.pressed('map')) this.app.openMap();
   }
-  cards() { return this.ready.map((c, i) => ({ x: 12 + i * 56, y: 212, w: 50, h: 48 })); }
+  // one crew card: portrait, name, hearts. The picked one is framed in yellow
+  // with an arrow over it; the focused one glows (a press on it sends them).
+  drawCard(c, r, f, down) {
+    const sel = this.ready[this.choice] === c, dy = down ? 1 : 0;
+    drawPanel(r.x - 2, r.y - 2 + dy, r.w + 4, r.h + 4, sel ? 1 : 0.85);
+    if (sel) frame(r.x - 2, r.y - 2 + dy, r.w + 4, r.h + 4, PAL.yellow);
+    if (f) { const k = Math.floor(this.t * 4) % 2; frame(r.x - 3, r.y - 3 + dy, r.w + 6, r.h + 6, k ? PAL.white : PAL.orange); }
+    const pi = portrait(c.hero), sw = Math.min(46, r.w - 4);
+    if (pi) img(pi, r.x + 2, r.y + 2 + dy, { sx: 12 + ((46 - sw) >> 1), sy: 4, sw, sh: 32 });
+    rect(r.x + 1, r.y + 33 + dy, r.w - 2, 16, 'rgba(10,13,22,0.85)');
+    text(c.name, r.x + r.w / 2, r.y + 36 + dy, sel ? PAL.yellow : PAL.white, 'center');
+    const nh = Math.ceil(c.hearts / 2), step = Math.min(8, Math.floor((r.w - 4) / Math.max(1, nh)));
+    for (let k = 0; k < nh; k++) heartIcon(r.x + r.w / 2 - (nh * step) / 2 + k * step + 1, r.y + 44 + dy, c.hearts - k * 2 >= 2 ? 2 : 1);
+    if (sel) { const by = r.y - 9 + Math.round(Math.sin(this.t * 5) * 1.5); const cx = Math.round(r.x + r.w / 2); rect(cx - 3, by, 7, 1, PAL.yellow); rect(cx - 2, by + 1, 5, 1, PAL.yellow); rect(cx - 1, by + 2, 3, 1, PAL.yellow); rect(cx, by + 3, 1, 1, PAL.yellow); }
+  }
   // fun pass: the roof is alive. Searchlights sweep the sky, a helicopter crosses now
   // and then, the mast beacon pulses, the fire across the street throws embers and the
   // door lamp buzzes. All cosmetic (the clock and the cosmetic stream).
@@ -216,42 +300,40 @@ export class RoofScreen {
       text(String(n), 30, 55 + i * 12, '#4a9a5a', 'right');
       drawFloorStrip(this.app, n, 34, 54 + i * 12, mw - 28, 8, { flash: this.flash, t: this.t, small: true });
     }
-    // the crew strip (portraits)
-    const rdy = this.ready;
-    this.cards().forEach((r, i) => {
-      const c = rdy[i];
-      const sel = i === this.choice;
-      drawPanel(r.x - 2, r.y - 2, r.w + 4, r.h + 4, sel ? 1 : 0.85);
-      if (sel) frame(r.x - 2, r.y - 2, r.w + 4, r.h + 4, PAL.yellow);
+    // the crew strip: who goes down? (a heading, the cards, the lost greyed out)
+    const items = this.board.items.length ? this.board.items : this.items();
+    const L = this.layout();
+    const head = 'WHO GOES DOWN?';
+    const hint = touchUI() ? 'Tap to pick, tap again to send' : '{left}{right} pick   {confirm} send';
+    const hw = Math.max(textWidth(head), promptLine(hint, 0, 0, PAL.grey, 'left', true)) + 12;
+    const hx = Math.max(4, L.x0 - 2), hy = L.y - 34;
+    rect(hx, hy, hw, 23, 'rgba(10,13,22,0.86)');
+    text(head, hx + 6, hy + 4, Math.floor(this.t * 2) % 2 && !this.armed() ? PAL.orange : PAL.yellow, 'left', PAL.ink);
+    promptLine(hint, hx + 6, hy + 14, PAL.grey, 'left');
+    L.dead.forEach((c, i) => {
+      const x = L.x0 + (L.rd.length + i) * (L.cw + L.gap), y = L.y, w = L.cw, h = L.h;
+      drawPanel(x - 2, y - 2, w + 4, h + 4, 0.6);
       const pi = portrait(c.hero);
-      if (pi) img(pi, r.x + 2, r.y + 2, { sx: 12, sy: 4, sw: 46, sh: 32 });
-      rect(r.x + 1, r.y + 33, r.w - 2, 18, 'rgba(10,13,22,0.85)');
-      text(c.name, r.x + r.w / 2, r.y + 36, sel ? PAL.yellow : PAL.white, 'center');
-      for (let k = 0; k < Math.ceil(c.hearts / 2); k++) heartIcon(r.x + r.w / 2 - Math.ceil(c.hearts / 2) * 4 + k * 8, r.y + 44, c.hearts - k * 2 >= 2 ? 2 : 1);
+      if (pi) { const g = ctx2d(); g.globalAlpha = 0.35; img(pi, x + 2, y + 2, { sx: 12 + Math.max(0, (46 - (w - 4)) >> 1), sy: 4, sw: Math.min(46, w - 4), sh: 32 }); g.globalAlpha = 1; }
+      rect(x + 4, y + 18, w - 8, 1, PAL.red);
+      text(c.name, x + w / 2, y + 30, '#8a7080', 'center'); text('LOST', x + w / 2, y + 39, PAL.red, 'center');
     });
-    const dead = T.crew.filter((c) => c.status === 'dead');
-    dead.forEach((c, i) => {
-      const x = 12 + (rdy.length + i) * 56, y = 212;
-      drawPanel(x - 2, y - 2, 54, 52, 0.6);
-      const pi = portrait(c.hero);
-      if (pi) { const g = ctx2d(); g.globalAlpha = 0.35; img(pi, x + 2, y + 2, { sx: 12, sy: 4, sw: 46, sh: 32 }); g.globalAlpha = 1; }
-      rect(x + 4, y + 18, 42, 1, PAL.red);
-      text(c.name, x + 25, y + 30, '#8a7080', 'center'); text('LOST', x + 25, y + 39, PAL.red, 'center');
-    });
-    const c = rd[this.choice];
+    if (L.hidden) text(`+${L.hidden} lost`, L.x0 + (L.rd.length) * (L.cw + L.gap) - L.gap + 4, L.y + L.h + 2, PAL.red, 'left');
+    const c = this.picked();
     const rx = view.W - 176;
     if (c) {
       const out = HEROES[c.hero]?.lines?.out || '';
       const lines = wrap(`"${out}"`, 168).slice(0, 2);
-      // on touch the menu fills the right side, so the line sits under it
-      const ny = this.menu.grid ? 266 - (14 + lines.length * 9) : 74;
+      // on touch the buttons fill the right side, so the line sits under them
+      const ny = touchUI() ? 266 - (14 + lines.length * 9) : 74;
       rect(rx - 4, ny, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
-      text(`Next: ${c.name}${c.weapon === 'alt' ? ' (alt weapon)' : ''}`, rx, ny + 4, PAL.yellow, 'left');
+      text(`${c.name}${c.weapon === 'alt' ? ' (alt weapon)' : ''}, ${c.hearts / 2} ${c.hearts === 2 ? 'heart' : 'hearts'}`, rx, ny + 4, PAL.yellow, 'left');
       lines.forEach((ln, i) => text(ln, rx, ny + 14 + i * 9, PAL.white, 'left'));
     }
-    this.menu.draw();
+    this.board.draw(items);
     // a badge on Workshop when something's affordable
-    if (affordable(this.app.slot)) { const r = this.menu.rects()[3]; rect(r.x + r.w - 7, r.y - 2, 8, 8, PAL.ink); rect(r.x + r.w - 6, r.y - 1, 6, 6, PAL.green); rect(r.x + r.w - 4, r.y, 2, 4, PAL.ink); rect(r.x + r.w - 5, r.y + 1, 4, 2, PAL.ink); }
+    const wr = items.find((i) => i.id === 'workshop');
+    if (wr?.hasBadge) { const r = wr; rect(r.x + r.w - 7, r.y - 2, 8, 8, PAL.ink); rect(r.x + r.w - 6, r.y - 1, 6, 6, PAL.green); rect(r.x + r.w - 4, r.y, 2, 4, PAL.ink); rect(r.x + r.w - 5, r.y + 1, 4, 2, PAL.ink); }
     if (this.stats) this.drawStats();
     const sup = `${this.app.wallet()} supplies banked`;
     rect(view.W - textWidth(sup) - 18, 4, textWidth(sup) + 12, 12, 'rgba(10,13,22,0.8)');
@@ -354,28 +436,43 @@ export class PauseScreen {
 
 }
 
-// The elevator ride (1.5 s, floors ticking) or the walk out of the roof door.
+// The elevator ride (floors ticking) or the run across the roof to the
+// stairwell door. Both are a deliberate moment, not a cut: the roof-door run
+// takes about 2.9 s (a hop off the radio crate, a run across the roof at the
+// heroes' own pace, the door swinging open, in, the door shut), the ride from
+// the roof waits a beat with the car still before the floors tick. A fresh
+// press skips either once it has been going 0.5 s.
+const DOOR = { x: 87, y: 142, w: 52, h: 90 }; // the stairwell door in roof-hub (painting px)
 export class RideScreen {
   constructor(app, from, to, then) {
-    this.app = app; this.name = 'elevator'; this.t = 0; this.from = from; this.to = to; this.then = then; this.dur = to || from ? 1.5 : 1.1;
-    if (to || from) audio.loop('elevator-hum', true); else audio.sfx('door-creak', { vol: 0.7 });
+    this.app = app; this.name = 'elevator'; this.t = 0; this.from = from; this.to = to; this.then = then;
+    this.ride = !!(to || from);
+    this.beat = this.ride && from === 0 ? 0.3 : 0; // setting out: the car waits a beat
+    this.dur = this.ride ? 1.5 + this.beat : 2.9;
+    this.cues = {};
+    if (this.ride) audio.loop('elevator-hum', true); else audio.sfx('jump', { vol: 0.5 });
   }
+  cue(k, at, fn) { if (this.t >= at && !this.cues[k]) { this.cues[k] = true; fn(); } }
   update(dt) {
     this.t += dt;
-    if (this.t >= this.dur || (this.t > 0.2 && (['confirm', 'jump', 'use'].some((a) => input.pressed(a)) || pointer.up))) {
-      if (this.to || this.from) { audio.loop('elevator-hum', false); audio.sfx('elevator-ding'); }
+    if (!this.ride) {
+      this.cue('land', 0.3, () => audio.sfx('land', { vol: 0.5 }));
+      this.cue('creak', 1.55, () => audio.sfx('door-creak', { vol: 0.7 }));
+    }
+    if (this.t >= this.dur || (this.t > 0.5 && (ACTIONS_ANY() || pointer.up))) {
+      if (this.ride) { audio.loop('elevator-hum', false); audio.sfx('elevator-ding'); }
       input.block(); this.then();
     }
   }
   draw() {
-    const k = Math.min(1, this.t / this.dur);
+    const k = Math.min(1, Math.max(0, (this.t - this.beat) / (this.dur - this.beat)));
     const hero = this.app.tower?.out ? this.app.tower.crewById(this.app.tower.out.crewId)?.hero : (this.app.tower?.nextUp()?.hero || 'deuce');
-    if (this.to || this.from) {
+    if (this.ride) {
       // the car, built from the zone-1 elevator tiles, with the shaft scrolling past
       rect(0, 0, view.W, 270, '#06080e');
       const sh = tile(0, 'shaft');
       const dir = this.to > this.from ? 1 : -1;
-      const scroll = Math.round(this.t * 420 * dir);
+      const scroll = Math.round(Math.max(0, this.t - this.beat) * 420 * dir);
       if (sh?.img) for (let x = view.W / 2 - 160 - 64 * Math.ceil((view.W / 2 - 160) / 64); x < view.W; x += 64) for (let y = -64; y < 334; y += 64) img(sh.img, x, ((y - scroll) % 320 + 320) % 320 - 64);
       rect(0, 0, view.W, 270, 'rgba(5,7,12,0.45)');
       // the shaft's walls beyond the car's runners, in shadow
@@ -394,19 +491,46 @@ export class RideScreen {
       rect(cx - 22, top - 22, 44, 14, '#08140e'); frame(cx - 22, top - 22, 44, 14, '#5a606e');
       text(fl === 0 ? 'ROOF' : `${fl}`, cx, top - 18, PAL.orange, 'center');
       rect(cx + 14, top - 19, 2, 2, Math.floor(this.t * 8) % 2 ? PAL.green : '#103010');
-    } else {
-      // out through the roof door
-      const ox = painting('roof-hub');
-      const x = ox + 330 - k * 215, y = 234; // along the roof floor to the door
-      const g = ctx2d();
-      g.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
-      if (hero) drawFrame(hero, 'run', frameAt(anim(hero, 'run'), this.t), x, y, -1);
-      g.globalAlpha = 1;
-      if (k > 0.75) rect(0, 0, view.W, 270, `rgba(5,7,12,${((k - 0.75) / 0.25).toFixed(2)})`);
-      const s = 'Roof door: stairs down to floor 1';
-      rect(view.W / 2 - textWidth(s) / 2 - 6, 244, textWidth(s) + 12, 13, 'rgba(10,13,22,0.85)');
-      text(s, view.W / 2, 248, PAL.grey, 'center');
+      return;
     }
+    // across the roof to the stairwell door, the rest of the crew watching from the radio
+    const ox = painting('roof-hub');
+    RoofScreen.prototype.atmosphere.call(this, ox);
+    const t = this.t, dx = ox + DOOR.x, dy = DOOR.y, dw = DOOR.w, dh = DOOR.h;
+    // the door: opens as they get close, shuts behind them
+    const open = Math.min(Math.max(0, (t - 1.55) / 0.35), Math.max(0, 1 - (t - 2.45) / 0.25), 1);
+    if (open > 0) {
+      rect(dx, dy, dw, dh, '#07090f');
+      // the stairwell inside: a warm bulb and the first steps going down
+      { const g = ctx2d(); g.save(); g.globalCompositeOperation = 'lighter'; disc(dx + dw / 2, dy + 14, 14, 'rgba(255,150,60,0.10)'); disc(dx + dw / 2, dy + 14, 6, 'rgba(255,170,80,0.16)'); g.restore(); }
+      rect(dx + dw / 2 - 2, dy + 12, 4, 2, '#ffd8a0');
+      for (let i = 0; i < 6; i++) rect(dx + 6 + i * 6, dy + dh - 30 + i * 5, dw - 12 - i * 6, 1, '#2a2430');
+      // the panel swings toward us on its left hinge: narrower as it opens
+      const pw = Math.max(3, Math.round(dw * (1 - open * 0.88)));
+      rect(dx, dy, pw, dh, '#3e4a66'); rect(dx + pw - 1, dy, 1, dh, '#6a7898'); rect(dx, dy, pw, 1, '#6a7898');
+      // light spills out onto the roof
+      const g = ctx2d(); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,160,70,${(0.10 * open).toFixed(3)})`;
+      g.beginPath(); g.moveTo(dx + pw, dy + dh); g.lineTo(dx + dw, dy + dh); g.lineTo(dx + dw + 30, 262); g.lineTo(dx + pw - 6, 262); g.fill(); g.restore();
+    }
+    const rd = this.app.tower?.ready() || [];
+    rd.forEach((c, i) => {
+      const n = rd.length, x = ox + 300 + (i - (n - 1) / 2) * 26 + (i % 2 ? 4 : -4);
+      drawHeroPose(c.hero, 'idle', x, 214 + (i % 2), -1, t + i * 0.4); // all eyes on the door
+    });
+    if (hero) {
+      // hop down off the crate, run across (about 95 px/s, the heroes' own pace), step in
+      const x0 = ox + 284, x1 = dx + dw / 2 + 4, run0 = 0.3, run1 = 2.05;
+      let x, y, a = 1, pose = 'run';
+      if (t < run0) { const q = t / run0; x = x0 + 4 * (1 - q); y = 214 + 20 * q - Math.round(Math.sin(q * Math.PI) * 8); }
+      else if (t < run1) { x = x0 + (x1 - x0) * ((t - run0) / (run1 - run0)); y = 234; }
+      else { const q = Math.min(1, (t - run1) / 0.4); x = x1 - 6 * q; y = 234 - 2 * q; a = 1 - q; pose = q < 1 ? 'run' : 'idle'; }
+      if (a > 0) drawFrame(hero, pose, frameAt(anim(hero, pose), t), Math.round(x), Math.round(y), -1, { alpha: a });
+    }
+    if (t > 2.5) rect(0, 0, view.W, 270, `rgba(5,7,12,${Math.min(1, (t - 2.5) / 0.4).toFixed(2)})`);
+    const who = this.app.tower?.out ? this.app.tower.crewById(this.app.tower.out.crewId)?.name : null;
+    const s = who ? `${who} takes the stairs down to floor 1` : 'Roof door: stairs down to floor 1';
+    rect(view.W / 2 - textWidth(s) / 2 - 6, 244, textWidth(s) + 12, 13, 'rgba(10,13,22,0.85)');
+    text(s, view.W / 2, 248, PAL.grey, 'center');
   }
 
 }

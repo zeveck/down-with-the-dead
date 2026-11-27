@@ -57,8 +57,13 @@ async (page) => {
     await shot(`soundcheck-${i}-${name.split(' ')[0]}`);
   }
   await back();
-  // ---- New Game: the first game goes straight to floor 1
-  await press('New Game', 2500);
+  // ---- New Game: the Roof first (pick who goes), the run to the stairwell door, floor 1
+  await press('New Game', 1200);
+  await shot('roof-first');
+  await press('Mags', 400); await shot('roof-pick');
+  await press('Send', 1300); await shot('roof-send-out');
+  for (let i = 0; i < 30 && (await scr()) !== 'play'; i++) await wait(100);
+  await wait(2300);
   await shot('newgame-floor1');
   await page.keyboard.press('Escape'); await wait(600);
   await shot('pause');
@@ -71,7 +76,7 @@ async (page) => {
   await shot('signal-lost');
   await wait(2500); await shot('first-death-map');
   for (let i = 0; i < 20 && (await scr()) !== 'roof'; i++) await wait(300);
-  await wait(500); await shot('roof');
+  await wait(900); await shot('roof');
   await press('Crew card', 700); await shot('crew-card'); await back();
   await press('Workshop', 800);
   await page.evaluate(() => window.__game.give(3000));
@@ -90,7 +95,7 @@ async (page) => {
   for (let i = 0; i < 12; i++) {
     const s = await scr();
     if (s === 'fallen') break;
-    if (s === 'roof') { await press('Send next', 2600); continue; }
+    if (s === 'roof') { await wait(700); await press('Send', 3400); continue; }
     if (s === 'play') { await page.evaluate(() => window.__game.kill()); await wait(1500); continue; }
     if (s === 'signalLost') { await page.keyboard.press('Enter'); await wait(700); continue; }
     await wait(800);

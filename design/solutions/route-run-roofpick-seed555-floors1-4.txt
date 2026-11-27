@@ -1,0 +1,9 @@
+Roof pick change (2026-11-27): seed 555, New Game -> Roof -> pick by real clicks -> floors 1-4 by real keys on life 1; then a debug kill on floor 5 (not a bot death) -> Signal Lost -> map tip -> Roof -> picked Deuce -> floor 1 cleared.
+Roof: picked Mags
+floor 1 life 1 mags: cleared at 0.4 min (21 s on the floor)
+floor 2 life 1 mags: cleared at 0.7 min (16 s on the floor)
+floor 3 life 1 mags: cleared at 0.9 min (15 s on the floor)
+floor 4 life 1 mags: cleared at 1.2 min (15 s on the floor)
+floor 5 life 1 mags: DIED (Bad luck) at 2.3 min
+Roof: picked Deuce
+floor 1 life 2 deuce: cleared at 2.6 min (13 s on the floor)

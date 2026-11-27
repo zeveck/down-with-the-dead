@@ -170,8 +170,8 @@ const app = {
     this.startTower('short');
   },
   towerSelect() { this.play = null; this.setScreen(new TowerSelectScreen(this)); },
-  // A new tower in this slot. The slot's first game skips Tower Select and
-  // the Roof: Deuce walks straight out of the roof door.
+  // A new tower in this slot. The slot's first game skips Tower Select (it's
+  // a Short tower); every game opens on the Roof, where the player picks who goes.
   startTower(h = 'short', crewIds = null, seed = null) {
     const first = !this.slot.firstGameDone;
     const height = first ? 25 : (HEIGHTS[h] || 25);
@@ -189,7 +189,6 @@ const app = {
     this.bankSynced = 0;
     this.play = null;
     this.save();
-    if (first) { this.sendOut(T.nextUp().id, 0); return; }
     this.toRoof();
   },
   defaultCrew() {

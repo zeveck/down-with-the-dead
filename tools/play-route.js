@@ -11,7 +11,9 @@
 // One line per floor or life to window.__runLog. Stops after 3 deaths in a
 // row on the same floor (a finding), and on The Street or Tower Fallen.
 // Between lives, at the Roof, it buys the Workshop's Extra heart, then the
-// Medkit, when the slot can afford them (by clicks), then presses Send next.
+// Medkit, when the slot can afford them (by clicks), then picks a survivor:
+// a click on the healthiest one's crew card, then on "Send <Name>" (the Roof
+// opens for every new game too, and takes a pick only once it has been up a moment).
 async (page) => {
   const KEY = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Space', fire: 'KeyJ', kick: 'KeyK', use: 'KeyE', special: 'KeyL' };
   const ACT = { N: [], L: ['left'], R: ['right'], J: ['jump'], LJ: ['left', 'jump'], RJ: ['right', 'jump'], U: ['use'] };
@@ -102,7 +104,7 @@ async (page) => {
     }
     if (s.screen === 'map') { await page.waitForTimeout(400); await page.keyboard.press('Escape'); await page.waitForTimeout(400); continue; }
     if (s.screen === 'roof') {
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(900); // the Roof takes presses once it has been up 0.6 s
       const wantHeart = !s.kit.heart && s.wallet >= 120, wantMed = s.kit.heart && !s.kit.medkit && s.wallet >= 80;
       if (wantHeart || wantMed) {
         await click('Workshop');
@@ -113,7 +115,11 @@ async (page) => {
         await page.keyboard.press('Escape'); await page.waitForTimeout(500);
         continue;
       }
-      if (!(await click('Send next'))) await page.keyboard.press('Enter');
+      // pick who goes: the healthiest ready survivor (the next in line on a tie)
+      await page.waitForTimeout(500);
+      const who = await page.evaluate(() => { const rd = window.__app.tower.ready(); return rd.reduce((b, c) => (c.hearts > b.hearts ? c : b), rd[0])?.name; });
+      if (who) { await click(who); await log(`Roof: picked ${who}`); }
+      if (!(await click(`Send ${who}`))) await page.keyboard.press('Enter');
       await page.waitForTimeout(500);
       continue;
     }
