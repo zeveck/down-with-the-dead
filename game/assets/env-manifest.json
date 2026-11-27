@@ -2130,6 +2130,19 @@
     32
    ],
    "use": "Sound Check cardboard practice-target zombie on a stand (Guns pads shoot at it); bullseye on chest at about [12,13]"
+  },
+  "zone2/desk-fortress": {
+   "file": "items/zone2/desk-fortress.png",
+   "size": [
+    64,
+    32
+   ],
+   "mount": "floor",
+   "anchor": [
+    32,
+    32
+   ],
+   "use": "Middle Manager boss: desk fortress drawn in front of him (he stands behind it); blow it up / flank it"
   }
  },
  "bg": {

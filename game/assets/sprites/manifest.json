@@ -68,9 +68,33 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16,
      "masks": [
@@ -97,6 +121,30 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
      "hand": [
@@ -105,16 +153,32 @@
        17.9
       ],
       [
+       17.2,
+       19.1
+      ],
+      [
        18.0,
        14.0
+      ],
+      [
+       19.2,
+       16.2
       ],
       [
        17.0,
        17.3
       ],
       [
+       15.5,
+       18.8
+      ],
+      [
        19.4,
        15.8
+      ],
+      [
+       17.2,
+       16.5
       ]
      ],
      "handFront": [
@@ -123,8 +187,16 @@
        18.3
       ],
       [
+       21.0,
+       19.5
+      ],
+      [
        23.0,
        12.0
+      ],
+      [
+       22.0,
+       16.5
       ],
       [
        23.5,
@@ -132,7 +204,15 @@
       ],
       [
        22.0,
+       19.0
+      ],
+      [
+       22.0,
        15.0
+      ],
+      [
+       22.0,
+       17.0
       ]
      ]
     },
@@ -566,9 +646,33 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16,
      "masks": [
@@ -595,6 +699,30 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
      "hand": [
@@ -603,7 +731,15 @@
        16.0
       ],
       [
+       19.0,
+       17.2
+      ],
+      [
        18.4,
+       14.6
+      ],
+      [
+       18.5,
        14.6
       ],
       [
@@ -611,8 +747,16 @@
        16.3
       ],
       [
+       19.5,
+       17.3
+      ],
+      [
        19.0,
        15.0
+      ],
+      [
+       18.7,
+       15.5
       ]
      ],
      "handFront": [
@@ -621,16 +765,32 @@
        16.2
       ],
       [
+       22.2,
+       18.4
+      ],
+      [
        18.4,
        14.6
+      ],
+      [
+       21.8,
+       15.6
       ],
       [
        19.9,
        16.3
       ],
       [
+       19.5,
+       17.3
+      ],
+      [
        19.0,
        15.0
+      ],
+      [
+       22.2,
+       16.4
       ]
      ]
     },
@@ -1064,9 +1224,33 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16,
      "masks": [
@@ -1093,6 +1277,30 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
      "hand": [
@@ -1101,15 +1309,31 @@
        19.6
       ],
       [
+       23.2,
+       20.4
+      ],
+      [
        21.0,
        16.0
+      ],
+      [
+       22.5,
+       15.5
       ],
       [
        23.0,
        17.0
       ],
       [
+       23.0,
+       19.0
+      ],
+      [
        21.3,
+       17.0
+      ],
+      [
+       22.0,
        17.0
       ]
      ],
@@ -1119,11 +1343,27 @@
        20.3
       ],
       [
+       25.0,
+       22.0
+      ],
+      [
        22.5,
        17.0
       ],
       [
+       23.5,
+       16.0
+      ],
+      [
        24.5,
+       18.0
+      ],
+      [
+       24.7,
+       20.3
+      ],
+      [
+       23.0,
        18.0
       ],
       [
@@ -1556,9 +1796,33 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16,
      "masks": [
@@ -1585,6 +1849,30 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
      "hand": [
@@ -1593,16 +1881,32 @@
        18.4
       ],
       [
+       17.6,
+       19.8
+      ],
+      [
        17.9,
        16.7
+      ],
+      [
+       17.2,
+       17.1
       ],
       [
        17.5,
        17.7
       ],
       [
+       18.8,
+       19.3
+      ],
+      [
        18.9,
        16.7
+      ],
+      [
+       17.9,
+       17.5
       ]
      ],
      "handFront": [
@@ -1611,16 +1915,32 @@
        18.5
       ],
       [
+       19.1,
+       19.9
+      ],
+      [
        22.0,
        16.5
+      ],
+      [
+       19.7,
+       17.4
       ],
       [
        19.0,
        17.8
       ],
       [
+       18.8,
+       19.3
+      ],
+      [
        18.9,
        16.7
+      ],
+      [
+       19.4,
+       17.6
       ]
      ]
     },
@@ -2054,9 +2374,33 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16,
      "masks": [
@@ -2083,6 +2427,30 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
      "hand": [
@@ -2091,16 +2459,32 @@
        15.8
       ],
       [
+       19.2,
+       17.2
+      ],
+      [
        19.0,
        13.5
+      ],
+      [
+       19.2,
+       14.2
       ],
       [
        19.5,
        16.9
       ],
       [
+       18.8,
+       17.1
+      ],
+      [
        19.2,
        14.8
+      ],
+      [
+       20.3,
+       14.9
       ]
      ],
      "handFront": [
@@ -2109,16 +2493,32 @@
        15.8
       ],
       [
+       19.2,
+       17.2
+      ],
+      [
        19.0,
        13.5
+      ],
+      [
+       19.2,
+       14.2
       ],
       [
        19.5,
        16.9
       ],
       [
+       18.8,
+       17.1
+      ],
+      [
        19.2,
        14.8
+      ],
+      [
+       20.3,
+       14.9
       ]
      ]
     },
@@ -2552,9 +2952,33 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16,
      "masks": [
@@ -2581,6 +3005,30 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
      "hand": [
@@ -2589,16 +3037,32 @@
        18.2
       ],
       [
+       18.2,
+       19.2
+      ],
+      [
        17.8,
        18.0
+      ],
+      [
+       15.6,
+       16.9
       ],
       [
        15.8,
        19.2
       ],
       [
+       16.4,
+       19.4
+      ],
+      [
        18.4,
        18.0
+      ],
+      [
+       17.4,
+       16.7
       ]
      ],
      "handFront": [
@@ -2607,16 +3071,32 @@
        19.0
       ],
       [
+       24.0,
+       20.0
+      ],
+      [
        23.0,
        18.0
+      ],
+      [
+       24.0,
+       17.0
       ],
       [
        24.0,
        20.0
       ],
       [
+       24.0,
+       21.0
+      ],
+      [
        23.5,
        18.0
+      ],
+      [
+       24.0,
+       17.0
       ]
      ]
     },
@@ -3032,9 +3512,33 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16,
      "masks": [
@@ -3061,6 +3565,30 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
      "hand": [
@@ -3069,16 +3597,32 @@
        16.1
       ],
       [
+       23.3,
+       16.3
+      ],
+      [
        23.8,
        11.6
+      ],
+      [
+       23.8,
+       11.8
       ],
       [
        23.9,
        15.7
       ],
       [
+       23.6,
+       17.5
+      ],
+      [
        23.8,
        10.4
+      ],
+      [
+       23.3,
+       11.5
       ]
      ],
      "handFront": [
@@ -3087,16 +3631,32 @@
        16.1
       ],
       [
+       23.3,
+       16.3
+      ],
+      [
        23.8,
        11.6
+      ],
+      [
+       23.8,
+       11.8
       ],
       [
        23.9,
        15.7
       ],
       [
+       24.1,
+       17.8
+      ],
+      [
        23.8,
        10.4
+      ],
+      [
+       23.3,
+       11.5
       ]
      ]
     },
@@ -3477,9 +4037,33 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16,
      "masks": [
@@ -3506,6 +4090,30 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
      "hand": [
@@ -3515,15 +4123,31 @@
       ],
       [
        20.8,
+       15.4
+      ],
+      [
+       20.8,
        12.8
+      ],
+      [
+       20.7,
+       12.0
       ],
       [
        20.2,
        16.4
       ],
       [
+       21.0,
+       16.2
+      ],
+      [
        20.8,
        12.2
+      ],
+      [
+       19.9,
+       11.9
       ]
      ],
      "handFront": [
@@ -3532,16 +4156,32 @@
        13.0
       ],
       [
+       24.4,
+       14.2
+      ],
+      [
        22.5,
        10.0
+      ],
+      [
+       24.3,
+       8.7
       ],
       [
        24.5,
        15.0
       ],
       [
+       24.3,
+       14.7
+      ],
+      [
        23.3,
        10.7
+      ],
+      [
+       25.3,
+       9.7
       ]
      ]
     },
@@ -4400,16 +5040,40 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16
     },
     "attack": {
      "frames": [
       [
-       64,
+       128,
        32,
        32,
        32
@@ -4418,7 +5082,7 @@
      "fps": 1,
      "loop": false,
      "anchorX": 16,
-     "note": "lunge = run frame 2 (risen rule)"
+     "note": "lunge = run frame 4 (risen rule; 2nd contact pose of the 8-frame run)"
     }
    }
   },
@@ -4469,16 +5133,40 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16
     },
     "attack": {
      "frames": [
       [
-       64,
+       128,
        32,
        32,
        32
@@ -4487,7 +5175,7 @@
      "fps": 1,
      "loop": false,
      "anchorX": 16,
-     "note": "lunge = run frame 2 (risen rule)"
+     "note": "lunge = run frame 4 (risen rule; 2nd contact pose of the 8-frame run)"
     }
    }
   },
@@ -4538,16 +5226,40 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16
     },
     "attack": {
      "frames": [
       [
-       64,
+       128,
        32,
        32,
        32
@@ -4556,7 +5268,7 @@
      "fps": 1,
      "loop": false,
      "anchorX": 16,
-     "note": "lunge = run frame 2 (risen rule)"
+     "note": "lunge = run frame 4 (risen rule; 2nd contact pose of the 8-frame run)"
     }
    }
   },
@@ -4607,16 +5319,40 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16
     },
     "attack": {
      "frames": [
       [
-       64,
+       128,
        32,
        32,
        32
@@ -4625,7 +5361,7 @@
      "fps": 1,
      "loop": false,
      "anchorX": 16,
-     "note": "lunge = run frame 2 (risen rule)"
+     "note": "lunge = run frame 4 (risen rule; 2nd contact pose of the 8-frame run)"
     }
    }
   },
@@ -4676,16 +5412,40 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16
     },
     "attack": {
      "frames": [
       [
-       64,
+       128,
        32,
        32,
        32
@@ -4694,7 +5454,7 @@
      "fps": 1,
      "loop": false,
      "anchorX": 16,
-     "note": "lunge = run frame 2 (risen rule)"
+     "note": "lunge = run frame 4 (risen rule; 2nd contact pose of the 8-frame run)"
     }
    }
   },
@@ -4745,16 +5505,40 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16
     },
     "attack": {
      "frames": [
       [
-       64,
+       128,
        32,
        32,
        32
@@ -4763,7 +5547,7 @@
      "fps": 1,
      "loop": false,
      "anchorX": 16,
-     "note": "lunge = run frame 2 (risen rule)"
+     "note": "lunge = run frame 4 (risen rule; 2nd contact pose of the 8-frame run)"
     }
    }
   },
@@ -4814,16 +5598,40 @@
        32,
        32,
        32
+      ],
+      [
+       128,
+       32,
+       32,
+       32
+      ],
+      [
+       160,
+       32,
+       32,
+       32
+      ],
+      [
+       192,
+       32,
+       32,
+       32
+      ],
+      [
+       224,
+       32,
+       32,
+       32
       ]
      ],
-     "fps": 10,
+     "fps": 12,
      "loop": true,
      "anchorX": 16
     },
     "attack": {
      "frames": [
       [
-       64,
+       128,
        32,
        32,
        32
@@ -4832,8 +5640,918 @@
      "fps": 1,
      "loop": false,
      "anchorX": 16,
-     "note": "lunge = run frame 2 (risen rule)"
+     "note": "lunge = run frame 4 (risen rule; 2nd contact pose of the 8-frame run)"
     }
+   }
+  },
+  "riot": {
+   "sheet": "riot.png",
+   "frameSize": [
+    40,
+    32
+   ],
+   "feetRow": 29,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       40,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 20
+    },
+    "walk": {
+     "frames": [
+      [
+       0,
+       32,
+       40,
+       32
+      ],
+      [
+       40,
+       32,
+       40,
+       32
+      ],
+      [
+       80,
+       32,
+       40,
+       32
+      ],
+      [
+       120,
+       32,
+       40,
+       32
+      ]
+     ],
+     "fps": 6,
+     "loop": true,
+     "anchorX": 20
+    },
+    "attack": {
+     "frames": [
+      [
+       0,
+       64,
+       40,
+       32
+      ],
+      [
+       40,
+       64,
+       40,
+       32
+      ]
+     ],
+     "fps": 8,
+     "loop": false,
+     "anchorX": 20,
+     "note": "shield bash (brace, bash)"
+    },
+    "knocked": {
+     "frames": [
+      [
+       0,
+       96,
+       40,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "note": "shield knocked up by a kick: hold ~1 s, front open"
+    }
+   },
+   "note": "shield is on the front (facing) side; the clear shield is glass-cyan"
+  },
+  "mascot": {
+   "sheet": "mascot.png",
+   "frameSize": [
+    40,
+    40
+   ],
+   "feetRow": 37,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       40,
+       40
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 20
+    },
+    "walk": {
+     "frames": [
+      [
+       0,
+       40,
+       40,
+       40
+      ],
+      [
+       40,
+       40,
+       40,
+       40
+      ],
+      [
+       80,
+       40,
+       40,
+       40
+      ],
+      [
+       120,
+       40,
+       40,
+       40
+      ]
+     ],
+     "fps": 5,
+     "loop": true,
+     "anchorX": 20
+    },
+    "wobble": {
+     "frames": [
+      [
+       0,
+       80,
+       40,
+       40
+      ],
+      [
+       40,
+       80,
+       40,
+       40
+      ]
+     ],
+     "fps": 6,
+     "loop": true,
+     "anchorX": 20,
+     "note": "dazed wobble (loop)"
+    },
+    "collapse": {
+     "frames": [
+      [
+       0,
+       120,
+       48,
+       40
+      ],
+      [
+       48,
+       120,
+       48,
+       40
+      ],
+      [
+       96,
+       120,
+       48,
+       40
+      ]
+     ],
+     "fps": 6,
+     "loop": false,
+     "anchorX": 24,
+     "note": "costume falls apart; last frame is the empty costume heap (stays as a corpse); spawn the shambler at anchorX on frame 2"
+    }
+   }
+  },
+  "exec": {
+   "sheet": "exec.png",
+   "frameSize": [
+    40,
+    32
+   ],
+   "feetRow": 29,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       40,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 20
+    },
+    "walk": {
+     "frames": [
+      [
+       0,
+       32,
+       40,
+       32
+      ],
+      [
+       40,
+       32,
+       40,
+       32
+      ],
+      [
+       80,
+       32,
+       40,
+       32
+      ],
+      [
+       120,
+       32,
+       40,
+       32
+      ]
+     ],
+     "fps": 6,
+     "loop": true,
+     "anchorX": 20
+    },
+    "attack": {
+     "frames": [
+      [
+       0,
+       64,
+       40,
+       32
+      ],
+      [
+       40,
+       64,
+       40,
+       32
+      ]
+     ],
+     "fps": 8,
+     "loop": false,
+     "anchorX": 20,
+     "note": "briefcase throw: wind-up, release (projectile drawn in code; spawn at frame 1, from the raised hand ~ (anchorX+8, 6))"
+    }
+   }
+  },
+  "janitor": {
+   "sheet": "janitor.png",
+   "frameSize": [
+    40,
+    32
+   ],
+   "feetRow": 29,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       40,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 20
+    },
+    "walk": {
+     "frames": [
+      [
+       0,
+       32,
+       40,
+       32
+      ],
+      [
+       40,
+       32,
+       40,
+       32
+      ],
+      [
+       80,
+       32,
+       40,
+       32
+      ],
+      [
+       120,
+       32,
+       40,
+       32
+      ]
+     ],
+     "fps": 6,
+     "loop": true,
+     "anchorX": 20
+    },
+    "slide": {
+     "frames": [
+      [
+       0,
+       64,
+       40,
+       32
+      ],
+      [
+       40,
+       64,
+       40,
+       32
+      ]
+     ],
+     "fps": 8,
+     "loop": false,
+     "anchorX": 20,
+     "note": "push-off, glide (hold frame 1 while sliding); lay the wet patch behind"
+    }
+   }
+  },
+  "crawler-small": {
+   "sheet": "crawler-small.png",
+   "frameSize": [
+    24,
+    16
+   ],
+   "feetRow": 13,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       24,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 12
+    },
+    "walk": {
+     "frames": [
+      [
+       0,
+       16,
+       24,
+       16
+      ],
+      [
+       24,
+       16,
+       24,
+       16
+      ],
+      [
+       48,
+       16,
+       24,
+       16
+      ],
+      [
+       72,
+       16,
+       24,
+       16
+      ]
+     ],
+     "fps": 6,
+     "loop": true,
+     "anchorX": 12
+    },
+    "attack": {
+     "frames": [
+      [
+       0,
+       32,
+       24,
+       16
+      ],
+      [
+       24,
+       32,
+       24,
+       16
+      ]
+     ],
+     "fps": 8,
+     "loop": false,
+     "anchorX": 12
+    }
+   },
+   "note": "swarm crawler: the crawler raw takes downscaled at 0.6x of the crawler factor (no generation); 24x16, feetRow 13"
+  },
+  "maitre-d": {
+   "sheet": "maitre-d.png",
+   "frameSize": [
+    56,
+    56
+   ],
+   "feetRow": 53,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       56,
+       56
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 28
+    },
+    "walk": {
+     "frames": [
+      [
+       0,
+       56,
+       56,
+       56
+      ],
+      [
+       56,
+       56,
+       56,
+       56
+      ],
+      [
+       112,
+       56,
+       56,
+       56
+      ],
+      [
+       168,
+       56,
+       56,
+       56
+      ]
+     ],
+     "fps": 5,
+     "loop": true,
+     "anchorX": 28
+    },
+    "attack": {
+     "frames": [
+      [
+       0,
+       112,
+       56,
+       56
+      ],
+      [
+       56,
+       112,
+       56,
+       56
+      ]
+     ],
+     "fps": 7,
+     "loop": false,
+     "anchorX": 28,
+     "note": "champagne-bottle throw: wind-up (bottle up), release (hand empty; projectile in code)"
+    },
+    "summon": {
+     "frames": [
+      [
+       0,
+       168,
+       56,
+       56
+      ],
+      [
+       56,
+       168,
+       56,
+       56
+      ]
+     ],
+     "fps": 6,
+     "loop": false,
+     "anchorX": 28,
+     "note": "clap, welcome: summons party-goers"
+    }
+   },
+   "boss": true
+  },
+  "middle-manager": {
+   "sheet": "middle-manager.png",
+   "frameSize": [
+    56,
+    56
+   ],
+   "feetRow": 53,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       56,
+       56
+      ],
+      [
+       56,
+       0,
+       56,
+       56
+      ]
+     ],
+     "fps": 2,
+     "loop": true,
+     "anchorX": 28,
+     "note": "idle-0 = mock, idle-1 = breathe (loop at 2 fps)"
+    },
+    "shout": {
+     "frames": [
+      [
+       0,
+       56,
+       56,
+       56
+      ],
+      [
+       56,
+       56,
+       56,
+       56
+      ]
+     ],
+     "fps": 6,
+     "loop": false,
+     "anchorX": 28,
+     "note": "point, bellow: sends office workers"
+    }
+   },
+   "boss": true,
+   "note": "stands behind the desk-fortress prop (items/zone2/desk-fortress.png, 64x32) drawn in front of him"
+  },
+  "specimen": {
+   "sheet": "specimen.png",
+   "frameSize": [
+    64,
+    56
+   ],
+   "feetRow": null,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       64,
+       56
+      ],
+      [
+       64,
+       0,
+       64,
+       56
+      ]
+     ],
+     "fps": 3,
+     "loop": true,
+     "anchorX": 32,
+     "note": "pulse (idle-0 = mock, idle-1 = swollen sacs)"
+    },
+    "burst": {
+     "frames": [
+      [
+       0,
+       56,
+       64,
+       56
+      ],
+      [
+       64,
+       56,
+       64,
+       56
+      ]
+     ],
+     "fps": 6,
+     "loop": false,
+     "anchorX": 32,
+     "note": "swell, burst (one sac ruptures; spawn a bloater / goo from the underside on frame 1; goo spray is cut at the frame bottom)"
+    }
+   },
+   "boss": true,
+   "anchor": "ceiling",
+   "ceilingRow": 0,
+   "note": "CEILING-ANCHORED: row 0 = top of the ceiling plate; draw with the frame top at the ceiling line; feetRow is not used. Sacs hang ~44-50 px below the ceiling"
+  },
+  "mall-santa": {
+   "sheet": "mall-santa.png",
+   "frameSize": [
+    56,
+    56
+   ],
+   "feetRow": 53,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       56,
+       56
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 28
+    },
+    "walk": {
+     "frames": [
+      [
+       0,
+       56,
+       56,
+       56
+      ],
+      [
+       56,
+       56,
+       56,
+       56
+      ],
+      [
+       112,
+       56,
+       56,
+       56
+      ],
+      [
+       168,
+       56,
+       56,
+       56
+      ]
+     ],
+     "fps": 5,
+     "loop": true,
+     "anchorX": 28
+    },
+    "attack": {
+     "frames": [
+      [
+       0,
+       112,
+       64,
+       56
+      ],
+      [
+       64,
+       112,
+       64,
+       56
+      ]
+     ],
+     "fps": 6,
+     "loop": false,
+     "anchorX": 32,
+     "note": "sack swing-back, fling (crawlers pour from the sack mouth at frame 1, ~ (anchorX+20, 14))"
+    }
+   },
+   "boss": true
+  },
+  "doorman": {
+   "sheet": "doorman.png",
+   "frameSize": [
+    56,
+    56
+   ],
+   "feetRow": 53,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       56,
+       56
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 28
+    },
+    "walk": {
+     "frames": [
+      [
+       0,
+       56,
+       56,
+       56
+      ],
+      [
+       56,
+       56,
+       56,
+       56
+      ],
+      [
+       112,
+       56,
+       56,
+       56
+      ],
+      [
+       168,
+       56,
+       56,
+       56
+      ]
+     ],
+     "fps": 5,
+     "loop": true,
+     "anchorX": 28
+    },
+    "charge": {
+     "frames": [
+      [
+       0,
+       112,
+       64,
+       56
+      ],
+      [
+       64,
+       112,
+       64,
+       56
+      ]
+     ],
+     "fps": 8,
+     "loop": true,
+     "anchorX": 32,
+     "note": "head-down charge loop; whole body is 24..54 rows (low); damageBox = head, cap and fists: front 14 columns from the top of the front blob, 24 rows tall [x,y,w,h] per frame; its top is 27 px above the floor, the back hump 30 px",
+     "damageBox": [
+      [
+       38,
+       26,
+       14,
+       24
+      ],
+      [
+       40,
+       26,
+       14,
+       24
+      ]
+     ]
+    },
+    "stun": {
+     "frames": [
+      [
+       0,
+       168,
+       56,
+       56
+      ],
+      [
+       56,
+       168,
+       56,
+       56
+      ]
+     ],
+     "fps": 4,
+     "loop": true,
+     "anchorX": 28,
+     "note": "wall-stun reel, sway (loop)"
+    }
+   },
+   "boss": true
+  }
+ },
+ "elite": {
+  "sheet": "elite.png",
+  "note": "Elite overlays for a 32-px zombie (frames face right; flip with the zombie). Drawn on top of the zombie frame; code recolours the zombie outline per elite (armoured steel, rager red, tough gold, toxic green; burning keeps its flames). Hard alpha, palette colours.",
+  "parts": {
+   "helmet": {
+    "frames": [
+     [
+      0,
+      0,
+      12,
+      7
+     ]
+    ],
+    "files": [
+     "elite/helmet.png"
+    ],
+    "anchor": [
+     5,
+     6
+    ],
+    "note": "armoured: bottom-centre of the dome ([5,6]) sits on the brow; for a shambler idle put it at (head centre x, head top + 3); visor faces right"
+   },
+   "vest": {
+    "frames": [
+     [
+      0,
+      7,
+      12,
+      10
+     ]
+    ],
+    "files": [
+     "elite/vest.png"
+    ],
+    "anchor": [
+     6,
+     0
+    ],
+    "note": "armoured: plates; draw clipped to the zombie's own opaque pixels (inside its outline) with the top-centre at the shoulder line (about head top + 8)"
+   },
+   "flames": {
+    "frames": [
+     [
+      0,
+      17,
+      16,
+      22
+     ],
+     [
+      16,
+      17,
+      16,
+      22
+     ],
+     [
+      32,
+      17,
+      16,
+      22
+     ]
+    ],
+    "files": [
+     "elite/flames-0.png",
+     "elite/flames-1.png",
+     "elite/flames-2.png"
+    ],
+    "fps": 10,
+    "loop": true,
+    "anchor": [
+     8,
+     21
+    ],
+    "note": "burning: 3-frame flicker; bottom-centre at the zombie's waist (anchorX, feetRow - 10); can also play once larger for the death burst"
+   },
+   "gas": {
+    "frames": [
+     [
+      0,
+      39,
+      24,
+      32
+     ],
+     [
+      24,
+      39,
+      24,
+      32
+     ]
+    ],
+    "files": [
+     "elite/gas-0.png",
+     "elite/gas-1.png"
+    ],
+    "fps": 4,
+    "loop": true,
+    "anchor": [
+     12,
+     29
+    ],
+    "feetRow": 29,
+    "note": "toxic: 2 wisp frames around the body; 24x32 with the zombie feetRow 29, centre on anchorX; draw at ~0.8 alpha; also usable for the 3 s death cloud"
    }
   }
  }

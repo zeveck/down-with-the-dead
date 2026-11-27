@@ -833,6 +833,432 @@
    "file": "assets/audio/sfx/takedown-vesper.mp3",
    "duration": 0.54,
    "note": "signature takedown: quick bite + hiss"
+  },
+  {
+   "id": "arsenal-fire-axe",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/arsenal-fire-axe.mp3",
+   "duration": 0.552,
+   "note": "found-weapon fire/use sound",
+   "weapon": "fire-axe"
+  },
+  {
+   "id": "arsenal-golf-driver",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-golf-driver.mp3",
+   "duration": 0.338,
+   "note": "found-weapon fire/use sound",
+   "weapon": "golf-driver"
+  },
+  {
+   "id": "arsenal-staple-gun",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/arsenal-staple-gun.mp3",
+   "duration": 0.32,
+   "note": "found-weapon fire/use sound",
+   "weapon": "staple-gun"
+  },
+  {
+   "id": "arsenal-leaf-blower",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/arsenal-leaf-blower.mp3",
+   "duration": 1.414,
+   "note": "1.4 s rev + rush; retrigger or loop the last second while held",
+   "weapon": "leaf-blower"
+  },
+  {
+   "id": "arsenal-extinguisher",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/arsenal-extinguisher.mp3",
+   "duration": 0.987,
+   "note": "1 s spray burst",
+   "weapon": "extinguisher"
+  },
+  {
+   "id": "arsenal-cork-cannon",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/arsenal-cork-cannon.mp3",
+   "duration": 0.68,
+   "note": "found-weapon fire/use sound",
+   "weapon": "cork-cannon"
+  },
+  {
+   "id": "arsenal-sawed-off",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/arsenal-sawed-off.mp3",
+   "duration": 0.85,
+   "note": "found-weapon fire/use sound",
+   "weapon": "sawed-off"
+  },
+  {
+   "id": "arsenal-crossbow",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-crossbow.mp3",
+   "duration": 0.32,
+   "note": "found-weapon fire/use sound",
+   "weapon": "crossbow"
+  },
+  {
+   "id": "arsenal-flare-gun",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-flare-gun.mp3",
+   "duration": 0.721,
+   "note": "found-weapon fire/use sound",
+   "weapon": "flare-gun"
+  },
+  {
+   "id": "arsenal-pizza-cutter",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/arsenal-pizza-cutter.mp3",
+   "duration": 0.584,
+   "note": "found-weapon fire/use sound",
+   "weapon": "pizza-cutter"
+  },
+  {
+   "id": "arsenal-tennis-cannon",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-tennis-cannon.mp3",
+   "duration": 0.371,
+   "note": "found-weapon fire/use sound",
+   "weapon": "tennis-cannon"
+  },
+  {
+   "id": "arsenal-bowling-launcher",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-bowling-launcher.mp3",
+   "duration": 1.098,
+   "note": "found-weapon fire/use sound",
+   "weapon": "bowling-launcher"
+  },
+  {
+   "id": "arsenal-big-iron",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/arsenal-big-iron.mp3",
+   "duration": 1.0,
+   "note": "found-weapon fire/use sound",
+   "weapon": "big-iron"
+  },
+  {
+   "id": "arsenal-acid-squirter",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/arsenal-acid-squirter.mp3",
+   "duration": 0.808,
+   "note": "0.8 s stream burst",
+   "weapon": "acid-squirter"
+  },
+  {
+   "id": "arsenal-harpoon-gun",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-harpoon-gun.mp3",
+   "duration": 0.689,
+   "note": "found-weapon fire/use sound",
+   "weapon": "harpoon-gun"
+  },
+  {
+   "id": "arsenal-super-soaker",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/arsenal-super-soaker.mp3",
+   "duration": 0.955,
+   "note": "pump + jet",
+   "weapon": "super-soaker"
+  },
+  {
+   "id": "arsenal-freeze-ray",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/arsenal-freeze-ray.mp3",
+   "duration": 0.992,
+   "note": "found-weapon fire/use sound",
+   "weapon": "freeze-ray"
+  },
+  {
+   "id": "arsenal-fire-hose",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/arsenal-fire-hose.mp3",
+   "duration": 1.48,
+   "note": "1.5 s steady jet; retrigger while held",
+   "weapon": "fire-hose"
+  },
+  {
+   "id": "arsenal-gravity-grenade",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-gravity-grenade.mp3",
+   "duration": 1.423,
+   "note": "found-weapon fire/use sound",
+   "weapon": "gravity-grenade"
+  },
+  {
+   "id": "arsenal-chainsaw",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-chainsaw.mp3",
+   "duration": 1.2,
+   "note": "rev start; then loop arsenal-chainsaw-loop while held",
+   "weapon": "chainsaw"
+  },
+  {
+   "id": "arsenal-saxophone",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/arsenal-saxophone.mp3",
+   "duration": 1.278,
+   "note": "found-weapon fire/use sound",
+   "weapon": "saxophone"
+  },
+  {
+   "id": "arsenal-mini-gun",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-mini-gun.mp3",
+   "duration": 1.48,
+   "note": "1.5 s burst; play arsenal-minigun-spin first (0.5 s spin-up), loop or retrigger while firing",
+   "weapon": "mini-gun"
+  },
+  {
+   "id": "arsenal-boombox",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-boombox.mp3",
+   "duration": 0.32,
+   "note": "set-down thud + play click (the music is arsenal-boombox-blare)",
+   "weapon": "boombox"
+  },
+  {
+   "id": "arsenal-one-liner",
+   "loop": false,
+   "volume": 0.8,
+   "file": "assets/audio/sfx/arsenal-one-liner.mp3",
+   "duration": 1.258,
+   "note": "found-weapon fire/use sound",
+   "weapon": "one-liner"
+  },
+  {
+   "id": "arsenal-minigun-spin",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/arsenal-minigun-spin.mp3",
+   "duration": 0.8,
+   "note": "0.8 s spin-up whine, no shots"
+  },
+  {
+   "id": "arsenal-chainsaw-loop",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/arsenal-chainsaw-loop.mp3",
+   "duration": 2.0,
+   "note": "native seamless 2 s loop (ElevenLabs --loop), -20 LUFS like the other loops; no trim or fade"
+  },
+  {
+   "id": "arsenal-boombox-blare",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-boombox-blare.mp3",
+   "duration": 3.0,
+   "note": "original 80s synth-funk groove, first 3.0 s of an 8 s take, 0.25 s fade-out, instrumental"
+  },
+  {
+   "id": "arsenal-pickup-rare",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arsenal-pickup-rare.mp3",
+   "duration": 0.861,
+   "note": "rare tier pickup stinger"
+  },
+  {
+   "id": "arsenal-pickup-legendary",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/arsenal-pickup-legendary.mp3",
+   "duration": 1.119,
+   "note": "legendary tier pickup stinger"
+  },
+  {
+   "id": "arsenal-empty-drop",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/arsenal-empty-drop.mp3",
+   "duration": 0.489,
+   "note": "empty click(s) then the weapon hits the floor"
+  },
+  {
+   "id": "shield-clang",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/shield-clang.mp3",
+   "duration": 0.6,
+   "note": "riot shield blocks a shot (front hit)",
+   "group": "mobs"
+  },
+  {
+   "id": "armour-ping",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/armour-ping.mp3",
+   "duration": 0.53,
+   "note": "armoured elite: front shot glances off (with sparks)",
+   "group": "mobs"
+  },
+  {
+   "id": "ignite",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/ignite.mp3",
+   "duration": 0.9,
+   "note": "burning elite: catches fire / sets the hero burning; also its death burst",
+   "group": "mobs"
+  },
+  {
+   "id": "gas-hiss",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/gas-hiss.mp3",
+   "duration": 1.27,
+   "note": "toxic elite: gas cloud released on death",
+   "group": "mobs"
+  },
+  {
+   "id": "briefcase-whoosh",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/briefcase-whoosh.mp3",
+   "duration": 0.7,
+   "note": "briefcase exec throw (projectile in flight)",
+   "group": "mobs"
+  },
+  {
+   "id": "mascot-squeak",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/mascot-squeak.mp3",
+   "duration": 0.51,
+   "note": "mall mascot hit / wobble (vary pitch)",
+   "group": "mobs"
+  },
+  {
+   "id": "mascot-rip",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/mascot-rip.mp3",
+   "duration": 0.9,
+   "note": "mall mascot costume falls apart",
+   "group": "mobs"
+  },
+  {
+   "id": "janitor-squeak",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/janitor-squeak.mp3",
+   "duration": 0.7,
+   "note": "janitor slide on the wet floor",
+   "group": "mobs"
+  },
+  {
+   "id": "grate-burst",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/grate-burst.mp3",
+   "duration": 1.06,
+   "note": "crawler swarm: vent grate bursts",
+   "group": "mobs"
+  },
+  {
+   "id": "boss-maitre-d",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/boss-maitre-d.mp3",
+   "duration": 2.17,
+   "note": "boss name-card sting: The Maitre d' (plays with hero-sting freeze-frame)",
+   "group": "mobs"
+  },
+  {
+   "id": "boss-middle-manager",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/boss-middle-manager.mp3",
+   "duration": 2.12,
+   "note": "boss name-card sting: The Middle Manager",
+   "group": "mobs"
+  },
+  {
+   "id": "boss-specimen",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/boss-specimen.mp3",
+   "duration": 2.19,
+   "note": "boss name-card sting: The Specimen (~0.15 s soft swell before the hit)",
+   "group": "mobs"
+  },
+  {
+   "id": "boss-mall-santa",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/boss-mall-santa.mp3",
+   "duration": 2.17,
+   "note": "boss name-card sting: The Mall Santa",
+   "group": "mobs"
+  },
+  {
+   "id": "boss-doorman",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/boss-doorman.mp3",
+   "duration": 2.53,
+   "note": "boss name-card sting: The Doorman",
+   "group": "mobs"
+  },
+  {
+   "id": "maitre-d-roar",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/maitre-d-roar.mp3",
+   "duration": 1.29,
+   "note": "Maitre d' roar (on summon / hurt)",
+   "group": "mobs"
+  },
+  {
+   "id": "specimen-shriek",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/specimen-shriek.mp3",
+   "duration": 1.48,
+   "note": "Specimen shriek (on sac burst / hurt)",
+   "group": "mobs"
+  },
+  {
+   "id": "santa-roar",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/santa-roar.mp3",
+   "duration": 1.46,
+   "note": "Mall Santa rotten laugh-roar (on sack throw)",
+   "group": "mobs"
+  },
+  {
+   "id": "doorman-roar",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/doorman-roar.mp3",
+   "duration": 1.08,
+   "note": "Doorman roar (charge tell, 0.6 s before the charge)",
+   "group": "mobs"
   }
  ],
  "vo": [
