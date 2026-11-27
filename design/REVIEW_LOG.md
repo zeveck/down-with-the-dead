@@ -166,3 +166,7 @@ Converged after round 2: no must-fix or should-fix left open (judged by the lead
 ## New zombies review (2026-11-27, one round, Player + Builder + Art)
 
 10 findings (must-fix: seeded post-pass so old towers and Short rebuild the same; boss floors on landings/set pieces; boss arenas stranding a hero + boss save fields; 56–64 px charges unjumpable. Should-fix: rager trail/speed; armour/shield stalls + stacking; Short's feel; hazard placement/lifetimes; proof coverage; art sizes/cues/sounds). All folded into the design's "Rules settled in review for the new zombies".
+
+## Respawn and kill-pay review (2026-11-27, one round, Player + Builder)
+
+10 findings (scope per room and exemptions; gentle on Short; kill-pay exact rules and farming; concrete prices; the last death's floor spared for the Overload; placement and arrival; save schema and old saves; proof (balance.mjs missing); radio intel drawing; Tall re-walk variety). All folded into the design's rules settled in review for "The way back".
