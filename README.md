@@ -34,26 +34,30 @@ Eight heroes, each with their own gun, special move and one-liners: Deuce (dual 
 | ![The Roof Workshop](media/screenshots/workshop.png) | ![The Street](media/screenshots/the-street.png) |
 | Supplies buy weapons, crew, better black-box sensors and Overload upgrades. | Burst through the street doors and you've beaten the tower. |
 
-There's also a **Sound Check**, from the title or Settings: a radio shack where you can play every sound in the game, music, guns, explosions, zombies and the crew's voices, with pictures to go with them.
+There's also a **Sound Check**, in Settings: a radio shack where you can play every sound in the game, music, guns, explosions, zombies and the crew's voices, with pictures to go with them.
 
 ![The Sound Check](media/screenshots/sound-check.png)
 
 ## How to play
 
-| | Keyboard | Phone | Controller (PlayStation / Xbox) |
-|---|---|---|---|
-| **Move** | A / D or ← / → | Left thumb stick | Left stick or d-pad |
-| **Crouch** (shoot low; at a closed door, listen) | S or ↓ | Stick down | Down |
-| **Jump** | Space | Jump | ✕ / A |
-| **Fire** (hold for auto) | J or X | Fire | □ / X, or R2 / RT |
-| **Kick** (kick a door in, shove, silent finish) | K or C | Kick | ○ / B |
-| **Use** (open a door quietly, stairs, vents, pick up, rescue) | E | Use (shows up when there's something to use) | R1 / RB |
-| **Go up** (stairs up, ceiling grate, elevator) | Hold W or ↑ | Hold the stick up | Hold up |
-| **Special** (roll, slam, smoke, grenade...) | L or V | Special | △ / Y, or L2 / LT |
-| **Overload** the black box | Hold B | Pause menu, Overload, then hold | Hold L1 / LB |
-| **Tower map** | Tab or N | Map (top right) | Create / View |
-| **Pause** | Esc or P | Pause (top right) | Options / Menu |
-| **Mute** | M | Pause menu | Pause menu |
+Two keyboard layouts are on at once, so either hand can move: **WASD** with J K L, or the **arrows** with Z X C V.
+
+| | WASD layout | Arrows layout | Phone | Controller (PlayStation / Xbox) |
+|---|---|---|---|---|
+| **Move** | A / D | ← / → | Left thumb stick | Left stick or d-pad |
+| **Use** (open a door quietly, stairs up or down, vents, switches, pick up, rescue, the elevator; hold to take a way up) | W | ↑ | Use (shows up when there's something to use) | R1 / RB |
+| **Crouch** (shoot low; at a closed door, listen) | S | ↓ | Stick down | Down |
+| **Jump** | Space | Z | Jump | ✕ / A |
+| **Fire** (hold for auto) | J | X | Fire | □ / X, or R2 / RT |
+| **Kick** (kick a door in, shove) / **Takedown** | K | C | Kick | ○ / B |
+| **Special** (roll, slam, smoke, grenade...) | L | V | Special | △ / Y, or L2 / LT |
+| **Overload** the black box | Hold B | Hold B | Pause menu, Overload, then hold | Hold L1 / LB |
+| **Tower map** | Tab or N | Tab or N | Map (top right) | Create / View |
+| **Controls hint** (show or hide) | H | H | Settings | Pause menu or Settings |
+| **Pause** | Esc or P | Esc or P | Pause (top right) | Options / Menu |
+| **Mute** | M | M | Pause menu | Pause menu |
+
+E (Use) and Space (Jump) work in both layouts. **Takedown:** walk up to a sleeping zombie, or one with its back to you, and press Use (or Kick): every hero finishes it their own way, silently. **Controls screen** (Settings, Controls): keep both layouts or pick WASD or Arrows, or change any action's keys (two each) and controller button; Pause stays fixed so the menus are always reachable. A slim **controls hint** along the bottom of the screen lists your keys (or buttons); press H, or use the pause menu or Settings, to hide or show it. Plug in a PS5 controller (USB or Bluetooth) and press any button; it works best in Chrome or Edge.
 
 - On a phone, hold it sideways. You can install the game from your browser's menu to play full screen, even offline.
 - Each hero has a few hearts. When they're gone, the next survivor sets out from the Roof (or rides the elevator down to the deepest relay landing you've powered). Rescue trapped survivors to grow the crew; lose the whole crew and the tower falls.
