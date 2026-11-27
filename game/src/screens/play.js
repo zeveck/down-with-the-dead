@@ -480,7 +480,8 @@ export class PlayScreen {
     const parts = [['use', 'door', 'ease open', PAL.yellow], ['down', 'ear', 'listen', PAL.cyan], ['kick', 'boot', 'kick', PAL.orange]];
     const capW = (a) => promptLine(`{${a}}`, 0, 0, PAL.white, 'left', true);
     const dot = textWidth('·') + 6;
-    const W = parts.reduce((t, [a, , w]) => t + capW(a) + 6 + textWidth(w) + 1, 0) + dot * 2 + 8;
+    // measured exactly as drawn below: cap (+1), icon (9), word (+1), the dots, 4 px each side
+    const W = parts.reduce((t, [a, , w]) => t + (capW(a) - 1) + 1 + 9 + textWidth(w) + 1, 0) + dot * 2 + 8;
     const x0 = Math.max(2, Math.min(view.W - W - 2, Math.round(X - W / 2)));
     rect(x0, y, W, 13, 'rgba(10,13,22,0.85)');
     frame(x0, y, W, 13, PAL.orange);
