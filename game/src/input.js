@@ -79,7 +79,8 @@ const MENU_KEYS = {
 };
 const MENU_PAD = { 0: ['confirm'], 1: ['back'], 4: ['tabL'], 5: ['tabR'], 12: ['navU'], 13: ['navD'], 14: ['navL'], 15: ['navR'] };
 // A gameplay action's keyboard name: which layout's key to show follows the
-// movement keys the player last used (so with both on, the prompts match the hand).
+// movement keys the player last used in play (so with both on, the prompts match
+// the hand; arrows in the menus don't switch it).
 let kbSlot = 0;
 function keyActs(code) {
   const out = [];
@@ -111,7 +112,7 @@ let navOut = null;
 let padPrev = [];
 
 export const input = {
-  last: 'keyboard', padId: '', padConnected: false, touchSeen: false,
+  last: 'keyboard', padId: '', padConnected: false, touchSeen: false, inPlay: false, // inPlay: only presses in play switch the shown layout
   onDisconnect: null, onAnyInput: null, onMute: null,
   capture: null, // the Controls screen listening for a key or button: { key(code, down), pad(i, down) }
   get kbSlot() { return kbSlot; },
@@ -164,7 +165,7 @@ function init({ touchRoot }) {
     if (e.repeat) return;
     // the movement keys say which layout is in the player's hands
     const a = controls?.keyAction(e.code);
-    if (a && ['left', 'right', 'use', 'down'].includes(a)) { const i = controls.keys(a).indexOf(e.code); if (i >= 0) kbSlot = i; }
+    if (input.inPlay && a && ['left', 'right', 'use', 'down'].includes(a)) { const i = controls.keys(a).indexOf(e.code); if (i >= 0) kbSlot = i; }
     keyHeld[e.code] = acts;
     for (const a2 of acts) { src.key[a2] = true; queue.add(a2); }
     if (acts.includes('mute')) input.onMute?.();
