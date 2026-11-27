@@ -9,6 +9,7 @@ import { Floor, emptyDelta } from '../game/src/floor.js';
 import { HEROES } from '../game/src/crew.js';
 import { blackbox } from '../game/src/blackbox.js';
 import { variantOf } from '../game/src/mobs.js';
+import { rules } from '../game/src/respawn.js';
 import { fullFingerprint } from './lib/fingerprint.mjs';
 import { existsSync } from 'node:fs';
 
@@ -178,6 +179,84 @@ for (const n of [6, 8, 11]) {
     try { JSON.stringify(To.serialise()); } catch (e) { check(false, `an old Tall save won't save again: ${e.message}`); }
     check(JSON.parse(JSON.stringify(To.serialise())).mobs === 0, 'an old save stays mobs 0 when saved again');
   }
+}
+// ---- the way back (respawns): Save and quit mid-re-walk keeps the same crowd
+// and never restocks twice; fractional supplies survive; an old save mid-life
+// refills nothing under the survivor; a toggle change mid-tower takes effect
+// on the next floors reached and is stored in their records
+{
+  const R0 = { ...rules };
+  Object.assign(rules, { on: true, restock: 'half', keepDeep: true });
+  const R = new Tower({ seed: 555, height: 25, templates, handFloors, crew: ['deuce', 'mags', 'whisper', 'kaboom'] });
+  const cr = R.crew[0]; R.sendOut(cr.id);
+  const live = (TT, n, cc) => { TT.reachFloor(n); const fd = TT.fd(n); return new Floor(fd, TT.delta(n), { seed: TT.seed, lifeNo: TT.lifeNo, crew: cc, heroDef: HEROES[cc.hero], map: TT.mapOf(n), entryX: fd.arrivalX, entryKind: 'stairs', god: true, tower: TT }); };
+  // life 1: floors 1-9 seen, swept and looted by real floor play; dies on 9
+  for (let n = 1; n <= 9; n++) {
+    const f = live(R, n, cr);
+    f.rooms.forEach((r) => f.revealRoom(r.i, 'instant', true));
+    for (const z of f.zombies.slice()) if (!z.boss) { z.hp = 0; f.killZombie(z, 'shot'); }
+    for (const l of f.loot.slice()) if (l.kind === 'crate') f.doUse({ k: 'loot', l });
+    if (f.request?.t === 'supplies') { R.out.supplies += f.request.amount; f.request = null; }
+    f.captureDelta(); R.syncSeen();
+  }
+  const carried = R.out.supplies;
+  check(carried > 0, `kill pay credited (${carried})`);
+  R.powerLanding(5); R.landingsPowered = [5];
+  R.death({ floor: 9, roomId: 1, x: 300, killer: 'Runner' });
+  const c2 = R.crew[1]; R.sendOut(c2.id);
+  // life 2 rides to 5 and re-walks 5-7: floor 7 refilled, half a crowd fought
+  for (const n of [5, 6]) { const f = live(R, n, c2); f.captureDelta(); }
+  const f7 = live(R, 7, c2);
+  const rs7 = R.floors[7].respawn;
+  check(rs7 && rs7.life === R.lifeNo && rs7.restock === 'half' && rs7.on && rs7.keepDeep, `floor 7 refilled for life ${R.lifeNo} with the toggles stored (${JSON.stringify(rs7 && { life: rs7.life, restock: rs7.restock })})`);
+  check(!R.floors[9].respawn, 'the death floor (and deepest) 9 is not refilled');
+  const rz = f7.zombies.filter((z) => z.rsOf);
+  check(rz.length > 0, `floor 7's crowd is on the floor (${rz.length})`);
+  const before = R.out.supplies;
+  if (rz[0]) { rz[0].hp = 0; f7.killZombie(rz[0], 'shot'); }
+  check(Math.abs(R.out.supplies - before - 0.5) < 1e-9 || R.out.supplies - before >= 3.5, `a respawned kill pays 1/2 (${R.out.supplies - before})`);
+  if (rz[1]) { f7.wake(rz[1], 'test'); rz[1].x += 12; }
+  const rl = f7.loot.find((l) => l.restock);
+  if (rl) f7.doUse({ k: 'loot', l: rl });
+  f7.captureDelta(); R.syncSeen();
+  R.out.supplies += 0.125; // a fraction to carry through the save
+  // Save and quit mid-re-walk
+  const q1s = JSON.stringify(R.serialise()), q1 = JSON.parse(q1s);
+  const Rq = Tower.restore(q1, templates, handFloors);
+  { const q2 = JSON.parse(JSON.stringify(Rq.serialise())); const A = JSON.stringify(q1), B = JSON.stringify(q2); let i = 0; while (i < A.length && A[i] === B[i]) i++; check(A === B, `respawn save -> restore -> save differs at ${A.slice(Math.max(0, i - 120), i + 60)} vs ${B.slice(Math.max(0, i - 120), i + 60)}`); }
+  check(Rq.out.supplies === R.out.supplies && Rq.out.supplies % 1 !== 0, `fractional supplies survive the save (${Rq.out.supplies})`);
+  const cq = Rq.crewById(c2.id);
+  const g7 = live(Rq, 7, cq); // the resume: back on floor 7's arrival stairs
+  check(JSON.stringify(Rq.floors[7].respawn.rooms) === JSON.stringify(rs7.rooms) && Rq.floors[7].respawn.life === rs7.life, 'resume: the same refill record, not a new one');
+  const sigZ = (f) => JSON.stringify(f.zombies.filter((z) => z.rsOf).map((z) => [z.id, z.type, z.asleep]).sort());
+  const f7b = new Floor(R.fd(7), R.delta(7), { seed: R.seed, lifeNo: R.lifeNo, crew: c2, heroDef: HEROES[c2.hero], map: R.mapOf(7), entryX: R.fd(7).arrivalX, entryKind: 'stairs', god: true, tower: R });
+  check(sigZ(g7) === sigZ(f7b) && (!rz[0] || !g7.zombies.some((z) => z.id === rz[0].id)), 'resume: the same crowd (the one put down stays down)');
+  check(!rl || !g7.loot.some((l) => l.id === rl.id), 'resume: the restocked crate taken stays taken (no second restock)');
+  check(g7.loot.filter((l) => l.restock).length === f7b.loot.filter((l) => l.restock).length, 'resume: restocked crates as they were');
+  // a toggle change mid-tower: Restock Full, Respawns off for floor 8 (deepest-1)
+  rules.on = false;
+  live(Rq, 8, cq);
+  check(!Rq.floors[8].respawn, 'Respawns turned off mid-tower: floor 8 not refilled');
+  check(!Rq.floors[8].drift.length, 'Respawns off: no drift-ins');
+  rules.on = true; rules.restock = 'full';
+  Rq.death({ floor: 8, roomId: 1, x: 300, killer: 'Runner' });
+  const c3 = Rq.crew[2]; Rq.sendOut(c3.id);
+  for (const n of [5, 6, 7]) live(Rq, n, c3);
+  const rr = Object.values(Rq.floors).map((d) => d.respawn).filter((x) => x && x.life === Rq.lifeNo);
+  check(rr.length > 0 && rr.every((x) => x.restock === 'full'), `the next life's refills use Restock Full (${rr.map((x) => x.restock)})`);
+  const f7c = live(Rq, 7, c3);
+  check(f7c.loot.filter((l) => l.restock).every((l) => l.amount === Rq.fd(7).loot.find((o) => o.id === l.id).amount), 'Restock Full: crates as new');
+  // an old save mid-life: no respawn fields; the floors from the start to where they are count as done
+  const old = JSON.parse(q1s);
+  delete old.spare; delete old.respawnV; delete old.out.reached; delete old.out.start;
+  for (const d of Object.values(old.floors)) delete d.respawn;
+  const Ro = Tower.restore(old, templates, handFloors);
+  check(JSON.stringify(Ro.out.reached) === JSON.stringify([1, 2, 3, 4, 5, 6, 7]), `an old save mid-life: floors 1-${old.out.floor} done (${Ro.out.reached})`);
+  for (const n of [7, 6, 5]) live(Ro, n, Ro.crewById(c2.id));
+  check(!Object.values(Ro.floors).some((d) => d.respawn), 'an old save mid-life: nothing refills under the survivor');
+  try { JSON.stringify(Ro.serialise()); } catch (e) { check(false, `an old save won't save again: ${e.message}`); }
+  Object.assign(rules, R0);
+  console.log(`PASS (the way back): Save and quit mid-re-walk (floor 7, life ${R.lifeNo}): same crowd, the one killed stays dead, no second restock; ${JSON.parse(q1s).out.supplies} supplies carried (fractions kept); Respawns off mid-tower: floor 8 untouched, no drift-ins; Restock Full stored and used by the next life; an old save mid-life marks floors 1-7 done.`);
 }
 // a second round trip after a restore (the reported bug: saving after a reload)
 const T3 = Tower.restore(s2, templates, handFloors);

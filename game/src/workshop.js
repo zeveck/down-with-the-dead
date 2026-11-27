@@ -18,20 +18,20 @@ export const HERO_ORDER = ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick'
 export const TABS = ['Weapons', 'Crew', 'Sensors', 'Overload', 'Kit'];
 const W = (hero, cost) => ({ id: `weapon-${hero}`, tab: 'Weapons', hero, cost, icon: `weapon-${hero}`, name: HERO_INFO[hero].alt, text: `${HERO_INFO[hero].name}'s alternate: ${HERO_INFO[hero].altText.toLowerCase()}.` });
 export const CATALOGUE = [
-  W('deuce', 70), W('mags', 70), W('whisper', 70), W('kaboom', 110), W('patch', 110), W('nick', 130),
-  { ...W('unit9', 180), needs: 'unit9' }, { ...W('vesper', 180), needs: 'vesper' },
-  { id: 'crew-kaboom', tab: 'Crew', hero: 'kaboom', cost: 90, icon: 'crew-kaboom', name: 'Kaboom', text: 'Demolitions expert joins the crew: grenade launcher, breach charges.' },
-  { id: 'crew-patch', tab: 'Crew', hero: 'patch', cost: 130, icon: 'crew-patch', name: 'Patch', text: 'Paramedic joins the crew: nail gun, heals 2 hearts once a floor.' },
-  { id: 'sensor-2', tab: 'Sensors', level: 2, cost: 60, icon: 'sensor-mk2', name: 'Sensor Mk II', text: 'Also records the rooms next to what they saw, through the walls.' },
-  { id: 'sensor-3', tab: 'Sensors', level: 3, cost: 150, icon: 'sensor-mk3', name: 'Sensor Mk III', text: "Records the whole floor's layout once you step on it." },
-  { id: 'sensor-4', tab: 'Sensors', level: 4, cost: 300, icon: 'sensor-mk4', name: 'Sensor Mk IV', text: 'Shows hidden rooms and vents on every floor you visit.' },
-  { id: 'sensor-5', tab: 'Sensors', level: 5, cost: 420, icon: 'sensor-mk5', name: 'Sensor Mk V', text: 'Sees behind locked doors, and which rooms hold a trapped survivor.' },
-  { id: 'overload-1', tab: 'Overload', level: 1, cost: 90, icon: 'overload-bigger-bang', name: 'Bigger Bang', text: 'The Overload blast reaches half as far again.' },
-  { id: 'overload-2', tab: 'Overload', level: 2, cost: 180, icon: 'overload-deep-pulse', name: 'Deep Pulse', text: 'The final scan also records the floors above and below.' },
-  { id: 'overload-3', tab: 'Overload', level: 3, cost: 350, icon: 'overload-dead-mans-switch', name: "Dead Man's Switch", text: 'A survivor who dies in a fight Overloads automatically. Off switch on the crew card.' },
-  { id: 'kit-heart', tab: 'Kit', kit: 'heart', cost: 200, icon: 'kit-heart', name: 'Extra heart', text: '+1 heart for every hero.' },
-  { id: 'kit-medkit', tab: 'Kit', kit: 'medkit', cost: 80, icon: 'kit-medkit', name: 'Medkit', text: 'Every life starts with a medkit.' },
-  { id: 'kit-fourth', tab: 'Kit', kit: 'fourth', cost: 400, icon: 'kit-fourth', name: 'Fourth survivor', text: 'Towers start with 4 survivors, not 3.' },
+  W('deuce', 90), W('mags', 90), W('whisper', 90), W('kaboom', 160), W('patch', 160), W('nick', 220),
+  { ...W('unit9', 300), needs: 'unit9' }, { ...W('vesper', 300), needs: 'vesper' },
+  { id: 'crew-kaboom', tab: 'Crew', hero: 'kaboom', cost: 120, icon: 'crew-kaboom', name: 'Kaboom', text: 'Demolitions expert joins the crew: grenade launcher, breach charges.' },
+  { id: 'crew-patch', tab: 'Crew', hero: 'patch', cost: 200, icon: 'crew-patch', name: 'Patch', text: 'Paramedic joins the crew: nail gun, heals 2 hearts once a floor.' },
+  { id: 'sensor-2', tab: 'Sensors', level: 2, cost: 80, icon: 'sensor-mk2', name: 'Sensor Mk II', text: 'Also records the rooms next to what they saw, through the walls.' },
+  { id: 'sensor-3', tab: 'Sensors', level: 3, cost: 240, icon: 'sensor-mk3', name: 'Sensor Mk III', text: "Records the whole floor's layout once you step on it." },
+  { id: 'sensor-4', tab: 'Sensors', level: 4, cost: 380, icon: 'sensor-mk4', name: 'Sensor Mk IV', text: 'Shows hidden rooms and vents on every floor you visit.' },
+  { id: 'sensor-5', tab: 'Sensors', level: 5, cost: 450, icon: 'sensor-mk5', name: 'Sensor Mk V', text: 'Sees behind locked doors, and which rooms hold a trapped survivor.' },
+  { id: 'overload-1', tab: 'Overload', level: 1, cost: 120, icon: 'overload-bigger-bang', name: 'Bigger Bang', text: 'The Overload blast reaches half as far again.' },
+  { id: 'overload-2', tab: 'Overload', level: 2, cost: 280, icon: 'overload-deep-pulse', name: 'Deep Pulse', text: 'The final scan also records the floors above and below.' },
+  { id: 'overload-3', tab: 'Overload', level: 3, cost: 450, icon: 'overload-dead-mans-switch', name: "Dead Man's Switch", text: 'A survivor who dies in a fight Overloads automatically. Off switch on the crew card.' },
+  { id: 'kit-heart', tab: 'Kit', kit: 'heart', cost: 340, icon: 'kit-heart', name: 'Extra heart', text: '+1 heart for every hero.' },
+  { id: 'kit-medkit', tab: 'Kit', kit: 'medkit', cost: 100, icon: 'kit-medkit', name: 'Medkit', text: 'Every life starts with a medkit.' },
+  { id: 'kit-fourth', tab: 'Kit', kit: 'fourth', cost: 450, icon: 'kit-fourth', name: 'Fourth survivor', text: 'Towers start with 4 survivors, not 3.' },
 ];
 
 export function owned(slot, it) {

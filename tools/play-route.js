@@ -117,7 +117,7 @@ async (page) => {
     if (s.screen === 'map') { await page.waitForTimeout(400); await page.keyboard.press('Escape'); await page.waitForTimeout(400); continue; } // the first-death tip takes a press once its prompt shows (1 s): repeats until it does
     if (s.screen === 'roof') {
       await page.waitForTimeout(900); // the Roof takes presses once it has been up 0.6 s
-      const wantHeart = !s.kit.heart && s.wallet >= 120, wantMed = s.kit.heart && !s.kit.medkit && s.wallet >= 80;
+      const wantHeart = !s.kit.heart && s.wallet >= 340, wantMed = s.kit.heart && !s.kit.medkit && s.wallet >= 100; // the Workshop's prices (workshop.js)
       if (wantHeart || wantMed) {
         await click('Workshop');
         await click('Kit');

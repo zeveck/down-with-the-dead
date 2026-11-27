@@ -100,9 +100,10 @@ export class Tower {
     const firstHere = !o.reached.includes(n);
     if (firstHere) { if (!o.reached.length) o.start = n; o.reached.push(n); }
     // Respawns on: re-walked floors refill as each is first reached this life.
-    // Off (or not yet, on a slot's first tower): the old drift-in trickle.
+    // Not yet (a slot's first tower before landing 5): the old drift-in trickle.
+    // Off: re-walked floors stay as they were left (no drift-ins either).
     if (respawnsActive(this)) { if (firstHere) this.respawnFloor(n); }
-    else if (!o.drifted) { o.drifted = true; this.driftIns(n); }
+    else if (rules.on && !o.drifted) { o.drifted = true; this.driftIns(n); }
     o.floor = n;
     if (n > this.deepest) {
       const first = this.deepest === 0 && n === 1;
@@ -273,7 +274,7 @@ export class Tower {
       const seen = [];
       for (let i = 0; i < 16; i++) if (d.seen & (1 << i)) seen.push(i);
       t.floors[n] = { ...emptyDelta(), ...d, seen, known: bits(d.known), peek: bits(d.peek) };
-      if (d.respawn) t.floors[n].respawn = { dead: [], woken: [], moved: {}, calm: [], taken: [], restocked: [], swept: [], heard: {}, rooms: [], lit: [], ...d.respawn };
+      if (d.respawn) { const r = (t.floors[n].respawn = { ...d.respawn }); for (const [k, v] of Object.entries({ rooms: [], dead: [], woken: [], moved: {}, calm: [], taken: [], restocked: [], swept: [], heard: {}, lit: [] })) if (!(k in r)) r[k] = v; }
     }
     return t;
   }
