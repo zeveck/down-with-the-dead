@@ -37,10 +37,10 @@ export class ConfirmScreen {
     this.board = new Board({ armAfter: 0.2, focus: 'no' });
   }
   items() {
-    const cx = view.W / 2, h = tapH(18), y = 174 - h;
+    const cx = view.W / 2, h = tapH(18), y = 174 - h, w = Math.max(80, textWidth(this.yesL) + 16, textWidth(this.noL) + 16);
     return [
-      { id: 'yes', label: this.yesL, x: cx - 84, y, w: 80, h, act: () => this.onYes() },
-      { id: 'no', label: this.noL, x: cx + 4, y, w: 80, h, act: () => this.back() },
+      { id: 'yes', label: this.yesL, x: cx - w - 4, y, w, h, act: () => this.onYes() },
+      { id: 'no', label: this.noL, x: cx + 4, y, w, h, act: () => this.back() },
     ];
   }
   update(dt) { if (backPressed()) { this.back(); return; } this.board.update(dt, this.items()); }

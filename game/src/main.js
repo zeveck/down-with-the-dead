@@ -1,5 +1,5 @@
 // main.js: boot, the 60 Hz fixed-step loop, the screen manager, the debug hook.
-import { initCanvas, checkSize, present, snapshot, view, toLogical, text, PAL, rect, frame as box } from './render.js';
+import { initCanvas, checkSize, present, snapshot, view, toLogical, text, textWidth, PAL, rect, frame as box } from './render.js';
 import { input } from './input.js';
 import { audio, preloadAudio, loadRestOfAudio } from './audio.js';
 import { loadAssets, ui as uiArt } from './assets.js';
@@ -189,7 +189,11 @@ const app = {
   },
   toRoof() { this.play = null; this.setScreen(new RoofScreen(this)); },
   toTitle() { this.play = null; this.setScreen(new TitleScreen(this)); this.screen.started = true; },
-  saveAndQuit() { this.save(); this.toTitle(); },
+  // a refused save asks first: quitting then loses what wasn't saved
+  saveAndQuit() {
+    if (this.save() || !this.slotId) { this.toTitle(); return; }
+    this.open('confirm', { lines: ["Can't save: storage is full", 'Quit now and lose', "what wasn't saved?"], yes: 'Quit anyway', no: 'Keep playing', onYes: () => this.toTitle() });
+  },
   sendOut(crewId, landing = 0) {
     const pre = this.tower.crewById(crewId);
     const freshLife = pre && !pre.aliveOnRoof;
@@ -344,8 +348,17 @@ function draw() {
   checkSize();
   beginFrame();
   app.screen.draw();
+  if (app.saveFailed) saveBanner();
   present();
   logFrame(app.screenName());
+}
+
+// Storage full: a banner on every screen until a save goes through again
+// (each later save retries; Settings > Report a bug still works).
+function saveBanner() {
+  const s = "CAN'T SAVE: BROWSER STORAGE IS FULL", w = textWidth(s) + 12, x = Math.round(view.W / 2 - w / 2), y = 2;
+  rect(x, y, w, 11, 'rgba(10,13,22,0.94)'); box(x, y, w, 11, PAL.red);
+  text(s, view.W / 2, y + 3, Math.floor(performance.now() / 600) % 2 ? '#ff6a5a' : PAL.white, 'center', null);
 }
 
 // ---------------------------------------------------------------- debug hook
