@@ -99,14 +99,16 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
     const s = opts.s || 1;
     if (dd && !opts.small) text(String(c), x + dd.x * k, y - (s > 1 ? 12 : 8), a ? COL.awake : PAL.cyan, 'center', PAL.ink, s, false);
   }
+  // where you are: drawn under the death crosses, so a cross you're standing on still reads
+  if (app.play && app.play.floor && app.play.floor.n === n && app.tower.out) {
+    const hx = Math.round(x + app.play.floor.hero.x * k);
+    rect(hx - 1, y - 2, 3, h + 4, PAL.yellow);
+    if (v.deaths.some((dth) => Math.abs(x + dth.x * k - hx) < 6)) { rect(hx - 1, y - 4, 3, 2, PAL.yellow); rect(hx - 1, y + h + 2, 3, 2, PAL.yellow); }
+  }
   for (const dth of v.deaths) {
     const cx = x + dth.x * k;
     if (opts.small) { rect(cx - 2, y + h / 2 - 2, 1, 1, PAL.white); rect(cx - 1, y + h / 2 - 1, 3, 3, PAL.white); rect(cx + 2, y + h / 2 - 2, 1, 1, PAL.white); rect(cx - 2, y + h / 2 + 2, 1, 1, PAL.white); rect(cx + 2, y + h / 2 + 2, 1, 1, PAL.white); }
     else { const s = opts.s || 1; icon('death', cx, Math.round(y + h / 2 + 2.5 * s), s, PAL.ink); icon('death', cx - 1, Math.round(y + h / 2 + 2.5 * s) - 1, s, COL.death); }
-  }
-  if (app.play && app.play.floor && app.play.floor.n === n && app.tower.out) {
-    const hx = x + app.play.floor.hero.x * k;
-    rect(hx - 1, y - 2, 3, h + 4, PAL.yellow);
   }
   return v;
 }
@@ -195,14 +197,19 @@ export class MapScreen {
       if (fd.landing) icon('landing', x - 6 - lw - 3 - 2 * s, ny + 5 * s, s, col);
       const v = drawFloorStrip(this.app, n, x, y + so, w, sh, { flash: this.flash, t: this.t, s });
       if (v.clear) text('CLEAR', x + w - 2, y + so - (B ? 10 : 7), PAL.green, 'right', PAL.ink, 1, B);
-      for (const d of v.deaths) {
+      // newest first; an older death whose label would overlap one already placed on this floor goes without (its cross stays)
+      const placed = [];
+      for (const d of [...v.deaths].reverse()) {
         const c = T.crewById(d.crewId);
         const risen = v.risen.find((r) => r.crewId === d.crewId);
         const still = risen && !risen.dead ? `, ${c ? c.name : 'crew'} rose here` : '';
-        deathLabels.push({ x: x + d.x * (w / FLOOR_W), y: y + so - (B ? 10 : 7), s: `${d.killer}${still}` });
+        const l = { x: x + d.x * (w / FLOOR_W), y: y + so - (B ? 10 : 7), s: `${d.killer}${still}` };
+        const lw = textWidth(l.s, s); l.lx = Math.min(x + w - 2 - lw, Math.max(x, l.x - lw / 2)); l.lw = lw;
+        if (placed.some((q) => l.lx < q.lx + q.lw + 6 && q.lx < l.lx + l.lw + 6)) continue;
+        placed.push(l); deathLabels.push(l);
       }
     }
-    for (const l of deathLabels) { const lw = textWidth(l.s, s), lx = Math.min(x + w - 2 - lw, Math.max(x, l.x - lw / 2)), ly = l.y - (B ? 1 : 0); rect(lx - 2, ly - 2, lw + 4, 5 * s + 4, 'rgba(10,13,22,0.9)'); text(l.s, lx, ly, PAL.white, 'left', null, s, false); }
+    for (const l of deathLabels) { const lw = l.lw, lx = l.lx, ly = l.y - (B ? 1 : 0); rect(lx - 2, ly - 2, lw + 4, 5 * s + 4, 'rgba(10,13,22,0.9)'); text(l.s, lx, ly, PAL.white, 'left', null, s, false); }
     // scroll hints when there are floors above or below
     if (this.top > 1) up(12, y0 - 2, s);
     if (this.top + this.rows - 1 < T.height) up(12, y0 + rowH * this.rows - 6 - 3 * s, s, true);
