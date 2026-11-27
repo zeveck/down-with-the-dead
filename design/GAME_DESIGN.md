@@ -48,7 +48,7 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 |---|---|---|---|
 | Move | A / D or ← / → | Left thumb stick (bottom-left) | Left stick or d-pad |
 | Crouch (shoot low, dodge high beams; held at a closed door: listen) | S or ↓ (hold) | Stick down | Stick / d-pad down |
-| Use: open a door quietly, pick up, rescue, flip a switch, take stairs (up or down), enter or leave a vent, call the elevator, drop down a shaft | E | **Use** button (pops up with a label: "Open", "Stairs down", "Vent") | R1 |
+| Use: open a door quietly, a takedown, pick up, rescue, flip a switch, take stairs (up or down), enter or leave a vent, call the elevator, drop down a shaft | E | **Use** button (pops up with a label: "Open", "Stairs down", "Vent") | R1 |
 | Up shortcut: hold to take an *upward* way (stairs up, ceiling grate, elevator) | W or ↑, held 0.3 s | Stick pushed up, held 0.3 s | Stick / d-pad up, held 0.3 s |
 | Jump | Space | **Jump** button | Bottom (✕ / A) |
 | Fire (hold for auto) | J or X | **Fire** button (largest) | Left (□ / X), or R2 |
@@ -75,6 +75,8 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 | Map / Pause / Mute | Tab / Esc / M | Tab / Esc / M |
 
 E (Use) and Space (Jump) also keep working. W/↑ counts as Use only on a fresh press (and, held 0.3 s, takes an upward way as before), so running never triggers it. How to play shows the two layouts side by side.
+
+**On-screen controls hint** (request 33): a slim, unobtrusive strip along the bottom of the play screen listing the current bindings for the device in use (e.g. "← → move · ↑ use · Z jump · X fire · C kick · V special · hold B overload"), drawn from the live bindings, so it always matches the chosen layout or remap; on a controller it shows the button symbols. **On by default**, toggled any time with **H** (or the controller's View/Create button held 0.5 s, or from the pause menu and Settings → "Show controls"), remembered with the settings. Context prompts (Open, Takedown, Stairs) keep working as before. On touch it's off by default (the buttons are labelled) but can be turned on in Settings.
 
 **Controls screen** (Settings → Controls; `--controls`): pick a preset ("WASD", "Arrows", or both on, the default) or remap any action's keys (up to two) and controller button, with gamegen's controls.js. Pause (Esc / P / Options) is fixed so the menus are always reachable; menus keep their own keys. Every prompt, sign, key cap and How to play reads its labels from the bindings. Touch controls aren't remapped. Reset to defaults asks first.
 
@@ -144,10 +146,11 @@ A closed door shows the room behind it dimmed: you see the layout (walls, platfo
 - **Kick:** 0.25 s. The door flies off. Everything within 48 px of the doorway is stunned for 1 s (stars over its head) and takes double damage while stunned. The noise wakes this room and the rooms on either side.
 - **Sleepers:** each zombie in an unopened room is asleep ("Zzz" over it) with a chance of 50% in zone 1, 40%, 30%, 25%, 20% in zone 5. Awake ones face away half the time.
 - **Waking:** a sleeper wakes on noise (a kick on a door, an unsilenced shot or explosion in its room or the next, an alarm, a screamer's shriek) or after 3 s with the hero within 64 px of it (not on the teaching floors 1–2, where only noise wakes them, so a new player can stop and read the signs). A "!" pops over it 0.4 s before it acts. Crossing a room past a sleeper at run speed takes about 1.5 s inside that radius, so sneaking past works.
-- **Silent finish:** Kick on a sleeping zombie, or on an awake one from behind while it faces away, kills it without a sound (a bloater still bursts into acid). On a brute it's a 2 s stun instead.
+- **Shove:** Kick on a zombie that is awake and coming at you (chasing, biting, lunging, winding up, dazed or stunned, or just facing you) shoves it back with a short stun (0.35 s) and 1 damage (double while already stunned), but a shove never kills: it can't take the last hit point. Brutes don't budge; a kick to a brute's back still stuns it 2 s.
+- **Takedown:** only on a zombie that is asleep, or awake but unaware with its back to you (not chasing, attacking or lunging). Standing by one, the Use prompt reads "Takedown" with the device's button ("E Takedown"); Use or Kick does it. The hero turns to it and finishes it in 0.4 s (the stomp: a hop with the kicking leg up, the leg driven down, a crunch and a puff of dust; the kill lands at 0.16 s and the zombie is held still till then). It kills without a sound and nothing notices (a bloater still bursts into acid). On a brute it's a 2 s stun instead. In a vent, a sleeping crawler goes the same way. Each hero's signature takedown (below) replaces the stomp's look and sound when its frames and sound exist.
 - **Whisper's** shots never count as noise, and do double damage to sleeping or facing-away zombies.
 
-So: kick when the map or a listen says the room is awake, or you want the stun; go quiet to see first, sneak past, and finish sleepers one by one.
+So: kick when the map or a listen says the room is awake, or you want the stun; go quiet to see first, sneak past, and take sleepers down one by one.
 
 ### Enemies
 
@@ -157,7 +160,7 @@ So: kick when the map or a listen says the room is awake, or you want the stun; 
 | **Runner** | 1 (rare), 2 | Fast sprint once it sees you, lunges. 2 hits. |
 | **Screamer** | 2 | Shrieks when it sees you, waking the rooms next door. Kill it first. 2 hits. |
 | **Bloater** | 3 | Slow; bursts into an acid puddle when killed (hurts ½ a second; fades in 4 s). Kill from range. 5 hits. |
-| **Brute** (a huge security guard) | 4 | Charges in a line, head down (jump it), knocks you back; can smash a door. 16 hits; stunned by a kick to the back. |
+| **Brute** (a huge security guard) | 4 | Charges in a line, head down (jump it), knocks you back; can smash a door. 16 hits; stunned 2 s by a kick to the back or a takedown. |
 | **Crawler** | 4 | Low on the floor and in vents; only crouched shots hit it. 2 hits. |
 | **Risen crew** | any | A fallen survivor of yours, in their own look gone grey-green and hunched; a little faster than a shambler. Drops their keys and found weapon. 4 hits. |
 
@@ -176,7 +179,7 @@ Zombies never leave their floor. Only the current floor and the ones above and b
 
 On a new save slot, New Game skips Tower Select (it's a Short tower; the crew is Deuce, Mags and Whisper) and opens on the Roof, where the player picks who goes first (Deuce is highlighted as next in line; the monitor says "Radio check. Nobody has gone down yet. Pick who goes first and send them."). The picked survivor runs across the roof to the stairwell door (about 3 s, skippable after 0.5 s), the hero card plays, and the game opens on floor 1's arrival stairs, with a 4-second controls strip for the device in use along the bottom, not blocking play.
 
-- **Floor 1 (hand-built):** the first door hides one sleeping shambler (a sign: "Ease it open: Use"); inside, a second sign: "Kick it while it sleeps: silent". The next room has a fuel drum among three awake shamblers ("Shoot the drum"). The last room before the stairs holds four sleepers in a long hall ("Loud wakes them all"): a kick there wakes the hall and the room behind you; a quiet open lets you finish them one by one or slip past.
+- **Floor 1 (hand-built):** the first door hides one sleeping shambler (a sign: "Ease it open: Use"); inside, a second sign: "Asleep? Takedown: silent {use}". The next room has a fuel drum among three awake shamblers ("Shoot the drum"). The last room before the stairs holds four sleepers in a long hall ("Loud wakes them all"): a kick there wakes the hall and the room behind you; a quiet open lets you finish them one by one or slip past.
 - **Floor 2 (hand-built):** a door with a sign "Crouch to listen": a listen says "1 awake", and the runner is right behind it, facing you ("Kick it in"); kicking stuns it, easing it open gets you bitten. Then a vent over a turret hall, and the stairs.
 - **Floor 3** is the Penthouse Party; procedural floors start at 4.
 - Signs are drawn in code, naming the right key or button for the device.
@@ -246,7 +249,8 @@ Plus Nick's glass yelp ("Ow! Glass!"): **25 recorded lines** (Nick's two "Giddy-
   - Mk IV: hidden rooms and vents on any floor you visit.
   - Mk V: what's behind locked doors, and which rooms hold a trapped survivor.
 - **When it's recorded:** live, as they play. When they die, the screen freezes on their last frame under static ("SIGNAL LOST", the killer named), then the Roof opens with what the box sent (see Win, lose and progress).
-- **What stays changed:** dead zombies stay dead, opened doors stay open, turrets and UV lamps turned off stay off, loot taken stays taken, breach holes stay, set pieces follow their table rule.
+- **What stays changed:** dead zombies stay dead, opened doors stay open, turrets and UV lamps turned off stay off, loot taken stays taken, breach holes stay, set pieces follow their table rule. Sleepers that weren't woken stay asleep.
+- **What doesn't wait for you:** awake zombies don't camp where a survivor died or at the doors and stairs. When a new survivor reaches a floor (and when anyone comes back to a floor after 20 s of play away from it), its awake zombies that were chasing lose the trail and go back to wandering: each moves to a seeded spot (its own `wander` stream, so replays match) in a room it can reach without a closed door, away from the doorways, stairs, lifts and props, away from where the hero comes in and from where it was. They're unaware again (a woken sleeper stays awake, not asleep). Drift-ins and risen crew aren't moved. The map shows the zombies where the box last saw them until a survivor reaches the floor, then where they wandered to.
 - **Within one tower only.** A new tower starts with a blank map; Workshop upgrades stay.
 
 ## Win, lose and progress
@@ -276,7 +280,7 @@ Every screen has a background from existing art; none is a blank fill.
 
 - **Title:** title-art (the tower at night with the horde at its foot) with the horde loop, the logo drawn in code, Continue (last slot), Load, New Game, Settings. No credit line on the title (credits live on the Credits screen). "Press any key or button". Fullscreen button on phones.
 - **Load:** over title-art dimmed: the 3 slots with summaries, Delete (asks first). New Game with all three full asks which to replace ("Replace Skyscraper, floor 63?"). An unreadable slot says "This save can't be read", with Delete.
-- **How to play:** one card drawn in code from the game's sprites (doors and listening, kick, silent finish, black box, relay landings, the controls for the device in use). In the pause menu; not forced before play.
+- **How to play:** one card drawn in code from the game's sprites (doors and listening, kick, takedown, black box, relay landings, the controls for the device in use). In the pause menu; not forced before play.
 - **Tower Select:** Short, Tall, Skyscraper as three silhouettes of different heights drawn in code over bg-skyline; "Recommended" on the shortest one not yet beaten. Skipped on a slot's first game.
 - **The Roof** (every new game, between lives, after riding back up): roof-hub, with the living crew drawn from their sprites round the radio monitor, whose screen shows the death summary line. **"Who goes down?"**: the crew strip of portrait cards (name, hearts; the lost greyed out) sits front and centre left of the buttons and has the focus, the next in line highlighted with an arrow. Arrows / stick move along it (moving picks); a press on the picked card sends them. Mouse and touch: a tap picks a card, a second tap on it sends (cards and buttons are at least 44 CSS px on phones). The buttons: **Send <Name>**, the landing picker (deepest preselected), Crew card, Workshop (a badge when something's affordable), Map, Tower stats, Save and quit; up (or right off the strip's end) reaches them, left or down goes back to the crew. Nobody is sent until the Roof has been up 0.6 s with 0.3 s of quiet.
 - **Crew card:** opens from the crew strip: portrait, name, hearts, weapon (signature or alternate), special, bio, Dead Man's Switch on/off once bought.
@@ -324,7 +328,7 @@ The person asked for easy access to a sound check that plays every sound in the 
 
 Must-haves:
 - Door kick: a hit pause (60 ms), the door flies off its hinges, dust, a thud, and the room's darkness peels away left to right. Quiet open: a slow creak and a soft reveal. Listening: groans muffled in code, a ring filling.
-- "Zzz" over sleepers, "!" on waking (with its sting), stars on stunned zombies; a silent finish with a soft crunch and no "!" anywhere.
+- "Zzz" over sleepers, "!" on waking (with its sting), stars on stunned zombies; a takedown with a soft crunch, a puff of dust and no "!" anywhere.
 - Muzzle flashes, shell casings that bounce and stay a few seconds, enemy hit flashes, hit sounds and knockback.
 - Fuel drum explosions: screen shake, a flash, flying debris, zombie bits, a scorch mark that stays.
 - The black box: static, "SIGNAL LOST", then the Roof summary with new rooms flashing.
@@ -559,7 +563,7 @@ In order, drop first (savings from the prices above):
 
 Items 5 to 10 together save about $7.80.
 
-Never cut: the door (listen, quiet open, kick and silent finish, with the kick animation), the black box map, relay landings, the three tower heights, alternate weapons, Overload and its upgrades, the robot, the vampire, Nick, controller support, save slots, Report a bug.
+Never cut: the door (listen, quiet open, kick and takedown, with the kick animation), the black box map, relay landings, the three tower heights, alternate weapons, Overload and its upgrades, the robot, the vampire, Nick, controller support, save slots, Report a bug.
 
 ## Effort and cost estimate
 
@@ -587,8 +591,8 @@ A forecast, not a promise; only the $50 budget is a limit.
 - [ ] Every claimed template edge's recorded traversal replays in the browser twice with matching end states.
 - [ ] A full Short tower is played from New Game to The Street by real input with play-route.js, in one session, with no `goto` or `god`, its `__runLog` showing every floor.
 - [ ] One floor of every zone, both teaching floors, every set piece, the Street Doors, and relay-landing rides on a Tall and a Skyscraper tower are played.
-- [ ] The first game on a new slot goes straight from New Game to Deuce on floor 1's arrival stairs; floors 1 and 2 teach quiet open, the silent finish, the drum, sneaking a sleeping hall, listening and the kick; the Penthouse Party is floor 3. After that game, all three heights are open on Tower Select.
-- [ ] Listening, the peek, kick, sleepers, the 3 s / 64 px wake rule, the silent finish, "Zzz", "!" and stuns behave as written in "Doors: quiet or loud"; on floor 1's sleeping hall, quiet beats loud.
+- [ ] The first game on a new slot goes straight from New Game to Deuce on floor 1's arrival stairs; floors 1 and 2 teach quiet open, the takedown, the drum, sneaking a sleeping hall, listening and the kick; the Penthouse Party is floor 3. After that game, all three heights are open on Tower Select.
+- [ ] Listening, the peek, kick, sleepers, the 3 s / 64 px wake rule, the takedown, shoves that never kill, "Zzz", "!" and stuns behave as written in "Doors: quiet or loud"; on floor 1's sleeping hall, quiet beats loud.
 - [ ] Each set piece's next-life rule holds after a death there (siege lifted stays lifted, an unfinished siege restarts, burst tanks stay burst, the Street Doors horde is the same 16 each attempt), and after Save and quit.
 - [ ] Overload works by keyboard, touch (pause menu) and controller: releasing early cancels, it plays the hero's line, it never fires during the replay of every recorded solution, it records the whole floor, its blast kills stay dead, keys drop at the spot (or the nearest grate in a vent), and it's refused in landings and on the roof. Each Overload upgrade does what it says.
 - [ ] Dying works: Signal Lost, the death mark with its killer, the Roof summary line, the map updates, supplies bank once, the body rises in its own look (UNIT-9 leaves a wreck) with keys and weapon and gives them back; a button held at death does nothing until pressed again; death to the next survivor takes about 5 s with skips; the slot's first death shows the map tip once; losing the whole crew shows Tower Fallen.
