@@ -24,3 +24,13 @@ export function fingerprint(tw) {
 // the seeds gen-check uses (seed s of height H; even seeds on Short are first towers)
 export const genSeed = (s, H) => s * 7919 + H;
 export const genFirst = (s, H) => H === 25 && s % 2 === 0;
+
+// The whole tower as built (every floor, placement, spine and weapon; stats
+// left out): gen-check compares Short towers and mobs:0 rebuilds with
+// tools/fixtures/pre-mobs-fingerprints.json (tools/mobs-baseline.mjs, written
+// from the build before the new zombies, commit 529136c).
+export function fullFingerprint(tw) {
+  const clean = (fd) => (fd ? { ...fd, rooms: fd.rooms.map((r) => { const { _signs, _boxes, ...q } = r; return q; }) } : null);
+  const body = JSON.stringify({ seed: tw.seed, height: tw.height, firstTower: tw.firstTower, elevatorX: tw.elevatorX, spines: tw.spines, placements: tw.placements, arsenal: tw.arsenal, floors: tw.floors.map(clean) });
+  return createHash('sha1').update(body).digest('hex').slice(0, 16);
+}
