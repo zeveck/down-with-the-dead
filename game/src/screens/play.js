@@ -220,9 +220,14 @@ export class PlayScreen {
     if (nt > 0) {
       const sc = nt < 0.06 ? 6 : 4, nx = sx + 136;
       if (nt < 0.06 && !it.slammed) { it.slammed = true; this.fx.shake(3); }
-      text(it.name, nx, y0 + (sc === 6 ? -8 : 2), PAL.white, 'left', PAL.ink, sc, true);
+      // a pale slab (Nick's vest) gets a dark name so it still reads
+      const hex = def.color.replace('#', ''), lum = (0.3 * parseInt(hex.slice(0, 2), 16) + 0.59 * parseInt(hex.slice(2, 4), 16) + 0.11 * parseInt(hex.slice(4, 6), 16)) / 255;
+      text(it.name, nx, y0 + (sc === 6 ? -8 : 2), lum > 0.7 ? PAL.ink : PAL.white, 'left', lum > 0.7 ? PAL.red : PAL.ink, sc, true);
       if (nt > 0.1) {
-        text(it.bio, nx, y0 + 26, PAL.yellow, 'left', PAL.ink, 1);
+        // the tagline stays on the slab: drop trailing clauses until it fits
+        let bio = it.bio; const room = wSlab - 136 - 6;
+        while (textWidth(bio) > room && bio.includes(',')) bio = bio.slice(0, bio.lastIndexOf(','));
+        text(bio, nx, y0 + 26, PAL.yellow, 'left', PAL.ink, 1);
         text(`${it.weapon}  +  ${def.special.toUpperCase()}`, nx, y0 + 40, PAL.white, 'left', PAL.ink, 1);
       }
     }
