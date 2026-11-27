@@ -112,7 +112,7 @@ const app = {
       try { tower = T.serialise(); } catch (e) { console.warn('save: tower.serialise failed', e); this.saveFailed = true; return false; }
       if (live && T.out) tower.stats.kills += live.kills || 0;
       tower.bankSynced = this.bankSynced;
-    }
+    } else if (!T && this.brokenTower) tower = this.brokenTower; // unreadable: kept until the player picks
     const ok = saves.save(this.slotId, { ...this.slot, tower }, summaryOf(this.slot, T));
     this.saveFailed = !ok;
     if (!ok) this.play?.toast?.("Can't save: the browser's storage is full", 'bad');
@@ -129,6 +129,7 @@ const app = {
       try { tower = Tower.restore(data.tower, this.data.templates, this.data.handFloors); }
       catch (e) { console.warn('tower restore', e); tower = null; }
     }
+    this.brokenTower = data.tower && !tower ? data.tower : null;
     delete slot.tower;
     this.slot = slot; this.slotId = Number(id); this.tower = tower; this.play = null;
     this.bankSynced = tower ? (data.tower.bankSynced ?? tower.stats.banked) : 0;
@@ -139,6 +140,11 @@ const app = {
   resumeSlot(id) {
     if (!this.openSlot(id)) return false;
     const T = this.tower;
+    if (this.brokenTower) { // say so; the old save stays until a new tower is started
+      this.open('confirm', { lines: ["This tower's save couldn't be read", 'Start a new tower? Unlocks and', 'supplies in this slot stay.'], yes: 'New tower', no: 'Back',
+        onYes: () => { this.brokenTower = null; if (!this.slot.firstGameDone) this.startTower('short'); else this.towerSelect(); } });
+      return true;
+    }
     if (T && T.out) {
       // the survivor who was out goes on from the arrival stairs of their floor
       const n = Math.max(1, T.out.floor || 1);
@@ -157,7 +163,7 @@ const app = {
   },
   freshSlot(id) {
     saves.remove(id);
-    this.slot = newSlot(); this.slotId = Number(id); this.tower = null; this.bankSynced = 0;
+    this.slot = newSlot(); this.slotId = Number(id); this.tower = null; this.bankSynced = 0; this.brokenTower = null;
     applyUnlocks(this.slot);
     this.startTower('short');
   },
@@ -170,6 +176,7 @@ const app = {
     seed = seed ?? (Number(new URLSearchParams(location.search).get('seed')) || ((Date.now() * 2654435761) >>> 0));
     const kit = this.slot.unlocks.kit;
     crewIds = crewIds || this.defaultCrew();
+    this.brokenTower = null;
     this.tower = new Tower({ seed, height, firstTower: first, crew: crewIds, ...this.data });
     // the Tower may predate the crew list: make sure the crew is what was picked
     const T = this.tower;
@@ -307,18 +314,21 @@ function boot() {
     text('DOWN WITH THE DEAD', view.W / 2, 112, PAL.orange, 'center', PAL.ink, 2);
     rect(x - 2, y - 2, w + 4, 10, PAL.ink); box(x - 2, y - 2, w + 4, 10, '#3a4258');
     const fill = Math.round(w * this.p);
-    rect(x, y, fill, 6, PAL.orange); rect(x, y, fill, 2, PAL.yellow);
+    rect(x, y, fill, 6, this.failed ? PAL.red : PAL.orange); rect(x, y, fill, 2, this.failed ? "#d04a4a" : PAL.yellow);
     // a little survivor running along the bar, pixel by pixel (no art loaded yet)
     const rx = x + fill, ry = y - 3, leg = Math.floor(this.t * 8) % 2;
     rect(rx - 2, ry - 11, 4, 4, '#f2c29a'); rect(rx - 3, ry - 12, 5, 2, '#6b3e22');
     rect(rx - 2, ry - 7, 4, 5, '#8e5636'); rect(rx + 2, ry - 6, 3, 1, '#8a8f9c');
     rect(rx - 2 + (leg ? 1 : -1), ry - 2, 1, 2, '#1c2a4c'); rect(rx + (leg ? -1 : 1), ry - 2, 1, 2, '#1c2a4c');
-    text(`Loading ${Math.round(this.p * 100)}%`, view.W / 2, y + 16, PAL.grey, 'center');
+    if (this.failed) {
+      text("Couldn't load the game.", view.W / 2, y + 16, PAL.yellow, 'center');
+      text('Check your connection and reload the page.', view.W / 2, y + 28, PAL.grey, 'center');
+    } else text(`Loading ${Math.round(this.p * 100)}%`, view.W / 2, y + 16, PAL.grey, 'center');
   } };
   app.setScreen(boot);
   Promise.all([loadData(), loadAssets((p) => { boot.p = p; }, preloadAudio)])
     .then(([d]) => { app.data = d; setFavicon(); app.setScreen(new TitleScreen(app)); loadRestOfAudio(); })
-    .catch((e) => { console.error(e); });
+    .catch((e) => { console.warn('boot load failed', e); boot.failed = true; });
   let last = performance.now(), acc = 0;
   const frame = (now) => {
     acc += Math.min(0.1, (now - last) / 1000); // clamp big gaps (tab hidden)
