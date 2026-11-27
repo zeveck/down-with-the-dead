@@ -179,7 +179,9 @@ export class Board {
       if (r) { this.focus = r.id; this.down = r.id; this.holdT = 0; this.repT = 0; this.pressedAt = { ...pointer.down }; this.heldPresses = 0; }
     }
     const pdown = this.down != null ? this.get(this.down) : null;
-    if (pdown && pointer.held && pdown.onDrag) pdown.onDrag(pointer.x, pdown);
+    // a drag acts when the pointer moves (a whole pixel), not every frame it's held
+    if (pdown && pointer.held && pdown.onDrag && (pointer.down || Math.abs(pointer.x - (this.dragX ?? -1e9)) >= 1)) { this.dragX = pointer.x; pdown.onDrag(pointer.x, pdown); }
+    if (!pointer.held) this.dragX = null;
     if (pointer.up && this.down != null) {
       const r = this.get(this.down);
       this.down = null;

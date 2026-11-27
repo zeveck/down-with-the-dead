@@ -145,6 +145,7 @@ function playFile(id, o = {}) {
 }
 let lastPlay = null;
 const recentPaths = [];
+const pending = new Set(); // preview fetches in flight
 // The Sound Check's music player: one track at a time from an offset, with
 // the game's music stopped while it plays.
 const preview = { id: null, src: null, gain: null, t0: 0, off: 0, dur: 0 };
@@ -243,8 +244,13 @@ export const audio = {
     const path = e.files[0];
     const buf = buffers.get(path);
     preview.id = id; preview.dur = buf ? buf.duration : (e.dur || 0);
-    if (!buf) { // a zone track still loading: fetch it now, then start
-      fetchFile(path).then(() => { if (preview.id === id && !preview.src) this.preview(id, offset); });
+    if (!buf && failed.has(path)) { // it didn't load: say so, don't ask again
+      preview.id = null;
+      lastPlay = { id, path, variant: 0, of: 1, ok: false, failed: true };
+      return { ...lastPlay };
+    }
+    if (!buf) { // a zone track still loading: fetch it now, then start (once)
+      if (!pending.has(path)) { pending.add(path); fetchFile(path).then(() => { pending.delete(path); if (preview.id === id && !preview.src && buffers.has(path)) this.preview(id, offset); else if (preview.id === id && failed.has(path)) { preview.id = null; lastPlay = { id, path, variant: 0, of: 1, ok: false, failed: true }; } }); }
       lastPlay = { id, path, variant: 0, of: 1, ok: false, loading: true };
       return { ...lastPlay };
     }
@@ -259,6 +265,7 @@ export const audio = {
     return { ...lastPlay };
   },
   previewStop() { if (ac) previewStop(); },
+  failed: (id) => { const e = entries.get(id); return !!e && e.files.some((f) => failed.has(f)); },
   previewState() { return { id: preview.id, playing: !!preview.src, pos: preview.src ? preview.off + (ac.currentTime - preview.t0) : 0, dur: preview.dur }; },
   // 0..1 levels and spectrum for the meters (before the mute)
   level(which = 'sfx') {

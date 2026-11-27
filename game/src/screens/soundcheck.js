@@ -663,7 +663,8 @@ export class SoundCheckScreen {
     if (lines.length === 2 && p.variants > 1) lines = wrap(p.label, r.w - 44).slice(0, 2);
     const ly = r.y + dy + (lines.length === 1 ? Math.round(r.h / 2) - 4 : Math.round(r.h / 2) - 9);
     lines.forEach((l, k) => text(l, r.x + 26, ly + k * 10, f ? PAL.yellow : PAL.white, 'left', PAL.ink));
-    if (p.variants > 1) { const tk = (this.takes.get(p.id) || 0) + 1; text(`${tk}/${p.variants}`, r.x + r.w - 3, r.y + dy + r.h - 9, PAL.cyan, 'right', null); }
+    // the take that played last (the monitor's "take n of m"); take 1 before any
+    if (p.variants > 1) { const nx = this.takes.get(p.id); const tk = nx == null ? 1 : ((nx - 1 + p.variants) % p.variants) + 1; text(`${tk}/${p.variants}`, r.x + r.w - 3, r.y + dy + r.h - 9, PAL.cyan, 'right', null); }
     g.restore();
   }
   drawScrub(r, f) {
@@ -698,7 +699,8 @@ export class SoundCheckScreen {
     const [title, zone] = NAMES[p.id] || [p.label, ''];
     text(title.toUpperCase(), x + 8, y + 8, PAL.yellow, 'left', PAL.ink, 2);
     text(zone, x + 8, y + 26, PAL.cyan, 'left', PAL.ink);
-    text(ps.playing && ps.id === p.id ? 'ON AIR' : ps.id === p.id ? 'LOADING' : 'PRESS PLAY', x + w - 8, y + 8, ps.playing ? (Math.floor(this.t * 2) % 2 ? PAL.red : '#7a2020') : PAL.grey, 'right', PAL.ink);
+    const bad = !ps.playing && audio.failed(p.id);
+    text(ps.playing && ps.id === p.id ? 'ON AIR' : bad ? "COULDN'T LOAD" : ps.id === p.id ? 'LOADING' : 'PRESS PLAY', x + w - 8, y + 8, ps.playing ? (Math.floor(this.t * 2) % 2 ? PAL.red : '#7a2020') : bad ? PAL.red : PAL.grey, 'right', PAL.ink);
   }
   drawMonitor() {
     const m = uiArt('radio-monitor');
@@ -716,7 +718,8 @@ export class SoundCheckScreen {
     if (L) {
       const ls = wrap(L.label, sc.w - 4).slice(0, 2);
       ls.forEach((l, i) => text(l, sx + 2, sy + 3 + i * 8, '#9af0a8', 'left', null));
-      if (L.of > 1) text(`take ${L.take} of ${L.of}`, sx + 2, sy + sc.h - 8, PAL.yellow, 'left', null);
+      if (audio.failed(L.id)) text("didn't load", sx + 2, sy + sc.h - 8, '#ff6a5a', 'left', null);
+      else if (L.of > 1) text(`take ${L.take} of ${L.of}`, sx + 2, sy + sc.h - 8, PAL.yellow, 'left', null);
     } else text('TUNE IN', sx + sc.w / 2, sy + sc.h / 2 - 10, '#4a9a5a', 'center', null);
   }
   drawMeters() {
