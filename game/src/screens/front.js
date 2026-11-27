@@ -374,8 +374,8 @@ export class HowToScreen {
       ['Overload', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
     ];
     if (fam === 'keyboard') return [
-      ['Move', ['left', 'right']], ['Use, door, stairs', ['use']], ['Crouch / listen', ['down']], ['Jump', ['jump']], ['Fire', ['fire']], ['Kick / takedown', ['kick']],
-      ['Special', ['special']], ['Overload (hold)', ['overload']], ['Map', ['map']], ['Controls hint', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
+      ['Move', ['left', 'right']], ['Use, stairs', ['use']], ['Crouch', ['down']], ['Jump', ['jump']], ['Fire', ['fire']], ['Kick', ['kick']],
+      ['Special', ['special']], ['Overload', ['overload']], ['Map', ['map']], ['Hint strip', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
     ];
     return [
       ['Move', '{move}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
@@ -386,7 +386,7 @@ export class HowToScreen {
   drawKeys(cx, y, cw) {
     const p = currentPreset();
     const heads = p === 'Both' ? ['WASD', 'ARROWS'] : p === 'WASD' ? ['WASD', ''] : p === 'Arrows' ? ['ARROWS', ''] : ['KEYS', ''];
-    const c1 = cx + cw - 58, c2 = cx + cw - 20;
+    const c1 = cx + cw - 60, c2 = cx + cw - 24;
     text(heads[0], c1, y, PAL.cyan, 'center'); text(heads[1], c2, y, PAL.cyan, 'center');
     y += 10;
     const cap = (codes, x) => {
@@ -404,7 +404,7 @@ export class HowToScreen {
       else { cap(k0, c1); if (k1.every(Boolean)) cap(k1, c2); }
       y += 12;
     }
-    text('E: use, Space: jump, always', cx + cw / 2, y, '#8a90a0', 'center');
+    text('E and Space work too', cx + cw / 2, y, '#8a90a0', 'center');
     text('Remap: Settings > Controls', cx + cw / 2, y + 9, '#8a90a0', 'center');
   }
   draw() {
@@ -412,7 +412,7 @@ export class HowToScreen {
     text('HOW TO PLAY', 12, 10, PAL.orange, 'left', PAL.ink, 2);
     const fam = input.family();
     text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : fam === 'xbox' ? 'Xbox controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');
-    const cw = fam === 'keyboard' ? 162 : 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
+    const cw = 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
     for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 3), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
     const cx = view.W - cw - 8;
     drawPanel(cx, gy, cw, touchUI() ? 268 - TAP() - 4 - gy : 214, 0.95);
