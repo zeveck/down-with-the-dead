@@ -12,7 +12,7 @@ The dead chased you up a skyscraper, and the only way out is down. Send your cre
 - Target: web (plain HTML and JavaScript ES modules, no build step)
 - Scope: large. Judged from the request: a procedural tower of up to 100 floors, roguelike runs, a crew of eight distinct heroes (two secret), and permanent between-run unlocks. A 25-floor tower is about 25 to 40 minutes; a 100-floor tower is a multi-session haul.
 - Kinds: action, platformer, roguelike (shooter)
-- Budget: $50 for generated art and audio. Up to $20 of it may go on design mockups; what the mockups don't spend returns to the asset pool.
+- Budget: $60 for generated art and audio ($10 added for the Sound Check, request 12). Up to $20 of it may go on design mockups; what the mockups don't spend returns to the asset pool.
 - Tools available: imagegen2 and anim8gen (OpenAI), nanogen (Gemini), audiogen (ElevenLabs, Creator plan), Pillow, playwright-cli for play-testing
 - Controller: yes (PS5 and others). Save slots: 3. "Report a bug" button: on.
 - Credit: Rich Conlan
@@ -239,7 +239,7 @@ Plus Nick's glass yelp ("Ow! Glass!"): **25 recorded lines** (Nick's two "Giddy-
 
 Every screen has a background from existing art; none is a blank fill.
 
-- **Title:** title-art (the tower at night with the horde at its foot) with the horde loop, the logo drawn in code, Continue (last slot), Load, New Game, Settings. "Press any key or button". Fullscreen button on phones.
+- **Title:** title-art (the tower at night with the horde at its foot) with the horde loop, the logo drawn in code, Continue (last slot), Load, New Game, Sound Check, Settings. "Press any key or button". Fullscreen button on phones.
 - **Load:** over title-art dimmed: the 3 slots with summaries, Delete (asks first). New Game with all three full asks which to replace ("Replace Skyscraper, floor 63?"). An unreadable slot says "This save can't be read", with Delete.
 - **How to play:** one card drawn in code from the game's sprites (doors and listening, kick, silent finish, black box, relay landings, the controls for the device in use). In the pause menu; not forced before play.
 - **Tower Select:** Short, Tall, Skyscraper as three silhouettes of different heights drawn in code over bg-skyline; "Recommended" on the shortest one not yet beaten. Skipped on a slot's first game.
@@ -254,7 +254,27 @@ Every screen has a background from existing art; none is a blank fill.
 - **Settings:** over title-art dimmed (or the frozen game when opened from pause): music volume, effects volume, mute, vibration, screen shake on/off, Report a bug, Credits.
 - **Tower Fallen:** roof-hub darkened, the radio monitor showing static, with the stats.
 - **The Street** (win): street-dawn, with the surviving crew drawn from sprites walking out, and the stats.
+- **Sound Check** (request 12): the "Radio Shack", a fun soundboard of every sound in the game, reached in one press from the title menu ("Sound Check") and from Settings (and so from the pause menu). See "Sound Check" below.
 - **Credits:** over title-art dimmed: made by gamegen with Claude, idea by Rich Conlan, the font and its license.
+
+### Sound Check: the Radio Shack
+
+The person asked for easy access to a sound check that plays every sound in the game in a fun way, with matching graphics where sensible. It's a screen of its own, styled as the crew's radio shack on the roof (sound-booth background, the radio monitor as the centrepiece, a boombox, VU meters and a mixing desk drawn in code):
+
+- **Tabs** (like radio channels): Music, Guns, Booms, Zombies, Crew (voice lines), Doors & Gear, UI. Every file in the audio manifest appears exactly once; the count shows on each tab ("Guns 22").
+- **Pads:** each sound is a chunky pad with an icon or the sprite it belongs to. Press it (tap, click, Enter or ✕) and it plays with its own little show on the stage above the desk:
+  - **Guns:** the hero who owns the gun steps onto the stage and fires it (their shoot frames, muzzle flash, casings), at a paper target zombie that reacts.
+  - **Booms:** a fuel drum (or grenade, rocket, Overload box) on the stage goes off with the real explosion effect, cosmetic stream and all, so every press looks a little different; the Overload pad plays the scan ring too.
+  - **Zombies:** that zombie walks on and does its thing (groan, shriek, bloater pop with acid, brute roar with a stomp shake).
+  - **Crew:** the hero's portrait slides in with a comic-book speech bubble showing the line's text, and their sprite does the setting-out pose; Nick's yelp has him hopping on broken glass.
+  - **Doors & Gear:** the prop itself (door creaks open or flies off, lockdown slams, fuse box flips, vault swings, elevator dings, keycard beeps).
+  - **Music:** the radio monitor turns into a spectrum display (bars from the Web Audio analyser), the track's name and zone show with that zone's cutaway mock as a backdrop; play/stop and a scrub bar.
+  - **UI:** the sound plays with the matching UI element pulsing.
+- **Fun extras:** "Shuffle" plays a random pad every 1.5 s like a radio DJ; "Chain reaction" fires every Booms pad in sequence with the stagger rule; holding a pad repeats it. Variants of one sound (three pistol takes) cycle on each press, with "take 2 of 3" shown.
+- **Always readable:** VU meters and the analyser show something is playing even when muted (with a "Sound is off" banner and a one-press unmute), and volume sliders for music and effects sit on the desk.
+- **Controls:** every pad works by mouse, touch, keyboard and controller (stick or d-pad between pads, ✕ to play, L1/R1 to change tab, ○ to go back). It fits phone landscape: pads scroll within a tab.
+- **Art:** a sound-booth background painting (nanogen, the roof radio shack interior, empty), a boombox prop, a paper target zombie and a small set of pad icons for sounds with no sprite (imagegen2); everything else reuses the game's own sprites and effects. Budget: up to $10.
+- **Proof:** the play-test presses every pad once (via the debug hook `soundCheck.list()` and real clicks on a sample), checking each plays the right file with no console errors, and screenshots each tab at desktop and phone sizes.
 
 ## Juice
 

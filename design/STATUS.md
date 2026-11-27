@@ -15,6 +15,7 @@
 9. (typed, about the music) What kind of music / mood are we thinking? 80s action movie?
 10. (typed) We'll have to re-ask that once the game is playable. Perhaps we should capture it in the plan in a music-discussion section that includes the above explanation.
 11. (typed) /gamegen --continue --publish --no-confirm --art-sheet --feedback Make sure we have cool pixel effects and fun animations. We want quality, sometimes flashy fun. Like an 80s action movie. Make the explosions fun would be great, especially if they felt a little non-deterministic but predictable.
+12. (typed) /gamegen --change The game should offer easy access to some kind of sound check interface that let's them play all the sounds from the game in a fun way, ideally showing accompanying graphics where sensible. This could deserve some spend of its own to make it fun. Add $10 to budget.
 
 ## Settings
 
@@ -22,7 +23,7 @@
 - Target: web
 - 3D: no
 - Scope: large (judged from the request: procedural tower up to 100 floors, roguelike runs, a crew of distinct characters, secret characters, between-run unlocks)
-- Budget: $50 (mockups: $20 of it)
+- Budget: $60 ($50, plus $10 added by request 12 for the Sound Check)
 - Design review rounds: 2
 - Plan only: was yes; now building (--continue, 2026-11-27)
 - Publish: yes, at the end, no confirmation (--no-confirm); safety stops still apply
