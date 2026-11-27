@@ -80,6 +80,7 @@ const app = {
     // the Overload's charge whine never outlives the screen it charged on (play starts it again if still held)
     if (n !== 'play') this.play?.carry?.clear(); // presses waiting out a hit-stop don't survive a menu
     if (n !== 'play' && this.play?.whining) { this.play.whining = false; audio.loop('overload-charge', false); }
+    if (prev === 'pause') audio.loop('overload-charge', false); // the pause menu's Overload hold
     document.body.classList.toggle('playing', s.name === 'play');
     document.body.classList.toggle('on-title', s.name === 'title');
     if (s.name !== 'play') input.setUse(null);

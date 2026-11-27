@@ -116,9 +116,10 @@ export class Menu {
       const it = r.it;
       const down = this.pointerHeld && this.pressedItem === r.i;
       drawButton(r.x, r.y, r.w, r.h, f, down, it.disabled);
+      // a hold fills the whole button, left to right, as it charges
+      if (it.hold && f && this.holdT > 0) { const k = Math.min(1, this.holdT / it.hold); rect(r.x + 2, r.y + 2, Math.round((r.w - 4) * k), r.h - 4, `rgba(224,58,42,${(0.45 + 0.3 * k).toFixed(2)})`); rect(r.x + 2 + Math.round((r.w - 4) * k) - 1, r.y + 2, 1, r.h - 4, PAL.yellow); }
       const label = it.value ? `${it.label}: ${it.value()}` : it.label;
       text(it.onSide ? `< ${label} >` : label, r.x + r.w / 2, r.y + Math.round((r.h - 5) / 2) + (down ? 1 : 0), it.disabled ? '#5a6070' : f ? PAL.yellow : PAL.white, 'center', PAL.ink);
-      if (it.hold && f && this.holdT > 0) { rect(r.x + 1, r.y + r.h - 3, (r.w - 2) * Math.min(1, this.holdT / it.hold), 2, PAL.red); }
       shown.push({ label, x: r.x, y: r.y, w: r.w, h: r.h, ...(f ? { focus: true } : {}) });
     }
   }

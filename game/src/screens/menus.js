@@ -424,6 +424,9 @@ export class PauseScreen {
     if (window.gameReport?.isOpen?.()) return;
     if (input.pressed('pause') || input.pressed('back')) { this.app.resume(); return; }
     this.menu.update(dt);
+    // the Overload's hold charges with its whine, as in play (main.setScreen stops it on leaving)
+    const charging = this.menu.holdT > 0 && this.menu.items[this.menu.focus]?.hold;
+    if (!!charging !== !!this.whine) { this.whine = !!charging; audio.loop('overload-charge', this.whine); }
   }
   draw() {
     this.under.draw();
