@@ -159,6 +159,17 @@ console.log(`kinds x elites: ${kindRuns} runs`);
   }
 }
 
+// drift-ins on a Tall tower bring the new kinds too (their own stream, hash(seed,'drift2',lifeNo)),
+// the same ones on a rebuild; an old mobs-0 tower's drift-ins are the old mix
+{
+  const mk = (mobs) => { const t = new Tower({ seed: 4292, height: 50, templates, handFloors, crew: ['deuce', 'mags', 'whisper'], mobs }); t.deepest = 40; for (let n = 1; n <= 40; n++) { const m = t.mapOf(n); for (const r of t.fd(n).rooms) m.seen.add(r.i); t.delta(n).dead = t.fd(n).zombies.map((q) => q.id); } return t; };
+  const run = (t) => { const out = []; for (let life = 1; life <= 12; life++) { t.lifeNo = life; for (let n = 1; n <= 40; n++) t.delta(n).drift = []; t.driftIns(12); for (let n = 1; n <= 40; n++) out.push(...t.delta(n).drift.map((q) => q.type)); } return out; };
+  const a = run(mk(1)), b = run(mk(1)), o = run(mk(0));
+  check(a.length > 0 && a.some((k) => ['riot', 'exec', 'janitor', 'mascot'].includes(k)), `drift-ins bring new kinds on Tall (${[...new Set(a)].join(', ')})`);
+  check(JSON.stringify(a) === JSON.stringify(b), 'drift-ins rebuild the same');
+  check(!o.some((k) => ['riot', 'exec', 'janitor', 'mascot'].includes(k)) && o.length === a.length, 'a mobs-0 tower drifts in the old mix, as many');
+}
+
 // ------------------------------------------------------------ 2. bosses x heroes
 const FOUND = 'big-iron';
 const results = [];

@@ -1,0 +1,11 @@
+kinds x elites: 44 runs
+maitre-d: 16/16 won; time 7.8-19.7 s; hearts left 1.5-4.5
+middle-manager: 16/16 won; time 9.9-48.5 s; hearts left 1-4
+specimen: 16/16 won; time 7.1-21.2 s; hearts left 1.5-4.5
+mall-santa: 16/16 won; time 7.7-23.3 s; hearts left 3-5
+doorman: 16/16 won; time 7.6-27.2 s; hearts left 4-5
+
+bosses: 80/80 fights won (god off, 90 s limit)
+630 checks, 0 failed
+PASS
+EXIT 0
