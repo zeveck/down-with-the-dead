@@ -43,6 +43,9 @@
 37. (typed) Once all is fixed publish no-confirm and report.
 38. (bug check, per request 29) --bugcheck, then fix them all, then publish no-confirm and report.
 39. (typed) Graphically, why is the door on the roof so huge compared to the character? It looks great if not for that, but we need to fix it probably since it's the initial impression and weird?
+40. (typed) When you're selecting should it show a character card with stats/loadout or something?
+41. (typed) Do we find weapons in the tower or just what we start with? It'd be fun to have, say, 20-30 weapons you can find that randomize on different runs. Kinda like Enter the Gundeon. Some can be silly or move references. Usable, fun, good graphics.
+42. (typed) Sounds good. Proceed as you think best and republish.
 
 ## Settings
 

@@ -233,6 +233,53 @@ The hero card names it ("Signature takedown: Defib"). Risen versions don't take 
 
 *As built:* three generated frames per hero over the 0.4 s move and their own sound (`takedown-<hero>`), plus code-drawn extras on the cosmetic stream: Patch shouts "Clear!" (vo/patch-clear) with a CLEAR! word, a blue-white zap and sparks; UNIT-9 throws hot sparks (KRNCH); Whisper's pistol-whip gets a white tick of a flash (THOCK); Mags CLONK, Kaboom BONK, Nick POW, Deuce WHAM with a dotted flip arc (his frames are lifted off the floor so the flip reads airborne); Vesper's bite heals half a heart, as her claw does. Named on the hero shot and the crew card. The Sound Check's Crew tab has a pad per takedown that plays the hero's move on a sleeper.
 
+### Found weapons: the Arsenal (requests 41–42)
+
+A pool of **24 found weapons** (replacing and including the old two heavy weapons), so every tower plays differently. All names and looks are original; the 80s-movie winks are in descriptions and feel, never borrowed names.
+
+**Rules**
+- **Seeded per tower:** the tower seed picks which ~10–14 of the 24 appear in this tower and where (same tower = same loot). Rarity tiers: common (zones 1–5), uncommon (zone 2+), rare (zone 3+), legendary (zone 4+, hidden rooms, set pieces). Every tower has at least 2 rares.
+- **Where:** gun lockers, armory labs, supply crates (small chance), hidden rooms (always one), set-piece rewards (siege lift, breach, atrium), rescued survivors sometimes hand one over, and fallen crew carry theirs (recover it from the risen body).
+- **Carrying:** one found weapon at a time, on top of the hero's own gun. Fire uses the found weapon while it has ammo; then it's dropped with an empty click and the hero's gun is back. Picking up another offers a swap (Use); the old one drops where you stand. A carried weapon is kept when riding up to the Roof and travels with that survivor.
+- **Ammo** is fixed per weapon (shots, seconds of fuel, or swings for melee: melee weapons break after N kills) and shown on the HUD with the weapon's icon.
+- **Gun Rack** (Roof button and Settings > Gun Rack): every weapon ever found, across towers, with its icon, name, one-line description and rarity; unfound ones are silhouettes. Saved per slot. "New!" badge on the Roof when one was found this life.
+- **Determinism:** where weapons spawn and their gameplay (damage, spread, pierce, knockback) use seeded gameplay streams; muzzle flashes, casings and sparkle use the cosmetic stream.
+- **Noise:** each weapon is silent or loud (wakes neighbours) as listed.
+
+| # | Weapon | Tier | Ammo | What it does | Noise |
+|---|---|---|---|---|---|
+| 1 | Fire axe | common | 8 kills | Melee, one-hit on non-brutes; opens doors quietly in one chop | silent |
+| 2 | Golf driver | common | 10 kills | Melee swing that launches a zombie down the hall (hits others it flies into) | quiet |
+| 3 | Office staple gun | common | 40 | Rapid tiny staples, low damage, a little stun; silly | silent |
+| 4 | Leaf blower | common | 6 s | Cone that shoves a whole room back (no damage), clears acid | loud |
+| 5 | Fire extinguisher | common | 5 s | White cloud: stuns 2 s, zombies slip | quiet |
+| 6 | Champagne cork cannon | common (Penthouse only) | 6 | Pops corks that bounce off walls, fizz on hit | loud |
+| 7 | Sawed-off double | common | 8 | Huge short spread, big knockback | loud |
+| 8 | Crossbow | uncommon | 6 | Silent bolts that pierce one and pin it to the wall | silent |
+| 9 | Flare gun | uncommon | 4 | Lights a dark room for 6 s (reveals it) and sets zombies burning | loud |
+| 10 | Riot shotgun | uncommon | 10 | Spread that knocks zombies down for 1 s | loud |
+| 11 | Bouncer | uncommon | 12 | Rubber slugs that ricochet off walls up to 3 times | loud |
+| 12 | Bowling ball launcher | uncommon | 3 | A heavy ball that rolls along the floor through a whole row | loud |
+| 13 | Big iron revolver | uncommon | 6 | Slow, hits hard, pierces three | loud |
+| 14 | Acid squirter | uncommon (zone 3+) | 5 s | Bloater juice stream; leaves acid puddles | quiet |
+| 15 | Harpoon gun | rare | 3 | Pierces, pins, and drags the zombie back to you | loud |
+| 16 | Prototype ray | rare (labs) | 8 | A piercing beam across the room | quiet |
+| 17 | Freeze ray | rare (labs) | 6 | Freezes for 3 s; frozen zombies shatter on any hit | quiet |
+| 18 | Tesla coil gun | rare | 6 | Lightning that chains to five | loud |
+| 19 | Gravity grenade | rare | 2 | Pulls a crowd to one point, then pops | loud |
+| 20 | Chainsaw | rare | 8 s | Revs, shreds anything in front, splatter; slows you a little | loud |
+| 21 | Saxophone blaster | legendary | 5 | A smooth sonic blast that knocks a room back and stuns 2 s (80s wink) | loud |
+| 22 | Mini-gun | legendary | 6 s | Spins up 0.5 s, shreds, pushes you back | loud |
+| 23 | Boombox | legendary | 3 | Set it down: it blares, stunning and pulling every zombie in the room to it for 4 s | loud |
+| 24 | The One-Liner | legendary | 1 | A gold handgun: one shot that kills anything in a line (brutes too), the hero says a quip, freeze-frame | loud |
+| — | Flamethrower, Rocket launcher | rare | as before | Kept from before, now part of the pool | loud |
+
+(26 in all with the two kept heavies.)
+
+**Art and sound:** each weapon gets a 16–24 px icon and a held sprite (drawn at the hero's hand point, the hero's own gun hidden by its mask), generated in the anchor style and palette; projectiles/effects mostly code-drawn (staples, corks, bolts, beams, lightning, notes from the saxophone, frost) with a few generated frames where they help (chainsaw, boombox, freeze shatter). One sound per weapon (fire), plus a few extras (mini-gun spin-up, chainsaw rev loop, boombox music sting). Budget about $8.
+
+**HUD and screens:** found weapon icon + ammo next to the hero's; pickup prompt "Use: take Crossbow" (with tier colour), swap prompt; the Gun Rack screen; the Sound Check gains an Arsenal tab (each weapon fired by the hero at the target zombie).
+
 ### Voice lines (original, short)
 
 | Hero | Setting out | Rescued | Overload |
