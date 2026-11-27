@@ -254,7 +254,7 @@ export class PauseScreen {
     this.under.draw();
     rect(0, 0, view.W, 270, 'rgba(5,7,12,0.62)');
     const n = this.menu.items.length;
-    drawPanel(view.W / 2 - 100, 40, 200, 64 + n * 20);
+    drawPanel(view.W / 2 - 100, 40, 200, 40 + n * 20);
     text('PAUSED', view.W / 2, 50, PAL.orange, 'center', PAL.ink, 2);
     if (this.app.padLost) text('Controller disconnected', view.W / 2, 66, PAL.red, 'center');
     this.menu.draw();

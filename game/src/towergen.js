@@ -48,7 +48,7 @@ export function layoutRoom(tpl, x0, w, flip) {
   const P = (it) => L(it, 0);
   const props = (tpl.props || []).map((p) => {
     const px = L(p, p.w);
-    return { t: p.t, x0: px, x1: px + p.w, h: p.h, solid: !!p.solid, decor: !!p.decor, plat: !p.solid && !p.decor };
+    return { t: p.t, x0: px, x1: px + p.w, h: p.h, solid: !!p.solid, decor: !!p.decor, plat: !p.solid && !p.decor, art: p.art || null, y: p.y ?? null };
   });
   const grates = (tpl.grates || []).map(P);
   const spawns = (tpl.spawns || []).map(P);

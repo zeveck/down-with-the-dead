@@ -137,7 +137,7 @@ export class Fx {
 
   overloadFx(e, floor) {
     this.scan = { x: e.x, r: 0, life: 1.2 };
-    this.texts.push({ x: e.x, y: e.y - 18, s: e.line, c: PAL.white, life: 1.6, max: 1.6, big: true });
+    this.say(e.line, floor.hero);
     this.white = 4;
     this.shake(12);
   }
@@ -199,7 +199,7 @@ export class Fx {
       d.vy += 600 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.a += d.va * dt * 0.35;
       d.sx = Math.cos(d.a * d.spinX * 0.4) >= 0 ? Math.max(0.25, Math.abs(Math.cos(d.a * d.spinX * 0.4))) : -Math.max(0.25, Math.abs(Math.cos(d.a * d.spinX * 0.4)));
       if (d.y >= ROOM_H - 4 && Math.abs(d.vx) > 30 && cr.chance(0.5)) this.part(d.x, ROOM_H - 1, -Math.sign(d.vx) * cr.range(10, 40), cr.range(-40, -10), 0.25, PAL.yellow, 1, 200);
-      if (d.y >= ROOM_H - 3) { d.y = ROOM_H - 3; d.vy = Math.abs(d.vy) > 80 ? -d.vy * 0.3 : 0; d.vx *= 0.75; d.va *= 0.5; if (Math.abs(d.vx) < 6 && d.vy === 0) { d.settled = true; d.a = Math.PI / 2 * Math.sign(d.va || 1); d.sx = 1; d.y = ROOM_H - 11; } }
+      if (d.y >= ROOM_H - 3) { d.y = ROOM_H - 3; d.vy = Math.abs(d.vy) > 80 ? -d.vy * 0.3 : 0; d.vx *= 0.75; d.va *= 0.5; if (Math.abs(d.vx) < 6 && d.vy === 0) { d.settled = true; d.a = Math.PI / 2 * Math.sign(d.va || 1); d.sx = 0.22; d.y = ROOM_H - 3; } }
     }
   }
 

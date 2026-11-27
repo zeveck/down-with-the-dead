@@ -34,8 +34,9 @@ const PROP_ART = {
 };
 const artCache = new Map();
 function propArt(zone, p) {
-  const key = `${zone}|${p.t}|${p.x1 - p.x0}|${p.h}`;
+  const key = `${zone}|${p.t}|${p.x1 - p.x0}|${p.h}|${p.art}`;
   if (artCache.has(key)) return artCache.get(key);
+  if (p.art && item(p.art)?.img) { const it = item(p.art); const r = { id: p.art, it, n: Math.max(1, Math.round((p.x1 - p.x0) / it.size[0])) }; artCache.set(key, r); return r; }
   const ids = PROP_ART[p.t] || [];
   const w = p.x1 - p.x0;
   const inZone = ids.filter((id) => id.startsWith(`zone${zone + 1}/`));
@@ -70,13 +71,13 @@ function drawPropArt(p, zone, cam, oy, flip) {
   const step = w / a.n;
   for (let k = 0; k < a.n; k++) {
     const cx = X0 + step * (k + 0.5);
-    let top = oy + ROOM_H - ih;
+    let top = p.y != null ? oy + p.y : oy + ROOM_H - ih;
     // a platform you stand on: its top sits where the feet do
-    if (!p.solid && !p.decor && Math.abs(ih - p.h) > 3) {
+    if (!p.solid && !p.decor && p.y == null && Math.abs(ih - p.h) > 3) {
       top = oy + ROOM_H - p.h;
       if (ih < p.h) rect(cx - iw / 2 + 2, top + ih, iw - 4, p.h - ih, '#241a1e'); // a plinth under a short prop
     }
-    const ch = Math.min(ih, oy + ROOM_H - top);
+    const ch = p.y != null ? ih : Math.min(ih, oy + ROOM_H - top);
     img(a.it.img, Math.round(cx - iw / 2), top, { sh: ch, flip: flip && k % 2 === 0 });
   }
 }

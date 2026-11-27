@@ -290,7 +290,7 @@ export class PlayScreen {
     rect(2, 2, hw, 30, 'rgba(10,13,22,0.72)');
     const pi = portrait(def.id);
     rect(3, 3, 28, 28, PAL.ink);
-    if (pi) img(pi, 4, 4, { sx: 18, sy: 4, sw: 26, sh: 26 }); else rect(4, 4, 26, 26, def.color);
+    if (pi) img(pi, 4, 4, { sx: 20, sy: 7, sw: 26, sh: 26 }); else rect(4, 4, 26, 26, def.color);
     frame(3, 3, 28, 28, crew.hearts <= 2 && Math.floor(f.t * 4) % 2 ? PAL.red : PAL.orange);
     text(crew.name || def.name, 36, 6, PAL.white);
     for (let i = 0; i < max / 2; i++) {
