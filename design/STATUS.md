@@ -40,6 +40,7 @@
 34. (typed) Sounds good. Proceed and report when ready.
 35. (typed, about the up arrow) Does the up arrow tend to do anything? / It should also be usable to take the stairs down.
 36. (typed) That it always says E to open door makes it less slear I could S or K on the door as well. Not sure how to prompt without getting too noisy, but to consider.
+37. (typed) Once all is fixed publish no-confirm and report.
 
 ## Settings
 
