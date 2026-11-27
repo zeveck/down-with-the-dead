@@ -372,9 +372,10 @@ export class PlayScreen {
     // floors above and below, dimly, with what the map knows
     drawSlice(T.fd(f.n - 1), T.map[f.n - 1], cam, oy - FLOOR_PITCH, true);
     drawSlab(oy - 6, zn);
-    drawSlice(T.fd(f.n + 1), T.map[f.n + 1], cam, oy + FLOOR_PITCH);
+    // under the street floor: the car park, then the foundations (depth 1, 2)
+    drawSlice(T.fd(f.n + 1), T.map[f.n + 1], cam, oy + FLOOR_PITCH, false, f.n + 1 - T.height);
     drawSlab(oy + ROOM_H, zn);
-    drawSlice(T.fd(f.n + 2), T.map[f.n + 2], cam, oy + FLOOR_PITCH * 2);
+    drawSlice(T.fd(f.n + 2), T.map[f.n + 2], cam, oy + FLOOR_PITCH * 2, false, f.n + 2 - T.height);
     drawSlab(oy + ROOM_H + FLOOR_PITCH, zn);
     drawFloor(f, { x: cam.x }, this.fx, { oy, signText: (s) => this.app.signText(s) });
     drawCeilingHoles(T.floors[f.n - 1]?.breaches, f, cam, oy);

@@ -716,8 +716,8 @@ export function drawCeilingHoles(breaches, floor, cam, oy) {
 }
 
 // Floors above and below: dark slices, with what the map knows dimly.
-export function drawSlice(fd, map, cam, oy, above = false) {
-  if (!fd && !above) { rect(0, oy, view.W, ROOM_H, '#07090f'); return; }
+export function drawSlice(fd, map, cam, oy, above = false, depth = 0) {
+  if (!fd && !above) { drawUnderground(depth, cam, oy); return; }
   if (!fd) {
     // above the top floor: the night sky over the roof
     const far = bg('skyline-far');
@@ -738,6 +738,59 @@ export function drawSlice(fd, map, cam, oy, above = false) {
     rect(x, oy, r.w, ROOM_H, seen ? 'rgba(8,10,24,0.66)' : 'rgba(8,10,24,0.84)');
   }
   for (const d of fd.doors) { const X = sx(d.x, cam); if (X > -10 && X < view.W + 10) rect(X - WALL_W / 2, oy, WALL_W, ROOM_H, '#07090f'); }
+}
+// Below the street floor (PO9): the building's car park (depth 1), then its
+// concrete footings in the earth (depth 2). Drawn in code from the lobby's own
+// structure tile and the palette, dim like the other slices around the floor.
+function drawUnderground(depth, cam, oy) {
+  const g = ctx2d();
+  const st = tile(4, 'structure');
+  const X = (wx) => Math.round(wx - cam.x);
+  const first = (step) => Math.floor(cam.x / step) * step;
+  if (depth !== 1) {
+    // earth: dark soil, a dither of stones, footings under the columns above
+    rect(0, oy, view.W, ROOM_H + SLAB, '#120e0c');
+    for (let wx = first(23) - 23; X(wx) < view.W + 23; wx += 23) {
+      const k = Math.abs(Math.round(wx / 23)) % 7;
+      for (let j = 0; j < 4; j++) {
+        const y = oy + 6 + ((k * 31 + j * 23) % (ROOM_H - 10));
+        rect(X(wx) + ((j * 9 + k * 5) % 19), y, 3 + (k % 3), 2, j % 2 ? '#1e1814' : '#241c16');
+      }
+    }
+    rect(0, oy, view.W, 3, '#1a1612');
+    for (let wx = first(160) - 160; X(wx) < view.W + 40; wx += 160) {
+      const x = X(wx);
+      rect(x - 6, oy, 14, 34, '#2a2c33'); rect(x - 6, oy, 1, 34, '#3a3d47');
+      rect(x - 20, oy + 34, 42, 12, '#2f3139'); rect(x - 20, oy + 34, 42, 1, '#40434e');
+      rect(x - 20, oy + 46, 42, 2, '#0c0a09');
+    }
+    return;
+  }
+  // the car park: bare concrete, a painted stripe, the bay numbers, pipes, dim tubes
+  if (st?.img) for (let x = -(((cam.x % 64) + 64) % 64); x < view.W; x += 64) { img(st.img, x, oy); img(st.img, x, oy + 64, { sh: ROOM_H - 64 }); }
+  else rect(0, oy, view.W, ROOM_H, '#2a2d36');
+  rect(0, oy, view.W, ROOM_H, 'rgba(26,28,36,0.72)');
+  rect(0, oy + 46, view.W, 3, 'rgba(200,160,48,0.55)');             // the painted stripe
+  rect(0, oy + 7, view.W, 3, '#1c1f27'); rect(0, oy + 7, view.W, 1, '#353946'); // a pipe run
+  for (let wx = first(40) - 40; X(wx) < view.W + 40; wx += 40) rect(X(wx), oy + 6, 2, 5, '#14161c'); // its brackets
+  rect(0, oy + ROOM_H - 2, view.W, 2, '#3a3d48');                    // the slab edge
+  for (let wx = first(80) - 80; X(wx) < view.W + 80; wx += 80) {
+    const x = X(wx), n = Math.round(wx / 80);
+    // a fluorescent tube, one in three flickered dead
+    const on = ((n * 7) % 3) !== 0;
+    rect(x + 30, oy + 12, 20, 2, on ? '#b8d0d8' : '#3a4048');
+    if (on) { g.fillStyle = 'rgba(184,208,216,0.06)'; g.beginPath(); g.moveTo(x + 30, oy + 14); g.lineTo(x + 50, oy + 14); g.lineTo(x + 66, oy + ROOM_H - 2); g.lineTo(x + 14, oy + ROOM_H - 2); g.fill(); }
+    // a wheel stop on the floor in each bay
+    rect(x + 28, oy + ROOM_H - 5, 24, 3, '#4a4d58'); rect(x + 28, oy + ROOM_H - 5, 24, 1, '#5e6270');
+  }
+  for (let wx = first(160) - 160; X(wx) < view.W + 40; wx += 160) {
+    const x = X(wx);
+    // a square column with a hazard-striped base and its bay letter
+    rect(x - 7, oy, 14, ROOM_H - 2, '#3a3d48'); rect(x - 7, oy, 2, ROOM_H - 2, '#4a4e5c'); rect(x + 5, oy, 2, ROOM_H - 2, '#262832');
+    for (let k = 0; k < 4; k++) { rect(x - 7, oy + ROOM_H - 16 + k * 4, 14, 2, '#c8a030'); rect(x - 7, oy + ROOM_H - 14 + k * 4, 14, 2, '#1a1a1e'); }
+    text('P1', x, oy + 26, '#c8a030', 'center', null);
+  }
+  rect(0, oy, view.W, ROOM_H, 'rgba(8,10,24,0.45)'); // dim, like the other slices
 }
 export function drawSlab(oy, zone = 0) {
   const st = tile(zone, 'structure');
