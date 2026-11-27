@@ -19,6 +19,8 @@
 13. (typed) The credits should attribute game idea to Derek Z, with contributions from Dennis C, Sera G, and Rich C.
 14. (typed) We should also play-test a full tower and there should be another fun and polish pass. Add $10 to budget.
 15. (typed) Then --publish --no-confirm
+16. (typed) "Every death is a map." isn't great on the social image. Where else does that appear?
+17. (typed) "One way out: down." is better, though on the social card it shouldn't have a period. But I'm leaning more towards just dropping it and republishing. That'll mean twaking layout since you left space ro it.
 
 ## Settings
 
