@@ -10,7 +10,11 @@ import { checkFloor, buildGraph, regionAt } from '../game/src/graph.js';
 import { existsSync, readFileSync as readF } from 'node:fs';
 import { claimedEdges, traversalFile } from './lib/edges.mjs';
 import { ARSENAL, allowedAt, weaponReach } from '../game/src/arsenal.js';
-import { fingerprint, genSeed } from './lib/fingerprint.mjs';
+import { fingerprint, fullFingerprint, genSeed } from './lib/fingerprint.mjs';
+import { bossFloors, waysIn, HAZARD_CLEAR, BOSS_IDS } from '../game/src/mobs.js';
+// the whole tower before the new zombies (tools/mobs-baseline.mjs at 529136c): Short towers and every mobs:0 rebuild must match it
+const mobsFile = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-mobs-fingerprints.json');
+const mobsBase = existsSync(mobsFile) ? JSON.parse(readFileSync(mobsFile, 'utf8')).towers : {};
 const baseFile = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-arsenal-fingerprints.json');
 const baseline = existsSync(baseFile) ? JSON.parse(readFileSync(baseFile, 'utf8')).towers : {};
 const weaponsOf = (tw) => JSON.stringify(tw.floors.slice(1).map((fd) => [fd.arsenal, fd.items.filter((q) => q.kind === 'heavy'), fd.lockers.map((q) => q.heavy), fd.survivors.map((q) => q.weapon || null), fd.siege?.reward || null]));
@@ -69,7 +73,7 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
     // The first tower on a slot (teaching floors) is always Short; check it there.
     const firstTower = H === 25 && s % 2 === 0;
     let tw;
-    try { tw = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower }); }
+    try { tw = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 }); }
     catch (e) { fail(`${hname} seed ${s}: ${e.message}`); continue; }
     r.towers++;
     r.maxFloorRerolls = Math.max(r.maxFloorRerolls, tw.stats.maxFloorRerolls);
@@ -143,12 +147,25 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
       if (rares < 2) fail(`${hname} seed ${s}: only ${rares} rares`);
       r.minRares = Math.min(r.minRares ?? 99, rares);
       if (s % 10 === 1) {
-        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower });
+        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 });
         if (weaponsOf(again) !== weaponsOf(tw)) fail(`${hname} seed ${s}: a rebuild placed different weapons`);
         r.rebuilt = (r.rebuilt || 0) + 1;
       }
+      // ---- the new zombies: Short stays exactly as before them; a mobs:0 rebuild of a
+      // Tall or Skyscraper tower (an old save) is the tower from before them
+      const t0 = H === 25 ? tw : (mobsBase[`${H}:${s}`] || baseline[`${H}:${s}`] ? generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 0 }) : null);
+      const mb = mobsBase[`${H}:${s}`];
+      if (mb) {
+        r.mobsFingerprinted = (r.mobsFingerprinted || 0) + 1;
+        if (fullFingerprint(t0) !== mb) fail(H === 25 ? `short seed ${s}: the tower differs from the build before the new zombies` : `${hname} seed ${s}: a mobs:0 rebuild differs from the build before the new zombies`);
+      }
       const base = baseline[`${H}:${s}`];
-      if (base) { r.fingerprinted = (r.fingerprinted || 0) + 1; if (fingerprint(tw) !== base) fail(`${hname} seed ${s}: non-weapon content differs from the build before the Arsenal`); }
+      if (base && t0) { r.fingerprinted = (r.fingerprinted || 0) + 1; if (fingerprint(t0) !== base) fail(`${hname} seed ${s}: non-weapon content differs from the build before the Arsenal`); }
+      if (s % 10 === 1 && H > 25) {
+        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 });
+        if (fullFingerprint(again) !== fullFingerprint(tw)) fail(`${hname} seed ${s}: a rebuild placed different zombies, elites, swarms or bosses`);
+        r.mobRebuilt = (r.mobRebuilt || 0) + 1;
+      }
       void genSeed;
     }
     const P = tw.placements;
@@ -252,7 +269,7 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
 
     for (let b = 1; b <= H; b += 4) {
       const elig = [];
-      for (let f = b; f < b + 4 && f <= H; f++) { const fd = F[f]; if (fd.kind === 'gen' && !fd.landing && !fd.setPiece) elig.push(f); }
+      for (let f = b; f < b + 4 && f <= H; f++) { const fd = F[f]; if (fd.kind === 'gen' && !fd.landing && !fd.setPiece && !fd.bossFloor) elig.push(f); }
       const got = P.rescues.filter((f) => f >= b && f < b + 4);
       if (elig.length && got.length !== 1) fail(`${hname} seed ${s}: block ${b}-${b + 3} has ${got.length} rescues`);
     }
@@ -260,6 +277,63 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
     if (!P.nick || zoneOf(P.nick, H) > 1) fail(`${hname} seed ${s}: Nick misplaced (${P.nick})`);
     if (!P.robotLab || zoneOf(P.robotLab, H) !== 2 || !(P.keycard <= P.robotLab)) fail(`${hname} seed ${s}: robot lab/keycard wrong`);
     if (!P.vault || zoneOf(P.vault, H) !== 3 || !(P.vaultKey <= P.vault)) fail(`${hname} seed ${s}: vault/key wrong`);
+    // ---- the new zombies: bosses where the rule puts them, arenas sealed like the siege,
+    // drops by tier, new kinds and elites only where they may be, no hazards by a way in
+    {
+      const want = bossFloors(H);
+      const got = {};
+      for (let f = 1; f <= H; f++) if (F[f].boss) got[f] = F[f].boss.type;
+      if (JSON.stringify(got) !== JSON.stringify(want)) fail(`${hname} seed ${s}: bosses ${JSON.stringify(got)} != ${JSON.stringify(want)}`);
+      if (H === 50 && Object.values(got).join() !== 'specimen,doorman') fail(`${hname} seed ${s}: Tall bosses ${Object.values(got)}`);
+      if (H === 100 && Object.values(got).join() !== BOSS_IDS.join()) fail(`${hname} seed ${s}: Skyscraper bosses ${Object.values(got)}`);
+      for (const [fs, type] of Object.entries(got)) {
+        const f = +fs, fd = F[f], b = fd.boss, z = zoneOf(f, H);
+        r.bosses = (r.bosses || 0) + 1;
+        if (type === 'doorman' ? f !== H - 1 : f % 5 !== 4) fail(`${hname} seed ${s} floor ${f}: ${type} off its floor`);
+        if (fd.landing || fd.setPiece || fd.hand || fd.specials.some((q) => ['rescue', 'nick', 'robotLab', 'keycard', 'vault', 'vaultKey', 'landingRescue'].includes(q))) fail(`${hname} seed ${s} floor ${f}: boss floor shares with ${fd.specials} ${fd.setPiece || ''} ${fd.landing ? 'landing' : ''}`);
+        const ar = fd.rooms[b.room];
+        if (!ar || ar.tpl !== 'boss-arena') { fail(`${hname} seed ${s} floor ${f}: no arena`); continue; }
+        if (ar.vent || fd.vents.some((v) => v.rooms.includes(ar.i))) fail(`${hname} seed ${s} floor ${f}: the arena has a duct`);
+        if (ar.features.length) fail(`${hname} seed ${s} floor ${f}: a feature in the arena`);
+        if (b.x < ar.x0 + 20 || b.x > ar.x1 - 20) fail(`${hname} seed ${s} floor ${f}: the boss outside its arena`);
+        // its doors are ordinary doors the seal lifts (modelled like the siege's: passable)
+        const ds = fd.doors.filter((d) => d.rooms.includes(ar.i));
+        if (!ds.length || ds.some((d) => d.kind !== 'door')) fail(`${hname} seed ${s} floor ${f}: arena doors ${ds.map((d) => d.kind)}`);
+        for (const kind of ['std', 'u9']) if (!reachable(fd, (ar.x0 + ar.x1) / 2, kind)) fail(`${hname} seed ${s} floor ${f}: the arena unreachable (${kind})`);
+        const tier = ARSENAL[b.reward]?.tier;
+        if (!(z <= 2 ? tier === 'rare' : tier === 'rare' || tier === 'legendary')) fail(`${hname} seed ${s} floor ${f}: boss drop ${b.reward} (${tier}) in zone ${z + 1}`);
+        if (!reachable(fd, b.rewardX)) fail(`${hname} seed ${s} floor ${f}: the boss drop unreachable`);
+        if (fd.zombies.some((q) => q.room === ar.i)) fail(`${hname} seed ${s} floor ${f}: ordinary zombies in the arena`);
+      }
+      for (let f = 1; f <= H; f++) {
+        const fd = F[f], z = zoneOf(f, H), ways = waysIn(fd), perRoom = {};
+        for (const q of fd.zombies) {
+          const nk = ['riot', 'mascot', 'exec', 'janitor'].includes(q.type);
+          if (nk) r[`kind_${q.type}`] = (r[`kind_${q.type}`] || 0) + 1;
+          if (nk && H === 25) fail(`short seed ${s} floor ${f}: a ${q.type} on a Short tower`);
+          if ((q.type === 'riot' || q.type === 'exec') && z < 1) fail(`${hname} seed ${s} floor ${f}: ${q.type} in zone ${z + 1}`);
+          if (q.type === 'janitor' && z < 2) fail(`${hname} seed ${s} floor ${f}: janitor in zone ${z + 1}`);
+          if (q.type === 'mascot' && z < 3) fail(`${hname} seed ${s} floor ${f}: mascot in zone ${z + 1}`);
+          if (nk && (fd.hand || q.party || fd.rooms[q.room].setPiece)) fail(`${hname} seed ${s} floor ${f}: a new kind in a set-piece crowd`);
+          if (!q.elite) continue;
+          r[`elite_${q.elite}`] = (r[`elite_${q.elite}`] || 0) + 1;
+          if (H === 25) fail(`short seed ${s} floor ${f}: an elite on a Short tower`);
+          if (H === 50 && z < 1) fail(`tall seed ${s} floor ${f}: an elite in zone 1`);
+          if (['brute', 'riot', 'mascot', 'swarm'].includes(q.type) || q.party || q.vent != null || fd.hand || fd.rooms[q.room].setPiece || /-h\d+$/.test(q.id)) fail(`${hname} seed ${s} floor ${f}: elite ${q.elite} on a ${q.type} that can't have one`);
+          if (q.elite === 'rager' && q.type === 'runner') fail(`${hname} seed ${s} floor ${f}: a rager runner`);
+          if ((q.elite === 'burning' || q.elite === 'toxic') && ways.some((w) => Math.abs(w - q.x) < HAZARD_CLEAR)) fail(`${hname} seed ${s} floor ${f}: a ${q.elite} elite within 48 px of a way in`);
+          perRoom[q.room] = (perRoom[q.room] || 0) + 1;
+        }
+        if (Object.values(perRoom).some((n) => n > 1)) fail(`${hname} seed ${s} floor ${f}: two elites in one room`);
+        if (fd.swarm) {
+          r.swarms = (r.swarms || 0) + 1;
+          if (H === 25 || z < 3) fail(`${hname} seed ${s} floor ${f}: a swarm in zone ${z + 1}`);
+          const g = fd.vents.flatMap((v) => v.grates).find((q) => q.id === fd.swarm.grate);
+          if (!g || g.x !== fd.swarm.x || fd.rooms[g.room].setPiece) fail(`${hname} seed ${s} floor ${f}: the swarm's grate isn't a room-side grate`);
+          if (ways.some((w) => w !== fd.swarm.x && Math.abs(w - fd.swarm.x) < HAZARD_CLEAR) || fd.rooms.some((q) => q.features.some((ft) => Math.abs(ft.x - fd.swarm.x) < HAZARD_CLEAR && ['stairsUp', 'stairsDown', 'exit', 'shaft', 'elevator'].includes(ft.t)))) fail(`${hname} seed ${s} floor ${f}: the swarm grate within 48 px of a way in`);
+        }
+      }
+    }
     const landings = F.filter((fd) => fd && fd.landing).length;
     if (landings !== H / 5 - 1) fail(`${hname} seed ${s}: ${landings} landings`);
   }
@@ -272,4 +346,5 @@ console.log(`\n${N} seeds per height in ${((Date.now() - t0) / 1000).toFixed(1)}
 console.log(`Traversals: ${solCache.size} edge files used by towergen, ${missing.size} missing`);
 for (const [k, where] of [...missing].slice(0, 30)) fail(`no recorded traversal ${k} (first used: ${where})`);
 if (problems.length) { console.log(`\nFAILED (${problems.length}${problems.length > 40 ? '+' : ''}):`); for (const p of problems) console.log('  ' + p); process.exit(1); }
+console.log('\nPASS (new zombies): every Short tower is exactly as before them and every mobs:0 rebuild of a Tall or Skyscraper tower too (fingerprinted seeds); a mobs:1 rebuild places the same zombies, elites, swarms and bosses (every 10th seed); bosses on their fixed floors per height (Tall: the Specimen and the Doorman; Skyscraper: all five, the Doorman on H-1) in a duct-free arena of ordinary doors (passable, like the siege) that never shares a landing, set piece, rescue, Nick or secret floor; drops rare in zones 1-3, rare or legendary from zone 4; new kinds and elites only where the rules allow (none on Short; one elite a room at most); no swarm grate, burning or toxic elite within 48 px of a way in.');
 console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; hidden rooms at a floor end behind a cracked wall, unreachable with it standing (except by vent), the floor passing with it broken; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries; every room edge towergen used has a recorded traversal in design/solutions/. Arsenal: at least 2 rares a tower, every weapon in a zone its tier allows (cork cannon zone 1 only, no Atrium legendary), every weapon spot reachable, a rebuild places the same weapons (every 10th seed), and every fingerprinted tower\'s non-weapon content is exactly as before the Arsenal.');

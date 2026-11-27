@@ -49,7 +49,7 @@ const consider = (spec, fd, r) => {
 };
 const scan = (seed, height, first) => {
   const T = makeTower(seed, height, first);
-  for (let n = 1; n <= height; n++) for (const r of T.fd(n).rooms) consider({ seed, height, first }, T.fd(n), r);
+  for (let n = 1; n <= height; n++) for (const r of T.fd(n).rooms) consider({ seed, height, first, mobs: T.mobs }, T.fd(n), r);
 };
 for (let s = 1; s <= SEEDS; s++) scan(1000 + s, 50, false);
 for (let s = 1; s <= 8; s++) scan(2000 + s, 25, true);
@@ -152,7 +152,7 @@ for (const [tpl, e] of [...inst].sort()) {
         const a = replay(c, hero, edge, g, r.steps), b = replay(c, hero, edge, g, r.steps);
         if (!a.done || JSON.stringify(a.end) !== JSON.stringify(b.end)) { failed.push(`${name} w${c.w}: replay did not finish`); continue; }
         if (!per.has(name)) per.set(name, { template: tpl, edge: named, kind, hero, cases: [] });
-        per.get(name).cases.push({ w: c.w, x0: room.x0, flip: !!room.flip, liveEdge: edge, seed: c.seed, height: c.height, first: c.first, floor: c.floor, room: c.room, start: a.start, grateX: g ? g.x : null, chunk: CHUNK, steps: runs(r.steps), frames: a.frames, end: a.end, expansions: r.exp });
+        per.get(name).cases.push({ w: c.w, x0: room.x0, flip: !!room.flip, liveEdge: edge, seed: c.seed, height: c.height, first: c.first, mobs: c.mobs, floor: c.floor, room: c.room, start: a.start, grateX: g ? g.x : null, chunk: CHUNK, steps: runs(r.steps), frames: a.frames, end: a.end, expansions: r.exp });
         found++;
       }
     }

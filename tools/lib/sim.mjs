@@ -39,9 +39,9 @@ export function liveFloor(T, n, { x = null, entryKind = 'stairs', hero = null, g
   });
 }
 
-export function makeTower(seed, height, first = false, crew = null) {
+export function makeTower(seed, height, first = false, crew = null, mobs = 1) {
   const { templates, handFloors } = loadData();
-  return new Tower({ seed, height, firstTower: first, templates, handFloors, crew });
+  return new Tower({ seed, height, firstTower: first, templates, handFloors, crew, mobs });
 }
 
 // The traversal sandbox: every door open, no zombies, no turrets, no drums;
