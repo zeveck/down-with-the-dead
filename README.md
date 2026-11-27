@@ -23,6 +23,23 @@ Pick a Short (25 floors), Tall (50) or Skyscraper (100) tower. Each is built new
 | ![The death screen: Signal Lost](media/screenshots/signal-lost.png) | ![The tower map, lit up by black-box records](media/screenshots/map.png) |
 | Signal lost. The black box radios home... | ...and everything that hero saw is on the map for the next. |
 
+### New zombies and bosses on Tall and Skyscraper
+
+Every zone dresses its dead for the job (party caterers, office workers with ID badges, lab coats, bellhops and shoppers, lobby guards). On a **Tall** or **Skyscraper** tower they bring friends:
+
+- **Elites**, one at most to a room, each with its own outline: **armoured** (steel, a helmet and vest: front shots glance off for a third of the damage, so hit it from behind, kick it round or blow it up), **burning** (its bite sets you alight), **toxic** (dies in a gas cloud), **rager** (red, and fast), **tough** (gold, double health). Better sensors mark them on the map.
+- **New kinds:** the **riot zombie** (its shield stops shots from the front: flank it, kick the shield up, or use explosives), the **briefcase exec** (keeps its distance and lobs briefcases), the **janitor** (slides in on a wet floor that's slippery for you too), the **mall mascot** (a foam costume that soaks 20 hits before the shambler inside crawls out) and the **crawler swarm** (a vent grate bursts and five small crawlers pour out).
+- **Bosses**, each in a sealed arena with an 80s name card and a health bar: **The Maître d'** (champagne bottles and party guests), **The Middle Manager** (behind a desk fortress: get up on it, or blow it), **The Specimen** (a fused lab mass on the ceiling: climb the catwalk and pop its sacs), **The Mall Santa** (a sack full of crawlers) and **The Doorman** (a head-down charge you have to jump). Tall towers meet the Specimen and the Doorman; a Skyscraper meets all five. The arena opens when the boss falls or after 90 seconds; its damage stays across lives, and it drops a rare or legendary found weapon.
+
+Short towers keep their classic mix, and a tower saved before the new zombies plays exactly as it did.
+
+| | |
+|---|---|
+| ![The Doorman's name card](design/screenshots/boss-card-doorman-1280x720.png) | ![The Specimen, from the catwalk](design/screenshots/boss-specimen-fight-1280x720.png) |
+| Every boss gets its own 80s name card. | The Specimen: up on the catwalk, shoot the glowing sacs. |
+| ![The elites](design/screenshots/elite-lineup-1280x720.png) | ![A riot zombie's shield knocked up](design/screenshots/mob-riot-shield-knocked-up-1280x720.png) |
+| Armoured, burning, toxic, rager and tough. | Kick a riot zombie's shield up, then shoot. |
+
 ## The crew
 
 Eight heroes, each with their own gun, special move and one-liners: Deuce (dual pistols), Mags (shotgun), Whisper (silenced pistol), Kaboom (grenade launcher), Patch (nail gun), and Nick "Bare Knuckles" Kowalczyk, a barefoot off-duty cop trapped somewhere in the top floors of every tower. Two more are secrets: search the tower the right way to find them.
@@ -171,6 +188,7 @@ A procedural tower is only fair if no floor can trap you, so gamegen proved it:
 - `tools/gen-check.mjs` runs the game's own tower generator over thousands of seeds at every height and fails on any floor with a sealed pocket, a key behind its own door, or a room edge without a recorded way across.
 - `tools/find-traversals.mjs` searched out a way across every room template in every direction (402 recordings in `design/solutions/`), and `tools/replay-traversals.js` replays all 736 cases in the real game, twice, and checks they end the same.
 - `tools/play-route.js` played a whole 25-floor tower by real key presses and clicks, from New Game to the street in one session (`design/solutions/route-run-10-seed555-WON.txt`).
+- `tools/mob-soak.mjs` spawns every zombie kind with every elite it can wear and checks its rules, then has every one of the 8 heroes beat every boss with god mode off inside the 90-second seal (with a found weapon, and with their own gun only), dies in an arena to check the next life, and saves and quits mid-fight. `tools/gen-check.mjs` also proves Short towers and old saves come out exactly as before the new zombies, and `tools/play-route.js` beat the Specimen and the Doorman by real key presses.
 - `tools/arsenal-soak.mjs` fires all 26 found weapons at a shambler (until each runs dry and drops), a brute (never moved; only the One-Liner kills one outright), a fuel drum, a closed door and inside the siege room, and checks each makes the noise the design says.
 - `tools/screen-tour.js` opened every screen at desktop and two phone sizes, screenshotted each and scanned it for clipped or overlapping text.
 
@@ -181,6 +199,7 @@ Every room crossing has a recorded solution in `design/solutions/`. To check the
     node tools/gen-check.mjs 2000
     node tools/save-roundtrip.mjs
     node tools/arsenal-soak.mjs
+    node tools/mob-soak.mjs
 
 To replay the room crossings in the browser, serve the project root, open `/game/` with playwright-cli, and run `tools/replay-traversals.js` (the steps are at the top of the file). `tools/play-route.js` plays a whole tower the same way.
 
