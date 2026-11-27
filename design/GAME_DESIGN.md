@@ -1,6 +1,6 @@
 # Down With the Dead
 
-*Send your crew down a zombie-filled skyscraper, one at a time. Every fallen hero lights the way for the next.*
+*Send your crew down a zombie-filled skyscraper, one at a time. Each one who falls lights the way for the next.*
 
 ## Pitch
 
