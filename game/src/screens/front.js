@@ -214,24 +214,30 @@ export class SettingsScreen {
     this.app = app; this.name = 'settings'; this.back = back; this.under = under;
     this.board = new Board({ armAfter: 0.2 });
   }
+  // touch: tap-sized rows, tightened until Back ends above the screen's foot
   items() {
+    let out = this.layout(4, 30, true);
+    if (touchUI() && this.bottom > 262) out = this.layout(4, 30, false); // shake goes half width too
+    return out;
+  }
+  layout(gap, top, wideShake) {
     const T = touchUI();
     const w = T ? 300 : 200, x = Math.round(view.W / 2 - w / 2);
-    let y = T ? 30 : 34;
+    let y = T ? top : 34;
     const out = [];
     // desktop: one column; touch: a grid of tap-sized halves (long ones full width)
     let col = 0;
     const row = (o, h = 15) => {
       if (!T) { out.push({ x, y, w, h, ...o }); y += h + 3; return; }
-      const hh = TAP(), half = (w - 4) / 2, wide = o.id === 'shake'; // Sound pairs with the rumble toggle, or with Controls
-      if (wide && col) { y += hh + 4; col = 0; }
+      const hh = TAP(), half = (w - 4) / 2, wide = o.id === 'shake' && wideShake; // Sound pairs with the rumble toggle, or with Controls
+      if (wide && col) { y += hh + gap; col = 0; }
       out.push({ x: wide ? x : Math.round(x + col * (half + 4)), y, w: wide ? w : Math.floor(half), h: hh, ...o });
-      if (wide || col === 1) { y += hh + 4; col = 0; } else col = 1;
+      if (wide || col === 1) { y += hh + gap; col = 0; } else col = 1;
     };
     const vol = (id, label, get, set) => row({ id, label, onSide: (d) => set(Math.round(get() * 10 + d) / 10), onDrag: (px) => set(Math.round(Math.max(0, Math.min(1, (px - x - 4) / (w - 8))) * 10) / 10), act: () => set(get() >= 1 ? 0 : Math.round(get() * 10 + 1) / 10), draw: (r, f) => drawSlider(r, get(), f, label) }, 18);
     vol('music', 'Music volume', () => audio.musicVol, (v) => audio.setMusicVol(v));
     vol('sfx', 'Effects volume', () => audio.sfxVol, (v) => { audio.setSfxVol(v); audio.sfx('ui-select'); });
-    if (T) row({ id: 'shake', label: 'Screen shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
+    if (T) row({ id: 'shake', label: wideShake ? 'Screen shake and flashes' : 'Shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
     row({ id: 'mute', label: 'Sound', value: () => (audio.muted ? 'off (muted)' : 'on'), act: () => audio.toggleMute() });
     // rumble is a controller's: the toggle shows while one is plugged in
     if (input.padConnected) row({ id: 'vib', label: T ? 'Pad rumble' : 'Controller vibration', value: () => (prefs.vibration ? 'on' : 'off'), act: () => { prefs.vibration = !prefs.vibration; saveSettings(); if (prefs.vibration) input.rumble(0.5, 0.3, 120); } });
@@ -243,7 +249,7 @@ export class SettingsScreen {
     if (window.gameReport?.shown?.()) row({ id: 'report', label: 'Report a bug', act: () => window.gameReport.open() });
     row({ id: 'credits', label: 'Credits', act: () => this.app.open('credits') });
     row({ id: 'back', label: 'Back', act: () => this.back() });
-    if (col) y += TAP() + 4;
+    if (col) y += TAP() + gap;
     this.bottom = y;
     return out;
   }
