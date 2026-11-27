@@ -121,6 +121,27 @@ export class Floor {
     if (this.lockdowns.some((q) => !q.panel.off && q.x > lo && q.x < hi)) return false;
     return !this.doors.some((d) => d.x > lo && d.x < hi && d.state === 'closed');
   }
+  // The first solid (wall, closed door, shut lockdown, prop, ceiling) a shot
+  // moving from (xa,ya) to (xb,yb) touches: { s, t (0..1), x, y } or null.
+  // Shots are swept as segments so a fast one or one fired against a door
+  // never ends up on the far side.
+  shotSolid(xa, ya, xb, yb) {
+    let best = null;
+    for (const s of this.world.solids) {
+      if (s.off) continue;
+      const t = segBox(xa, ya, xb, yb, s);
+      if (t !== null && (!best || t < best.t)) best = { s, t };
+    }
+    if (best) { best.x = xa + (xb - xa) * best.t; best.y = ya + (yb - ya) * best.t; }
+    return best;
+  }
+  // where a projectile leaves the muzzle: pulled back to the hero's side of a
+  // door or wall the muzzle pokes through
+  muzzleX(x, y) {
+    const h = this.hero;
+    const hit = this.shotSolid(h.x, y, x, y);
+    return hit ? hit.x - Math.sign(x - h.x) * 1.5 : x;
+  }
 
   // ------------------------------------------------------------ entities
   buildEntities() {
@@ -480,7 +501,8 @@ export class Floor {
     const inVent = h.state === 'vent';
     const y = inVent ? DUCT_H - 6 : h.y - (h.crouch ? 9 : 17);
     h.hand ^= 1;
-    const x = h.x + h.face * 7;
+    const mx = h.x + h.face * 7;
+    const x = inVent ? mx : this.muzzleX(mx, y);
     const wid = weaponIdOf(this.crew);
     this.emit({ t: 'shot', x, y, face: h.face, weapon: wid, sfx: w.sfx, shake: w.shake, laser: !!w.laser });
     if (!w.silent) this.noise(this.roomAt(h.x), 1, 'shot');
@@ -494,7 +516,7 @@ export class Floor {
     for (let k = 0; k < w.pellets; k++) {
       const spread = w.pellets > 1 ? ((k / (w.pellets - 1)) - 0.5) * 2 * w.spread : (w.spread ? this.rng.range(-w.spread, w.spread) : 0);
       this.bullets.push({
-        x, y: y + (w.alternate ? (h.hand ? -1 : 1) : 0), vx: h.face * w.speed, vy: spread * w.speed, dmg: w.dmg, range: w.range, travelled: 0,
+        x, y: y + (w.alternate ? (h.hand ? -1 : 1) : 0), px: h.x, vx: h.face * w.speed, vy: spread * w.speed, dmg: w.dmg, range: w.range, travelled: 0,
         silent: w.silent, unawareX2: !!w.unawareX2, knock: w.knock, from: 'hero', weapon: wid, pierce: w.pierce || 0, hitSet: w.pierce ? new Set() : null,
         homing: !!w.homing, heal: w.heal || 0, vent: inVent, laser: !!w.laser,
       });
@@ -507,7 +529,7 @@ export class Floor {
     for (const z of this.zombies) {
       if ((z.vent !== null) !== (h.state === 'vent')) continue;
       const dx = (z.x - h.x) * h.face;
-      if (dx < -4 || dx > w.melee + z.w / 2 || Math.abs((z.y - z.h / 2) - y) > 22) continue;
+      if (dx < -4 || dx > w.melee + z.w / 2 || Math.abs((z.y - z.h / 2) - y) > 22 || !this.clearBetween(h.x, z.x)) continue;
       if (dx < bd) { bd = dx; best = z; }
     }
     this.emit({ t: 'swipe', x: h.x + h.face * 12, y, face: h.face });
@@ -530,7 +552,7 @@ export class Floor {
         const dx = zx - from.x;
         if (k === 0 && dx * h.face < 0) continue;
         const dist = Math.hypot(dx, zy - from.y);
-        if (dist > reach || !this.clearBetween(from.x, zx)) continue;
+        if (dist > reach || !this.clearBetween(k === 0 ? h.x : from.x, zx)) continue;
         if (dist < bd) { bd = dist; best = z; }
       }
       if (!best) break;
@@ -551,7 +573,7 @@ export class Floor {
       if (fresh) { this.sfx('empty-click'); this.toast(`${def.name}: empty`, 'bad'); c.heavy = null; h.fireCd = 0.3; this.emit({ t: 'heavyGone' }); }
       return;
     }
-    const y = h.y - (h.crouch ? 9 : 17), x = h.x + h.face * 9;
+    const y = h.y - (h.crouch ? 9 : 17), x = this.muzzleX(h.x + h.face * 9, y);
     if (hv.type === 'flamethrower') {
       hv.ammo = Math.max(0, +(hv.ammo - 0.1).toFixed(2));
       h.fireCd = 0.1;
@@ -563,13 +585,13 @@ export class Floor {
         if (dx < 0 || dx > def.reach || Math.abs((z.y - z.h / 2) - y) > 20 || z.vent !== null || !this.clearBetween(h.x, z.x)) continue;
         this.damageZombie(z, def.dps * 0.1, h.face, true);
       }
-      for (const d of this.drums) if (d.state === 'ok' && (d.x - h.x) * h.face > 0 && Math.abs(d.x - h.x) < def.reach) this.lightDrum(d, 0.2, 0);
-      for (const u of this.uvLamps) if (u.on && Math.abs(u.x - (h.x + h.face * 30)) < 26) this.breakUv(u);
+      for (const d of this.drums) if (d.state === 'ok' && (d.x - h.x) * h.face > 0 && Math.abs(d.x - h.x) < def.reach && this.clearBetween(h.x, d.x)) this.lightDrum(d, 0.2, 0);
+      for (const u of this.uvLamps) if (u.on && Math.abs(u.x - (h.x + h.face * 30)) < 26 && this.clearBetween(h.x, u.x)) this.breakUv(u);
       if (hv.ammo <= 0) this.toast('Out of fuel', 'bad');
     } else {
       hv.ammo -= 1;
       h.fireCd = def.cd; h.recoil = 1;
-      this.bullets.push({ x, y, vx: h.face * def.speed, vy: 0, dmg: 0, range: 400, travelled: 0, from: 'hero', rocket: true, r: def.r, knock: 0 });
+      this.bullets.push({ x, y, px: h.x, vx: h.face * def.speed, vy: 0, dmg: 0, range: 400, travelled: 0, from: 'hero', rocket: true, r: def.r, knock: 0 });
       this.emit({ t: 'shot', x, y, face: h.face, weapon: 'rocket', sfx: def.sfx, shake: 3, heavy: true });
       this.noise(this.roomAt(h.x), 1, 'shot');
       if (hv.ammo <= 0) this.toast('Last rocket', 'bad');
@@ -1426,7 +1448,9 @@ export class Floor {
     for (const b of this.bullets) {
       if (b.homing) this.home(b, dt);
       const step = Math.hypot(b.vx, b.vy) * dt;
+      const ox = b.px ?? b.x, oy = b.py ?? b.y;
       b.x += b.vx * dt; b.y += b.vy * dt; b.travelled += step;
+      b.px = b.x; b.py = b.y;
       let dead = b.travelled > b.range;
       if (b.vent) {
         const v = this.fd.vents[this.hero.ventIdx] || this.fd.vents.find((q) => b.x >= q.x0 && b.x <= q.x1);
@@ -1435,26 +1459,30 @@ export class Floor {
         if (!dead) out.push(b);
         continue;
       }
-      if (!dead) for (const s of this.world.solids) {
-        if (s.off) continue;
-        if (b.x >= s.x0 && b.x <= s.x1 && b.y >= s.y0 && b.y <= s.y1) { dead = true; if (b.rocket) this.rocketBoom(b); else this.emit({ t: 'spark', x: b.x - Math.sign(b.vx) * 2, y: b.y, dir: -Math.sign(b.vx) }); break; }
+      // swept: the shot stops at the first wall, door or prop on its path this step
+      const wall = dead ? null : this.shotSolid(ox, oy, b.x, b.y);
+      // a zombie between the start of the step and that wall is still hit
+      const zHits = [];
+      if (!dead) for (const z of this.zombies) {
+        if (z.vent !== null || (b.hitSet && b.hitSet.has(z))) continue;
+        const t = segBox(ox, oy, b.x, b.y, aabb(z));
+        if (t !== null && (!wall || t <= wall.t)) zHits.push({ z, t });
       }
+      zHits.sort((a, c) => a.t - c.t);
+      if (wall) { b.x = wall.x; b.y = wall.y; }
+      const stopAtWall = () => { dead = true; if (b.rocket) this.rocketBoom(b); else this.emit({ t: 'spark', x: b.x - Math.sign(b.vx) * 2, y: b.y, dir: -Math.sign(b.vx) }); };
       if (!dead && b.from === 'hero') {
         // UV lamps: a shot up near the ceiling breaks one
         for (const u of this.uvLamps) if (u.on && Math.abs(b.x - u.x) < 6 && b.y < 52) { this.breakUv(u); if (!b.pierce) dead = true; }
-        if (!dead) for (const z of this.zombies) {
-          if (z.vent !== null || (b.hitSet && b.hitSet.has(z))) continue;
-          const box = aabb(z);
-          if (b.x >= box.x0 && b.x <= box.x1 && b.y >= box.y0 && b.y <= box.y1) {
-            if (b.rocket) { this.rocketBoom(b); dead = true; break; }
-            const unaware = z.asleep || !z.aware;
-            const dmg = b.dmg * (b.unawareX2 && unaware ? 2 : 1);
-            const kb = z.type === 'brute' ? 0.2 : 1;
-            z.vx += Math.sign(b.vx) * b.knock * kb; z.knock = Math.max(z.knock, z.type === 'brute' ? 0 : 0.08);
-            this.damageZombie(z, dmg, Math.sign(b.vx), !b.silent, b.silent && unaware, b.heal);
-            if (b.hitSet && b.hitSet.size < b.pierce) { b.hitSet.add(z); this.emit({ t: 'pierce', x: b.x, y: b.y }); continue; }
-            dead = true; break;
-          }
+        if (!dead) for (const { z, t } of zHits) {
+          if (b.rocket) { b.x = ox + (b.x - ox) * t; b.y = oy + (b.y - oy) * t; this.rocketBoom(b); dead = true; break; }
+          const unaware = z.asleep || !z.aware;
+          const dmg = b.dmg * (b.unawareX2 && unaware ? 2 : 1);
+          const kb = z.type === 'brute' ? 0.2 : 1;
+          z.vx += Math.sign(b.vx) * b.knock * kb; z.knock = Math.max(z.knock, z.type === 'brute' ? 0 : 0.08);
+          this.damageZombie(z, dmg, Math.sign(b.vx), !b.silent, b.silent && unaware, b.heal);
+          if (b.hitSet && b.hitSet.size < b.pierce) { b.hitSet.add(z); this.emit({ t: 'pierce', x: b.x, y: b.y }); continue; }
+          dead = true; break;
         }
         if (!dead) for (const d of this.drums) {
           if (d.state !== 'ok') continue;
@@ -1464,6 +1492,7 @@ export class Floor {
           if (t.on && Math.abs(b.x - t.box) < 5 && Math.abs(b.y - (ROOM_H - 26)) < 7) { this.turretOff(t); dead = true; break; }
         }
       }
+      if (!dead && wall) stopAtWall();
       if (!dead && b.from === 'turret') {
         const h = this.hero;
         const hb = aabb(h);
@@ -1484,7 +1513,7 @@ export class Floor {
     for (const z of this.zombies) {
       if (z.vent !== null) continue;
       const dx = z.x - b.x, dy = (z.y - z.h / 2) - b.y;
-      if (dx * Math.sign(b.vx) < -4) continue;
+      if (dx * Math.sign(b.vx) < -4 || !this.clearBetween(b.x, z.x)) continue;
       const d = Math.hypot(dx, dy);
       if (d < bd && d < 110) { bd = d; best = { dx, dy, d }; }
     }
@@ -1749,4 +1778,17 @@ export function emptyDelta() {
     turretsOff: [], uvOff: [], lockdownsOpen: [], switches: [], breaches: [], rescued: [], deaths: [],
     risen: [], items: [], setPiece: null, burst: [], drums: [], scorch: [], siegeAttempt: 0,
   };
+}
+
+// Segment (xa,ya)->(xb,yb) against a box: the entry fraction t in 0..1, or null.
+function segBox(xa, ya, xb, yb, s) {
+  let t0 = 0, t1 = 1;
+  const dx = xb - xa, dy = yb - ya;
+  for (const [p, q] of [[-dx, xa - s.x0], [dx, s.x1 - xa], [-dy, ya - s.y0], [dy, s.y1 - ya]]) {
+    if (p === 0) { if (q < 0) return null; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; }
+    else { if (r < t0) return null; if (r < t1) t1 = r; }
+  }
+  return t0;
 }
