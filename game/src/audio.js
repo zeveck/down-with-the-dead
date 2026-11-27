@@ -398,7 +398,7 @@ export function soundEvents(events, floor) {
         break;
       case 'fuse': A.sfx('turret-beep', { vol: 0.6, rate: 1.4, max: 2 }); break;
       case 'kickSwing': A.sfx('roll-whoosh', { vol: 0.35, rate: 1.4, max: 1 }); break;
-      case 'takedownStart': A.sfx('roll-whoosh', { vol: 0.2, rate: 1.7, max: 1 }); break;
+      case 'takedownStart': A.sfx('roll-whoosh', { vol: 0.2, rate: 1.7, max: 1 }); if (e.hero === 'patch') A.voice('patch', 'clear'); break;
       // a hero's own takedown sound (audio manifest 'takedown-<hero>') replaces the crunch
       case 'stomp': if (e.hero && A.has(`takedown-${e.hero}`)) { A.sfx(`takedown-${e.hero}`, { max: 1 }); sig = true; } else if (e.brute) A.sfx('silent-crunch', { rate: 0.7 }); break;
       case 'shove': A.sfx('door-kick-shove'); break;

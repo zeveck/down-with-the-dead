@@ -32,7 +32,8 @@ const GUN = { // sound -> [hero, weapon look]
 };
 const BOOMS = ['explosion', 'overload-blast', 'breach-beep', 'scan-pulse', 'overload-whine'];
 const ZOMBIES = ['zombie-groan', 'zombie-bite', 'runner-screech', 'screamer-shriek', 'bloater-pop', 'acid-sizzle', 'brute-roar', 'crawler-skitter', 'wake-sting', 'horde-loop', 'zombie-splat', 'silent-crunch'];
-const CREW_SFX = { hurt: 'deuce', 'death-male': 'deuce', 'death-female': 'mags', 'robot-shutdown': 'unit9', 'roll-whoosh': 'deuce', 'shoulder-slam': 'mags', 'smoke-puff': 'whisper', 'heal-chime': 'patch', 'elbow-drop': 'nick', 'shield-hum': 'unit9', 'mist-whoosh': 'vesper', jump: 'deuce', land: 'kaboom', 'steps-shoes': 'patch', 'steps-bare': 'nick' };
+const CREW_SFX = { hurt: 'deuce', 'death-male': 'deuce', 'death-female': 'mags', 'robot-shutdown': 'unit9', 'roll-whoosh': 'deuce', 'shoulder-slam': 'mags', 'smoke-puff': 'whisper', 'heal-chime': 'patch', 'elbow-drop': 'nick', 'shield-hum': 'unit9', 'mist-whoosh': 'vesper', jump: 'deuce', land: 'kaboom', 'steps-shoes': 'patch', 'steps-bare': 'nick',
+  'takedown-deuce': 'deuce', 'takedown-mags': 'mags', 'takedown-whisper': 'whisper', 'takedown-kaboom': 'kaboom', 'takedown-patch': 'patch', 'takedown-nick': 'nick', 'takedown-unit9': 'unit9', 'takedown-vesper': 'vesper' };
 const UI_IDS = ['ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting'];
 const NAMES = {
   'music-title': ['Waiting by the Radio', 'Title and the Roof'], 'music-z1': ['Slow Burn', 'Zone 1: Penthouse'], 'music-z2': ['Nine to Die', 'Zone 2: Offices'],
@@ -51,6 +52,8 @@ const LABEL = {
   'door-creak': 'Door creak', 'door-kick': 'Door kick', 'door-kick-shove': 'Shove', 'door-smash': 'Brute smash', 'lockdown-slam': 'Lockdown', 'vault-door': 'Vault door', 'revolving-door': 'Revolving door',
   'glass-crunch': 'Broken glass', 'uv-burn': 'UV burn', 'tripwire-alarm': 'Tripwire alarm', 'vent-crawl': 'Vent crawl', 'elevator-ding': 'Elevator ding', 'elevator-hum': 'Elevator hum',
   'fuse-flip': 'Fuse box', 'switch-click': 'Switch', 'keycard-beep': 'Keycard', 'coffin-creak': 'Coffin', 'robot-powerup': 'Robot power-up', 'pickup-supplies': 'Supplies', 'pickup-medkit': 'Medkit', 'pickup-weapon': 'Weapon pickup',
+  'takedown-deuce': 'Takedown: heel drop', 'takedown-mags': 'Takedown: wrench', 'takedown-whisper': 'Takedown: pistol-whip', 'takedown-kaboom': 'Takedown: headbutt',
+  'takedown-patch': 'Takedown: defib', 'takedown-nick': 'Takedown: haymaker', 'takedown-unit9': 'Takedown: crush grip', 'takedown-vesper': 'Takedown: bite',
   'ui-move': 'Menu move', 'ui-select': 'Menu select', 'map-open': 'Map open', toast: 'Toast', 'radio-static': 'Signal lost', 'rescue-fanfare': 'Rescue', 'workshop-buy': 'Workshop buy', 'hero-sting': 'Hero shot', 'chain-sting': 'Kill chain',
 };
 const ICON = {
@@ -74,16 +77,16 @@ function tabOf(e) {
 }
 const ZOMBIE_SPRITE = { 'zombie-groan': 'shambler', 'zombie-bite': 'shambler', 'runner-screech': 'runner', 'screamer-shriek': 'screamer', 'bloater-pop': 'bloater', 'brute-roar': 'brute', 'crawler-skitter': 'crawler', 'wake-sting': 'shambler', 'horde-loop': 'shambler', 'zombie-splat': 'shambler', 'silent-crunch': 'shambler' };
 let PADS = null;
-const voOrder = (p) => ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'].indexOf(p.hero) * 10 + ['setout', 'rescued', 'overload', 'yelp'].indexOf(p.id.split('-').pop());
+const voOrder = (p) => ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'].indexOf(p.hero) * 10 + ['setout', 'rescued', 'overload', 'clear', 'yelp'].indexOf(p.id.split('-').pop());
 export function pads() {
   if (PADS) return PADS;
-  const order = (id) => { const o = ['door-creak', 'door-kick', 'door-kick-shove', 'door-smash', 'lockdown-slam', 'vault-door', 'revolving-door', 'coffin-creak', 'elevator-ding', 'elevator-hum', 'fuse-flip', 'switch-click', 'keycard-beep', 'robot-powerup', 'vent-crawl', 'glass-crunch', 'uv-burn', 'tripwire-alarm', 'pickup-supplies', 'pickup-medkit', 'pickup-weapon', 'ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting', 'hurt', 'death-male', 'death-female', 'robot-shutdown', 'jump', 'land', 'steps-shoes', 'steps-bare', 'roll-whoosh', 'shoulder-slam', 'smoke-puff', 'heal-chime', 'elbow-drop', 'shield-hum', 'mist-whoosh','music-title', 'music-z1', 'music-z2', 'music-z3', 'music-z4', 'music-z5', 'sting-win', 'sting-fallen', ...Object.keys(GUN), ...BOOMS, ...ZOMBIES]; const i = o.indexOf(id); return i < 0 ? 999 : i; };
+  const order = (id) => { const o = ['door-creak', 'door-kick', 'door-kick-shove', 'door-smash', 'lockdown-slam', 'vault-door', 'revolving-door', 'coffin-creak', 'elevator-ding', 'elevator-hum', 'fuse-flip', 'switch-click', 'keycard-beep', 'robot-powerup', 'vent-crawl', 'glass-crunch', 'uv-burn', 'tripwire-alarm', 'pickup-supplies', 'pickup-medkit', 'pickup-weapon', 'ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting', 'hurt', 'death-male', 'death-female', 'robot-shutdown', 'jump', 'land', 'steps-shoes', 'steps-bare', 'roll-whoosh', 'shoulder-slam', 'smoke-puff', 'heal-chime', 'elbow-drop', 'shield-hum', 'mist-whoosh','music-title', 'music-z1', 'music-z2', 'music-z3', 'music-z4', 'music-z5', 'sting-win', 'sting-fallen', ...Object.keys(GUN), ...BOOMS, ...ZOMBIES, 'takedown-deuce', 'takedown-mags', 'takedown-whisper', 'takedown-kaboom', 'takedown-patch', 'takedown-nick', 'takedown-unit9', 'takedown-vesper']; const i = o.indexOf(id); return i < 0 ? 999 : i; };
   PADS = audio.list().map((e) => {
     const ent = audio.entry(e.id);
     const tab = tabOf(e);
     let label = LABEL[e.id] || NAMES[e.id]?.[0] || e.id.replace(/-/g, ' ');
     let hero = null, sprite = null;
-    if (e.kind === 'vo') { hero = e.hero; const kind = e.id.split('-').pop(); label = `${HERO_INFO[hero]?.name.replace('Countess ', '') || hero}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload', yelp: 'glass!' }[kind] || kind}`; }
+    if (e.kind === 'vo') { hero = e.hero; const kind = e.id.split('-').pop(); label = `${HERO_INFO[hero]?.name.replace('Countess ', '') || hero}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload', yelp: 'glass!', clear: 'takedown' }[kind] || kind}`; }
     else if (GUN[e.id]) hero = GUN[e.id][0];
     else if (CREW_SFX[e.id]) hero = CREW_SFX[e.id];
     else if (ZOMBIE_SPRITE[e.id]) sprite = ZOMBIE_SPRITE[e.id];
@@ -346,6 +349,7 @@ function crewShow(pad) {
       },
     };
   }
+  if (id.startsWith('takedown-')) return takedownShow(hero);
   return {
     dur: 1.8,
     start(st) {
@@ -378,6 +382,32 @@ function crewShow(pad) {
         case 'steps-shoes': case 'steps-bare': heroAt(hero, st.x0 + t * 80, t, { anim: 'run' }); break;
         default: heroAt(hero || 'deuce', cx, t, {});
       }
+    },
+  };
+}
+
+// A hero's signature takedown: in on a sleeper, their own frames, their extras.
+function takedownShow(hero) {
+  const AT = 0.5, HIT = AT + 0.16;
+  return {
+    dur: 1.9,
+    update(st, t) {
+      const zx = st.cx + 10;
+      if (t >= AT && !this.go) { this.go = true; st.fx.consume([{ t: 'takedownStart', x: st.cx - 2, y: st.fy(FY), face: 1, hero, zx, zy: st.fy(FY) }], fakeFloor); }
+      if (t >= HIT && !this.dead) {
+        this.dead = true;
+        st.fx.consume([{ t: 'stomp', x: zx - 2, y: st.fy(FY), face: 1, hero }], fakeFloor);
+        st.fx.zdie({ x: zx, y: st.fy(FY - 6), how: 'finish', dir: 1, type: 'shambler' }, fakeFloor);
+        if (hero === 'vesper') st.fx.consume([{ t: 'heal', x: st.cx - 2, y: st.fy(FY - 20), halves: 1, drain: true, fromX: zx, fromY: st.fy(FY - 12) }], fakeFloor);
+      }
+    },
+    draw(st, t) {
+      const cx = st.cx, zx = cx + 10;
+      if (!this.dead) { drawFrame('shambler', 'idle', 0, zx, FY, 1, { sy: 0.78, rot: 0.22, sx: 1.05 }); if (t < AT) { const zt = (t * 1.5) % 1; text('z', zx + 5 + zt * 5, FY - 22 - zt * 8, '#c8d8ff'); } }
+      const has = !!anim(hero, 'takedown');
+      if (t < AT) heroAt(hero, st.x0 + 6 + (cx - 2 - st.x0 - 6) * Math.min(1, t / AT), t, { anim: 'run' });
+      else if (t < AT + 0.4 && has) { const f = Math.min(2, Math.floor((t - AT) / 0.4 * 3)); heroAt(hero, cx - 2, t, { anim: 'takedown', frame: f, dy: hero === 'deuce' ? [-7, -4, 0][f] : 0 }); }
+      else heroAt(hero, cx - 2, t, { anim: t < AT + 0.4 ? 'kick' : 'idle', frame: t < AT + 0.4 ? 2 : undefined });
     },
   };
 }

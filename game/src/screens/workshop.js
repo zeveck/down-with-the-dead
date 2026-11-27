@@ -181,6 +181,7 @@ export class CrewCardScreen {
     let y = 58;
     const line = (a, b, col = PAL.white) => { text(a, tx, y, PAL.grey); const ls = wrap(b, 196); ls.forEach((l, k) => text(l, tx + 0, y + 9 + k * 8, col)); y += 13 + ls.length * 8; };
     line('Special', `${info.special}: ${info.specialText}`);
+    line(`Signature takedown: ${info.takedown}`, `${info.takedownText[0].toUpperCase()}${info.takedownText.slice(1)}`, '#9ae8ff');
     line('Bio', info.bio);
     const say = def?.lines?.out;
     if (say) line('Setting out', `"${say}"`, PAL.cyan);

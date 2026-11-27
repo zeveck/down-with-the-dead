@@ -118,7 +118,9 @@ export function handPoint(id, animName, fi, x, feetY, face = 1, front = false) {
   const def = charDef(id);
   const an = def?.animations[animName];
   if (!an || !an.hand) return null;
-  const [hx, hy] = (front && an.handFront ? an.handFront : an.hand)[Math.min(fi, an.hand.length - 1)];
+  const pt = (front && an.handFront ? an.handFront : an.hand)[Math.min(fi, an.hand.length - 1)];
+  if (!pt) return null; // a bare-handed frame (Nick's haymaker) has no hand point
+  const [hx, hy] = pt;
   const ax = an.anchorX ?? an.frames[0][2] / 2;
   return { x: Math.round(x + (hx - ax) * face), y: Math.round(feetY - (def.feetRow + 1) + hy) };
 }

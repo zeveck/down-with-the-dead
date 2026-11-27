@@ -710,7 +710,7 @@ export class Floor {
     h.face = Math.sign(z.x - h.x) || h.face;
     h.state = 'takedown'; h.stateT = 0; h.kickHit = false; h.crouch = false; h.h = HERO_H; h.vx = 0;
     h.tdZ = z; z.held = true; z.vx = 0;
-    this.emit({ t: 'takedownStart', x: h.x, y: h.y, face: h.face, id: z.id });
+    this.emit({ t: 'takedownStart', x: h.x, y: h.y, face: h.face, id: z.id, hero: h.def.id, zx: z.x, zy: z.y });
   }
   // The stomp lands 0.16 s in: a silent kill (a brute: a 2 s stun).
   takedownStep() {
@@ -734,6 +734,11 @@ export class Floor {
     this.emit({ t: 'finish', x: z.x, y: z.y - 10, type: z.type });
     this.hitStop = 0.06;
     this.killZombie(z, 'finish', h.face);
+    // Vesper's bite: her usual half-heart heal on a kill
+    if (h.def.id === 'vesper' && this.crew.hearts > 0 && this.crew.hearts < maxHeartsOf(this.crew)) {
+      this.crew.hearts = Math.min(maxHeartsOf(this.crew), this.crew.hearts + 1);
+      this.emit({ t: 'heal', x: h.x, y: h.y - 20, halves: 1, drain: true, fromX: z.x, fromY: z.y - 12 });
+    }
   }
 
   kickStep() {

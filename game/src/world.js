@@ -822,7 +822,12 @@ export function heroPose(h, t) {
     const k = h.stateT;
     // a hero's own signature takedown frames (sprite manifest 'takedown'), spread
     // over the 0.4 s move; else the stomp built from the kick frames
-    if (has('takedown')) { const n = charDef(id).animations.takedown.frames.length; return { a: 'takedown', f: Math.min(n - 1, Math.floor((k / 0.4) * n)) }; }
+    if (has('takedown')) {
+      const n = charDef(id).animations.takedown.frames.length, f = Math.min(n - 1, Math.floor((k / 0.4) * n));
+      // Deuce's flip and heel-drop are drawn on the feet row: lift them so they read airborne
+      const dy = id === 'deuce' ? [-7, -4, 0][f] ?? 0 : 0;
+      return { a: 'takedown', f, dy };
+    }
     if (k < 0.06) return { a: 'kick', f: 0, dy: -1 };
     if (k < 0.16) return { a: 'kick', f: 1, rot: -0.22, pivot: 13, dy: -Math.round(2 + (k - 0.06) * 30) };
     if (k < 0.3) return { a: 'kick', f: 1, rot: 0.62, pivot: 13, dy: k < 0.2 ? 1 : 0, stomp: k < 0.22 };

@@ -21,7 +21,7 @@ export class Fx {
     this.flash = 0; this.flashColor = '255,138,42'; this.white = 0; this.trauma = 0; this.kick = { x: 0, y: 0 };
     this.rings = []; this.muzzle = []; this.listenRing = null; this.words = []; this.bubbles = []; this.waves = [];
     this.beams = []; this.bolts = []; this.slides = []; this.floor = null; this.decals = []; this.glows = [];
-    this.warns = []; this.chain = { n: 0, t: -9, best: 0 }; this.banner = null; this.chainShow = null;
+    this.warns = []; this.chain = { n: 0, t: -9, best: 0 }; this.banner = null; this.chainShow = null; this.arcs = [];
   }
 
   shake(mag, dirAng = null) {
@@ -53,11 +53,13 @@ export class Fx {
         case 'wake': this.part(e.x, e.y - 4, 0, -20, 0.3, PAL.yellow, 1, 0); break;
         case 'fuseFlip': for (let k = 0; k < 14; k++) this.part(e.x, 54, cr.range(-90, 90), cr.range(-120, 10), cr.range(0.2, 0.5), k % 2 ? PAL.yellow : PAL.white, 1, 300); this.word(e.x, 30, 'POWER!', PAL.green); break;
         case 'shove': this.dust(e.x + e.face * 4, e.y + 10, 4); this.shake(1.5, e.face > 0 ? 0 : Math.PI); break;
-        case 'kickSwing': case 'takedownStart': break;
+        case 'kickSwing': break;
+        case 'takedownStart': this.takedownStart(e); break;
         case 'stomp': // the takedown's stomp: a puff of dust both ways, grit, a small thump
           for (let k = 0; k < (e.brute ? 8 : 6); k++) this.part(e.x + cr.range(-3, 3), e.y - 1, (k % 2 ? 1 : -1) * cr.range(25, 55), cr.range(-35, -8), cr.range(0.3, 0.55), '#b0a898', k % 3 ? 1 : 2, 60);
           for (let k = 0; k < 3; k++) this.part(e.x, e.y - 3, cr.range(-30, 30), cr.range(-70, -30), 0.35, '#5a4a3a', 1, 380, true);
           this.shake(e.brute ? 2.2 : 1.4, Math.PI / 2);
+          this.takedownHit(e);
           break;
         case 'land': if (e.v > 150) this.dust(e.x, e.y, e.v > 300 ? 6 : 3); break;
         case 'jump': this.dust(e.x, e.y, 2); break;
@@ -316,6 +318,36 @@ export class Fx {
   }
 
   // ------------------------------------------------------------ update/draw
+  // Signature takedowns: the code-drawn extras over each hero's own frames
+  // (cosmetic stream only; the kill itself is the floor's).
+  takedownStart(e) {
+    if (e.hero === 'deuce') this.arcs.push({ x0: e.x, x1: e.zx ?? e.x + e.face * 12, y: e.y, face: e.face, life: 0.32, max: 0.32 });
+    if (e.hero === 'patch') this.word((e.zx ?? e.x) + e.face * 2, e.y - 40, 'CLEAR!', '#9ae8ff', 1);
+  }
+  takedownHit(e) {
+    const x = e.x, y = e.y;
+    switch (e.hero) {
+      case 'patch': // the paddles' zap: a crackle of blue-white sparks and two short bolts
+        for (let k = 0; k < 12; k++) this.part(x + cr.range(-3, 3), y - 10, cr.range(-80, 80), cr.range(-110, -20), cr.range(0.15, 0.35), k % 3 ? PAL.cyan : PAL.white, 1, 150);
+        for (let b = 0; b < 2; b++) { const pts = [[x, y - 12]]; for (let i = 1; i < 4; i++) pts.push([x + (b ? 1 : -1) * i * 5 + cr.range(-2, 2), y - 12 - cr.range(-5, 5)]); this.bolts.push({ pts, life: 0.12, max: 0.12, seed: cr.int(0, 999) }); }
+        this.flash = Math.max(this.flash, settings.shake ? 0.25 : 0.1); this.flashColor = '154,232,255';
+        break;
+      case 'unit9': // the clamp crushes: hot sparks off the steel grip
+        for (let k = 0; k < 14; k++) this.part(x + e.face * 2, y - 14, cr.range(-90, 90), cr.range(-120, -10), cr.range(0.15, 0.4), k % 2 ? PAL.yellow : PAL.white, 1, 260);
+        this.word(x, y - 38, 'KRNCH', '#c8d0e0', 1);
+        break;
+      case 'whisper': // a pistol-whip is small at 32 px: a white tick of a flash and a dry word
+        this.muzzle.push({ x: x - e.face * 3, y: y - 20, face: e.face, life: 0.05, small: true });
+        for (let k = 0; k < 3; k++) this.part(x, y - 20, cr.range(-40, 40), cr.range(-60, -20), 0.2, PAL.white, 1, 200);
+        this.word(x, y - 38, 'THOCK', '#c8ccd8', 1);
+        break;
+      case 'mags': this.word(x, y - 38, 'CLONK', PAL.orange, 1); for (let k = 0; k < 4; k++) this.part(x, y - 22, cr.range(-50, 50), cr.range(-80, -30), 0.3, PAL.yellow, 1, 260); break;
+      case 'kaboom': this.word(x, y - 38, 'BONK', PAL.yellow, 1); for (let k = 0; k < 5; k++) this.part(x, y - 22, cr.range(-50, 50), cr.range(-90, -30), 0.3, k % 2 ? PAL.yellow : PAL.white, 1, 260); break;
+      case 'nick': this.word(x, y - 38, 'POW', PAL.white, 1); this.shake(1.2, e.face > 0 ? 0 : Math.PI); break;
+      case 'deuce': this.word(x, y - 38, 'WHAM', PAL.white, 1); break;
+      case 'vesper': for (let k = 0; k < 5; k++) this.part(x, y - 18, cr.range(-30, 30), cr.range(-60, -20), cr.range(0.3, 0.5), k % 2 ? '#a8222c' : '#e0404a', 1, 260); break;
+    }
+  }
   update(dt) {
     this.flash = Math.max(0, this.flash - dt * 1.4);
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
@@ -326,6 +358,8 @@ export class Fx {
     this.glows = this.glows.filter((g) => g.life > 0);
     for (const b of this.beams) b.life -= dt;
     this.beams = this.beams.filter((b) => b.life > 0);
+    for (const a of this.arcs) a.life -= dt;
+    this.arcs = this.arcs.filter((a) => a.life > 0);
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter((b) => b.life > 0);
     if (this.chainShow && (this.chainShow.t += dt) > this.chainShow.life) this.chainShow = null;
@@ -410,6 +444,15 @@ export class Fx {
 
   draw(cam, oy = FLOOR_Y) {
     const X = (x) => Math.round(x - cam.x), Y = (y) => Math.round(y + oy);
+    // Deuce's flip: a dotted arc over the sleeper, fading from its tail
+    for (const a of this.arcs) {
+      const k = 1 - a.life / a.max;
+      for (let i = 0; i <= 12; i++) {
+        const q = i / 12; if (q > k + 0.15 || q < k - 0.6) continue;
+        const px = a.x0 + (a.x1 - a.x0) * q, py = a.y - 12 - Math.sin(q * Math.PI) * 20;
+        rect(X(px), Y(py), 1, 1, q > k - 0.15 ? PAL.white : '#c8a060');
+      }
+    }
     for (const d of this.doorsFlying) {
       const g = ctx2d();
       const di = item('common/door')?.img;

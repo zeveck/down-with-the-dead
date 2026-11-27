@@ -8,6 +8,7 @@ import { input } from '../input.js';
 import { promptLine, pointer, keycap } from '../ui.js';
 import { hintsOn, setHints } from '../settings.js';
 import { HEROES } from '../crew.js';
+import { HERO_INFO } from '../workshop.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
 import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
 import { handPoint, portrait } from '../sprites.js';
@@ -237,7 +238,9 @@ export class PlayScreen {
         let bio = it.bio; const room = wSlab - 136 - 6;
         while (textWidth(bio) > room && bio.includes(',')) bio = bio.slice(0, bio.lastIndexOf(','));
         text(bio, nx, y0 + 26, PAL.yellow, 'left', PAL.ink, 1);
-        text(`${it.weapon}  +  ${def.special.toUpperCase()}`, nx, y0 + 40, PAL.white, 'left', PAL.ink, 1);
+        text(`${it.weapon}  +  ${def.special.toUpperCase()}`, nx, y0 + 38, PAL.white, 'left', PAL.ink, 1);
+        const td = HERO_INFO[def.id]?.takedown;
+        if (td) text(`Signature takedown: ${td}`, nx, y0 + 48, '#9ae8ff', 'left', PAL.ink, 1);
       }
     }
     if (t > 0.5 && out === 0) text(this.app.touch ? 'tap: go' : 'any button: go', W - 10, 270 - 16, PAL.grey, 'right', null);
