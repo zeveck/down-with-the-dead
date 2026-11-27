@@ -25,7 +25,7 @@ export class ControlsScreen {
   // ------------------------------------------------------------ layout
   geo() {
     const T = touchUI();
-    const rh = T ? TAP() : 13, top = T ? 58 + TAP() - 14 : 58;
+    const rh = T ? TAP() + 2 : 13, top = T ? 58 + TAP() - 14 : 58;
     const bottomY = T ? 268 - TAP() : 246;
     const listH = bottomY - 14 - top;
     const W = Math.min(view.W - 16, T ? 440 : 380);
@@ -50,7 +50,7 @@ export class ControlsScreen {
       const fixed = !!BINDINGS[a].fixed;
       for (let c = 0; c < 3; c++) {
         const kind = c < 2 ? 'keys' : 'pad', slot = c < 2 ? c : 0;
-        out.push({ id: `${kind}:${a}:${slot}`, label: `${NAME(a)} ${kind === 'pad' ? 'button' : `key ${slot + 1}`}`, a, kind, slot, fixed, x: g.cx[c], y, w: g.cw, h: g.rh - 1, noHit: !vis, scrolls: true, disabled: fixed,
+        out.push({ id: `${kind}:${a}:${slot}`, label: `${NAME(a)} ${kind === 'pad' ? 'button' : `key ${slot + 1}`}`, a, kind, slot, fixed, x: g.cx[c], y, w: g.cw, h: g.T ? TAP() : g.rh - 1, noHit: !vis, scrolls: true, disabled: fixed,
           draw: (r, f, d) => vis && this.drawCell(r, f, d),
           act: () => this.choose(a, kind, slot) });
       }

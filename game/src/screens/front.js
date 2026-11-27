@@ -223,7 +223,7 @@ export class SettingsScreen {
     let col = 0;
     const row = (o, h = 15) => {
       if (!T) { out.push({ x, y, w, h, ...o }); y += h + 3; return; }
-      const hh = TAP(), half = (w - 4) / 2, wide = o.id === 'shake' || (o.id === 'mute' && !input.padConnected); // Sound takes the row when there's no rumble toggle
+      const hh = TAP(), half = (w - 4) / 2, wide = o.id === 'shake'; // Sound pairs with the rumble toggle, or with Controls
       if (wide && col) { y += hh + 4; col = 0; }
       out.push({ x: wide ? x : Math.round(x + col * (half + 4)), y, w: wide ? w : Math.floor(half), h: hh, ...o });
       if (wide || col === 1) { y += hh + 4; col = 0; } else col = 1;
@@ -231,10 +231,11 @@ export class SettingsScreen {
     const vol = (id, label, get, set) => row({ id, label, onSide: (d) => set(Math.round(get() * 10 + d) / 10), onDrag: (px) => set(Math.round(Math.max(0, Math.min(1, (px - x - 4) / (w - 8))) * 10) / 10), act: () => set(get() >= 1 ? 0 : Math.round(get() * 10 + 1) / 10), draw: (r, f) => drawSlider(r, get(), f, label) }, 18);
     vol('music', 'Music volume', () => audio.musicVol, (v) => audio.setMusicVol(v));
     vol('sfx', 'Effects volume', () => audio.sfxVol, (v) => { audio.setSfxVol(v); audio.sfx('ui-select'); });
+    if (T) row({ id: 'shake', label: 'Screen shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
     row({ id: 'mute', label: 'Sound', value: () => (audio.muted ? 'off (muted)' : 'on'), act: () => audio.toggleMute() });
     // rumble is a controller's: the toggle shows while one is plugged in
     if (input.padConnected) row({ id: 'vib', label: T ? 'Pad rumble' : 'Controller vibration', value: () => (prefs.vibration ? 'on' : 'off'), act: () => { prefs.vibration = !prefs.vibration; saveSettings(); if (prefs.vibration) input.rumble(0.5, 0.3, 120); } });
-    row({ id: 'shake', label: 'Screen shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
+    if (!T) row({ id: 'shake', label: 'Screen shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
     row({ id: 'controls', label: 'Controls', act: () => this.app.open('controls') });
     row({ id: 'hints', label: 'Show controls', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) });
     row({ id: 'howto', label: 'How to play', act: () => this.app.open('howto') });
@@ -385,7 +386,7 @@ export class HowToScreen {
   drawKeys(cx, y, cw) {
     const p = currentPreset();
     const heads = p === 'Both' ? ['WASD', 'ARROWS'] : p === 'WASD' ? ['WASD', ''] : p === 'Arrows' ? ['ARROWS', ''] : ['KEYS', ''];
-    const c1 = cx + cw - 62, c2 = cx + cw - 22;
+    const c1 = cx + cw - 58, c2 = cx + cw - 20;
     text(heads[0], c1, y, PAL.cyan, 'center'); text(heads[1], c2, y, PAL.cyan, 'center');
     y += 10;
     const cap = (codes, x) => {
@@ -403,15 +404,15 @@ export class HowToScreen {
       else { cap(k0, c1); if (k1.every(Boolean)) cap(k1, c2); }
       y += 12;
     }
-    text('E uses and Space jumps in both', cx + cw / 2, y + 1, '#8a90a0', 'center');
-    text('Change keys: Settings > Controls', cx + cw / 2, y + 10, '#8a90a0', 'center');
+    text('E: use, Space: jump, always', cx + cw / 2, y, '#8a90a0', 'center');
+    text('Remap: Settings > Controls', cx + cw / 2, y + 9, '#8a90a0', 'center');
   }
   draw() {
     backdrop(this.under, 0.96); // the HUD's bright words must not ghost through
     text('HOW TO PLAY', 12, 10, PAL.orange, 'left', PAL.ink, 2);
     const fam = input.family();
     text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : fam === 'xbox' ? 'Xbox controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');
-    const cw = fam === 'keyboard' ? 170 : 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
+    const cw = fam === 'keyboard' ? 162 : 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
     for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 3), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
     const cx = view.W - cw - 8;
     drawPanel(cx, gy, cw, touchUI() ? 268 - TAP() - 4 - gy : 214, 0.95);
@@ -424,7 +425,7 @@ export class HowToScreen {
       text('Dying is how you scout', cx + cw / 2, Math.max(y + 2, 268 - TAP() - 16), PAL.cyan, 'center');
       return;
     }
-    if (fam === 'keyboard') { this.drawKeys(cx, y - 6, cw); this.board.draw(); return; }
+    if (fam === 'keyboard') { this.drawKeys(cx, y, cw); this.board.draw(); return; }
     for (const [a, b] of this.controls()) {
       text(a, cx + 8, y, PAL.grey);
       if (b.includes('{') || /^[A-Z]$|Ctrl/.test(b)) {

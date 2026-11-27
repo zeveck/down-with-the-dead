@@ -181,10 +181,11 @@ export class CrewCardScreen {
     let y = 58;
     const line = (a, b, col = PAL.white) => { text(a, tx, y, PAL.grey); const ls = wrap(b, 196); ls.forEach((l, k) => text(l, tx + 0, y + 9 + k * 8, col)); y += 13 + ls.length * 8; };
     line('Special', `${info.special}: ${info.specialText}`);
-    line(`Signature takedown: ${info.takedown}`, `${info.takedownText[0].toUpperCase()}${info.takedownText.slice(1)}`, '#9ae8ff');
+    text('Signature takedown:', tx, y, PAL.grey); text(info.takedown, tx + textWidth('Signature takedown:') + 4, y, '#9ae8ff'); y += 12;
     line('Bio', info.bio);
     const say = def?.lines?.out;
-    if (say) line('Setting out', `"${say}"`, PAL.cyan);
+    // the set-out line only where it fits above the weapon row
+    if (say && y + 9 + wrap(`"${say}"`, 196).length * 8 <= 137) line('Setting out', `"${say}"`, PAL.cyan);
     if (!this.app.slot.unlocks.weapons.includes(c.hero)) { const full = `Alternate: ${info.alt}, in the Workshop`; text(textWidth(full) <= px + 392 - tx ? full : `Alternate: ${info.alt}`, tx, 140, '#8a8f9c'); }
     else text(c.weapon === 'alt' ? info.altText : 'Signature weapon', tx, 140, PAL.green);
     this.drawLoadout(c, def, tx);

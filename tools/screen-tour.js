@@ -40,13 +40,17 @@ async (page) => {
   else await page.keyboard.press('Enter');
   await wait(600);
   await shot('title');
-  await press('Load'); await shot('load-empty'); await back();
+  // (Load shows only once something is saved)
+  if (await press('Load')) { await shot('load-empty'); await back(); } else out.pop();
   await press('Settings'); await shot('settings');
   await press('Credits'); await shot('credits'); await back();
   await press('How to play', 900); await shot('howto'); await press('Got it');
-  await press('Sound Check', 900); await shot('settings-soundcheck'); await back();
-  await back();
-  await press('Sound Check', 900);
+  // Settings > Controls: the presets, then back to both layouts
+  await press('Controls', 700); await shot('controls');
+  await press('Arrows', 400); await shot('controls-arrows');
+  await press('Both', 400); await back();
+  // Sound Check lives in Settings (request 22): every tab from there
+  await press('Sound Check', 900); await shot('settings-soundcheck');
   for (let i = 0; i < 7; i++) {
     const tab = await page.evaluate((i) => window.soundCheck.tabs()[i], i);
     const name = typeof tab === 'string' ? tab : tab.tab || tab.name || String(i);
@@ -56,7 +60,7 @@ async (page) => {
     if (pad) await press(pad, 700);
     await shot(`soundcheck-${i}-${name.split(' ')[0]}`);
   }
-  await back();
+  await back(); await back();
   // ---- New Game: the Roof first (pick who goes), the run to the stairwell door, floor 1
   await press('New Game', 1200);
   await shot('roof-first');
@@ -70,7 +74,10 @@ async (page) => {
   await press('Map', 800); await shot('map'); await back();
   await press('How to play', 800); await shot('pause-howto'); await press('Got it');
   await press('Settings', 600); await shot('pause-settings'); await back();
+  // the controls hint toggles from the pause menu (and with H)
+  await press('Controls hint', 400); await shot('pause-hint-toggled'); await press('Controls hint', 400);
   await press('Resume', 600);
+  await wait(500); await shot('hint-strip');
   // ---- a death: Signal Lost, the first-death map tip, the Roof
   await page.evaluate(() => window.__game.kill()); await wait(1200);
   await shot('signal-lost');
