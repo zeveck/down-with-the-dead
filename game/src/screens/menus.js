@@ -128,9 +128,14 @@ export class RoofScreen {
     if (!c || !this.armed()) return;
     this.app.sendOut(c.id, this.landings[this.land]);
   }
+  // A key or pad press on the picked card sends them. A tap only sends on a
+  // second tap of a card the first tap picked (the next in line is preselected,
+  // so a first tap on it used to send at once); the card pulses "tap again".
   pick(k) {
-    if (k === this.choice) { this.send(); return; }
+    const tap = !!pointer.up;
+    if (k === this.choice && (!tap || this.tapReady === k)) { if (this.armed()) this.tapReady = null; this.send(); return; }
     this.choice = k; this.board.focus = this.cardItems()[k]?.id ?? this.board.focus;
+    this.tapReady = tap ? k : null;
   }
   // focus moves along the crew strip, up (or right off its end) to Send,
   // and from the buttons back down or left to the picked survivor
@@ -217,6 +222,13 @@ export class RoofScreen {
     text(c.name, r.x + r.w / 2, r.y + 36 + dy, sel ? PAL.yellow : PAL.white, 'center');
     const nh = Math.ceil(c.hearts / 2), step = Math.min(8, Math.floor((r.w - 4) / Math.max(1, nh)));
     for (let k = 0; k < nh; k++) heartIcon(r.x + r.w / 2 - (nh * step) / 2 + k * step + 1, r.y + 44 + dy, c.hearts - k * 2 >= 2 ? 2 : 1);
+    // picked by a tap: "tap again" pulses over the portrait
+    if (sel && this.tapReady === this.choice) {
+      const on = Math.floor(this.t * 3) % 2, s2 = textWidth('TAP AGAIN') <= r.w - 4 ? 'TAP AGAIN' : 'AGAIN';
+      rect(r.x + 1, r.y + 2 + dy, r.w - 2, 9, 'rgba(10,13,22,0.88)');
+      text(s2, r.x + r.w / 2, r.y + 4 + dy, on ? PAL.green : PAL.white, 'center', null);
+      frame(r.x - 3, r.y - 3 + dy, r.w + 6, r.h + 6, on ? PAL.green : PAL.yellow);
+    }
     if (sel) { const by = r.y - 9 + Math.round(Math.sin(this.t * 5) * 1.5); const cx = Math.round(r.x + r.w / 2); rect(cx - 3, by, 7, 1, PAL.yellow); rect(cx - 2, by + 1, 5, 1, PAL.yellow); rect(cx - 1, by + 2, 3, 1, PAL.yellow); rect(cx, by + 3, 1, 1, PAL.yellow); }
   }
   // fun pass: the roof is alive. Searchlights sweep the sky, a helicopter crosses now
@@ -297,14 +309,23 @@ export class RoofScreen {
     crt(12, 12, mw, 104, this.t);
     const [l1, l2] = this.summaryLine();
     let y = 17;
-    for (const ln of [...wrap(l1, mw - 12), ...wrap(l2, mw - 12)].slice(0, 3)) { text(ln, 18, y, PAL.green); y += 9; }
+    // phones: the report at 2x (1x was about 6 CSS px), with fewer floor strips under it
+    let big = null;
+    if (touchUI()) {
+      big = [...wrap(l1, mw - 12, 2), ...wrap(l2, mw - 12, 2)];
+      if (big.length > 4) big = [...wrap(l1, mw - 12, 2), ...wrap(l2.replace(/ \d+ supplies banked\.$/, ''), mw - 12, 2)];
+      if (big.length > 4) big = null;
+    }
+    if (big) { y = 16; for (const ln of big) { text(ln, 18, y, PAL.green, 'left', null, 2, false); y += 13; } }
+    else for (const ln of [...wrap(l1, mw - 12), ...wrap(l2, mw - 12)].slice(0, 3)) { text(ln, 18, y, PAL.green); y += 9; }
     text(T.deepest ? `Deepest: floor ${T.deepest} / ${T.height}` : `${T.height} floors to the street`, 18, y + 1, '#4a9a5a');
     const deepest = Math.max(1, T.deepest);
-    const top = Math.max(1, Math.min(T.height - 4, deepest - 3));
-    for (let i = 0; i < 5 && top + i <= T.height; i++) {
+    const sy = Math.max(54, y + 12), rowsN = Math.min(5, Math.floor((114 - sy) / 12));
+    const top = Math.max(1, Math.min(T.height - rowsN + 1, deepest - Math.min(3, rowsN - 1)));
+    for (let i = 0; i < rowsN && top + i <= T.height; i++) {
       const n = top + i;
-      text(String(n), 30, 55 + i * 12, '#4a9a5a', 'right');
-      drawFloorStrip(this.app, n, 34, 54 + i * 12, mw - 28, 8, { flash: this.flash, t: this.t, small: true });
+      text(String(n), 30, sy + 1 + i * 12, '#4a9a5a', 'right');
+      drawFloorStrip(this.app, n, 34, sy + i * 12, mw - 28, 8, { flash: this.flash, t: this.t, small: true });
     }
     // the crew strip: who goes down? (a heading, the cards, the lost greyed out)
     const items = this.board.items.length ? this.board.items : this.items();
