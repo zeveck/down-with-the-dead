@@ -251,7 +251,7 @@ export class CreditsScreen {
       ['Made with', 'gamegen and Claude'],
       ['Font', 'Silkscreen, by Jason Kottke and the Silkscreen Project Authors'],
       ['', 'SIL Open Font License 1.1 (fonts/OFL.txt in the game folder)'],
-      ['Art', 'Generated with imagegen2 (OpenAI) and nanogen (Google Gemini), cleaned up in code'],
+      ['Art', 'Made with imagegen2 (OpenAI) and nanogen (Google Gemini)'],
       ['Music, sound, voices', 'Generated with ElevenLabs'],
       ['Thanks', 'Every survivor who went down so the next one knew more'],
     ];

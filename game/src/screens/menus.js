@@ -111,7 +111,7 @@ export class RoofScreen {
       { label: 'Map', act: () => app.openMap() },
       { label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
       { label: 'Save and quit', act: () => app.saveAndQuit() },
-    ], { x: () => view.W - 90, y: 128, w: 160, h: 14, gap: 3, armAfter: 0.3 });
+    ], { x: () => view.W - 90, y: 112, w: 160, h: 17, gap: 2, armAfter: 0.3 });
     this.flash = new Set(T.lastSummary ? T.lastSummary.newRooms : []);
   }
   get ready() { return this.app.tower.ready(); }
@@ -193,9 +193,9 @@ export class RoofScreen {
     if (c) {
       const out = HEROES[c.hero]?.lines?.out || '';
       const lines = wrap(`"${out}"`, 168).slice(0, 2);
-      rect(rx - 4, 90, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
-      text(`Next: ${c.name}${c.weapon === 'alt' ? ' (alt weapon)' : ''}`, rx, 94, PAL.yellow, 'left');
-      lines.forEach((ln, i) => text(ln, rx, 104 + i * 9, PAL.white, 'left'));
+      rect(rx - 4, 74, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
+      text(`Next: ${c.name}${c.weapon === 'alt' ? ' (alt weapon)' : ''}`, rx, 78, PAL.yellow, 'left');
+      lines.forEach((ln, i) => text(ln, rx, 88 + i * 9, PAL.white, 'left'));
     }
     this.menu.draw();
     // a badge on Workshop when something's affordable
