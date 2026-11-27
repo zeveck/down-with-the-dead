@@ -1,7 +1,7 @@
 {
   "name": "Down With the Dead",
   "short_name": "Down With the Dead",
-  "description": "A zombie tower roguelike: every death is a map. Get your crew down a hundred floors.",
+  "description": "Send your crew down a zombie-filled skyscraper, one at a time. Every fallen hero lights the way for the next.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

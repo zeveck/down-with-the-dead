@@ -83,10 +83,9 @@ export class TitleScreen {
     // the mast light on the tower blinks
     if (Math.floor(T * 1.5) % 2) rect(ox + 340, 6, 3, 3, '#ff3a2a');
     const g = ctx2d();
-    g.fillStyle = 'rgba(5,7,12,0.55)'; g.fillRect(0, 0, view.W, 70);
-    g.fillStyle = 'rgba(5,7,12,0.3)'; g.fillRect(0, 70, view.W, 10);
-    logo(14, T);
-    text('Every death is a map.', view.W / 2, 66, PAL.cyan, 'center');
+    g.fillStyle = 'rgba(5,7,12,0.55)'; g.fillRect(0, 0, view.W, 72);
+    g.fillStyle = 'rgba(5,7,12,0.3)'; g.fillRect(0, 72, view.W, 10);
+    logo(24, T);
     if (!this.started) {
       const s = this.app.touch ? 'Tap to start' : 'Press any key or button';
       if (!this.app.touch && input.padConnected === false) { /* browsers reveal a controller only after a press */ }

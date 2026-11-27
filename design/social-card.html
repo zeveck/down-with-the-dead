@@ -95,8 +95,9 @@ g.drawImage(lay, 0, 0, lw * S, lh * S);
 // orange with a yellow top, an ink outline and a hard red drop shadow.
 function txt(s, x, y, px, color) { g.font = `bold ${px}px Silkscreen`; g.fillStyle = color; g.fillText(s, x, y); }
 g.textAlign = 'center'; g.textBaseline = 'top';
-const cx = W / 2, top = Math.round(H * 0.075);
-const big = W >= 1280 ? 120 : 112, small = big / 2, u = big / 32;
+// no tagline: a bigger logo, its foot meeting the top of the blast
+const cx = W / 2, top = Math.round(H * 0.09);
+const big = W >= 1280 ? 148 : 140, small = big / 2, u = big / 32;
 for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, 2], [-2, 2], [2, -2]]) txt('DOWN WITH', cx + dx * u, top + dy * u, small, PAL.ink);
 txt('DOWN WITH', cx + 3 * u, top + 3 * u, small, PAL.ink);
 txt('DOWN WITH', cx, top, small, PAL.white);
@@ -104,12 +105,6 @@ const y2 = top + small + 6 * u;
 for (const [dx, dy, c] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, 2], [-2, 2], [2, -2], [6, 6, PAL.red], [8, 8, PAL.red], [10, 10, PAL.ink]].reverse()) txt('THE DEAD', cx + dx * u, y2 + dy * u, big, c || PAL.ink);
 txt('THE DEAD', cx, y2, big, PAL.orange);
 g.save(); g.beginPath(); g.rect(0, 0, W, y2 + big * 0.42); g.clip(); txt('THE DEAD', cx, y2, big, PAL.yellow); g.restore();
-// tagline
-const tag = 'EVERY DEATH IS A MAP.', tp = 32, ty = y2 + big + 14 * u;
-g.font = `bold ${tp}px Silkscreen`;
-const tw = g.measureText(tag).width;
-g.fillStyle = 'rgba(5,7,12,0.75)'; g.fillRect(Math.round(cx - tw / 2 - 16), ty - 10, Math.round(tw + 32), tp + 18);
-txt(tag, cx, ty, tp, PAL.cyan);
 document.body.dataset.ready = '1';
 </script>
 </body>

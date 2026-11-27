@@ -1,6 +1,6 @@
 # Down With the Dead
 
-*Every death is a map. Get your crew down a hundred floors of zombies.*
+*Send your crew down a zombie-filled skyscraper, one at a time. Every fallen hero lights the way for the next.*
 
 **[Play Down With the Dead](https://downwiththedead.synapticnoise.com/)**
 
