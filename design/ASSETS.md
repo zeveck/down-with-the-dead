@@ -57,3 +57,54 @@ Two ElevenLabs sound effects (audiogen sfx, eleven_text_to_sound_v3, Creator pla
 Both are in the manifest and on the Sound Check's UI tab ("Hero shot", "Kill chain"). No new art: the hero card, banners, beacons, roof atmosphere and loadout bars are drawn in code. **$0.24.**
 
 Running total (flat rates): $30.95 (fun pass 2 spent $0.24 of its $15)
+
+## Signature takedowns (2026-11-27)
+
+3-frame `takedown` animation per hero (wind-up, strike, follow-through; side view facing right, the zombie not drawn), made with anim8gen + imagegen2 (gpt-image-2.6-flare, medium, native alpha; raw 1024 mock first reference, anchor-deuce second) and the character pipeline unchanged (proc.py's `process` via `.gamegen/candidates/chars/td_proc.py`: brightness match, the hero's fixed mock factor and feet row 29, box downscale, quantise to the palette, magenta held item -> weapon ramp + mask, rim light). Frames are 40×32 (anchorX 20, like crawl), 10 fps, no loop. Files: game/assets/sprites/<hero>/takedown-0..2.png + .mask.png (Nick's masks are empty: bare fists), repacked into <hero>.png / <hero>.mask.png (new last row) and the `takedown` entry in sprites/manifest.json. anim8gen packages `dwtd-<hero>-takedown` all validate. Contact sheet: .gamegen/candidates/chars/sheets/takedown-4x.png. Image estimate from reported token usage (≈ $0.054–0.063 an image).
+
+| ID | File | Tool | Prompt (short) | Tries | Est. cost |
+|---|---|---|---|---|---|
+| deuce takedown | sprites/deuce/takedown-0..2 | anim8gen/imagegen2 | flip (tuck), heel-drop axe kick, deep landing crouch; pistols magenta | 4 (landing retried: read as idle) | $0.22 |
+| mags takedown | sprites/mags/takedown-0..2 | anim8gen/imagegen2 | pipe wrench raised overhead, clonk down, wrench back on shoulder; wrench magenta | 4 (follow-through retried: same as strike) | $0.25 |
+| whisper takedown | sprites/whisper/takedown-0..2 | anim8gen/imagegen2 | pistol raised, butt-first chop, calm recover; pistol magenta | 4 (strike retried: read as aiming) | $0.25 |
+| kaboom takedown | sprites/kaboom/takedown-0..2 | anim8gen/imagegen2 | rear back, hard-hat headbutt lunge, push hat up; launcher magenta | 3 | $0.19 |
+| patch takedown | sprites/patch/takedown-0..2 | anim8gen/imagegen2 | paddles up, thrust forward, pull back; paddles magenta (no text) | 3 | $0.19 |
+| nick takedown | sprites/nick/takedown-0..2 | anim8gen/imagegen2 | wind-up, haymaker, follow-through; bare fists, no mask | 3 | $0.19 |
+| unit9 takedown | sprites/unit9/takedown-0..2 | anim8gen/imagegen2 | open clamp reach, clamp shut, twist down; emitter magenta | 4 (clamp retried: emitter stuck out like a gun) | $0.25 |
+| vesper takedown | sprites/vesper/takedown-0..2 | anim8gen/imagegen2 | cape flare, lunge-bite, wipe lips; claws magenta | 3 | $0.19 |
+| takedown-deuce | audio/sfx/takedown-deuce.mp3 (0.44 s) | audiogen sfx | flip whoosh + heavy heel thud | 1 | $0.12 |
+| takedown-mags | audio/sfx/takedown-mags.mp3 (0.47 s) | audiogen sfx | steel pipe-wrench clonk | 1 | $0.12 |
+| takedown-whisper | audio/sfx/takedown-whisper.mp3 (0.32 s) | audiogen sfx | soft gun-butt thock | 3 (t1 was a 0.4 s sustained noise) | $0.36 |
+| takedown-kaboom | audio/sfx/takedown-kaboom.mp3 (0.38 s) | audiogen sfx | hard-hat helmet clunk | 1 | $0.12 |
+| takedown-patch | audio/sfx/takedown-patch.mp3 (0.80 s) | audiogen sfx | defib charge whine + zap | 1 | $0.12 |
+| takedown-nick | audio/sfx/takedown-nick.mp3 (0.38 s) | audiogen sfx | meaty bare-knuckle punch | 2 (t1 only 0.26 s) | $0.24 |
+| takedown-unit9 | audio/sfx/takedown-unit9.mp3 (0.61 s) | audiogen sfx | servo whir + claw crunch + sparks | 1 | $0.12 |
+| takedown-vesper | audio/sfx/takedown-vesper.mp3 (0.54 s) | audiogen sfx | wet bite + hiss | 1 | $0.12 |
+| patch-clear | audio/vo/patch-clear.mp3 (0.84 s) | audiogen voice (eleven_v4, Patch's voice "Laura") | "[urgent, shouting] Clear!" | 1 | $0.01 |
+
+Images: 28 imagegen2 images, $1.72. Audio: 11 sfx generations × $0.12 + 1 voice line = $1.33 (Creator plan, no credit line; actual ElevenLabs use about 210 credits). Sounds normalised like the rest (silence trimmed, -16 LUFS where peaks allow, peaks capped at -1.5 dBFS, 44.1 kHz stereo 128 kb/s mp3; script .gamegen/candidates/audio/td/norm.py) and listed in audio/manifest.json. **$3.05.**
+
+Running total (flat rates): $34.00
+
+## Overload effects (2026-11-27, request 30)
+
+The person found the old Overload "a bubble". New direction: no round shapes; the fire bursts up into the ceiling and rolls sideways, and a floor-hugging blast wave replaces the ring. All frames are on the 1× grid, quantised to palette.png, hard alpha. Files: game/assets/fx/overload/ (+ manifest.json with sizes, anchors, per-frame ms). Contact sheet: .gamegen/candidates/overload/sheet-4x.png.
+
+| ID | File | Tool | Prompt (short) | Tries | Est. cost |
+|---|---|---|---|---|---|
+| overload-blast a | blast-a-01..14 (144×96), blast-a-big-01..14 (208×96, Bigger Bang) | imagegen2 high, 12-frame sheet + 1 in-between edit (2 frames) | ragged burst into the ceiling, rolling fire, smoke and embers, cyan sparks | 2 | $0.16 |
+| overload-blast b | blast-b-01..12, blast-b-big-01..12 (variant look) | imagegen2 high, 12-frame sheet | lopsided column, fire fills the room, heavier smoke | 1 | $0.08 |
+| overload-wave | wave-01..07 (200×48, travels right, code mirrors) | imagegen2 high, 7-strip sheet | flat cyan-white blast streak, dust, debris | 1 | $0.08 |
+| overload-charge | charge-01..04 (32×32 loop) | imagegen2 medium, 2×2 sheet, grid-sampled | jagged spark core with cyan arcs | 1 | $0.08 |
+| overload-danger | bracket-left/right (8×6) | Pillow | hazard-striped floor brackets | — | $0 |
+| sfx overload-charge (+ overload-charge-loop) | audio/sfx/overload-charge.mp3 (1.6 s crescendo), overload-charge-loop.mp3 (2 s native loop) | audiogen sfx | rising electric whine; sustained overcharge hum | 2 + 1 | $0.36 |
+| sfx overload-scan | audio/sfx/overload-scan.mp3 (1.0 s) | audiogen sfx | bright sweeping sonar pulse | 1 | $0.12 |
+| sfx overload-blast-big | audio/sfx/overload-blast-big.mp3 (3.2 s) | audiogen sfx | colossal boom, sub drop, debris, rumble | 2 | $0.24 |
+
+imagegen2 used about $0.22 of tokens; the table uses the flat $0.08 an image. **$1.12.** The old overload-blast and overload-whine are kept, and the audio manifest lists the 4 new sounds.
+
+Running total (flat rates): $32.07
+
+## Running total after takedowns and Overload effects (reconciled)
+
+$30.95 + takedowns $3.05 + Overload effects $1.12 = **$35.12 of $70** (flat rates).
