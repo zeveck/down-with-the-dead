@@ -43,6 +43,7 @@ const LASER_Y = { low: 82, high: 68 };
 const ACID_W = 28, ACID_S = 4;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+const SCAN_BEAT = 0.4; // s: the Overload's frozen scan before the blast
 export class Floor {
   // fd: floor data from towergen; delta: the saved changes (or null);
   // ctx: { seed, lifeNo, crew (the crew entry out), heroDef, map (black box
@@ -348,6 +349,9 @@ export class Floor {
   update(inp, dt = STEP) {
     this.t += dt;
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
+    // the Overload's scan beat: the whole floor holds still while the sweep
+    // crosses it, then the box blows (nothing moves, so the result is the same)
+    if (this.scanBeat > 0) { this.scanBeat -= dt; if (this.scanBeat <= 1e-6) { this.scanBeat = 0; this.overload(); } return; }
     const h = this.hero;
     if (!h.dead) this.updateHero(inp, dt);
     if (this.bruteRest > 0) this.bruteRest -= dt;
@@ -392,7 +396,7 @@ export class Floor {
     // Overload: hold 1.5 s (not in a landing room)
     if (H('overload') && h.state !== 'dead' && !this.inLanding(h.x)) {
       h.overloadT += dt;
-      if (h.overloadT >= 1.5) { this.overload(); return; }
+      if (h.overloadT >= 1.5) { this.startOverload(); return; }
     } else if (h.overloadT > 0) { h.overloadT = 0; this.emit({ t: 'overloadCancel' }); }
     else if (H('overload') && this.inLanding(h.x) && P('overload')) this.toast('No Overload in a landing');
 
@@ -1307,6 +1311,14 @@ export class Floor {
     return true;
   }
 
+  // The hold is done: freeze for the scan beat (0.4 s), then overload().
+  startOverload() {
+    const h = this.hero;
+    if (this.scanBeat > 0 || h.dead) return;
+    h.overloadT = 1.5;
+    this.scanBeat = SCAN_BEAT;
+    this.emit({ t: 'overloadScan', x: h.x, y: h.y, r: blackbox.overloadR(), dur: SCAN_BEAT });
+  }
   overload(auto = null) {
     const h = this.hero;
     h.overloadT = 0;

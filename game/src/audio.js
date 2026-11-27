@@ -393,7 +393,7 @@ export function soundEvents(events, floor) {
         break;
       case 'finish': break; // the crunch plays with its zdie
       case 'boom':
-        if (e.cause === 'overload') { A.sfx('overload-blast'); A.sfx('explosion', { variant: 0, vol: 0.8 }); }
+        if (e.cause === 'overload') { if (A.has('overload-blast-big')) { A.sfx('overload-blast-big', { vary: false, max: 1 }); A.sfx('overload-blast', { vol: 0.6 }); } else { A.sfx('overload-blast'); A.sfx('explosion', { variant: 0, vol: 0.8 }); } }
         else A.sfx('explosion', { variant: e.chain >= 2 ? 0 : undefined, max: 3, rate: 0.9 + Math.random() * 0.15 });
         break;
       case 'fuse': A.sfx('turret-beep', { vol: 0.6, rate: 1.4, max: 2 }); break;
@@ -432,6 +432,7 @@ export function soundEvents(events, floor) {
       case 'vent': A.sfx('switch-click', { vol: 0.8 }); break;
       case 'overload': A.sfx('scan-pulse'); A.voice(floor.hero.def.id, 'overload'); break;
       case 'overloadCancel': break;
+      case 'overloadScan': A.sfx('overload-scan', { vary: false, max: 1 }); break;
       case 'fuseFlip': A.sfx('fuse-flip'); break;
       case 'horde': A.sfx('tripwire-alarm'); A.loop('horde-loop', true, 1.2); break;
       case 'listenStart': {

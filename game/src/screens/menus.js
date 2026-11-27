@@ -411,7 +411,7 @@ export class PauseScreen {
       { label: 'Controls hint', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) },
     ];
     if (window.gameReport?.shown?.()) items.push({ label: 'Report a bug', act: () => window.gameReport.open() });
-    items.push({ label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.overload(); } });
+    items.push({ label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.startOverload(); } });
     items.push({ label: 'Save and quit', act: () => app.saveAndQuit() });
     this.menu = new Menu(items, { x: () => view.W / 2, y: 72, w: 160, h: 15, gap: 3, armAfter: 0.15, touch: { cols: 3, w: 126, y: 78, gap: 4 } });
   }

@@ -1,7 +1,7 @@
 // assets.js: loads the manifests and every image the game draws, with
 // progress for the loading bar. Images are keyed by their path under assets/.
 export const A = {
-  sprites: null, env: null, audio: null,
+  sprites: null, env: null, audio: null, overload: null,
   img: new Map(),       // 'tiles/zone1/wall-a.png' -> HTMLImageElement
   ready: false,
 };
@@ -11,6 +11,8 @@ export function im(path) { return A.img.get(path) || null; }
 export function tile(zone, id) { const t = A.env?.tiles[`zone${zone + 1}/${id}`]; return t ? { ...t, img: im(t.file) } : null; }
 export function item(id) { const t = A.env?.items[id]; return t ? { ...t, img: im(t.file) } : null; }
 export function bg(id) { const t = A.env?.bg[id]; return t ? im(t.file) : null; }
+// an Overload frame image by its file name
+export function ovImg(file) { return im(`fx/overload/${file}`); }
 export function ui(id) { const t = A.env?.ui[id]; return t ? { ...t, img: im(t.file) } : null; }
 
 function loadImage(path) {
@@ -41,6 +43,16 @@ export async function loadAssets(onProgress, audioPreload) {
     if (t.file) paths.add(t.file);
     else if (typeof t === 'object' && k !== 'workshopNote') for (const s of Object.values(t)) if (s && s.file) paths.add(s.file);
   }
+  // the Overload's generated effect frames (fx/overload/manifest.json)
+  try {
+    const ov = await j('fx/overload/manifest.json');
+    A.overload = ov;
+    const add = (f) => paths.add(`fx/overload/${f}`);
+    for (const v of Object.values(ov.blast?.variants || {})) for (const sz of ['std', 'big']) for (const f of v[sz]?.frames || []) add(f);
+    for (const f of ov.wave?.frames || []) add(f);
+    for (const f of ov.charge?.frames || []) add(f);
+    for (const f of Object.values(ov.danger?.frames || {})) add(f);
+  } catch { A.overload = null; }
   const list = [...paths];
   const audioJobs = audioPreload ? audioPreload(aud) : [];
   const total = list.length + audioJobs.length;

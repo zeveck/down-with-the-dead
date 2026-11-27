@@ -85,7 +85,7 @@ export class PlayScreen {
       f.update(input, dt);
       this.fx.consume(f.events, f); soundEvents(f.events, f); f.events.length = 0;
       this.fx.update(dt);
-      if (this.dying.t >= (this.dying.overload ? 1.0 : 0.7)) this.finishDeath();
+      if (this.dying.t >= (this.dying.overload ? 1.6 : 0.7)) this.finishDeath(); // the Overload's blast plays out
       return;
     }
     if (input.pressed('pause')) { this.app.pause(); return; }
@@ -112,8 +112,10 @@ export class PlayScreen {
       else if (e.t === 'boom') input.rumble(0.9, 0.6, 220);
     }
     const h0 = f.hero;
-    if (h0.overloadT > 0 && !this.whining) { this.whining = true; audio.sfx('overload-whine', { vary: false, max: 1 }); }
-    if (h0.overloadT <= 0) this.whining = false;
+    // the Overload's charge: a rising whine, the music ducking under it
+    const charging = h0.overloadT > 0 && !h0.dead && !(f.scanBeat > 0);
+    if (charging && !this.whining) { this.whining = true; audio.loop('overload-charge', true); audio.duck(true); }
+    if (!charging && this.whining) { this.whining = false; audio.loop('overload-charge', false); if (!(f.scanBeat > 0) && !h0.dead) audio.duck(false); }
     if (h0.walkT > 0 && Math.floor(h0.walkT * 3.4) !== Math.floor((h0.walkT - dt * Math.abs(h0.vx) / 90) * 3.4) && h0.onGround) audio.sfx(h0.def.id === 'nick' ? 'steps-bare' : 'steps-shoes', { max: 1, vol: h0.sprint ? 1.2 : 1 });
     if (f.horde?.started && !h0.dead) audio.loop('horde-loop', true, 1.2); // back on after Settings / How to play
     audio.loop('vent-crawl', h0.state === 'vent' && Math.abs(h0.vx || 0) + (h0.walkT > 0 ? 1 : 0) > 0 && this.ventMoving(h0));
@@ -378,10 +380,11 @@ export class PlayScreen {
     rect(0, 0, view.W, 270, '#070910');
     const zn = f.fd.zone;
     // floors above and below, dimly, with what the map knows
-    drawSlice(T.fd(f.n - 1), T.map[f.n - 1], cam, oy - FLOOR_PITCH, true);
+    const sj = this.fx.sliceJitter(), scam = { x: cam.x + this.fx.sliceJitter() };
+    drawSlice(T.fd(f.n - 1), T.map[f.n - 1], scam, oy - FLOOR_PITCH + sj, true);
     drawSlab(oy - 6, zn);
     // under the street floor: the car park, then the foundations (depth 1, 2)
-    drawSlice(T.fd(f.n + 1), T.map[f.n + 1], cam, oy + FLOOR_PITCH, false, f.n + 1 - T.height);
+    drawSlice(T.fd(f.n + 1), T.map[f.n + 1], scam, oy + FLOOR_PITCH - sj, false, f.n + 1 - T.height);
     drawSlab(oy + ROOM_H, zn);
     drawSlice(T.fd(f.n + 2), T.map[f.n + 2], cam, oy + FLOOR_PITCH * 2, false, f.n + 2 - T.height);
     drawSlab(oy + ROOM_H + FLOOR_PITCH, zn);

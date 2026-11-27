@@ -414,7 +414,8 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     const X = sx(d.x, cam), Y = oy + ROOM_H;
     const blink = d.state === 'fuse' && Math.floor(t * 24) % 2;
     if (drum?.img) img(blink ? whiteOf(drum.img) : drum.img, X - drum.anchor[0] + (d.state === 'fuse' ? Math.round(Math.sin(t * 90)) : 0), Y - drum.anchor[1]);
-    if (d.state === 'fuse') ring(X, Y - 8, 64, Math.floor(t * 30) % 2 ? PAL.yellow : PAL.orange);
+    // a lit drum's danger ring (not over the Overload's blast: that one has no rings)
+    if (d.state === 'fuse' && !fx?.oblast) ring(X, Y - 8, 64, Math.floor(t * 30) % 2 ? PAL.yellow : PAL.orange);
   }
   for (const tr of floor.turrets) {
     if (!vis(Math.min(tr.x, tr.box) - 40, Math.max(tr.x, tr.box) + 40) || !litAt(tr.x)) continue;
@@ -834,6 +835,8 @@ export function heroPose(h, t) {
     return { a: 'kick', f: 2 };
   }
   const shotAgo = t - (h._shotT ?? -9);
+  // braced for the Overload: feet planted, a little squat, shaking
+  if (h.overloadT > 0.15 && h.onGround && Math.abs(h.vx) < 5) return { a: 'idle', f: 0, sx: 1.06, sy: 0.93, dy: Math.floor(t * 30) % 2 && h.overloadT > 0.9 ? -1 : 0 };
   if (h.crouch) return { a: 'crouch-shoot', f: shotAgo < 0.08 ? 1 : 0, shooting: shotAgo < 0.25 };
   if (!h.onGround) return { a: 'run', f: 1, air: true };
   if (shotAgo < 0.22) return { a: 'shoot', f: shotAgo < 0.07 ? 1 : 0, shooting: true };
@@ -881,11 +884,7 @@ export function drawHero(h, cam, oy, t, opts = {}) {
     const it = item(`weapons/${HELD[ht] || ht}-held`);
     if (hp && it?.img) img(it.img, hp.x - (h.face > 0 ? (it.handPoint?.[0] ?? 4) : it.size[0] - (it.handPoint?.[0] ?? 4)), hp.y - (it.handPoint?.[1] ?? 3), { flip: h.face < 0 });
   }
-  if (h.overloadT > 0) {
-    const k = h.overloadT / 1.5;
-    ring(X, Y - 14, 16, PAL.cyan, k, 2);
-    if (Math.floor(t * (8 + k * 20)) % 2) ring(X, Y - 14, 18 + Math.round(k * 4), 'rgba(255,255,255,0.6)', 1, 1);
-  }
+  // the Overload's charge is drawn by fx (brackets, crackle, arcs): no ring
 }
 
 // A hero posed for menus: 'idle', 'run', 'victory', 'shoot'.

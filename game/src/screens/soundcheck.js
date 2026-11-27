@@ -30,7 +30,7 @@ const GUN = { // sound -> [hero, weapon look]
   flamethrower: ['deuce', 'flame', 'heavy'], 'rocket-launch': ['mags', 'rocket', 'heavy'], 'empty-click': ['whisper', 'click', 'heavy'],
   'turret-shot': [null, 'turret'], 'turret-beep': [null, 'turretBeep'], 'zombie-hit': [null, 'hit'],
 };
-const BOOMS = ['explosion', 'overload-blast', 'breach-beep', 'scan-pulse', 'overload-whine'];
+const BOOMS = ['explosion', 'overload-blast-big', 'overload-blast', 'overload-charge', 'overload-charge-loop', 'overload-scan', 'breach-beep', 'scan-pulse', 'overload-whine'];
 const ZOMBIES = ['zombie-groan', 'zombie-bite', 'runner-screech', 'screamer-shriek', 'bloater-pop', 'acid-sizzle', 'brute-roar', 'crawler-skitter', 'wake-sting', 'horde-loop', 'zombie-splat', 'silent-crunch'];
 const CREW_SFX = { hurt: 'deuce', 'death-male': 'deuce', 'death-female': 'mags', 'robot-shutdown': 'unit9', 'roll-whoosh': 'deuce', 'shoulder-slam': 'mags', 'smoke-puff': 'whisper', 'heal-chime': 'patch', 'elbow-drop': 'nick', 'shield-hum': 'unit9', 'mist-whoosh': 'vesper', jump: 'deuce', land: 'kaboom', 'steps-shoes': 'patch', 'steps-bare': 'nick',
   'takedown-deuce': 'deuce', 'takedown-mags': 'mags', 'takedown-whisper': 'whisper', 'takedown-kaboom': 'kaboom', 'takedown-patch': 'patch', 'takedown-nick': 'nick', 'takedown-unit9': 'unit9', 'takedown-vesper': 'vesper' };
@@ -44,7 +44,7 @@ const LABEL = {
   'pistol-dual': 'Dual pistols', shotgun: 'Pump shotgun', 'double-barrel': 'Double-barrel', revolver: 'Revolver', flamethrower: 'Flamethrower', 'hand-cannon': 'Twin hand cannons', 'silenced-shot': 'Silenced pistol', 'smg-silenced': 'Silenced SMG', 'grenade-launch': 'Grenade launcher', 'cluster-pop': 'Cluster launcher',
   'nail-gun': 'Nail gun', 'nail-spray': 'Nail spray', 'lever-rifle': 'Lever-action rifle', 'arm-laser': 'Arm laser', 'arc-zap': 'Arc zapper', 'claw-swipe': 'Claw swipe', 'bat-swarm': 'Bat swarm',
   'empty-click': 'Empty click', 'rocket-launch': 'Rocket launcher', 'turret-shot': 'Turret shot', 'turret-beep': 'Turret beep', 'zombie-hit': 'Bullet hits',
-  explosion: 'Explosion', 'overload-blast': 'Overload blast', 'breach-beep': 'Breach charge', 'scan-pulse': 'Scan pulse', 'overload-whine': 'Overload whine',
+  explosion: 'Explosion', 'overload-blast': 'Overload crack (layer)', 'overload-blast-big': 'Overload blast', 'overload-charge': 'Overload charge', 'overload-charge-loop': 'Overload hum', 'overload-scan': 'Overload scan', 'breach-beep': 'Breach charge', 'scan-pulse': 'Scan pulse', 'overload-whine': 'Overload whine',
   'zombie-groan': 'Groan', 'zombie-bite': 'Bite', 'runner-screech': 'Runner screech', 'screamer-shriek': 'Screamer shriek', 'bloater-pop': 'Bloater pop', 'acid-sizzle': 'Acid sizzle', 'brute-roar': 'Brute roar',
   'crawler-skitter': 'Crawler skitter', 'wake-sting': 'Wake up!', 'horde-loop': 'The horde', 'zombie-splat': 'Splat', 'silent-crunch': 'Takedown',
   hurt: 'Ouch', 'death-male': 'Death grunt (m)', 'death-female': 'Death grunt (f)', 'robot-shutdown': 'Robot shutdown', 'roll-whoosh': 'Roll', 'shoulder-slam': 'Shoulder slam', 'smoke-puff': 'Smoke',
@@ -57,7 +57,7 @@ const LABEL = {
   'ui-move': 'Menu move', 'ui-select': 'Menu select', 'map-open': 'Map open', toast: 'Toast', 'radio-static': 'Signal lost', 'rescue-fanfare': 'Rescue', 'workshop-buy': 'Workshop buy', 'hero-sting': 'Hero shot', 'chain-sting': 'Kill chain',
 };
 const ICON = {
-  explosion: 'explosion', 'overload-blast': 'explosion', 'breach-beep': 'alarm', 'scan-pulse': 'radio', 'overload-whine': 'radio',
+  explosion: 'explosion', 'overload-blast': 'explosion', 'overload-blast-big': 'explosion', 'overload-charge': 'radio', 'overload-charge-loop': 'radio', 'overload-scan': 'radio', 'breach-beep': 'alarm', 'scan-pulse': 'radio', 'overload-whine': 'radio',
   'acid-sizzle': 'skull', 'wake-sting': 'skull', 'horde-loop': 'skull', 'zombie-splat': 'skull', 'silent-crunch': 'skull',
   'steps-shoes': 'footsteps', 'steps-bare': 'footsteps', jump: 'footsteps', land: 'footsteps',
   'door-creak': 'door', 'door-kick': 'door', 'door-kick-shove': 'door', 'door-smash': 'door', 'lockdown-slam': 'door', 'vault-door': 'door', 'revolving-door': 'door', 'coffin-creak': 'door',
@@ -254,13 +254,13 @@ function gunShow(pad) {
 
 function boomShow(pad, chainK = 0, xAt = null) {
   const id = pad.id;
+  if (/^overload-/.test(id) || id === 'scan-pulse') return overloadShow(pad, xAt);
   const take = pad._take || 0;
   return {
-    dur: id === 'overload-whine' ? 1.8 : id === 'scan-pulse' ? 1.4 : 2.4,
+    dur: 2.4,
     start(st) {
       this.x = xAt ?? st.cx;
-      this.obj = id === 'explosion' ? ['drum', 'grenade', 'rocket'][take % 3] : id === 'overload-blast' ? 'box' : id === 'breach-beep' ? 'charge' : 'box';
-      if (id === 'scan-pulse') st.fx.scan = { x: this.x, r: 0, life: 1.2 };
+      this.obj = id === 'explosion' ? ['drum', 'grenade', 'rocket'][take % 3] : 'charge';
     },
     update(st, t) {
       const go = id === 'explosion' ? (this.obj === 'drum' ? 0.12 : 0.45) : id === 'overload-blast' ? 0.15 : -1;
@@ -280,18 +280,38 @@ function boomShow(pad, chainK = 0, xAt = null) {
         if (this.obj === 'rocket') { const k = Math.min(1, t / 0.45); const x = st.x0 + (this.x - st.x0) * k; rect(x - 5, FY - 12, 7, 3, '#8a8f9c'); rect(x + 2, FY - 11, 2, 1, PAL.red); rect(x - 8, FY - 11, 3, 1, PAL.orange); }
       }
       if (id === 'explosion' && this.obj === 'drum' && this.blown) propAt('common/fuel-drum', this.x, FY + 14, { alpha: 0 });
-      if (id === 'overload-whine' || id === 'overload-blast' || id === 'scan-pulse') {
-        const hero = 'deuce';
-        if (!(id === 'overload-blast' && this.blown)) heroAt(hero, this.x, t, { anim: 'idle' });
-        if (id === 'overload-whine') { const k = Math.min(1, t / 1.5); ring(this.x, FY - 14, 16, PAL.cyan, k, 2); if (Math.floor(t * (8 + k * 20)) % 2) ring(this.x, FY - 14, 18 + Math.round(k * 4), 'rgba(255,255,255,0.6)', 1, 1); }
-        if (id === 'scan-pulse') rect(this.x - 2, FY - 16, 4, 3, Math.floor(t * 10) % 2 ? PAL.cyan : '#1a4a5a');
-      }
       if (id === 'breach-beep') {
         heroAt('kaboom', this.x - 14, t, { anim: t < 0.5 ? 'crouch-shoot' : 'idle' });
         rect(this.x - 3, FY - 2, 7, 2, '#3a3a3a'); rect(this.x - 1, FY - 3, 3, 1, '#5a5a5a');
         if (Math.floor(t * 6) % 2) rect(this.x, FY - 4, 1, 1, PAL.red);
         if (t > 0.3) text('BEEP', this.x + 4, FY - 14, PAL.red, 'left', PAL.ink);
       }
+    },
+  };
+}
+
+// The Overload in three beats, as in a level: the charge (brackets, crackle,
+// arcs), the scan (sweep lines), the blast (the generated explosion and its wave).
+function overloadShow(pad, xAt = null) {
+  const id = pad.id;
+  const charge = id === 'overload-charge' || id === 'overload-charge-loop' || id === 'overload-whine';
+  const scan = id === 'overload-scan' || id === 'scan-pulse';
+  const blast = id === 'overload-blast' || id === 'overload-blast-big';
+  const big = id === 'overload-blast-big';
+  return {
+    dur: charge ? 2 : scan ? 1.4 : 2.8,
+    start(st) { this.x = xAt ?? st.cx; if (scan) st.fx.scan = { x: this.x, r: 0, life: 1.2, speed: 220 }; },
+    update(st, t) {
+      if (charge || (blast && t < 0.35)) st.fx.chargeDemo = { x: this.x, y: st.fy(FY), k: charge ? Math.min(1, t / 1.5) : 1, r: big ? 96 : 64, t, life: 0.05 };
+      if (blast && t >= 0.35 && !this.blown) {
+        this.blown = true; st.fx.chargeDemo = null;
+        st.fx.overloadBoom({ x: this.x, y: st.fy(FY - 10), r: big ? 96 : 64 }, fakeFloor, { noSlices: true });
+      }
+      if (charge && Math.floor(t * 12) !== Math.floor((t - 1 / 60) * 12)) { const k = Math.min(1, t / 1.5), tx = this.x + cr.range(-30, 30), ty = st.fy(FY - cr.range(10, 40)), pts = [[this.x, st.fy(FY - 14)]]; for (let i = 1; i <= 4; i++) pts.push([this.x + (tx - this.x) * i / 4 + cr.range(-3, 3), st.fy(FY - 14) + (ty - st.fy(FY - 14)) * i / 4 + cr.range(-3, 3)]); if (cr.chance(0.4 + k * 0.5)) st.fx.bolts.push({ pts, life: 0.1, max: 0.1, seed: cr.int(0, 999) }); }
+    },
+    draw(st, t) {
+      if (!(blast && this.blown)) heroAt('deuce', this.x, t, { anim: 'idle', sx: charge || blast ? 1.06 : 1, sy: charge || blast ? 0.93 : 1 });
+      if (scan) rect(this.x - 2, FY - 16, 4, 3, Math.floor(t * 10) % 2 ? PAL.cyan : '#1a4a5a');
     },
   };
 }

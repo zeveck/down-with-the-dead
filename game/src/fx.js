@@ -2,13 +2,15 @@
 // from the *cosmetic* random stream (never gameplay's). Explosions: the
 // damage radius and timing are fixed (floor.js); the look varies every time.
 import { cosmetic as cr } from './rng.js';
-import { ROOM_H } from './consts.js';
+import { ROOM_H, FLOOR_PITCH } from './consts.js';
 import { rect, frame, ring, text, textWidth, PAL, FLOOR_Y, view, ctx2d, disc, img } from './render.js';
 import { drawFrame, charDef, zombieSprite, portrait } from './sprites.js';
-import { item } from './assets.js';
+import { item, A, ovImg } from './assets.js';
+import { blackbox } from './blackbox.js';
 import { audio } from './audio.js';
 import { HEROES } from './crew.js';
 
+const FLOOR_PITCH_FX = FLOOR_PITCH; // the floors above and below, for falling dust
 const CHAIN_GAP = 1.8; // s between kills that keeps a chain going
 const CHAIN_WORDS = ['DOUBLE!', 'TRIPLE!', 'MULTI-KILL!', 'MEGA-KILL!', 'RAMPAGE!', 'UNSTOPPABLE!', 'ACTION HERO!'];
 const FIRE = ['#fff6c8', '#ffd23f', '#ff8a2a', '#e0461e', '#a8222c', '#5a4a4a', '#3a3438'];
@@ -22,6 +24,7 @@ export class Fx {
     this.rings = []; this.muzzle = []; this.listenRing = null; this.words = []; this.bubbles = []; this.waves = [];
     this.beams = []; this.bolts = []; this.slides = []; this.floor = null; this.decals = []; this.glows = [];
     this.warns = []; this.chain = { n: 0, t: -9, best: 0 }; this.banner = null; this.chainShow = null; this.arcs = [];
+    this.oscan = null; this.oblast = null; this.sliceShake = 0; this.longShake = 0; this.chargeT = 0; this.chargeDemo = null;
   }
 
   shake(mag, dirAng = null) {
@@ -47,7 +50,7 @@ export class Fx {
         case 'zdie': this.zdie(e, floor); this.chainKill(e, floor); break;
         case 'finish': for (let k = 0; k < 4; k++) this.part(e.x, e.y, cr.range(-30, 30), cr.range(-50, -10), 0.4, '#4a8a2a', 1, 300, true); break;
         case 'boom': this.boom(e, floor); break;
-        case 'fuse': this.rings.push({ x: e.x, y: e.y, r: e.r, life: 0.1, max: 0.1, warn: true }); break;
+        case 'fuse': if (!this.oblast) this.rings.push({ x: e.x, y: e.y, r: e.r, life: 0.1, max: 0.1, warn: true }); break;
         case 'doorKick': this.doorKick(e); if (!e.blast) this.word(e.x + e.dir * 50, 36, cr.pick(['WHAM!', 'BAM!', 'KRAK!', 'THUD!']), PAL.white); break;
         case 'stun': for (let k = 0; k < 4; k++) this.part(e.x, e.y, cr.range(-40, 40), cr.range(-70, -30), 0.4, PAL.yellow, 1, 200); break;
         case 'wake': this.part(e.x, e.y - 4, 0, -20, 0.3, PAL.yellow, 1, 0); break;
@@ -70,6 +73,7 @@ export class Fx {
         case 'turretOff': for (let k = 0; k < 10; k++) this.part(e.x, e.y, cr.range(-80, 80), cr.range(-80, 10), cr.range(0.2, 0.5), k % 2 ? PAL.yellow : PAL.white, 1, 300); break;
         case 'smoke': for (let k = 0; k < 26; k++) this.puffs.push({ x: e.x + cr.range(-22, 22), y: e.y + cr.range(-14, 10), r: cr.range(5, 11), vy: cr.range(-4, 2), vx: cr.range(-6, 6), life: cr.range(2.6, 3.2), max: 3.2, delay: cr.range(0, 0.15), smoke: true, grey: true }); break;
         case 'overload': this.overloadFx(e, floor); break;
+        case 'overloadScan': this.overloadScan(e); break;
         case 'roll': this.dust(e.x, e.y, 3); break;
         case 'slam': this.dust(e.x, e.y, 4); this.shake(2, e.face > 0 ? 0 : Math.PI); break;
         case 'vent': this.dust(e.x, e.in ? 18 : 18, 3); break;
@@ -126,7 +130,7 @@ export class Fx {
       case 'waveIn': this.dust(e.x, ROOM_H, 5); return true;
       case 'hole': for (let k = 0; k < 18; k++) this.part(e.x + cr.range(-8, 8), ROOM_H - 2, cr.range(-120, 120), cr.range(-220, -60), cr.range(1, 3), cr.pick(['#6a6e78', '#8a8f9c', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1); return true;
       case 'breachRefused': return true;
-      case 'roomClear': this.quip(floor, 0.3, true); this.word(e.x, e.y - 10, cr.pick(['ROOM CLEAR!', 'CLEAR!', 'ALL DOWN!']), PAL.green, 2); this.waves.push({ x: e.x, y: e.y + 14, r0: 4, r1: 30, t: 0, life: 0.35 }); return true;
+      case 'roomClear': this.quip(floor, 0.3, true); this.word(e.x, e.y - 10, cr.pick(['ROOM CLEAR!', 'CLEAR!', 'ALL DOWN!']), PAL.green, 2); if (!this.oblast) this.waves.push({ x: e.x, y: e.y + 14, r0: 4, r1: 30, t: 0, life: 0.35 }); return true;
       case 'wallBreak': {
         // plaster chunks, a dust cloud, a hole: the hidden room caves open
         for (let k = 0; k < 16; k++) this.part(e.x + e.dir * cr.range(0, 6), ROOM_H - cr.range(4, 36), e.dir * cr.range(30, 170), cr.range(-170, -20), cr.range(2, 4), cr.pick(['#8a8478', '#6a6258', '#b0a898', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1);
@@ -278,12 +282,14 @@ export class Fx {
   }
 
   boom(e, floor) {
+    if (e.cause === 'overload' && A.overload?.blast) { this.overloadBoom(e, floor); return; }
     const big = e.cause === 'overload' || e.chain >= 2;
     const s = Math.min(2.2, 1 + e.chain * 0.18 + (e.cause === 'overload' ? 0.8 : 0));
     // the danger area: a ring that expands to exactly the blast radius
-    this.rings.push({ x: e.x, y: e.y, r: e.r, life: 0.22, max: 0.22 });
+    const inOverload = !!this.oblast; // drums caught in the Overload: no rings over its blast
+    if (!inOverload) this.rings.push({ x: e.x, y: e.y, r: e.r, life: 0.22, max: 0.22 });
     const np = cr.int(3, 6) + (e.cause === 'overload' ? 3 : 0);
-    for (let k = 0; k < np; k++) this.puffs.push({ x: e.x + cr.range(-1, 1) * e.r * 0.3, y: e.y + cr.range(-1, 0.6) * e.r * 0.25, r: cr.range(8, 18) * s, vx: cr.range(-10, 10), vy: cr.range(-25, -5), life: cr.range(0.35, 0.6), max: 0.6, delay: cr.range(0, 0.09) });
+    if (!inOverload) for (let k = 0; k < np; k++) this.puffs.push({ x: e.x + cr.range(-1, 1) * e.r * 0.3, y: e.y + cr.range(-1, 0.6) * e.r * 0.25, r: cr.range(8, 18) * s, vx: cr.range(-10, 10), vy: cr.range(-25, -5), life: cr.range(0.35, 0.6), max: 0.6, delay: cr.range(0, 0.09) });
     const nd = cr.int(8, 20);
     const room = floor.fd.rooms[floor.roomAt(e.x)];
     const mats = room.glass ? [PAL.cyan, '#c8f0f8', PAL.white] : room.kind === 'office' ? [PAL.white, '#d8d0c0', PAL.grey] : [PAL.grey, '#6a6e78', '#8a6a4a'];
@@ -292,29 +298,175 @@ export class Fx {
       this.part(e.x + cr.range(-6, 6), e.y + cr.range(-6, 6), cr.range(-220, 220), cr.range(-280, -60), cr.range(2.5, 5), c, cr.chance(0.35) ? 2 : 1, 520, true, 1);
     }
     for (let k = 0; k < cr.int(10, 16); k++) this.part(e.x, e.y, cr.range(-260, 260), cr.range(-260, 120), cr.range(0.15, 0.4), k % 3 ? PAL.yellow : PAL.white, 1, 150);
-    for (let k = 0; k < cr.int(6, 10); k++) this.puffs.push({ x: e.x + cr.range(-10, 10), y: e.y - cr.range(0, 10), r: cr.range(5, 10) * s, vx: cr.range(-8, 8), vy: cr.range(-18, -8), life: cr.range(1.8, 3), max: 3, delay: cr.range(0.2, 0.5), smoke: true });
+    if (!inOverload) for (let k = 0; k < cr.int(6, 10); k++) this.puffs.push({ x: e.x + cr.range(-10, 10), y: e.y - cr.range(0, 10), r: cr.range(5, 10) * s, vx: cr.range(-8, 8), vy: cr.range(-18, -8), life: cr.range(1.8, 3), max: 3, delay: cr.range(0.2, 0.5), smoke: true });
     for (let k = 0; k < cr.int(6, 12); k++) this.part(e.x + cr.range(-20, 20), e.y, cr.range(-30, 30), cr.range(-70, -20), cr.range(1, 2.2), PAL.orange, 1, -10);
     // a shockwave, hot embers that rise and wink out, a comic-book word
-    this.waves.push({ x: e.x, y: e.y, r0: 6, r1: e.r * cr.range(1.1, 1.35), t: 0, life: 0.28 });
+    if (!inOverload) this.waves.push({ x: e.x, y: e.y, r0: 6, r1: e.r * cr.range(1.1, 1.35), t: 0, life: 0.28 });
     for (let k = 0; k < cr.int(8, 16); k++) this.part(e.x + cr.range(-16, 16), e.y + cr.range(-10, 6), cr.range(-40, 40), cr.range(-90, -30), cr.range(1.2, 2.6), cr.pick([PAL.yellow, PAL.orange, '#e0461e']), 1, -25, false, 0);
     this.word(e.x + cr.range(-8, 8), e.y - 34 - Math.min(3, e.chain) * 4, e.cause === 'overload' ? 'KRA-KOOOM!' : e.chain >= 2 ? cr.pick(['CHAIN!', 'KA-BLAMMO!', 'AND AGAIN!']) : cr.pick(['KA-BOOM!', 'BOOM!', 'KRAKOOM!', 'WHUMP!']), PAL.yellow, e.cause === 'overload' || e.chain >= 2 ? 3 : 2);
     if (e.chain >= 2) this.quip(floor);
-    const pops = cr.int(0, 2);
+    const pops = inOverload ? 0 : cr.int(0, 2);
     for (let k = 0; k < pops; k++) this.later.push({ t: cr.range(0.15, 0.5), x: e.x + cr.range(-1, 1) * e.r * 0.6, y: e.y + cr.range(-12, 4) });
     this.flash = Math.max(this.flash, 0.45); this.flashColor = '255,138,42';
     if (big) this.white = 3;
     // embers that keep glowing on the scorch, and a slow column of smoke that hangs about
     this.glows.push({ x: e.x, life: cr.range(6, 9), max: 9, pts: [...Array(cr.int(5, 9))].map(() => [cr.range(-16, 16) * s, cr.range(0, 6), cr.range(0, 10)]) });
     if (this.glows.length > 12) this.glows.shift();
-    for (let k = 0; k < cr.int(3, 5); k++) this.puffs.push({ x: e.x + cr.range(-8, 8), y: ROOM_H - cr.range(10, 30), r: cr.range(6, 11), vx: cr.range(-4, 4), vy: cr.range(-6, -2), life: cr.range(4, 6), max: 6, delay: cr.range(0.6, 1.4), smoke: true });
+    if (!inOverload) for (let k = 0; k < cr.int(3, 5); k++) this.puffs.push({ x: e.x + cr.range(-8, 8), y: ROOM_H - cr.range(10, 30), r: cr.range(6, 11), vx: cr.range(-4, 4), vy: cr.range(-6, -2), life: cr.range(4, 6), max: 6, delay: cr.range(0.6, 1.4), smoke: true });
     this.shake(Math.min(12, cr.range(4, 7) * s), cr.range(-0.6, 0.6) + (cr.chance(0.5) ? Math.PI / 2 : -Math.PI / 2));
   }
 
   overloadFx(e, floor) {
-    this.scan = { x: e.x, r: 0, life: 1.2 };
+    // a Dead Man's Switch skips the held charge and its frozen scan: sweep now
+    if (!this.oscan) this.scan = { x: e.x, r: 0, life: 0.6 };
     this.say(e.line, floor.hero);
-    this.white = 4;
-    this.shake(12);
+  }
+  // ------------------------------------------------------------ the Overload
+  // Charge (drawn from the hero's hold), a frozen scan (a vertical sweep line,
+  // rooms flashing their outlines, enemies lit as silhouettes), then the blast:
+  // the generated multi-frame explosion bursting up into the ceiling and
+  // rolling, a flat blast wave both ways along the floor, white frame, debris,
+  // smoke and embers, the floors above and below shaking with dust. No rings,
+  // no dome. The radius never changes; only the look varies (cosmetic stream).
+  overloadScan(e) { this.oscan = { x: e.x, t: 0, life: e.dur || 0.4, crossed: new Map() }; this.flash = Math.max(this.flash, 0.2); this.flashColor = '111,211,224'; }
+  overloadBoom(e, floor, o = {}) {
+    const ov = A.overload, big = e.r > 64;
+    const feet = Math.min(ROOM_H, e.y + 10);
+    const v = cr.pick(Object.keys(ov?.blast?.variants || { a: 1 }));
+    this.oblast = { x: e.x, y: feet, t: 0, v, big, flip: cr.chance(0.5), r: e.r };
+    this.oscan = null;
+    this.white = settings.shake ? 5 : 2;
+    this.flash = Math.max(this.flash, 0.6); this.flashColor = '255,236,200';
+    this.shake(14, Math.PI / 2); this.longShake = 1.1; this.sliceShake = 1.2;
+    // chunks of ceiling tile and glass across the radius, sparks out along the floor
+    const room = floor?.fd?.rooms?.[floor.roomAt(e.x)] || {};
+    for (let k = 0; k < cr.int(18, 28); k++) {
+      const x = e.x + cr.range(-e.r, e.r);
+      this.part(x, cr.range(2, 10), cr.range(-60, 60), cr.range(-20, 60), cr.range(2.5, 5), cr.pick(['#8a8f9c', '#6a6e78', '#d8d0c0', '#4a4e58']), cr.chance(0.4) ? 2 : 1, 520, true, 1);
+    }
+    for (let k = 0; k < cr.int(10, 18); k++) this.part(e.x + cr.range(-8, 8), feet - cr.range(4, 30), cr.range(-320, 320), cr.range(-220, -40), cr.range(2, 4), room.glass ? cr.pick([PAL.cyan, '#c8f0f8', PAL.white]) : cr.pick([PAL.grey, '#8a6a4a', PAL.white]), 1, 520, true, 1);
+    for (let k = 0; k < cr.int(16, 24); k++) this.part(e.x, feet - 2, (k % 2 ? 1 : -1) * cr.range(120, 380), cr.range(-40, 0), cr.range(0.2, 0.5), k % 3 ? PAL.yellow : PAL.white, 1, 120);
+    // embers that keep glowing on the scorch; grey smoke rising in square tufts
+    this.glows.push({ x: e.x, life: cr.range(8, 11), max: 11, pts: [...Array(cr.int(9, 14))].map(() => [cr.range(-e.r * 0.6, e.r * 0.6), cr.range(0, 6), cr.range(0, 10)]) });
+    if (this.glows.length > 12) this.glows.shift();
+    for (let k = 0; k < cr.int(14, 22); k++) this.later.push({ t: cr.range(0.7, 2.2), smoke: true, x: e.x + cr.range(-e.r * 0.5, e.r * 0.5), y: feet - cr.range(4, 40) });
+    for (let k = 0; k < cr.int(10, 16); k++) this.part(e.x + cr.range(-e.r * 0.6, e.r * 0.6), feet - cr.range(2, 20), cr.range(-20, 20), cr.range(-60, -20), cr.range(1.5, 3), cr.pick([PAL.yellow, PAL.orange, '#e0461e']), 1, -15);
+    // dust raining in the floors above and below
+    for (let k = 0; k < (o.noSlices ? 0 : 40); k++) {
+      const dx = cr.range(-260, 260), above = k % 2;
+      this.part(e.x + dx, (above ? -FLOOR_PITCH_FX : FLOOR_PITCH_FX) + cr.range(1, 4), cr.range(-6, 6), cr.range(0, 20), cr.range(0.8, 1.6), cr.pick(['#8a8478', '#6a665e', '#b0a898']), 1, 140 + cr.range(0, 60), false, 0);
+    }
+    this.word(e.x + (cr.chance(0.5) ? -1 : 1) * cr.range(50, 70), 4, 'KRA-KOOOM!', PAL.yellow, 3);
+  }
+  // Each frame while the hero holds Overload (k 0..1): the box crackles, arcs
+  // reach for nearby metal, the room's lights stutter, brackets mark the radius.
+  drawCharge(X, Y, x, feet, k, r, t, room = null) {
+    const ov = A.overload;
+    // brackets on the floor at the two edges of the fixed radius, blinking
+    if (ov?.danger && Math.floor(t * 8) % 4 !== 3) {
+      const L = ovImg(ov.danger.frames.left), R = ovImg(ov.danger.frames.right);
+      const [lax, lay] = ov.danger.anchors.left, [rax, ray] = ov.danger.anchors.right;
+      if (L) ctx2d().drawImage(L, X(x - r) - lax, Y(feet) - lay);
+      if (R) ctx2d().drawImage(R, X(x + r) - rax, Y(feet) - ray);
+      // a faint hazard stripe between them, on the floor
+      for (let px = -r + 6; px < r - 6; px += 6) if (Math.floor(px / 6 + t * 6) % 2) rect(X(x + px), Y(feet) - 1, 3, 1, 'rgba(255,210,63,0.45)');
+    }
+    // the room lights stutter as the box drains them
+    if (room && cr.chance(0.1 + k * 0.35)) rect(X(room.x0), Y(0), room.x1 - room.x0, ROOM_H, `rgba(0,0,0,${(0.15 + k * 0.25).toFixed(2)})`);
+    // the crackle over the box (speeds up with the hold, then frames at random)
+    const fr = ov?.charge?.frames;
+    if (fr?.length) {
+      const fps = 14 + k * 8, i = k > 0.8 ? cr.int(0, fr.length - 1) : Math.floor(t * fps) % fr.length;
+      const im = ovImg(fr[i]);
+      if (im) { const g = ctx2d(); g.globalAlpha = 0.55 + 0.45 * k; g.drawImage(im, X(x) - 16, Y(feet - 14) - 16); g.globalAlpha = 1; }
+    }
+    // a blue-white core
+    const c = 1 + Math.round(k * 2);
+    rect(X(x) - c, Y(feet - 14) - c, c * 2 + 1, c * 2 + 1, k > 0.7 && Math.floor(t * 20) % 2 ? PAL.white : '#9ae8ff');
+  }
+  // the floors above and below shake after the blast (pixels, cosmetic)
+  sliceJitter() { if (this.sliceShake <= 0) return 0; const m = (settings.shake ? 2.5 : 0.6) * Math.min(1, this.sliceShake); return Math.round(cr.range(-m, m)); }
+  updateOverload(dt) {
+    const f = this.floor, h = f?.hero;
+    // arcs to nearby metal while the box charges
+    if (h && h.overloadT > 0 && !h.dead) {
+      const k = Math.min(1, h.overloadT / 1.5);
+      this.chargeT += dt;
+      if (this.chargeT > 0.16 - k * 0.11) {
+        this.chargeT = 0;
+        const bx = h.x, by = h.y - 14;
+        const metal = (f.doors || []).filter((d) => Math.abs(d.x - bx) < 70).map((d) => [d.x, cr.range(ROOM_H - 40, ROOM_H - 10)]);
+        const [tx, ty] = metal.length && cr.chance(0.6) ? cr.pick(metal) : [bx + cr.range(-40, 40), cr.chance(0.5) ? cr.range(0, 6) : by + cr.range(-20, 10)];
+        const pts = [[bx, by]], n = 4;
+        for (let i = 1; i <= n; i++) pts.push([bx + (tx - bx) * i / n + (i < n ? cr.range(-4, 4) : 0), by + (ty - by) * i / n + (i < n ? cr.range(-4, 4) : 0)]);
+        this.bolts.push({ pts, life: 0.08 + k * 0.05, max: 0.13, seed: cr.int(0, 999) });
+        if (k > 0.5) this.shake(0.6);
+      }
+    } else this.chargeT = 0;
+    if (this.chargeDemo) this.chargeDemo.life -= dt;
+    if (this.oscan) { this.oscan.t += dt; if (this.oscan.t > this.oscan.life + 0.15) this.oscan = null; }
+    if (this.oblast) this.oblast.t += dt;
+    if (this.oblast && this.oblast.t > 3) this.oblast = null;
+    this.sliceShake = Math.max(0, this.sliceShake - dt);
+    if (this.longShake > 0) { this.longShake -= dt; if (cr.chance(0.5)) this.shake(this.longShake * 3); }
+  }
+  drawOverload(X, Y) {
+    const f = this.floor, h = f?.hero;
+    if (h && h.overloadT > 0 && !h.dead && f.fd) {
+      const r = blackbox.overloadR(), room = f.fd.rooms[f.roomAt(h.x)];
+      this.drawCharge(X, Y, h.x, h.y, Math.min(1, h.overloadT / 1.5), r, f.t, room);
+    }
+    if (this.chargeDemo && this.chargeDemo.life > 0) { const d = this.chargeDemo; this.drawCharge(X, Y, d.x, d.y, d.k, d.r, d.t, null); }
+    // the scan: two sweep lines running out from the box across the whole floor
+    const s = this.oscan;
+    if (s) {
+      const k = Math.min(1, s.t / s.life), d = k * 1500;
+      const rooms = f?.fd?.rooms || [];
+      for (const rm of rooms) {
+        if (rm.x1 < s.x - d || rm.x0 > s.x + d) continue;
+        if (!s.crossed.has(rm)) s.crossed.set(rm, s.t);
+        const a = Math.max(0, 1 - (s.t - s.crossed.get(rm)) / 0.35);
+        if (a > 0) { ctx2d().globalAlpha = a; frame(X(rm.x0) + 1, Y(1), rm.x1 - rm.x0 - 2, ROOM_H - 2, PAL.cyan); ctx2d().globalAlpha = 1; }
+      }
+      for (const z of f?.zombies || []) {
+        if (Math.abs(z.x - s.x) > d || z.vent !== null) continue;
+        drawFrame(zombieSprite(z), 'idle', 0, X(z.x), Y(z.y), z.face || 1, { variant: 'white', alpha: 0.75 });
+      }
+      if (k < 1) for (const dir of [-1, 1]) {
+        const lx = X(s.x + dir * d);
+        rect(lx - 1, Y(0), 2, ROOM_H, PAL.white);
+        for (let i = 1; i <= 4; i++) rect(lx - dir * (i * 3) - 1, Y(0), 2, ROOM_H, `rgba(111,211,224,${(0.5 - i * 0.1).toFixed(2)})`);
+      }
+    }
+    // the blast and its wave
+    const b = this.oblast, ov = A.overload;
+    if (b && ov?.blast) {
+      const V = ov.blast.variants[b.v], S = V[b.big ? 'big' : 'std'];
+      let acc = 0, i = 0;
+      while (i < V.ms.length && b.t * 1000 >= acc + V.ms[i]) { acc += V.ms[i]; i++; }
+      const last = i >= V.ms.length, fi = Math.min(S.frames.length - 1, i);
+      const im = ovImg(S.frames[fi]);
+      const fade = last ? Math.max(0, 1 - (b.t * 1000 - acc) / 700) : 1;
+      if (im && fade > 0) {
+        const g = ctx2d(); g.save(); g.globalAlpha = fade;
+        g.translate(X(b.x), Y(b.y)); if (b.flip) g.scale(-1, 1);
+        g.drawImage(im, -S.anchor[0], -S.anchor[1]); g.restore();
+      }
+      // the wave starts on blast frame 2 and runs out both ways
+      const W = ov.wave, wt = b.t * 1000 - (V.ms[0] + V.ms[1]);
+      if (W && wt >= 0) {
+        let a2 = 0, j = 0;
+        while (j < W.ms.length && wt >= a2 + W.ms[j]) { a2 += W.ms[j]; j++; }
+        if (j < W.frames.length) {
+          const wi = ovImg(W.frames[j]);
+          if (wi) {
+            const g = ctx2d();
+            g.drawImage(wi, X(b.x) - W.anchor[0], Y(b.y) - W.anchor[1]);
+            g.save(); g.translate(X(b.x), Y(b.y)); g.scale(-1, 1); g.drawImage(wi, -W.anchor[0], -W.anchor[1]); g.restore();
+          }
+        }
+      }
+    }
   }
 
   // ------------------------------------------------------------ update/draw
@@ -349,6 +501,7 @@ export class Fx {
     }
   }
   update(dt) {
+    this.updateOverload(dt);
     this.flash = Math.max(0, this.flash - dt * 1.4);
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
     this.kick.x *= Math.pow(0.0005, dt); this.kick.y *= Math.pow(0.0005, dt);
@@ -368,7 +521,7 @@ export class Fx {
     this.warns = this.warns.filter((w) => w.life > 0);
     for (const sl of this.slides) sl.t += dt;
     this.slides = this.slides.filter((sl) => sl.t < sl.life);
-    if (this.scan) { this.scan.r += dt * 1300; this.scan.life -= dt; if (this.scan.life <= 0) this.scan = null; }
+    if (this.scan) { this.scan.r += dt * (this.scan.speed || 1300); this.scan.life -= dt; if (this.scan.life <= 0) this.scan = null; }
     for (const p of this.parts) {
       if (p.settled) { p.life -= dt; continue; }
       p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
@@ -383,7 +536,7 @@ export class Fx {
     for (const p of this.puffs) { if (p.delay > 0) { p.delay -= dt; continue; } p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.smoke) p.r *= 1 + dt * 1.2; else p.r *= 1 + dt * 0.25; }
     this.puffs = this.puffs.filter((p) => p.life > 0);
     this.quipT = Math.max(0, (this.quipT || 0) - dt);
-    for (const l of this.later) { l.t -= dt; if (l.t <= 0 && l.say) { if (!this.bubbles.length && this.floor?.hero && !this.floor.hero.dead) this.say(l.say, this.floor.hero); continue; } if (l.t <= 0) { for (let k = 0; k < 3; k++) this.puffs.push({ x: l.x + cr.range(-4, 4), y: l.y + cr.range(-4, 4), r: cr.range(4, 8), vx: 0, vy: -10, life: 0.3, max: 0.4, delay: 0 }); for (let k = 0; k < 5; k++) this.part(l.x, l.y, cr.range(-120, 120), cr.range(-140, 0), 0.3, PAL.yellow, 1, 200); this.shake(1.5); } }
+    for (const l of this.later) { l.t -= dt; if (l.t <= 0 && l.say) { if (!this.bubbles.length && this.floor?.hero && !this.floor.hero.dead) this.say(l.say, this.floor.hero); continue; } if (l.t <= 0 && l.smoke) { for (let k = 0; k < 4; k++) this.part(l.x + cr.range(-6, 6), l.y + cr.range(-4, 4), cr.range(-6, 6), cr.range(-16, -6), cr.range(1.6, 3), cr.pick(['#5a5660', '#6a6670', '#4a4650']), cr.int(2, 3), -2); continue; } if (l.t <= 0) { for (let k = 0; k < 3; k++) this.puffs.push({ x: l.x + cr.range(-4, 4), y: l.y + cr.range(-4, 4), r: cr.range(4, 8), vx: 0, vy: -10, life: 0.3, max: 0.4, delay: 0 }); for (let k = 0; k < 5; k++) this.part(l.x, l.y, cr.range(-120, 120), cr.range(-140, 0), 0.3, PAL.yellow, 1, 200); this.shake(1.5); } }
     this.later = this.later.filter((l) => l.t > 0);
     for (const r of this.rings) r.life -= dt;
     this.rings = this.rings.filter((r) => r.life > 0);
@@ -570,10 +723,13 @@ export class Fx {
         for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) { rect(ax + d * (i + k * 4), ay - 3 + i, 1, 1, PAL.green); rect(ax + d * (i + k * 4), ay + 3 - i, 1, 1, PAL.green); }
       }
     }
-    if (this.scan) {
-      ring(X(this.scan.x), Y(45), this.scan.r, PAL.cyan, 1, 1);
-      ring(X(this.scan.x), Y(45), this.scan.r * 0.96, 'rgba(111,211,224,0.4)', 1, 1);
+    // a scan pulse: two vertical sweep lines running out along the floor (no rings)
+    if (this.scan) for (const dir of [-1, 1]) {
+      const lx = X(this.scan.x + dir * this.scan.r);
+      rect(lx - 1, Y(0), 2, ROOM_H, PAL.cyan);
+      for (let i = 1; i <= 3; i++) rect(lx - dir * i * 3 - 1, Y(0), 2, ROOM_H, `rgba(111,211,224,${(0.4 - i * 0.1).toFixed(2)})`);
     }
+    this.drawOverload(X, Y);
   }
   drawBubble(b, X, Y) {
     const h = b.who;
