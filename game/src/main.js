@@ -253,7 +253,9 @@ const app = {
     this.save();
     this.setScreen(new EndScreen(this, true));
   },
-  pause() { if (this.play && this.screen === this.play) { window.gameReport?.snapshot?.(); this.setScreen(new PauseScreen(this)); } },
+  // never mid-death, mid-Overload scan or mid-outro: those beats play out to
+  // Signal Lost / The Street (a pause there could save a survivor with 0 hearts)
+  pause() { if (this.play && this.screen === this.play && !this.play.busy()) { window.gameReport?.snapshot?.(); this.setScreen(new PauseScreen(this)); } },
   resume() { if (this.play) { this.padLost = false; this.setScreen(this.play); window.gameReport?.resumed?.(); } },
   openMap(fromPause = false) {
     const back = this.screen;
@@ -276,7 +278,7 @@ function boot() {
   input.init({ touchRoot: document.getElementById('touch') });
   input.onAnyInput = () => audio.start();
   audio.onUnlock = () => { if (app.screen?.name === 'title') audio.loop('horde-loop', true, 0.45); };
-  input.onDisconnect = () => { if (app.screen && app.screen.name === 'play') { app.padLost = true; app.pause(); } };
+  input.onDisconnect = () => { if (app.screen && app.screen.name === 'play') { app.padLost = true; app.pause(); if (app.screen?.name !== 'pause') app.padLost = false; } };
   const cv = document.getElementById('screen');
   cv.addEventListener('pointerdown', (e) => { if (window.gameReport?.isOpen?.()) return; audio.start(); pointer.down = toLogical(e.clientX, e.clientY); pointer.x = pointer.down.x; pointer.y = pointer.down.y; pointer.held = true; input.last = e.pointerType === 'touch' ? 'touch' : (input.last === 'gamepad' ? 'keyboard' : input.last); });
   cv.addEventListener('pointerup', (e) => { if (window.gameReport?.isOpen?.()) return; audio.start(); pointer.up = toLogical(e.clientX, e.clientY); pointer.held = false; });

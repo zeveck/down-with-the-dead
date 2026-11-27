@@ -280,6 +280,9 @@ export class PlayScreen {
     }
   }
 
+  // a death, the Overload's scan or the street outro is playing out: no pause
+  busy() { const f = this.floor; return !!(this.dying || (this.outro && !this.outro.gone) || f.scanBeat > 0 || f.hero.dead); }
+
   ventMoving(h) { const m = (h.walkT || 0) !== this.lastVentT; this.lastVentT = h.walkT; return m; }
 
   // Muffled groans through a closed door you're standing near, if anything
