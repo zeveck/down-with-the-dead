@@ -33,7 +33,8 @@
   // a fuel drum near enough to hurt the hero if a shot sets it off
   function drumNear(f, dir) {
     const h = f.hero;
-    return (f.drums || []).find((d) => d.state === 'ok' && Math.abs(d.x - h.x) < 80 && (Math.sign(d.x - h.x) === dir || Math.abs(d.x - h.x) < 12) && f.roomAt(d.x) === f.roomAt(h.x));
+    // ahead within 100 px (a shot that misses, or passes, can light it), or anywhere within the blast
+    return (f.drums || []).find((d) => d.state === 'ok' && f.clearBetween(h.x, d.x) && ((Math.sign(d.x - h.x) === dir && Math.abs(d.x - h.x) < 100) || Math.abs(d.x - h.x) < 70));
   }
   function threat(f) {
     const h = f.hero, inVent = h.state === 'vent';
@@ -84,8 +85,10 @@
       if (z.type === 'bloater' && ad < 44 && h.onGround && h.state !== 'vent') return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off the bloater (acid)' };
       const drum = h.state !== 'vent' && drumNear(f, dir);
       if (drum) {
-        // a drum in the line of fire, close by: back off before shooting
-        return { keys: [dir > 0 ? 'left' : 'right'], why: 'back away from the drum' };
+        // a drum close by: get clear of its blast before shooting (or, if it's
+        // beyond the target and we're already clear of it, shoot anyway)
+        if (Math.abs(drum.x - h.x) < 70) return { keys: [drum.x > h.x ? 'left' : 'right'], why: 'back away from the drum' };
+        if (Math.abs(drum.x - z.x) > 70) return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off: drum in the line of fire' };
       }
       keys.push('fire');
       return { keys, why: 'fire at ' + z.type };
