@@ -15,7 +15,7 @@ The dead chased you up a skyscraper, and the only way out is down. Send your cre
 - Budget: $60 for generated art and audio ($10 added for the Sound Check, request 12). Up to $20 of it may go on design mockups; what the mockups don't spend returns to the asset pool.
 - Tools available: imagegen2 and anim8gen (OpenAI), nanogen (Gemini), audiogen (ElevenLabs, Creator plan), Pillow, playwright-cli for play-testing
 - Controller: yes (PS5 and others). Save slots: 3. "Report a bug" button: on.
-- Credit: Rich Conlan
+- Credit: game idea by Derek Z, with contributions from Dennis C, Sera G and Rich C
 - Decisions made on the player's behalf:
   - The cop cameo is an **original homage**: Nick "Bare Knuckles" Kowalczyk, with his own name, look and line ("Giddy-up, deadheads!"). He winks at the 80s barefoot-cop movie without its character's name, the actor's likeness or the exact catchphrase. No film or actor name appears in any prompt.
   - **Every life starts from the roof.** Walking out of the roof door puts the survivor on floor 1's arrival stairs. Once a **relay landing** (every 5 floors) is powered, later survivors can ride the roof elevator down to it instead, so a 100-floor tower never means 80 re-walked floors.
@@ -255,7 +255,7 @@ Every screen has a background from existing art; none is a blank fill.
 - **Tower Fallen:** roof-hub darkened, the radio monitor showing static, with the stats.
 - **The Street** (win): street-dawn, with the surviving crew drawn from sprites walking out, and the stats.
 - **Sound Check** (request 12): the "Radio Shack", a fun soundboard of every sound in the game, reached in one press from the title menu ("Sound Check") and from Settings (and so from the pause menu). See "Sound Check" below.
-- **Credits:** over title-art dimmed: made by gamegen with Claude, idea by Rich Conlan, the font and its license.
+- **Credits:** over title-art dimmed: made by gamegen with Claude, game idea by Derek Z, with contributions from Dennis C, Sera G and Rich C, the font and its license.
 
 ### Sound Check: the Radio Shack
 

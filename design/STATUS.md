@@ -16,6 +16,7 @@
 10. (typed) We'll have to re-ask that once the game is playable. Perhaps we should capture it in the plan in a music-discussion section that includes the above explanation.
 11. (typed) /gamegen --continue --publish --no-confirm --art-sheet --feedback Make sure we have cool pixel effects and fun animations. We want quality, sometimes flashy fun. Like an 80s action movie. Make the explosions fun would be great, especially if they felt a little non-deterministic but predictable.
 12. (typed) /gamegen --change The game should offer easy access to some kind of sound check interface that let's them play all the sounds from the game in a fun way, ideally showing accompanying graphics where sensible. This could deserve some spend of its own to make it fun. Add $10 to budget.
+13. (typed) The credits should attribute game idea to Derek Z, with contributions from Dennis C, Sera G, and Rich C.
 
 ## Settings
 
@@ -37,7 +38,7 @@
 - Name: Down With the Dead (renamed from the working name Black Box Tower; Dead Drop rejected for clashing with DeadDrop on Steam and Dead Drop Studios)
 - Gallery: zeveck/synapticnoise (from .env); domain synapticnoise.com
 - ElevenLabs tier: creator
-- Credit: Rich Conlan (from GAMEGEN_CREDIT)
+- Credit: game idea by Derek Z, with contributions from Dennis C, Sera G and Rich C (request 13; replaces the GAMEGEN_CREDIT default "Rich Conlan" everywhere: in-game credits, README, publishing)
 - Available: openai (imagegen2, anim8gen), gemini (nanogen), elevenlabs (audiogen), node, python3+Pillow, playwright-cli. Plugins up to date.
 - Cameo note: the person asked for a nod to a specific film character and his catchphrase; gamegen makes only original characters, so it's an original homage (no real name, actor likeness, or exact catchphrase).
 
@@ -53,7 +54,7 @@
 - [x] Mockups: all 8 heroes, 6 zombies, risen, Nick portrait, lineup, 5 zone cutaways, roof-hub; $1.92 (design/mockups/)
 - [x] Design page on the plans site (approved): https://synapticnoise.com/plans/down-with-the-dead/ (card on https://synapticnoise.com/plans/, status Planned). Design shared there instead of claude.ai, per plans.md. Music discussion section added.
 - [x] 4 Art, animation and audio: characters $10.10, scenery/UI $2.61, audio $15.56 (flat rate; ≈$4.20 real credits); total with mockups $30.19 of $50. Art sheet: https://synapticnoise.com/plans/down-with-the-dead/art/ (copies; rebuild with links once published: .gamegen/art-sheet/stage.py + art-sheet-patched.py, which fixes a phone-layout bug in gamegen's art-sheet.py). Sound Check art $0.33 (budget now $60).
-- [ ] 5 Build (milestones: core, art+sound, content, whole game, polish): milestone 1 done (plays start to finish with shapes; gen-check passes 5,000 seeds × 3 heights; handoff .gamegen/handoff/m1.md). Milestone 2 (art + sound in) and the remaining room templates in progress. Game folder is a git repo (local only).
+- [ ] 5 Build (milestones: core, art+sound, content, whole game, polish): milestone 1 done (plays start to finish with shapes; gen-check passes 5,000 seeds × 3 heights; handoff .gamegen/handoff/m1.md). Milestone 2 (art + sound in) done (handoff .gamegen/handoff/m2.md); 44 ordinary room templates + pinned/set-piece rooms (b0d8282). Milestones 3 (content) and 4 (whole game: screens, Sound Check, saves, feedback, PWA) in progress in parallel with split file ownership. Game folder is a git repo (local only).
 - [ ] 6 Play-test
 - [ ] 7 Final review
 - [ ] 8 Polish pass
