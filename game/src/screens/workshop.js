@@ -200,20 +200,26 @@ export class CrewCardScreen {
     const back = items.find((i) => i.id === 'back');
     const y0 = below + 7, room = (back ? back.y : 234) - y0 - 4;
     if (room < 26) return;
-    const power = (w.dmg * (w.pellets || 1) * (w.burst || 1) + (w.pierce ? 1 : 0) + (w.lob ? w.lob.r / 12 : 0) + (w.chain ? 2 : 0)) / 8;
-    const stats = [['Power', power], ['Rate', (1 / w.cd) / 8], ['Range', w.range / 300]];
     const step = Math.min(10, Math.floor(room / 3));
-    stats.forEach(([n, v], i) => {
-      const y = y0 + i * step, bx = tx + 40, bw = 120, k = Math.max(0.08, Math.min(1, v));
-      text(n, tx, y + 1, PAL.grey);
-      rect(bx, y, bw, 6, '#1a1e2a'); frame(bx - 1, y - 1, bw + 2, 8, '#3a4258');
-      // chunky segments, filling in this weapon's colour ramp
-      const seg = Math.round(k * 12);
-      for (let j = 0; j < seg; j++) rect(bx + j * 10, y, 9, 6, j >= 9 ? PAL.yellow : PAL.orange);
-    });
-    const tag = w.silent ? 'Silent' : w.pierce ? 'Pierces' : w.lob ? 'Lobs' : w.pellets > 1 ? 'Spread' : w.chain ? 'Chains' : '';
+    const tag = weaponBars(w, tx, y0, step);
     if (tag) text(tag, tx + 168, y0 + 1, w.silent ? PAL.cyan : PAL.yellow);
   }
+}
+// The Power / Rate / Range bars for a weapon (the crew card, and the Roof's
+// loadout card at a smaller size). Returns the weapon's trait (Silent, Spread...).
+export function weaponBars(w, x, y0, step, { lw = 40, segs = 12, seg = 10, h = 6 } = {}) {
+  const power = (w.dmg * (w.pellets || 1) * (w.burst || 1) + (w.pierce ? 1 : 0) + (w.lob ? w.lob.r / 12 : 0) + (w.chain ? 2 : 0)) / 8;
+  const stats = [['Power', power], ['Rate', (1 / w.cd) / 8], ['Range', w.range / 300]];
+  const bw = segs * seg;
+  stats.forEach(([n, v], i) => {
+    const y = y0 + i * step, bx = x + lw, k = Math.max(0.08, Math.min(1, v));
+    text(n, x, y + (h >= 6 ? 1 : 0), PAL.grey);
+    rect(bx, y, bw, h, '#1a1e2a'); frame(bx - 1, y - 1, bw + 2, h + 2, '#3a4258');
+    // chunky segments, filling in this weapon's colour ramp
+    const n2 = Math.round(k * segs);
+    for (let j = 0; j < n2; j++) rect(bx + j * seg, y, seg - 1, h, j >= segs * 0.75 ? PAL.yellow : PAL.orange);
+  });
+  return w.silent ? 'Silent' : w.pierce ? 'Pierces' : w.lob ? 'Lobs' : w.pellets > 1 ? 'Spread' : w.chain ? 'Chains' : '';
 }
 // cached copies of a workshop icon: with a light rim (lit) or as one flat colour (shade)
 const cache = new Map();

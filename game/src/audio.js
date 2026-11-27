@@ -421,7 +421,7 @@ export function soundEvents(events, floor) {
       }
       case 'jump': A.sfx('jump', { max: 1 }); break;
       case 'land': if (e.v > 120) A.sfx('land', { max: 1, vol: Math.min(1.3, e.v / 300) }); break;
-      case 'pickup': A.sfx(e.text === 'Snack' ? 'pickup-medkit' : 'pickup-supplies'); break;
+      case 'pickup': A.sfx(e.text === 'Snack' ? 'pickup-medkit' : 'pickup-supplies'); if (/supplies/.test(e.text)) A.sfx('heal-chime', { vol: 0.45, rate: 1.5 }); break; // supplies: a bright chime on top
       case 'beep': A.sfx('turret-beep', { max: 1 }); break;
       case 'turretShot': A.sfx('turret-shot', { max: 2 }); break;
       case 'turretOff': A.sfx('robot-shutdown', { vol: 0.6 }); break;

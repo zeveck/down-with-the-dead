@@ -1,0 +1,17 @@
+Painted-scale / loadout card / press-to-continue / siege waves / pickups pass (2026-11-27): seed 555, New Game -> Roof -> pick and send by real clicks -> floors 1-6 by real keys on life 1, through the Alarm Siege on floor 6 (telegraphed waves, wave plate, cleared countdown).
+Roof: picked Mags
+floor 1 life 1 mags [mix keys]: cleared at 0.4 min (21 s on the floor)
+floor 2 life 1 mags [mix keys]: cleared at 0.7 min (14 s on the floor)
+floor 3 life 1 mags [mix keys]: cleared at 0.9 min (13 s on the floor)
+floor 4 life 1 mags [mix keys]: cleared at 1.1 min (13 s on the floor)
+floor 5 life 1 mags [mix keys]: cleared at 1.4 min (17 s on the floor)
+floor 6 life 1 mags [mix keys]: cleared at 2.0 min (35 s on the floor)
+
+Separate check, same seed: floors 1-2, then a debug kill on floor 3 -> Signal Lost (waits for a press) -> first-death map tip (waits for a press) -> Roof -> picked Deuce -> floor 1 cleared:
+Roof: picked Mags
+floor 1 life 1 mags [mix keys]: cleared at 0.4 min (21 s on the floor)
+floor 2 life 1 mags [mix keys]: cleared at 0.7 min (14 s on the floor)
+floor 3 life 1 mags: DIED (Bad luck) at 0.7 min
+Roof: picked Deuce
+floor 1 life 2 deuce [mix keys]: cleared at 1.0 min (13 s on the floor)
+No console errors in either run.

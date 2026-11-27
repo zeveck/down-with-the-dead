@@ -45,7 +45,7 @@ export const HEROES = {
     id: 'mags', name: 'Mags', hearts: 5, weapon: 'shotgun', alt: 'doubleBarrel', special: 'slam', specialCd: 6, voice: 'f',
     color: '#e07020', accent: '#ffd23f', skin: '#c98b5e', hair: '#5a2a18',
     lines: { out: 'My building. My rules.', rescued: 'Hand me something loud.', overload: "This floor's condemned." },
-    quips: ["Out of my building.", "That's coming out of your deposit.", "Next floor."], // text-only pop-ins after a big moment (m5)
+    quips: ["Out of my building.", "That's coming out of your deposit.", "Mop's in the closet."], // text-only pop-ins after a big moment (m5)
     bio: 'Building maintenance chief. Orange overalls, tool belt.',
   },
   whisper: {

@@ -6,6 +6,24 @@ import { input } from './input.js';
 import { audio } from './audio.js';
 
 export const pointer = { down: null, up: null, x: -1, y: -1, held: false, wheel: 0 }; // logical coords, set by main.js
+
+// Press to continue (Signal Lost, the first-death map tip): nothing happens
+// until the prompt shows (at time 'at'); then only a fresh press counts.
+// Buttons still held from before (the death, a mash) are blocked when it
+// arms, and a tap only counts if its touch started after that.
+const GATE_ACTIONS = ['confirm', 'jump', 'fire', 'kick', 'use', 'special', 'back', 'pause', 'left', 'right', 'up', 'down', 'navU', 'navD', 'navL', 'navR', 'map'];
+export class PressGate {
+  constructor(at) { this.at = at; this.armed = false; this.touchStarted = false; }
+  // true on the frame the press lands
+  update(t) {
+    if (!this.armed) { if (t >= this.at) { this.armed = true; input.block(); pointer.down = pointer.up = null; } return false; }
+    if (pointer.down) this.touchStarted = true;
+    if (GATE_ACTIONS.some((a) => input.pressed(a)) || (pointer.up && this.touchStarted)) { input.block(); pointer.up = null; return true; }
+    return false;
+  }
+  // the device-aware prompt
+  get label() { const f = input.family(); return f === 'touch' ? 'Tap to continue' : f === 'keyboard' ? 'Press any key' : 'Press any button'; }
+}
 let shown = []; // buttons drawn this frame
 export const buttonsShown = () => shown.map((b) => ({ label: b.label, x: b.x, y: b.y, w: b.w, h: b.h, ...(b.id != null ? { id: b.id } : {}), ...(b.focus ? { focus: true } : {}) }));
 export function beginFrame() { shown = []; }

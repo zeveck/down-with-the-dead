@@ -107,12 +107,14 @@ async (page) => {
       const streak = r.lastDeathFloor === n ? (r.streak || 1) + 1 : 1;
       await page.evaluate(([n, k]) => { window.__route.lastDeathFloor = n; window.__route.streak = k; }, [n, streak]);
       if (streak >= 3) { await log(`STOP: 3 deaths in a row on floor ${n}`); return 'DONE stuck'; }
-      await page.waitForTimeout(800);
+      // Signal Lost waits for a fresh press once its prompt shows (~1.2 s)
+      await page.waitForFunction(() => window.__app.screen?.gate?.armed || window.__app.screen?.name !== 'signalLost', null, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(200);
       await page.keyboard.press('Enter');
       await page.waitForTimeout(600);
       return `died on floor ${n}`;
     }
-    if (s.screen === 'map') { await page.waitForTimeout(400); await page.keyboard.press('Escape'); await page.waitForTimeout(400); continue; }
+    if (s.screen === 'map') { await page.waitForTimeout(400); await page.keyboard.press('Escape'); await page.waitForTimeout(400); continue; } // the first-death tip takes a press once its prompt shows (1 s): repeats until it does
     if (s.screen === 'roof') {
       await page.waitForTimeout(900); // the Roof takes presses once it has been up 0.6 s
       const wantHeart = !s.kit.heart && s.wallet >= 120, wantMed = s.kit.heart && !s.kit.medkit && s.wallet >= 80;

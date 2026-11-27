@@ -85,7 +85,9 @@ export function frameAt(an, t, loop = true) {
 
 // Draw one frame with its feet on (x, feetY). face: 1 right, -1 left.
 // o: { variant, alpha, sx, sy (squash scales), rot (radians about the feet),
-//      breathe (px: top rows shift down), pivotY (rotation pivot above feet) }
+//      breathe (px: top rows shift down), pivotY (rotation pivot above feet),
+//      scale (a whole number: drawn that many screen px per sprite px, still on
+//      the pixel grid; people standing in a painting are drawn at 2) }
 export function drawFrame(id, animName, fi, x, feetY, face = 1, o = {}) {
   const def = charDef(id);
   if (!def) return false;
@@ -95,14 +97,15 @@ export function drawFrame(id, animName, fi, x, feetY, face = 1, o = {}) {
   const [fx, fy, fw, fh] = an.frames[Math.min(fi, an.frames.length - 1)];
   const ax = an.anchorX ?? fw / 2, fr = def.feetRow + 1;
   const g = ctx2d();
-  const plain = !o.sx && !o.sy && !o.rot && (o.alpha ?? 1) === 1;
+  const k = Math.max(1, Math.round(o.scale || 1));
+  const plain = !o.sx && !o.sy && !o.rot && (o.alpha ?? 1) === 1 && k === 1;
   const X = Math.round(x), Y = Math.round(feetY);
   if (plain && face > 0 && !o.breathe) { g.drawImage(sheet, fx, fy, fw, fh, X - ax, Y - fr, fw, fh); return true; }
   g.save();
   g.globalAlpha = o.alpha ?? 1;
-  g.translate(X, Y - (o.pivotY || 0));
+  g.translate(X, Y - (o.pivotY || 0) * k);
   if (o.rot) g.rotate(o.rot * face);
-  g.scale(face * (o.sx || 1), o.sy || 1);
+  g.scale(face * (o.sx || 1) * k, (o.sy || 1) * k);
   const oy = -fr + (o.pivotY || 0);
   if (o.breathe) {
     const split = Math.round(fh * 0.55); // legs stay, the top half breathes

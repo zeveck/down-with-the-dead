@@ -3,13 +3,14 @@
 // backgrounds made of shapes (milestone 2 brings the paintings).
 import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap, disc } from '../render.js';
 import { input } from '../input.js';
-import { Menu, Board, nearest, touchUI, TAP, button, pointer, hit, drawPanel, promptLine, buttonsShownPush } from '../ui.js';
-import { affordable } from '../workshop.js';
-import { bg, ui as uiArt, tile } from '../assets.js';
-import { drawFrame, portrait, anim, frameAt } from '../sprites.js';
+import { Menu, Board, nearest, touchUI, TAP, button, pointer, hit, drawPanel, promptLine, buttonsShownPush, PressGate } from '../ui.js';
+import { affordable, HERO_INFO } from '../workshop.js';
+import { bg, ui as uiArt, tile, item } from '../assets.js';
+import { drawFrame, portrait, anim, frameAt, charDef, sheetOf, handPoint } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
-import { HEROES } from '../crew.js';
+import { HEROES, WEAPONS, HEAVY } from '../crew.js';
+import { weaponBars } from './workshop.js';
 import { HEIGHT_NAMES } from '../consts.js';
 import { drawFloorStrip } from './map.js';
 import { hintsOn, setHints } from '../settings.js';
@@ -23,6 +24,29 @@ export function painting(id, dim = 0) {
   if (dim) rect(0, 0, view.W, 270, `rgba(5,7,12,${dim})`);
   return ox;
 }
+// People standing in a painting are drawn at the painting's scale: the roof,
+// the street and the title were painted at a closer "camera" than the 1x game
+// sprites (the roof's stairwell door is 92 px tall, a hero 27), so the crew on
+// the Roof and the run to its door are drawn at 2x, whole pixels, crisp.
+export const PS = 2;
+// The radio crate in roof-hub (painting px): the crew stand round it on the
+// roof floor, the front row at FLOOR.
+const CRATE = { x: 302, top: 199, base: 232 }, FLOOR = 246;
+// Where the crew stand round the crate, front first: the picked survivor in
+// front, the rest a step back on either side, inside x0..x1 (screen px).
+function huddle(ox, n, x0 = -Infinity, x1 = Infinity) {
+  const half = 9 * PS; // half a body
+  const cx = Math.round(Math.max(x0 + half, Math.min(x1 - half, ox + CRATE.x)));
+  const slots = [[0, FLOOR], [-32, FLOOR - 6], [32, FLOOR - 6], [-54, FLOOR - 10], [54, FLOOR - 10], [-14, FLOOR - 13], [16, FLOOR - 14], [-38, FLOOR - 16]];
+  const out = [];
+  for (const [dx, y] of slots) {
+    if (out.length >= n) break;
+    if (cx + dx - half < x0 - 4 || cx + dx + half > x1 + 4) continue;
+    out.push({ x: cx + dx, y });
+  }
+  return out;
+}
+
 // The logo, drawn in code with the bundled font: a hard 80s drop shadow.
 export function logo(y, t = 0) {
   const cx = view.W / 2;
@@ -158,12 +182,21 @@ export class RoofScreen {
   layout() {
     const touch = touchUI(), W = view.W;
     const rd = this.ready, dead = this.app.tower.crew.filter((c) => c.status === 'dead');
-    const L = 8, R = touch ? W - 92 - 86 - 8 : W - 170 - 10, avail = R - L, gap = 6, minW = Math.max(34, touch ? TAP() : 0);
+    const BL = touch ? W - 92 - 86 : W - 170, gap = 6, minW = Math.max(34, touch ? TAP() : 0);
+    // the strip stops short of the radio crate, where the crew stand at 2x; a
+    // bigger crew takes all but room for the picked survivor beside the crate,
+    // and only a crew too big even for that (7+ ready) takes the old width
+    const crate = Math.round((W - 600) / 2) + CRATE.x, fits = (r) => rd.length * (minW + gap) - gap <= r - L;
+    const L = 8;
+    let R = Math.min(BL - 8, crate - 52);
+    if (!fits(R)) R = BL - 8 - 52;
+    if (!fits(R)) R = BL - 8;
+    const avail = R - L;
     let shownDead = dead.length, n = rd.length + shownDead, cw = 50;
     if (n * (cw + gap) - gap > avail) cw = Math.max(minW, Math.floor((avail + gap) / n - gap));
     while (shownDead > 0 && n * (cw + gap) - gap > avail) { shownDead--; n--; }
     const total = n * (cw + gap) - gap, x0 = Math.round(L + (avail - total) / 2), y = 210, h = 50;
-    return { cw, gap, x0, y, h, rd, dead: dead.slice(0, shownDead), hidden: dead.length - shownDead };
+    return { cw, gap, x0, y, h, rd, dead: dead.slice(0, shownDead), hidden: dead.length - shownDead, stage: { x0: Math.min(R, x0 + total) + 6, x1: BL - 4 } };
   }
   cardItems() {
     const { cw, gap, x0, y, h, rd } = this.layout();
@@ -181,7 +214,7 @@ export class RoofScreen {
       { id: 'stats', label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
       { id: 'quit', label: 'Save and quit', act: () => this.app.saveAndQuit() },
     ];
-    if (!touch) defs.forEach((d, i) => Object.assign(d, { x: W - 170, y: 112 + i * 19, w: 160, h: 17 }));
+    if (!touch) defs.forEach((d, i) => Object.assign(d, { x: W - 170, y: 133 + i * 17, w: 160, h: 16 }));
     else {
       // two columns of tap-sized buttons on the right; Send, Start and Save and quit span both
       const h = TAP(), g = 4, cw = 84, left = Math.round(W - 92 - (2 * cw + g) / 2), tw = 2 * cw + g;
@@ -294,15 +327,16 @@ export class RoofScreen {
     const T = this.app.tower;
     const ox = painting('roof-hub');
     this.atmosphere(ox);
-    // the crew who are left, standing round the radio
-    const rd = this.ready;
-    rd.forEach((c, i) => {
-      const n = rd.length;
-      const x = ox + 300 + (i - (n - 1) / 2) * 26 + (i % 2 ? 4 : -4);
-      const sel = i === this.choice;
-      const face = x < ox + 300 ? 1 : -1;
-      drawHeroPose(c.hero, sel ? 'victory' : 'idle', x, 214 + (i % 2), sel ? -1 : face, this.t + i * 0.4);
-      if (sel) { const by = 178 + Math.round(Math.sin(this.t * 5) * 2); rect(x - 2, by, 5, 1, PAL.yellow); rect(x - 1, by + 1, 3, 1, PAL.yellow); rect(x, by + 2, 1, 1, PAL.yellow); }
+    // the crew who are left, standing round the radio crate at the painting's
+    // scale (2x): the picked survivor in front, the others a step back
+    const rd = this.ready, Lh = this.layout();
+    const pc = rd[this.choice], others = rd.filter((c) => c !== pc);
+    const spots = huddle(ox, rd.length, Lh.stage.x0, Lh.stage.x1);
+    const who = pc ? [pc, ...others].slice(0, spots.length) : [];
+    who.map((c, i) => ({ c, i, p: spots[i] })).sort((a, b) => a.p.y - b.p.y).forEach(({ c, i, p }) => {
+      const sel = c === pc, face = p.x < ox + CRATE.x ? 1 : -1;
+      drawHeroPose(c.hero, sel ? 'victory' : 'idle', p.x, p.y, sel ? -1 : face, this.t + i * 0.4, { scale: PS });
+      if (sel) { const by = p.y - 31 * PS + Math.round(Math.sin(this.t * 5) * 2); rect(p.x - 3, by, 7, 1, PAL.yellow); rect(p.x - 2, by + 1, 5, 1, PAL.yellow); rect(p.x - 1, by + 2, 3, 1, PAL.yellow); rect(p.x, by + 3, 1, 1, PAL.yellow); }
     });
     // the radio screen: the death summary, the small map with new rooms flashing
     const mw = Math.min(280, view.W - 200);
@@ -347,16 +381,7 @@ export class RoofScreen {
     });
     if (L.hidden) text(`+${L.hidden} lost`, L.x0 + (L.rd.length) * (L.cw + L.gap) - L.gap + 4, L.y + L.h + 2, PAL.red, 'left');
     const c = this.picked();
-    const rx = view.W - 176;
-    if (c) {
-      const out = HEROES[c.hero]?.lines?.out || '';
-      const lines = wrap(`"${out}"`, 168).slice(0, 2);
-      // on touch the buttons fill the right side, so the line sits under them
-      const ny = touchUI() ? 266 - (14 + lines.length * 9) : 74;
-      rect(rx - 4, ny, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
-      text(`${c.name}${c.weapon === 'alt' ? ' (alt weapon)' : ''}, ${c.hearts / 2} ${c.hearts === 2 ? 'heart' : 'hearts'}`, rx, ny + 4, PAL.yellow, 'left');
-      lines.forEach((ln, i) => text(ln, rx, ny + 14 + i * 9, PAL.white, 'left'));
-    }
+    if (c) { const r = this.cardRect(); loadoutCard(c, r.x, r.y, r.w, r.h, r.slim, this.t); }
     this.board.draw(items);
     // a badge on Workshop when something's affordable
     const wr = items.find((i) => i.id === 'workshop');
@@ -369,6 +394,89 @@ export class RoofScreen {
 
 }
 
+// Where the loadout card goes: above the buttons on a desktop, under them
+// (slimmer) on a phone.
+RoofScreen.prototype.cardRect = function () {
+  const W = view.W;
+  if (!touchUI()) return { x: W - 176, y: 20, w: 172, h: 109, slim: false };
+  const bs = (this.board.items.length ? this.board.items : this.items()).filter((i) => !i.card);
+  const y = bs.reduce((m, i) => Math.max(m, i.y + i.h), 0) + 4;
+  return { x: W - 178, y, w: 172, h: Math.max(40, 266 - y), slim: true };
+};
+const ALT_ICON = { cannons: 'twin-cannons', doubleBarrel: 'double-barrel', smg: 'silenced-smg', cluster: 'cluster-launcher', nailSpray: 'nail-spray', leverRifle: 'lever-rifle', arcZapper: 'arc-zapper', bats: 'bat-swarm' };
+const HELD_ICON = { flamethrower: 'flamethrower-icon', rocket: 'rocket-launcher-icon' };
+// the weapon in a small box: the alternate's own icon, or the hero's hands
+// with the signature weapon (their shooting frame, cropped round the hand)
+function weaponIcon(c, def, alt, x, y, w, h) {
+  rect(x, y, w, h, '#4a5068'); frame(x - 1, y - 1, w + 2, h + 2, '#2a3046');
+  const it = alt && item(`weapons/${ALT_ICON[def.alt]}`);
+  if (it?.img?.width) { img(it.img, Math.round(x + (w - it.img.width) / 2), Math.round(y + (h - it.img.height) / 2)); return; }
+  const g = ctx2d(); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  // at 2x, the hand at the box's left edge so the gun fills it
+  const hp = handPoint(c.hero, 'shoot', 0, 0, 0, 1) || { x: 4, y: -14 };
+  drawFrame(c.hero, 'shoot', 0, x + 4 - hp.x * 2, y + Math.round(h / 2) - hp.y * 2, 1, { variant: alt ? 'alt' : 'base', scale: 2 });
+  g.restore();
+}
+function smallHeart(x, y, v) {
+  const shape = ['##.##', '#####', '.###.', '..#..'];
+  shape.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') rect(x + i, y + j, 1, 1, v === 2 || (v === 1 && i < 3) ? PAL.red : '#3a2030'); });
+}
+// what they carry back down: keys and a found heavy weapon (right-aligned at x)
+function carried(c, x, y) {
+  const icons = [];
+  if (c.heavy && c.heavy.ammo > 0) icons.push(item(`weapons/${HELD_ICON[c.heavy.type] || c.heavy.type}`));
+  for (const k of c.keys || []) icons.push(item(k === 'keycard' ? 'common/keycard' : 'common/vault-key'));
+  for (const it of icons) { if (!it?.img?.width) continue; x -= it.img.width; img(it.img, x, Math.round(y - it.img.height / 2)); x -= 4; }
+  return x;
+}
+// The Roof's loadout card for whoever is picked: name and role, hearts, the
+// weapon (signature or alternate) with its bars and trait, special and its
+// cooldown, signature takedown, what they carry, and their set-out line.
+// Phones get the slim one (name, hearts, weapon, special, takedown).
+function loadoutCard(c, x, y, w, h, slim, t) {
+  const info = HERO_INFO[c.hero], def = HEROES[c.hero];
+  if (!info || !def) return;
+  const alt = c.weapon === 'alt', wp = WEAPONS[alt ? def.alt : def.weapon];
+  drawPanel(x, y, w, h, 0.94);
+  const ix = x + 7, rx = x + w - 7;
+  let yy = y + 6;
+  text(c.name.toUpperCase(), ix, yy, PAL.yellow, 'left', PAL.ink);
+  const nh = Math.ceil((c.maxHearts ?? info.hearts * 2) / 2);
+  for (let k = 0; k < nh; k++) smallHeart(rx - (nh - k) * 7 + 2, yy + 1, Math.max(0, Math.min(2, c.hearts - k * 2)));
+  // the role beside the name where it fits (room for a two-line set-out line), else under it
+  if (!slim) {
+    const nx = ix + textWidth(c.name.toUpperCase()) + 6;
+    if (nx + textWidth(info.role) <= rx - nh * 7 - 4) text(info.role, nx, yy, PAL.grey);
+    else { yy += 9; text(info.role, ix, yy, PAL.grey); }
+  }
+  yy += 11;
+  weaponIcon(c, def, alt, ix, yy, 22, 14);
+  const wname = alt ? info.alt : info.sig;
+  const tag = wp ? (wp.silent ? 'silent' : wp.pierce ? 'pierces' : wp.lob ? 'lobs' : wp.pellets > 1 ? 'spread' : wp.chain ? 'chains' : wp.melee ? 'melee' : '') : '';
+  if (slim) {
+    const end = carried(c, rx, yy + 7);
+    text(wname, ix + 27, yy + 1, alt ? PAL.green : PAL.white);
+    text(alt ? 'Alternate' : 'Signature', ix + 27, yy + 9 - 1, PAL.grey);
+    if (tag && textWidth(alt ? 'Alternate' : 'Signature') + textWidth(tag) + 6 < end - ix - 27) text(tag, ix + 27 + textWidth(alt ? 'Alternate' : 'Signature') + 5, yy + 8, wp.silent ? PAL.cyan : PAL.yellow);
+    yy += 18;
+  } else {
+    text(wname, ix + 27, yy + 1, alt ? PAL.green : PAL.white);
+    text(alt ? 'Alternate' : 'Signature', ix + 27, yy + 9, PAL.grey);
+    if (tag) text(tag, ix + 27 + textWidth(alt ? 'Alternate' : 'Signature') + 5, yy + 9, wp.silent ? PAL.cyan : PAL.yellow);
+    yy += 19;
+    if (wp) weaponBars(wp, ix, yy, 8, { lw: 34, segs: 12, seg: 5, h: 5 });
+    // what they carry, beside the bars
+    if (carried(c, rx, yy + 15) < rx) text('Carrying', rx, yy, PAL.grey, 'right');
+    yy += 25;
+  }
+  const cd = [...info.specialText.matchAll(/\(([^)]+)\)/g)].pop()?.[1], vx = ix + textWidth('Takedown') + 6;
+  text('Special', ix, yy, PAL.grey); text(cd ? `${info.special} (${cd})` : info.special, vx, yy, PAL.white);
+  yy += 9;
+  text('Takedown', ix, yy, PAL.grey); text(info.takedown, vx, yy, '#9ae8ff');
+  yy += 10;
+  const say = def.lines?.out;
+  if (!slim && say) for (const ln of wrap(`"${say}"`, w - 14)) { if (yy + 7 > y + h - 2) break; text(ln, ix, yy, PAL.cyan); yy += 8; }
+}
 RoofScreen.prototype.drawStats = function () {
   const T = this.app.tower;
   rect(0, 0, view.W, 270, 'rgba(5,7,12,0.6)');
@@ -385,11 +493,14 @@ RoofScreen.prototype.drawStats = function () {
 export class SignalLostScreen {
   constructor(app, summary, frozen) {
     this.app = app; this.name = 'signalLost'; this.t = 0; this.s = summary; this.frozen = frozen;
+    // never moves on by itself: once the static settles a prompt shows, and
+    // a fresh press (not one held or mashed from the death) goes on
+    this.gate = new PressGate(1.2);
     audio.sfx('radio-static', { vary: false });
   }
   update(dt) {
     this.t += dt;
-    if (this.t >= 2 || (this.t >= 0.5 && ['confirm', 'jump', 'fire', 'kick', 'use', 'back'].some((a) => input.pressed(a))) || (this.t >= 0.5 && pointer.up)) this.app.afterSignalLost(this.s);
+    if (this.gate.update(this.t)) this.app.afterSignalLost(this.s);
   }
   draw() {
     const g = ctx2d();
@@ -419,8 +530,14 @@ export class SignalLostScreen {
     const ty = my + mh + 2;
     // a full-width plate: the frozen frame's own bottom rows (a controls strip) never show through
     rect(0, ty - 1, view.W, 270 - ty + 1, 'rgba(10,13,22,0.94)');
-    text(who, view.W / 2, ty + 3, PAL.white, 'center');
-    text(`${this.s.rooms} ${this.s.rooms === 1 ? 'room' : 'rooms'} sent home`, view.W / 2, ty + 12, PAL.green, 'center');
+    const sent = `${this.s.rooms} ${this.s.rooms === 1 ? 'room' : 'rooms'} sent home`;
+    if (!this.gate.armed) { text(who, view.W / 2, ty + 3, PAL.white, 'center'); text(sent, view.W / 2, ty + 12, PAL.green, 'center'); }
+    else {
+      // both on one line, the prompt under it, pulsing
+      const a = `${who}.  `, x0 = Math.round(view.W / 2 - (textWidth(a) + textWidth(sent)) / 2);
+      text(a, x0, ty + 3, PAL.white); text(sent, x0 + textWidth(a), ty + 3, PAL.green);
+      text(this.gate.label, view.W / 2, ty + 12, Math.floor(this.t * 2) % 2 ? PAL.yellow : PAL.orange, 'center');
+    }
   }
 
 }
@@ -469,8 +586,8 @@ export class PauseScreen {
 
 // The elevator ride (floors ticking) or the run across the roof to the
 // stairwell door. Both are a deliberate moment, not a cut: the roof-door run
-// takes about 2.9 s (a hop off the radio crate, a run across the roof at the
-// heroes' own pace, the door swinging open, in, the door shut), the ride from
+// takes about 2.9 s (a turn from the radio crate, a run back across the roof,
+// the door swinging open, in, the door shut), the ride from
 // the roof waits a beat with the car still before the floors tick. A fresh
 // press skips either once it has been going 0.5 s.
 const DOOR = { x: 87, y: 142, w: 52, h: 90 }; // the stairwell door in roof-hub (painting px)
@@ -543,19 +660,28 @@ export class RideScreen {
       const g = ctx2d(); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,160,70,${(0.10 * open).toFixed(3)})`;
       g.beginPath(); g.moveTo(dx + pw, dy + dh); g.lineTo(dx + dw, dy + dh); g.lineTo(dx + dw + 30, 262); g.lineTo(dx + pw - 6, 262); g.fill(); g.restore();
     }
+    // the rest of the crew at the radio crate (2x, the Roof's own spots, the
+    // runner's front spot left empty), all eyes on the door
     const rd = this.app.tower?.ready() || [];
-    rd.forEach((c, i) => {
-      const n = rd.length, x = ox + 300 + (i - (n - 1) / 2) * 26 + (i % 2 ? 4 : -4);
-      drawHeroPose(c.hero, 'idle', x, 214 + (i % 2), -1, t + i * 0.4); // all eyes on the door
-    });
+    const spots = huddle(ox, rd.length + 1).slice(1);
+    rd.slice(0, spots.length).map((c, i) => ({ c, i, p: spots[i] })).sort((a, b) => a.p.y - b.p.y)
+      .forEach(({ c, i, p }) => drawHeroPose(c.hero, 'idle', p.x, p.y, -1, t + i * 0.4, { scale: PS }));
     if (hero) {
-      // hop down off the crate, run across (about 95 px/s, the heroes' own pace), step in
-      const x0 = ox + 284, x1 = dx + dw / 2 + 4, run0 = 0.3, run1 = 2.05;
-      let x, y, a = 1, pose = 'run';
-      if (t < run0) { const q = t / run0; x = x0 + 4 * (1 - q); y = 214 + 20 * q - Math.round(Math.sin(q * Math.PI) * 8); }
-      else if (t < run1) { x = x0 + (x1 - x0) * ((t - run0) / (run1 - run0)); y = 234; }
-      else { const q = Math.min(1, (t - run1) / 0.4); x = x1 - 6 * q; y = 234 - 2 * q; a = 1 - q; pose = q < 1 ? 'run' : 'idle'; }
-      if (a > 0) drawFrame(hero, pose, frameAt(anim(hero, pose), t), Math.round(x), Math.round(y), -1, { alpha: a });
+      // a turn from the crate, a run back across the roof to the door (the
+      // floor rises toward it: the door's sill is further away), then in
+      const x0 = ox + CRATE.x, x1 = dx + dw / 2 + 2, run0 = 0.3, run1 = 2.05, sill = dy + dh;
+      let x, y, a = 1, pose = 'run', fi;
+      if (t < run0) { x = x0 - Math.round(4 * (t / run0)); y = FLOOR; pose = 'idle'; }
+      else if (t < run1) { const q = (t - run0) / (run1 - run0); x = x0 - 4 + (x1 - x0 + 4) * q; y = FLOOR + (sill - FLOOR) * q; }
+      else { const q = Math.min(1, (t - run1) / 0.4); x = x1 - 4 * q; y = sill - 2 * q; a = 1 - q; pose = q < 1 ? 'run' : 'idle'; }
+      fi = frameAt(anim(hero, pose), t);
+      if (a > 0) {
+        // through the doorway: the frame's edges hide them as they step in
+        const g = ctx2d(), inside = t >= run1;
+        if (inside) { g.save(); g.beginPath(); g.rect(dx, 0, dw, dy + dh + 2); g.clip(); }
+        drawFrame(hero, pose, fi, Math.round(x), Math.round(y), -1, { alpha: a, scale: PS });
+        if (inside) g.restore();
+      }
     }
     if (t > 2.5) rect(0, 0, view.W, 270, `rgba(5,7,12,${Math.min(1, (t - 2.5) / 0.4).toFixed(2)})`);
     const who = this.app.tower?.out ? this.app.tower.crewById(this.app.tower.out.crewId)?.name : null;

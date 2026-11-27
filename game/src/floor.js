@@ -44,6 +44,8 @@ const ACID_W = 28, ACID_S = 4;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const SCAN_BEAT = 0.4; // s: the Overload's frozen scan before the blast
+// the Alarm Siege: a wave's telegraph (s), the gap after a wave cleared early (s), how far from the hero a wave comes in (px)
+const SIEGE_WARN = 1, SIEGE_GAP = 3, SIEGE_CLEAR = 64;
 export class Floor {
   // fd: floor data from towergen; delta: the saved changes (or null);
   // ctx: { seed, lifeNo, crew (the crew entry out), heroDef, map (black box
@@ -1827,16 +1829,21 @@ export class Floor {
   }
 
   // The Alarm Siege: entering the copy room seals it (the one door that
-  // doesn't open from inside); 3 waves of 4 at 0, 15 and 30 s; it lifts at
-  // 45 s, or sooner once every wave is dead. Dying mid-siege: its waves are
-  // gone and it starts over on the next entry.
+  // doesn't open from inside); 3 waves of 4, due at 0, 15 and 30 s (each
+  // after a 1 s telegraph); a wave cleared early brings the next 3 s later.
+  // It lifts at 45 s, or sooner once every wave is dead. Waves never land on
+  // the hero: they come in at the sealed shutters or the ceiling panel at least
+  // 64 px away, after 1 s of pounding with "!" where they'll come in, and
+  // can't bite for their first 0.5 s. Dying mid-siege: its waves are gone and
+  // it starts over on the next entry.
   updateSiege(dt) {
     const s = this.siege, h = this.hero;
     if (!s || s.state === 'done') return;
-    const room = this.fd.rooms[s.room];
+    const room = this.fd.rooms[s.room], n = s.waves.length;
+    for (const d of this.doors) if (d.pound > 0) d.pound = Math.max(0, d.pound - dt);
     if (s.state === 'idle') {
       if (h.dead || h.state === 'vent' || h.x < room.x0 + 20 || h.x > room.x1 - 20) return;
-      s.state = 'on'; s.t = 0; s.wave = 0;
+      s.state = 'on'; s.t = 0; s.wave = 0; s.warned = -1; s.cleared = -1; s.spots = null; s.next = s.waves[0] + SIEGE_WARN;
       s.attempt = (this.d.siegeAttempt = (this.d.siegeAttempt || 0) + 1);
       s.rng = new Rng(hash(this.ctx.seed, 'set', this.n, s.attempt));
       for (const d of this.doors) if (d.rooms.includes(s.room)) {
@@ -1845,34 +1852,70 @@ export class Floor {
         for (const z of this.zombies) if (Math.abs(z.x - d.x) < 6) z.x = d.x + (d.rooms[0] === s.room ? -8 : 8);
       }
       this.sfx('lockdown-slam'); this.sfx('tripwire-alarm');
-      this.toast('LOCKDOWN! Hold out for 45 s', 'alarm');
-      this.emit({ t: 'siegeStart', x: room.x0 + room.w / 2 });
+      this.toast(`LOCKDOWN! Survive ${n} waves (${s.liftAt} s)`, 'alarm');
+      this.emit({ t: 'siegeStart', x: room.x0 + room.w / 2, of: n, liftAt: s.liftAt });
       return;
     }
     if (h.dead) return;
     s.t += dt;
-    while (s.wave < s.waves.length && s.t >= s.waves[s.wave]) {
+    // the telegraph: a second of pounding at the spots they'll come in by
+    if (s.wave < n && s.warned !== s.wave && s.t >= s.next - SIEGE_WARN) {
+      s.warned = s.wave; s.spots = this.siegeSpots(room); s.poundT = 0;
+      for (const d of this.doors) if (d.sealed && s.spots.some((x) => Math.abs(x - d.x) < 32)) d.pound = SIEGE_WARN;
+      this.emit({ t: 'siegeWarn', n: s.wave + 1, of: n, spots: s.spots.slice(), x: room.x0 + room.w / 2, counted: s.cleared === s.wave - 1 && s.wave > 0 });
+    }
+    if (s.warned === s.wave && s.wave < n) {
+      s.poundT -= dt;
+      if (s.poundT <= 0) { s.poundT = 0.33; this.sfx('door-kick', { vol: 0.55, rate: 0.7 }); for (const x of s.spots) this.emit({ t: 'pound', x }); }
+    }
+    if (s.wave < n && s.t >= s.next) {
+      // still clear of the hero? (they may have walked over): else the farthest spots
+      const spots = s.spots.some((x) => Math.abs(x - h.x) < SIEGE_CLEAR) ? this.siegeSpots(room) : s.spots;
       const kinds = ['shambler', 'shambler', 'runner', 'screamer'];
       for (let k = 0; k < s.perWave; k++) {
-        const from = s.waveFrom[(s.wave + k) % s.waveFrom.length];
+        const from = spots[(s.wave + k) % spots.length];
         const type = s.rng.pick(kinds);
-        const z = this.makeZombie({ id: `siege-${s.attempt}-${s.wave}-${k}`, type, x: Math.max(room.x0 + 10, Math.min(room.x1 - 10, from + s.rng.int(-10, 10))), room: s.room, asleep: false, awake: true, face: Math.sign(h.x - from) || 1, wave: true });
+        let x = Math.max(room.x0 + 10, Math.min(room.x1 - 10, from + s.rng.int(-10, 10)));
+        if (Math.abs(x - h.x) < SIEGE_CLEAR) x = from;
+        const z = this.makeZombie({ id: `siege-${s.attempt}-${s.wave}-${k}`, type, x, room: s.room, asleep: false, awake: true, face: Math.sign(h.x - from) || 1, wave: true });
         z.alert = 0.4 + k * 0.1; z.shrieked = true;
+        z.biteCd = Math.max(z.biteCd || 0, 0.5); z.lungeCd = Math.max(z.lungeCd || 0, 0.5); // no bite for their first 0.5 s
         this.zombies.push(z);
         this.emit({ t: 'waveIn', x: z.x, y: ROOM_H - 10 });
       }
-      this.toast(`Wave ${s.wave + 1} of ${s.waves.length}`, 'alarm');
-      this.emit({ t: 'siegeWave', n: s.wave + 1, of: s.waves.length, x: room.x0 + room.w / 2 });
-      s.wave++;
+      this.toast(`Wave ${s.wave + 1} of ${n}`, 'alarm');
+      this.emit({ t: 'siegeWave', n: s.wave + 1, of: n, x: room.x0 + room.w / 2 });
+      s.wave++; s.spots = null;
+      s.next = s.wave < n ? s.waves[s.wave] + SIEGE_WARN : Infinity;
     }
     const left = this.zombies.some((z) => z.wave);
-    if (s.t >= s.liftAt || (s.wave >= s.waves.length && !left)) {
+    // a wave cleared before the next is due: the next comes in 3 s (counted down)
+    if (s.wave > 0 && s.wave < n && !left && s.cleared !== s.wave - 1 && s.warned !== s.wave) {
+      s.cleared = s.wave - 1;
+      s.next = Math.min(s.next, s.t + SIEGE_GAP);
+      this.emit({ t: 'siegeCleared', n: s.wave, of: n, in: s.next - s.t, x: room.x0 + room.w / 2 });
+    }
+    if (s.t >= s.liftAt || (s.wave >= n && !left)) {
       s.state = 'done'; this.d.setPiece = 'done';
-      for (const d of this.doors) if (d.sealed) { d.sealed = false; d.state = 'open'; d.panel.off = true; d.swing = 1; this.d.doors[d.id] = this.d.doors[d.id] === 'kicked' ? 'kicked' : 'open'; }
+      for (const d of this.doors) if (d.sealed) { d.sealed = false; d.pound = 0; d.state = 'open'; d.panel.off = true; d.swing = 1; this.d.doors[d.id] = this.d.doors[d.id] === 'kicked' ? 'kicked' : 'open'; }
       this.sfx('lockdown-slam', { rate: 1.3 }); this.sfx('rescue-fanfare', { vol: 0.6 });
       this.toast('Lockdown lifted', 'good');
       this.emit({ t: 'siegeEnd', x: room.x0 + room.w / 2, doors: this.doors.filter((d) => d.rooms.includes(s.room)).map((d) => d.x), early: s.t < s.liftAt });
     }
+  }
+  // where a wave comes in: the room's spots at least 64 px from the hero (the
+  // sealed shutters, the ceiling panel), else the one farthest from them
+  siegeSpots(room) {
+    const s = this.siege, h = this.hero;
+    const all = (s.waveFrom.length ? s.waveFrom : [room.x0 + 14, room.x1 - 14]).map((x) => Math.max(room.x0 + 10, Math.min(room.x1 - 10, x)));
+    const ok = all.filter((x) => Math.abs(x - h.x) >= SIEGE_CLEAR);
+    return ok.length ? ok : [all.reduce((b, x) => (Math.abs(x - h.x) > Math.abs(b - h.x) ? x : b), all[0])];
+  }
+  siegeInfo() {
+    const s = this.siege;
+    if (!s || s.state !== 'on') return null;
+    const left = this.zombies.some((z) => z.wave);
+    return { left: Math.max(0, s.liftAt - s.t), wave: Math.min(s.waves.length, s.wave + (left ? 0 : 1)), of: s.waves.length };
   }
   siegeLeft() { const s = this.siege; return s && s.state === 'on' ? Math.max(0, s.liftAt - s.t) : null; }
 
@@ -1904,7 +1947,7 @@ export class Floor {
       heavy: c.heavy ? { type: c.heavy.type, ammo: c.heavy.ammo, max: HEAVY[c.heavy.type].ammo, name: HEAVY[c.heavy.type].name } : null,
       keys: c.keys.slice(), charges: this.hero.def.special === 'breach' ? c.charges || 0 : null,
       patchUsed: this.hero.def.special === 'patch' ? c.patchFloor === this.n : null,
-      siege: this.siegeLeft() !== null ? { left: this.siegeLeft() } : null, shield: this.hero.shield, medkit: !!c.medkit,
+      siege: this.siegeInfo(), shield: this.hero.shield, medkit: !!c.medkit,
       weapon: this.weapon().name,
     };
   }

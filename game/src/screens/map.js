@@ -3,7 +3,7 @@
 import { text, rect, frame, PAL, view, ZONE_THEME, textWidth } from '../render.js';
 import { input } from '../input.js';
 import { FLOOR_W } from '../consts.js';
-import { Menu, buttonsShown, drawPanel, pointer, hit, button, promptLine, touchUI } from '../ui.js';
+import { Menu, buttonsShown, drawPanel, pointer, hit, button, promptLine, touchUI, PressGate } from '../ui.js';
 import { audio } from '../audio.js';
 import { TAP } from '../ui.js';
 import { bg } from '../assets.js';
@@ -133,8 +133,10 @@ const KEY = [
 ];
 
 export class MapScreen {
-  constructor(app, { onClose, tip = null, duration = 0, flash = null, scrollTo = null } = {}) {
-    this.app = app; this.name = 'map'; this.onClose = onClose; this.tip = tip; this.duration = duration; this.t = 0; this.flash = flash;
+  constructor(app, { onClose, tip = null, flash = null, scrollTo = null } = {}) {
+    this.app = app; this.name = 'map'; this.onClose = onClose; this.tip = tip; this.t = 0; this.flash = flash;
+    // the first-death tip waits for a fresh press too (a prompt shows after 1 s)
+    this.gate = tip ? new PressGate(1) : null;
     const T = app.tower;
     this.cur = scrollTo || (app.play && app.play.floor ? app.play.floor.n : Math.max(1, T.deepest));
     this.top = null; this.showKey = false;
@@ -149,7 +151,7 @@ export class MapScreen {
   update(dt) {
     this.t += dt;
     if (this.top === null) { this.top = this.cur - (this.tip ? 1 : Math.floor((this.rows - 1) / 2)); this.clampTop(); }
-    if (this.duration) { if (this.t >= this.duration || (this.t > 0.5 && (input.pressed('confirm') || input.pressed('back')))) this.close(); return; }
+    if (this.gate) { if (this.gate.update(this.t)) this.close(); return; }
     // the key: E / RB / R1 (fixed menu keys), or the Key button on touch
     const kr = this.keyRect();
     if (pointer.down) this.downAt = { ...pointer.down };
@@ -217,10 +219,11 @@ export class MapScreen {
       // clear of the death floor: the map scrolls it to the second row, so the
       // tip sits low (or high, when the floor is near the bottom of the tower)
       const row = this.cur - this.top, low = row < this.rows / 2;
-      const ty = low ? y0 + rowH * this.rows - 52 : y0 + 2;
-      drawPanel(20, ty, view.W - 40, 48);
-      text(this.tip[0], view.W / 2, ty + 13, PAL.white, 'center');
-      text(this.tip[1], view.W / 2, ty + 27, PAL.yellow, 'center');
+      const ty = low ? y0 + rowH * this.rows - 56 : y0 + 2;
+      drawPanel(20, ty, view.W - 40, 52);
+      text(this.tip[0], view.W / 2, ty + 11, PAL.white, 'center');
+      text(this.tip[1], view.W / 2, ty + 24, PAL.yellow, 'center');
+      if (this.gate?.armed) text(this.gate.label, view.W / 2, ty + 39, Math.floor(this.t * 2) % 2 ? PAL.grey : PAL.white, 'center');
       return;
     }
     if (B) {

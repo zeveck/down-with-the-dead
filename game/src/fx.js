@@ -8,6 +8,7 @@ import { drawFrame, charDef, zombieSprite, portrait } from './sprites.js';
 import { item, A, ovImg } from './assets.js';
 import { blackbox } from './blackbox.js';
 import { audio } from './audio.js';
+import { input } from './input.js';
 import { HEROES } from './crew.js';
 
 const FLOOR_PITCH_FX = FLOOR_PITCH; // the floors above and below, for falling dust
@@ -68,7 +69,13 @@ export class Fx {
         case 'jump': this.dust(e.x, e.y, 2); break;
         case 'hurt': this.flash = Math.max(this.flash, 0.3); this.flashColor = '168,34,44'; this.shake(3); for (let k = 0; k < 5; k++) this.part(e.x, e.y, cr.range(-60, 60), cr.range(-90, -20), 0.5, PAL.red, 2, 400, true); break;
         case 'bite': this.word(e.x, e.y - 10, 'CHOMP!', PAL.red, 1); break;
-        case 'pickup': this.texts.push({ x: e.x, y: e.y, s: e.text, c: PAL.green, life: 1.1, max: 1.1 }); break;
+        case 'pickup': {
+          // supplies: a big yellow "+N supplies" and a burst of sparks; medkits and snacks: smaller, green
+          const sup = /supplies/.test(e.text);
+          this.texts.push({ x: e.x, y: e.y - (sup ? 6 : 0), s: e.text, c: sup ? PAL.yellow : PAL.green, life: sup ? 1.5 : 1.1, max: sup ? 1.5 : 1.1, sc: sup ? 2 : 1 });
+          for (let k = 0; k < (sup ? 10 : 5); k++) this.part(e.x + cr.range(-4, 4), e.y + cr.range(-2, 4), cr.range(-60, 60), cr.range(-110, -40), cr.range(0.3, 0.6), sup ? (k % 2 ? PAL.yellow : PAL.white) : (k % 2 ? PAL.green : PAL.white), 1, 240);
+          break;
+        }
         case 'turretShot': this.muzzle.push({ x: e.x, y: e.y, face: 1, life: 0.05, small: true }); break;
         case 'turretOff': for (let k = 0; k < 10; k++) this.part(e.x, e.y, cr.range(-80, 80), cr.range(-80, 10), cr.range(0.2, 0.5), k % 2 ? PAL.yellow : PAL.white, 1, 300); break;
         case 'smoke': for (let k = 0; k < 26; k++) this.puffs.push({ x: e.x + cr.range(-22, 22), y: e.y + cr.range(-14, 10), r: cr.range(5, 11), vy: cr.range(-4, 2), vx: cr.range(-6, 6), life: cr.range(2.6, 3.2), max: 3.2, delay: cr.range(0, 0.15), smoke: true, grey: true }); break;
@@ -119,8 +126,20 @@ export class Fx {
       case 'heal': for (let k = 0; k < (e.drain ? 4 : 8); k++) this.part((e.fromX ?? e.x) + cr.range(-5, 5), (e.fromY ?? e.y) + cr.range(-4, 4), e.drain ? (e.x - e.fromX) * cr.range(1.5, 2.5) : cr.range(-20, 20), e.drain ? -40 : cr.range(-50, -20), 0.5, e.drain ? '#ff4a6a' : PAL.green, 1, e.drain ? 0 : -20); if (!e.drain) this.texts.push({ x: e.x, y: e.y - 4, s: '+', c: PAL.green, life: 0.8, max: 0.8 }); return true;
       case 'rescue': this.slides.push({ hero: e.hero, name: e.name, line: e.line, t: 0, life: 3.6, secret: e.secret }); this.say(e.line, { x: e.x, y: ROOM_H, face: 1 }); for (let k = 0; k < 16; k++) this.part(e.x, 50, cr.range(-90, 90), cr.range(-130, 0), cr.range(0.3, 0.7), k % 2 ? PAL.yellow : PAL.green, 1, 300); this.word(e.x, 26, e.secret ? 'SECRET!' : 'RESCUED!', PAL.green, 2); return true;
       case 'alarm': this.flash = Math.max(this.flash, 0.5); this.flashColor = '200,20,20'; this.alarmT = 2.5; return true;
-      case 'siegeStart': this.word(e.x, 30, 'LOCKDOWN!', PAL.red, 3); this.shake(4); this.alarmT = 1.5; this.showBanner('LOCKDOWN', 'HOLD OUT 45 SECONDS', PAL.red); return true;
-      case 'siegeWave': if (e.n > 1) { this.showBanner(`WAVE ${e.n}`, e.n === e.of ? 'THE LAST ONE' : `OF ${e.of}`, PAL.orange); this.shake(2); this.alarmT = Math.max(this.alarmT || 0, 1); } return true;
+      case 'siegeStart': this.word(e.x, 30, 'LOCKDOWN!', PAL.red, 3); this.shake(4); this.alarmT = 1.5; this.showBanner('LOCKDOWN!', `SURVIVE ${e.of || 3} WAVES`, PAL.red, { life: 2.6, subScale: 2, small: `${e.liftAt || 45} SECONDS ON THE CLOCK` }); return true;
+      // a wave's telegraph: "!" where they'll come in, pounding dust (wave 1 sits under the LOCKDOWN banner)
+      case 'siegeWarn':
+        for (const x of e.spots || []) this.warns.push({ x, y: ROOM_H - 22, dir: 1, life: 1, max: 1, siege: true });
+        if (e.n > 1 && !e.counted) this.showBanner(`WAVE ${e.n} / ${e.of}`, e.n === e.of ? 'THE LAST ONE: INCOMING' : 'INCOMING', PAL.orange, { life: 1.6, subScale: 2 });
+        this.alarmT = Math.max(this.alarmT || 0, 1);
+        return true;
+      case 'siegeCleared': {
+        const end = e.in, nx = e.n + 1;
+        this.showBanner(`WAVE ${e.n} CLEARED`, (b) => `WAVE ${nx} IN ${Math.max(1, Math.ceil(end - b.t))}`, PAL.green, { life: end, subScale: 2 });
+        return true;
+      }
+      case 'pound': this.dust(e.x, ROOM_H, 3); for (let k = 0; k < 2; k++) this.part(e.x + cr.range(-8, 8), cr.range(4, 10), cr.range(-10, 10), cr.range(0, 20), cr.range(0.4, 0.8), '#8a8270', 1, 200); this.shake(1); return true;
+      case 'siegeWave': this.shake(2); this.alarmT = Math.max(this.alarmT || 0, 1); return true;
       case 'siegeEnd':
         this.word(e.x, 30, 'LIFTED!', PAL.green, 2);
         this.showBanner('LOCKDOWN LIFTED', e.early ? 'EVERY WAVE DOWN' : 'YOU HELD OUT', PAL.green);
@@ -185,13 +204,14 @@ export class Fx {
   // the frozen frame after a death: no bubbles, words or plates left in it
   calm() { this.bubbles = []; this.words = []; this.chainShow = null; this.banner = null; }
   // a full-width movie banner across the middle of the screen (set-piece beats)
-  showBanner(s, sub = '', c = PAL.yellow) { this.banner = { s, sub, c, t: 0, life: 1.6 }; }
+  // o: { life, subScale (2: the sub line big too), small (a third, small line) }; sub may be a function of the banner (a countdown)
+  showBanner(s, sub = '', c = PAL.yellow, o = {}) { this.banner = { s, sub, c, t: 0, life: o.life || 1.6, subScale: o.subScale || 1, small: o.small || '' }; }
   drawBanner() {
     const b = this.banner;
     if (!b) return;
     const t = b.t, out = Math.max(0, (t - (b.life - 0.25)) / 0.25);
     const open = Math.min(1, t / 0.12) * (1 - out);
-    const cy = 190, hh = Math.round(22 * open); // over the dark floor below, never over the fight
+    const big = b.subScale > 1, cy = big ? 192 : 190, hh = Math.round((big ? (b.small ? 30 : 26) : 22) * open); // over the dark floor below, never over the fight
     if (hh <= 0) return;
     rect(0, cy - hh, view.W, hh * 2, 'rgba(8,10,16,0.82)');
     rect(0, cy - hh, view.W, 2, b.c); rect(0, cy + hh - 2, view.W, 2, b.c);
@@ -199,8 +219,16 @@ export class Fx {
     for (let i = 0; i < 6; i++) { rect(6 + i * 10, cy - hh + 4, 5, hh * 2 - 8, i % 2 ? PAL.ink : b.c); rect(view.W - 11 - i * 10, cy - hh + 4, 5, hh * 2 - 8, i % 2 ? PAL.ink : b.c); }
     if (open > 0.9) {
       const slide = t < 0.2 ? Math.round((1 - t / 0.2) * 60) : 0, sc = t < 0.18 ? 4 : 3;
-      text(b.s, view.W / 2 - slide, cy - 13 + (sc === 4 ? -2 : 0), PAL.white, 'center', b.c === PAL.green ? '#1a5a2a' : PAL.red, sc, true);
-      if (b.sub) text(b.sub, view.W / 2 + slide, cy + 9, b.c, 'center', PAL.ink, 1, true);
+      const sub = typeof b.sub === 'function' ? b.sub(b) : b.sub, top = cy - hh + 5;
+      if (!big) {
+        text(b.s, view.W / 2 - slide, cy - 13 + (sc === 4 ? -2 : 0), PAL.white, 'center', b.c === PAL.green ? '#1a5a2a' : PAL.red, sc, true);
+        if (sub) text(sub, view.W / 2 + slide, cy + 9, b.c, 'center', PAL.ink, 1, true);
+      } else {
+        // a stacked banner: the call at 3x, what it means at 2x, a small line under
+        text(b.s, view.W / 2 - slide, top + (sc === 4 ? -2 : 0), PAL.white, 'center', b.c === PAL.green ? '#1a5a2a' : PAL.red, sc, true);
+        if (sub) text(sub, view.W / 2 + slide, top + 23, b.c === PAL.red ? PAL.yellow : b.c, 'center', PAL.ink, 2, true);
+        if (b.small) text(b.small, view.W / 2, top + 39, PAL.white, 'center', PAL.ink, 1, true);
+      }
     }
   }
   // a hero's one-liner in a speech bubble over their head
@@ -208,7 +236,7 @@ export class Fx {
   // a text-only quip after a big moment (not too often, never over another line)
   quip(floor, chance = 1, calm = false) {
     const h = floor?.hero;
-    if (!h || h.dead || this.bubbles.length || (this.quipT || 0) > 0 || !cr.chance(chance)) return;
+    if (!h || h.dead || this.bubbles.length || (this.quipT || 0) > 0 || floor.siege?.state === 'on' || !cr.chance(chance)) return; // never mid-siege: a wave cleared isn't the end
     const q = (calm && HEROES[h.def?.id]?.quipsCalm) || HEROES[h.def?.id]?.quips;
     if (!q) return;
     this.quipT = 9;
@@ -678,7 +706,8 @@ export class Fx {
       ring(X(r.x), Y(r.y), r.r * (r.warn ? 1 : Math.min(1, (1 - r.life / r.max) * 3)), r.warn ? PAL.yellow : `rgba(255,210,63,${(r.life / r.max).toFixed(2)})`);
     }
     for (const t of this.texts) {
-      text(t.s, X(t.x), Y(t.y), t.c, 'center', PAL.ink, t.big ? 1 : 1);
+      const hw = t.sc > 1 ? textWidth(t.s, t.sc, true) / 2 + 2 : 0; // a big pop stays on screen
+      text(t.s, hw ? Math.max(hw, Math.min(view.W - hw, X(t.x))) : X(t.x), Y(t.y), t.c, 'center', PAL.ink, t.sc || 1, (t.sc || 1) > 1);
     }
     for (const w of this.waves) {
       const k = w.t / w.life, r = w.r0 + (w.r1 - w.r0) * (1 - (1 - k) * (1 - k));
@@ -720,6 +749,14 @@ export class Fx {
     }
     // a brute winding up: "!" over it, or a red chevron at the screen edge it's coming from
     for (const w of this.warns) {
+      if (w.siege) {
+        // a wave's way in: a red "!" tag over the spot, and a chevron down at it
+        const x = Math.max(12, Math.min(view.W - 12, X(w.x))), ey = Y(w.y) - 30, on = Math.floor(w.life * 8) % 2;
+        rect(x - 7, ey - 7, 14, 14, PAL.ink); rect(x - 6, ey - 6, 12, 12, on ? PAL.red : '#e03a2a');
+        text('!', x + 1, ey - 5, PAL.white, 'center', PAL.ink, 2, true);
+        for (let i = 0; i < 4; i++) rect(x - 3 + i, ey + 9 + i, 7 - i * 2, 1, PAL.red);
+        continue;
+      }
       if (Math.floor(w.life * 12) % 2 && w.life < w.max * 0.5) continue;
       const x = X(w.x), off = x < 14 || x > view.W - 14;
       if (off || w.unseen) {
@@ -844,18 +881,30 @@ export class Fx {
     }
     if (h.siege) {
       const left = Math.ceil(h.siege.left);
+      // desktops: the wave plate and the clock side by side, centred; phones:
+      // stacked at the bottom left (wave over clock), clear of the Special / Kick / Jump buttons
+      const touch = input.touchSeen, holdW = left <= 5 && left > 0 ? 64 : textWidth(`HOLD OUT ${left}`, 2, true) + 10;
+      const cx = touch ? Math.round(6 + holdW / 2) : view.W / 2;
+      let cw;
       if (left <= 5 && left > 0) {
         // the last five: the number alone, big, punching in each second
         const fr = h.siege.left - Math.floor(h.siege.left), sc = fr > 0.85 ? 6 : 5;
-        const w = 64;
-        rect(view.W / 2 - w / 2, 206, w, 38, 'rgba(40,6,10,0.88)'); frame(view.W / 2 - w / 2, 206, w, 38, PAL.red);
-        text(String(left), view.W / 2, 212 - (sc - 5) * 3, left <= 2 ? PAL.white : PAL.yellow, 'center', PAL.red, sc, true);
-        text('HOLD OUT', view.W / 2, 247, PAL.red, 'center', PAL.ink, 1, true);
+        cw = 64;
+        rect(cx - cw / 2, 206, cw, 38, 'rgba(40,6,10,0.88)'); frame(cx - cw / 2, 206, cw, 38, PAL.red);
+        text(String(left), cx, 212 - (sc - 5) * 3, left <= 2 ? PAL.white : PAL.yellow, 'center', PAL.red, sc, true);
+        text('HOLD OUT', cx, 247, PAL.red, 'center', PAL.ink, 1, true);
       } else {
         const s = `HOLD OUT ${left}`;
-        const w = textWidth(s, 2, true) + 10;
-        rect(view.W / 2 - w / 2, 224, w, 18, 'rgba(40,6,10,0.85)'); frame(view.W / 2 - w / 2, 224, w, 18, PAL.red);
-        text(s, view.W / 2, 227, Math.floor(h.siege.left * 2) % 2 ? PAL.white : PAL.red, 'center', PAL.ink, 2, true);
+        cw = textWidth(s, 2, true) + 10;
+        rect(cx - cw / 2, 224, cw, 18, 'rgba(40,6,10,0.85)'); frame(cx - cw / 2, 224, cw, 18, PAL.red);
+        text(s, cx, 227, Math.floor(h.siege.left * 2) % 2 ? PAL.white : PAL.red, 'center', PAL.ink, 2, true);
+      }
+      // the wave plate: which wave of how many
+      if (h.siege.wave) {
+        const ws = `WAVE ${h.siege.wave} / ${h.siege.of}`, ww = textWidth(ws, 2, true) + 10;
+        const wx = touch ? 6 : Math.round(cx - cw / 2 - 4 - ww), wy = touch ? (left <= 5 && left > 0 ? 186 : 204) : 224;
+        rect(wx, wy, ww, 18, 'rgba(40,24,6,0.85)'); frame(wx, wy, ww, 18, PAL.orange);
+        text(ws, wx + ww / 2, wy + 3, PAL.yellow, 'center', PAL.ink, 2, true);
       }
     }
   }

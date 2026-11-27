@@ -66,6 +66,20 @@ export function whiteOf(i) {
   whiteCache.set(i, c); return c;
 }
 
+// a 1-px outline round an image in one colour (pickups that should pop), cached
+const rimCache = new Map();
+function rimOf(i, col) {
+  if (!i) return null;
+  const k = `${col}`; let m = rimCache.get(i); if (!m) { m = new Map(); rimCache.set(i, m); }
+  if (m.has(k)) return m.get(k);
+  const c = document.createElement('canvas'); c.width = i.width + 2; c.height = i.height + 2;
+  const g = c.getContext('2d');
+  for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(i, dx, dy);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'destination-out'; g.drawImage(i, 1, 1);
+  m.set(k, c); return c;
+}
+
 function drawPropArt(p, zone, cam, oy, flip) {
   const a = propArt(zone, p);
   const X0 = sx(p.x0, cam), w = p.x1 - p.x0;
@@ -399,14 +413,33 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     if (!l || l.kind !== 'crate' || !litAt(l.x) || !vis(l.x - 12, l.x + 12)) continue;
     img(broken.img, sx(l.x, cam) - broken.anchor[0], oy + ROOM_H - broken.anchor[1]);
   }
+  // pickups pop in a lit room: a 1-px rim that gently pulses (warm yellow on a
+  // supply crate; white on a medkit, green on a snack, fainter), loose ones
+  // bob a pixel, and now and then a glint sparkles over them
   for (const l of floor.loot) {
     if (!litAt(l.x) || !vis(l.x - 12, l.x + 12)) continue;
-    const X = sx(l.x, cam), Y = oy + ROOM_H;
-    const it = item(l.kind === 'crate' ? 'common/crate' : l.kind === 'medkit' ? 'common/medkit' : 'common/snack');
-    if (it?.img) img(it.img, X - it.anchor[0], Y - it.anchor[1]);
+    const crate = l.kind === 'crate', ph = l.x * 0.037;
+    const X = sx(l.x, cam), Y = oy + ROOM_H - (crate ? 0 : Math.floor(t * 1.6 + ph) % 2);
+    const it = item(crate ? 'common/crate' : l.kind === 'medkit' ? 'common/medkit' : 'common/snack');
+    if (it?.img) {
+      const x0 = X - it.anchor[0], y0 = Y - it.anchor[1];
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3 + ph), g = ctx2d();
+      g.globalAlpha = crate ? 0.55 + 0.45 * pulse : 0.3 + 0.35 * pulse;
+      img(rimOf(it.img, crate ? '#ffd23f' : l.kind === 'medkit' ? '#f4efe6' : '#7bd84a'), x0 - 1, y0 - 1);
+      g.globalAlpha = 1;
+      img(it.img, x0, y0);
+    }
     // a glint that walks round the pickup
     const k = Math.floor(t * 6 + l.x) % 12;
     if (k < 3) { const gy = Y - (it ? it.size[1] : 8) - 3; rect(X - 1 + k, gy, 1, 1, PAL.white); rect(X - 2 + k, gy + 1, 3, 1, 'rgba(255,255,255,0.5)'); }
+    // an occasional four-point sparkle (cosmetic: from the clock and the spot, no random stream)
+    const sp = (t * (crate ? 0.55 : 0.35) + ph) % 1;
+    if (sp < 0.12) {
+      const w = it ? it.size[0] : 8, hgt = it ? it.size[1] : 8;
+      const gx = X - (it ? it.anchor[0] : 4) + ((Math.floor(t * 0.55 + ph) * 7) % Math.max(1, w)), gy = Y - hgt + ((Math.floor(t * 0.55 + ph) * 5) % Math.max(1, hgt));
+      const r = sp < 0.06 ? 2 : 1, c = crate ? PAL.yellow : PAL.white;
+      rect(gx, gy - r, 1, r * 2 + 1, c); rect(gx - r, gy, r * 2 + 1, 1, c); rect(gx, gy, 1, 1, PAL.white);
+    }
   }
   const drum = item('common/fuel-drum');
   for (const d of floor.drums) {
@@ -632,7 +665,10 @@ function drawOverDoors(floor, fd, cam, oy, vis, t) {
     if (d.kind === 'lockdown' || d.sealed) {
       const closed = d.state === 'closed';
       const it = item(closed ? 'common/lockdown-door' : 'common/lockdown-door-open');
-      if (it?.img) img(it.img, X - it.anchor[0], oy + ROOM_H - it.anchor[1]);
+      // a siege wave pounding on it from outside: it jumps and bulges with each blow
+      const blow = d.pound > 0 ? (d.pound * 3) % 1 : 1, jx = blow < 0.35 ? (Math.floor(t * 40) % 2 ? 1 : -1) : 0;
+      if (it?.img) img(it.img, X - it.anchor[0] + jx, oy + ROOM_H - it.anchor[1]);
+      if (blow < 0.35 && it?.img) { const by = oy + ROOM_H - 40; rect(X - 1 + jx, by, 3, 14, 'rgba(255,90,60,0.55)'); rect(X - 2 + jx, by + 4, 5, 6, 'rgba(255,200,120,0.35)'); }
       if (closed && (d.sealed || d.kind === 'lockdown')) rect(X - 1, oy + ROOM_H - 46, 2, 2, Math.floor(t * 4) % 2 ? PAL.red : '#401010');
     }
   }
@@ -892,7 +928,7 @@ export function drawHeroPose(heroId, pose, x, feetY, face, t, o = {}) {
   if (pose === 'run') return drawFrame(heroId, 'run', frameAt(anim(heroId, 'run'), t), x, feetY, face, o);
   if (pose === 'victory') {
     const k = (t % 1.4) / 1.4;
-    const hop = k < 0.4 ? -Math.round(Math.sin((k / 0.4) * Math.PI) * 5) : 0;
+    const hop = k < 0.4 ? -Math.round(Math.sin((k / 0.4) * Math.PI) * 5) * Math.max(1, Math.round(o.scale || 1)) : 0;
     return drawFrame(heroId, k < 0.4 ? 'shoot' : 'idle', 0, x, feetY + hop, face, { ...o, breathe: Math.floor(t * 1.6) % 2 });
   }
   if (pose === 'shoot') return drawFrame(heroId, 'shoot', Math.floor(t * 8) % 2, x, feetY, face, o);

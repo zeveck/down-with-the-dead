@@ -16,6 +16,9 @@ import { ui } from '../assets.js';
 import { FLOOR_W, ROOM_H, FLOOR_PITCH, DUCT_H } from '../consts.js';
 import { HEIGHT_NAMES, ZONES } from '../consts.js';
 import { zoneOf } from '../towergen.js';
+// the door-choices prompt expands only after this long standing still with
+// no input (shorter, and it showed at nearly every door you passed)
+const DOOR_WAIT = 1.5, DOOR_STIR = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use'];
 
 // gameplay presses that wait through a hit-stop or slow-mo step
 const CARRY = ['jump', 'fire', 'kick', 'special', 'use', 'down', 'up'];
@@ -147,8 +150,10 @@ export class PlayScreen {
     // touch Use button label
     const ut = h.useTarget;
     input.setUse(ut && !h.dead ? (ut.hold ? `Hold: ${ut.label}` : ut.label) : null);
-    // standing still at a closed door ~0.4 s opens up its three choices (look only)
-    if (ut && ut.k === 'door' && ut.label === 'Open' && Math.abs(h.vx) < 5 && h.state === 'normal') { if (this.doorAt !== ut.door) { this.doorAt = ut.door; this.doorStand = 0; } this.doorStand += dt; }
+    // standing still at a closed door, no movement or action input, for
+    // DOOR_WAIT s opens up its three choices (look only); any input resets it
+    const stirred = DOOR_STIR.some((a) => input.held(a) || input.pressed(a)) || Math.abs(input.stick().x) > 0.3 || Math.abs(input.stick().y) > 0.3;
+    if (ut && ut.k === 'door' && ut.label === 'Open' && Math.abs(h.vx) < 5 && h.state === 'normal') { if (this.doorAt !== ut.door || stirred) { this.doorAt = ut.door; this.doorStand = 0; } else this.doorStand += dt; }
     else { this.doorAt = null; this.doorStand = 0; }
     if (f.request) this.handle(f.request);
   }
@@ -447,7 +452,7 @@ export class PlayScreen {
     if (h.dead || this.outro || this.intro) return;
     const X = Math.round(h.x - cam.x), top = oy + Math.round(h.y - h.h);
     const ut = h.useTarget;
-    if (ut && h.state !== 'creak' && ut.k === 'door' && ut.label === 'Open' && !this.app.touch && this.doorStand >= 0.4 && h.listenT <= 0) {
+    if (ut && h.state !== 'creak' && ut.k === 'door' && ut.label === 'Open' && !this.app.touch && this.doorStand >= DOOR_WAIT && h.listenT <= 0) {
       this.drawDoorChoices(X, top - 21);
     } else if (ut && h.state !== 'creak') {
       const s = this.app.touch ? (ut.hold ? `Hold: ${ut.label}` : ut.label) : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;

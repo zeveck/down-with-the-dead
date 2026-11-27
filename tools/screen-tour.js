@@ -81,8 +81,11 @@ async (page) => {
   // ---- a death: Signal Lost, the first-death map tip, the Roof
   await page.evaluate(() => window.__game.kill()); await wait(1200);
   await shot('signal-lost');
-  await wait(2500); await shot('first-death-map');
-  for (let i = 0; i < 20 && (await scr()) !== 'roof'; i++) await wait(300);
+  // Signal Lost and the first-death tip each wait for a fresh press once their prompt shows
+  const cont = async () => { if (cfg.touch) { cdp ||= await page.context().newCDPSession(page); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 150, id: 1 }] }); await wait(120); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else await page.keyboard.press('Enter'); };
+  await wait(600); await cont(); await wait(1600); await shot('first-death-map');
+  await cont();
+  for (let i = 0; i < 20 && (await scr()) !== 'roof'; i++) { await wait(300); if (i % 4 === 3 && (await scr()) !== 'roof') await cont(); }
   await wait(900); await shot('roof');
   await press('Crew card', 700); await shot('crew-card'); await back();
   await press('Workshop', 800);
@@ -104,7 +107,7 @@ async (page) => {
     if (s === 'fallen') break;
     if (s === 'roof') { await wait(700); await press('Send', 3400); continue; }
     if (s === 'play') { await page.evaluate(() => window.__game.kill()); await wait(1500); continue; }
-    if (s === 'signalLost') { await page.keyboard.press('Enter'); await wait(700); continue; }
+    if (s === 'signalLost' || s === 'map') { await wait(1300); await page.keyboard.press('Enter'); await wait(700); continue; }
     await wait(800);
   }
   await wait(800); await shot('tower-fallen');
