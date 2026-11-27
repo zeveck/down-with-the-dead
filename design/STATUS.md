@@ -39,6 +39,7 @@
 33. (typed) It should also be easy to toggle showing key controls on the screen perhaps. It showed them when I first started then they vanished and I couldn't remember what did what, but I can see not wanting them all the time, and it may partly be due to the awkward layout.
 34. (typed) Sounds good. Proceed and report when ready.
 35. (typed, about the up arrow) Does the up arrow tend to do anything? / It should also be usable to take the stairs down.
+36. (typed) That it always says E to open door makes it less slear I could S or K on the door as well. Not sure how to prompt without getting too noisy, but to consider.
 
 ## Settings
 
