@@ -56,25 +56,32 @@ async (page) => {
         await page.evaluate(([f, l, h]) => Object.assign(window.__route, { floor: f, life: l, hero: h, floorT0: Date.now() }), [s.floor, s.life, s.hero]);
         if (r.floor !== null && r.life === s.life) { await setKeys([]); return `floor ${r.floor} done`; }
       }
-      const d = await page.evaluate(() => {
-        const app = window.__app, f = app.play && app.play.floor;
-        if (!f || app.screen !== app.play || app.play.trans || app.play.dying) return { keys: [], why: 'busy' };
-        const h = f.hero;
-        let path = window.__game.route();
-        if (h.state === 'vent' && path) path = [`v${h.ventIdx}`, ...path.slice(path.indexOf(`v${h.ventIdx}`) + 1)];
-        if (h.state !== 'normal' && h.state !== 'vent') path = null;
-        const out = window.__routeBrain(f, path, window.__route.mem, (tpl, edge, kind) => (window.__clips || {})[`${tpl}-${edge}-${kind}`] || null);
-        window.__route.why = out.why;
-        return { keys: out.keys, clip: out.clip ? out.clip.steps : null, why: out.why, need: out.need };
-      });
+      // a quick inner loop: one page read per decision (fast enough to time a jump),
+      // back to the outer loop on a screen, floor or life change, or for a clip
+      let d;
+      for (let q = 0; q < 60; q++) {
+        d = await page.evaluate(([fl, li]) => {
+          const app = window.__app, f = app.play && app.play.floor;
+          if (!f || app.screen !== app.play) return { keys: [], why: 'not playing', out: true };
+          if (f.n !== fl || app.tower.lifeNo !== li) return { keys: [], why: 'floor change', out: true };
+          if (app.play.trans || app.play.dying) return { keys: [], why: 'busy' };
+          const h = f.hero;
+          let path = window.__game.route();
+          if (h.state === 'vent' && path) path = [`v${h.ventIdx}`, ...path.slice(path.indexOf(`v${h.ventIdx}`) + 1)];
+          if (h.state !== 'normal' && h.state !== 'vent') path = null;
+          const out = window.__routeBrain(f, path, window.__route.mem, (tpl, edge, kind) => (window.__clips || {})[`${tpl}-${edge}-${kind}`] || null);
+          window.__route.why = out.why;
+          return { keys: out.keys, clip: out.clip ? out.clip.steps : null, why: out.why };
+        }, [s.floor, s.life]);
+        if (d.out || d.clip) break;
+        await setKeys(d.keys);
+        await page.waitForTimeout(8);
+      }
       if (d.clip) {
         // a recorded traversal clip, as timed real key holds (one 6-frame chunk = 100 ms)
         for (const [k, n] of d.clip) { await setKeys(ACT[k]); await page.waitForTimeout(n * 1000 / 60); }
         await setKeys([]);
-        continue;
       }
-      await setKeys(d.keys);
-      await page.waitForTimeout(30);
       continue;
     }
     await setKeys([]);
