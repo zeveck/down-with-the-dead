@@ -1,0 +1,294 @@
+{
+ "id": "teach1",
+ "arrivalX": 56,
+ "downX": 1104,
+ "rooms": [
+  {
+   "w": 192,
+   "tpl": {
+    "kind": "office",
+    "props": [
+     {
+      "t": "desk",
+      "a": "l",
+      "x": 104,
+      "w": 40,
+      "h": 22
+     },
+     {
+      "t": "plant",
+      "a": "r",
+      "x": 14,
+      "w": 12,
+      "h": 16,
+      "decor": true
+     }
+    ]
+   },
+   "signs": [
+    {
+     "x": 140,
+     "y": 30,
+     "text": "Ease it open: {use}"
+    }
+   ]
+  },
+  {
+   "w": 176,
+   "tpl": {
+    "kind": "office",
+    "props": [
+     {
+      "t": "cabinet",
+      "a": "l",
+      "x": 12,
+      "w": 20,
+      "h": 36
+     },
+     {
+      "t": "desk",
+      "a": "r",
+      "x": 18,
+      "w": 36,
+      "h": 22
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 104,
+     "face": -1,
+     "asleep": true,
+     "type": "shambler"
+    }
+   ],
+   "signs": [
+    {
+     "x": 88,
+     "y": 20,
+     "text": "Asleep? Kick it:"
+    },
+    {
+     "x": 88,
+     "y": 32,
+     "text": "silent {kick}"
+    }
+   ]
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "lounge",
+    "glass": true,
+    "props": [
+     {
+      "t": "bar",
+      "a": "r",
+      "x": 10,
+      "w": 40,
+      "h": 24
+     },
+     {
+      "t": "palm",
+      "a": "l",
+      "x": 14,
+      "w": 14,
+      "h": 30,
+      "decor": true
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 84,
+     "face": -1,
+     "asleep": false,
+     "type": "shambler"
+    },
+    {
+     "x": 132,
+     "face": -1,
+     "asleep": false,
+     "type": "shambler"
+    },
+    {
+     "x": 166,
+     "face": 1,
+     "asleep": false,
+     "type": "shambler"
+    }
+   ],
+   "drums": [
+    118
+   ],
+   "signs": [
+    {
+     "x": 40,
+     "y": 24,
+     "text": "Shoot the drum {fire}"
+    }
+   ]
+  },
+  {
+   "w": 160,
+   "tpl": {
+    "kind": "break",
+    "props": [
+     {
+      "t": "table",
+      "a": "c",
+      "x": -10,
+      "w": 44,
+      "h": 18
+     },
+     {
+      "t": "cooler",
+      "a": "r",
+      "x": 12,
+      "w": 14,
+      "h": 30
+     }
+    ]
+   },
+   "loot": [
+    {
+     "x": 70,
+     "k": "snack"
+    },
+    {
+     "x": 28,
+     "k": "crate",
+     "amount": 4
+    }
+   ],
+   "signs": [
+    {
+     "x": 120,
+     "y": 30,
+     "text": "Loud wakes them all"
+    }
+   ]
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "hallway",
+    "props": [
+     {
+      "t": "bench",
+      "a": "c",
+      "x": 0,
+      "w": 30,
+      "h": 18
+     },
+     {
+      "t": "plant",
+      "a": "l",
+      "x": 10,
+      "w": 12,
+      "h": 16,
+      "decor": true
+     },
+     {
+      "t": "plant",
+      "a": "r",
+      "x": 10,
+      "w": 12,
+      "h": 16,
+      "decor": true
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 42,
+     "face": 1,
+     "asleep": true,
+     "type": "shambler"
+    },
+    {
+     "x": 96,
+     "face": -1,
+     "asleep": true,
+     "type": "shambler"
+    },
+    {
+     "x": 152,
+     "face": 1,
+     "asleep": true,
+     "type": "shambler"
+    },
+    {
+     "x": 204,
+     "face": -1,
+     "asleep": true,
+     "type": "shambler"
+    }
+   ]
+  },
+  {
+   "w": 192,
+   "tpl": {
+    "kind": "office",
+    "props": [
+     {
+      "t": "desk",
+      "a": "r",
+      "x": 14,
+      "w": 36,
+      "h": 22
+     }
+    ]
+   },
+   "signs": [
+    {
+     "x": 96,
+     "y": 26,
+     "text": "Stairs down: {use}"
+    }
+   ]
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "storage",
+    "props": [
+     {
+      "t": "shelf",
+      "a": "r",
+      "x": 10,
+      "w": 28,
+      "h": 40
+     },
+     {
+      "t": "crates",
+      "a": "l",
+      "x": 120,
+      "w": 26,
+      "h": 20
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 180,
+     "face": -1,
+     "asleep": true,
+     "type": "shambler"
+    }
+   ],
+   "loot": [
+    {
+     "x": 40,
+     "k": "crate",
+     "amount": 5
+    },
+    {
+     "x": 90,
+     "k": "crate",
+     "amount": 3
+    }
+   ]
+  }
+ ]
+}

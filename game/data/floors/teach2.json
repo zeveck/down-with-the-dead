@@ -1,0 +1,210 @@
+{
+ "id": "teach2",
+ "arrivalX": 1104,
+ "downX": 96,
+ "rooms": [
+  {
+   "w": 192,
+   "tpl": {
+    "kind": "office",
+    "vent": true,
+    "props": [
+     {
+      "t": "desk",
+      "a": "l",
+      "x": 130,
+      "w": 40,
+      "h": 22
+     }
+    ],
+    "grates": [
+     {
+      "a": "l",
+      "x": 150
+     }
+    ]
+   },
+   "signs": [
+    {
+     "x": 96,
+     "y": 26,
+     "text": "Stairs down: {use}"
+    }
+   ]
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "hallway",
+    "vent": true,
+    "props": [
+     {
+      "t": "bench",
+      "a": "c",
+      "x": 10,
+      "w": 30,
+      "h": 18
+     }
+    ]
+   },
+   "turrets": [
+    {
+     "x": 26,
+     "y": 24,
+     "box": 226
+    }
+   ]
+  },
+  {
+   "w": 192,
+   "tpl": {
+    "kind": "storage",
+    "vent": true,
+    "props": [
+     {
+      "t": "shelf",
+      "a": "l",
+      "x": 30,
+      "w": 28,
+      "h": 24
+     },
+     {
+      "t": "crates",
+      "a": "r",
+      "x": 20,
+      "w": 26,
+      "h": 20
+     }
+    ],
+    "grates": [
+     {
+      "a": "l",
+      "x": 44
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 132,
+     "face": 1,
+     "asleep": true,
+     "type": "shambler"
+    }
+   ],
+   "signs": [
+    {
+     "x": 96,
+     "y": 26,
+     "text": "Vent: {use} on the shelf"
+    }
+   ]
+  },
+  {
+   "w": 176,
+   "tpl": {
+    "kind": "office",
+    "props": [
+     {
+      "t": "desk",
+      "a": "c",
+      "x": 0,
+      "w": 40,
+      "h": 22
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 70,
+     "face": -1,
+     "asleep": false,
+     "type": "shambler"
+    }
+   ],
+   "signs": []
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "office",
+    "props": [
+     {
+      "t": "cabinet",
+      "a": "l",
+      "x": 14,
+      "w": 20,
+      "h": 36
+     },
+     {
+      "t": "desk",
+      "a": "l",
+      "x": 70,
+      "w": 40,
+      "h": 22
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 202,
+     "face": 1,
+     "asleep": false,
+     "type": "runner"
+    }
+   ]
+  },
+  {
+   "w": 208,
+   "tpl": {
+    "kind": "office",
+    "props": [
+     {
+      "t": "desk",
+      "a": "r",
+      "x": 20,
+      "w": 40,
+      "h": 22
+     }
+    ]
+   },
+   "signs": [
+    {
+     "x": 60,
+     "y": 20,
+     "text": "Crouch to listen {down}"
+    },
+    {
+     "x": 60,
+     "y": 32,
+     "text": "Awake? Kick it in {kick}"
+    }
+   ]
+  },
+  {
+   "w": 192,
+   "tpl": {
+    "kind": "storage",
+    "props": [
+     {
+      "t": "shelf",
+      "a": "r",
+      "x": 10,
+      "w": 28,
+      "h": 40
+     }
+    ]
+   },
+   "loot": [
+    {
+     "x": 60,
+     "k": "snack"
+    },
+    {
+     "x": 110,
+     "k": "crate",
+     "amount": 4
+    }
+   ]
+  }
+ ]
+}

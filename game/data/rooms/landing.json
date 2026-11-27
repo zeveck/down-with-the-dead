@@ -1,0 +1,32 @@
+{
+ "id": "landing",
+ "kind": "landing",
+ "special": true,
+ "safe": true,
+ "w": [
+  160,
+  240
+ ],
+ "noFlip": false,
+ "props": [
+  {
+   "t": "bench",
+   "a": "l",
+   "x": 136,
+   "w": 24,
+   "h": 14
+  }
+ ],
+ "pins": [
+  {
+   "a": "l",
+   "x": 48,
+   "t": "elevator"
+  },
+  {
+   "a": "l",
+   "x": 112,
+   "t": "fuse"
+  }
+ ]
+}

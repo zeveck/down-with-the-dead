@@ -1,0 +1,109 @@
+// graph.js: the floor graph, DOM-free. Nodes are room regions ("r3:a"),
+// vent ducts ("v1") and the exit ("down"). Edges per movement kind:
+// 'std' (standard heroes) and 'u9' (UNIT-9: no vents).
+// checkFloor proves: every entry place reaches the exit, and nothing you can
+// reach is a sealed pocket (every reachable node reaches the exit). Enemies,
+// turrets, glass and UV never count as blocking.
+
+export const KINDS = ['std', 'u9'];
+
+export function regionAt(room, x) {
+  // room.regions: [{ id, x0, x1 }] in absolute floor x, left to right.
+  for (const g of room.regions) if (x >= g.x0 && x < g.x1) return g.id;
+  return x < room.x0 ? room.regions[0].id : room.regions[room.regions.length - 1].id;
+}
+const nodeId = (room, region) => `r${room.i}:${region}`;
+
+export function buildGraph(fd, kind) {
+  const edges = new Map(); // node -> Set(node)
+  const add = (a, b) => { if (!edges.has(a)) edges.set(a, new Set()); edges.get(a).add(b); if (!edges.has(b)) edges.set(b, new Set()); };
+  const entries = new Set();
+  for (const room of fd.rooms) {
+    for (const g of room.regions) add(nodeId(room, g.id), nodeId(room, g.id));
+    for (const e of room.edges || []) {
+      if (!e.kinds.includes(kind)) continue;
+      add(nodeId(room, e.a), nodeId(room, e.b));
+      if (!e.oneWay) add(nodeId(room, e.b), nodeId(room, e.a));
+    }
+    for (const f of room.features) {
+      const n = nodeId(room, regionAt(room, f.x));
+      if (f.t === 'stairsDown' || f.t === 'exit') { add(n, 'down'); entries.add(n); } // stairs up from below land here
+      if (f.t === 'stairsUp') entries.add(n);
+      if (f.t === 'shaft' && f.landing) entries.add(n); // shaft bottom: you land here from above
+      if (f.t === 'elevator') entries.add(n);
+    }
+  }
+  for (const d of fd.doors) {
+    if (d.kind === 'wall') continue;
+    if (d.kind === 'locked') continue; // needs a key: never counts
+    const L = fd.rooms[d.rooms[0]], R = fd.rooms[d.rooms[1]];
+    const a = nodeId(L, L.regions[L.regions.length - 1].id), b = nodeId(R, R.regions[0].id);
+    if (d.kind === 'oneway') { add(a, b); continue; }
+    add(a, b); add(b, a);
+  }
+  if (kind === 'std') {
+    for (const v of fd.vents) {
+      const vn = `v${v.i}`;
+      for (const g of v.grates) {
+        const room = fd.rooms[g.room];
+        const n = nodeId(room, regionAt(room, g.x));
+        add(n, vn); add(vn, n); // every grate works both ways
+        entries.add(n); // a vent exit is a place you can end up
+      }
+    }
+  }
+  return { edges, entries };
+}
+
+function reach(edges, starts) {
+  const seen = new Set(starts);
+  const q = [...starts];
+  while (q.length) {
+    const n = q.pop();
+    for (const m of edges.get(n) || []) if (!seen.has(m)) { seen.add(m); q.push(m); }
+  }
+  return seen;
+}
+function reverse(edges) {
+  const r = new Map();
+  for (const [a, bs] of edges) { if (!r.has(a)) r.set(a, new Set()); for (const b of bs) { if (!r.has(b)) r.set(b, new Set()); r.get(b).add(a); } }
+  return r;
+}
+
+export function checkFloor(fd) {
+  for (const kind of KINDS) {
+    const { edges, entries } = buildGraph(fd, kind);
+    if (!edges.has('down')) return { ok: false, kind, reason: 'no exit' };
+    const fromEntries = reach(edges, [...entries].filter((n) => edges.has(n)));
+    const toExit = reach(reverse(edges), ['down']);
+    for (const n of fromEntries) {
+      if (!toExit.has(n)) return { ok: false, kind, reason: `sealed pocket at ${n}` };
+    }
+    // vents two-way: by construction every grate edge is added both ways;
+    // check it anyway so a later change can't quietly break it.
+    if (kind === 'std') for (const v of fd.vents) for (const g of v.grates) {
+      const room = fd.rooms[g.room];
+      const n = nodeId(room, regionAt(room, g.x));
+      if (!edges.get(n)?.has(`v${v.i}`) || !edges.get(`v${v.i}`)?.has(n)) return { ok: false, kind, reason: 'one-way grate' };
+    }
+  }
+  return { ok: true };
+}
+
+// The route from a place to the exit, as a list of node ids (BFS).
+export function route(fd, kind, fromRoom, fromX) {
+  const { edges } = buildGraph(fd, kind);
+  const room = fd.rooms[fromRoom];
+  const start = nodeId(room, regionAt(room, fromX));
+  const prev = new Map([[start, null]]);
+  const q = [start];
+  while (q.length) {
+    const n = q.shift();
+    if (n === 'down') break;
+    for (const m of edges.get(n) || []) if (!prev.has(m)) { prev.set(m, n); q.push(m); }
+  }
+  if (!prev.has('down')) return null;
+  const path = [];
+  for (let n = 'down'; n !== null; n = prev.get(n)) path.unshift(n);
+  return path;
+}

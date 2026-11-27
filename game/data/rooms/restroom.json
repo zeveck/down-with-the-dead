@@ -1,0 +1,38 @@
+{
+ "id": "restroom",
+ "kind": "restroom",
+ "zones": [
+  2,
+  3,
+  4,
+  5
+ ],
+ "weight": 1,
+ "w": [
+  96,
+  128
+ ],
+ "props": [
+  {
+   "t": "stalls",
+   "a": "l",
+   "x": 6,
+   "w": 36,
+   "h": 44,
+   "decor": true
+  },
+  {
+   "t": "sink",
+   "a": "r",
+   "x": 8,
+   "w": 16,
+   "h": 18
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": 6
+  }
+ ]
+}

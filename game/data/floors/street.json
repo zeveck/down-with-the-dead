@@ -1,0 +1,168 @@
+{
+ "id": "street",
+ "arrivalX": 56,
+ "downX": 1384,
+ "doors": {
+  "1": "arch",
+  "2": "arch",
+  "3": "arch",
+  "4": "arch"
+ },
+ "rooms": [
+  {
+   "w": 176,
+   "tpl": {
+    "kind": "lobby",
+    "props": [
+     {
+      "t": "planter",
+      "a": "r",
+      "x": 30,
+      "w": 16,
+      "h": 16
+     }
+    ]
+   },
+   "signs": [
+    {
+     "x": 120,
+     "y": 30,
+     "text": "The street is that way"
+    }
+   ]
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "lobby",
+    "glass": true,
+    "props": [
+     {
+      "t": "sofa",
+      "a": "l",
+      "x": 30,
+      "w": 44,
+      "h": 14
+     },
+     {
+      "t": "planter",
+      "a": "r",
+      "x": 30,
+      "w": 16,
+      "h": 16
+     }
+    ]
+   },
+   "horde": 16
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "lobby",
+    "glass": true,
+    "props": [
+     {
+      "t": "desk",
+      "a": "c",
+      "x": 0,
+      "w": 70,
+      "h": 24
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 40,
+     "face": -1,
+     "asleep": false,
+     "type": "shambler"
+    },
+    {
+     "x": 200,
+     "face": 1,
+     "asleep": true,
+     "type": "shambler"
+    }
+   ]
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "lobby",
+    "glass": true,
+    "props": [
+     {
+      "t": "planter",
+      "a": "c",
+      "x": -40,
+      "w": 16,
+      "h": 16
+     },
+     {
+      "t": "planter",
+      "a": "c",
+      "x": 40,
+      "w": 16,
+      "h": 16
+     }
+    ]
+   }
+  },
+  {
+   "w": 240,
+   "tpl": {
+    "kind": "lobby",
+    "glass": true,
+    "props": [
+     {
+      "t": "sofa",
+      "a": "r",
+      "x": 30,
+      "w": 44,
+      "h": 14
+     }
+    ]
+   },
+   "drums": [
+    120
+   ]
+  },
+  {
+   "w": 176,
+   "tpl": {
+    "kind": "lobby",
+    "props": [
+     {
+      "t": "planter",
+      "a": "l",
+      "x": 20,
+      "w": 16,
+      "h": 16
+     }
+    ]
+   },
+   "zombies": [
+    {
+     "x": 120,
+     "face": -1,
+     "asleep": false,
+     "type": "shambler"
+    }
+   ]
+  },
+  {
+   "w": 128,
+   "tpl": {
+    "kind": "exit",
+    "props": []
+   },
+   "signs": [
+    {
+     "x": 72,
+     "y": 26,
+     "text": "Revolving doors: {use}"
+    }
+   ]
+  }
+ ]
+}

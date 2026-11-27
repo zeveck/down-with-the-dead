@@ -1,0 +1,59 @@
+{
+ "id": "security-desk",
+ "kind": "office",
+ "zones": [
+  5
+ ],
+ "weight": 2,
+ "w": [
+  144,
+  192
+ ],
+ "vent": true,
+ "props": [
+  {
+   "t": "desk",
+   "a": "l",
+   "x": 18,
+   "w": 40,
+   "h": 24
+  },
+  {
+   "t": "monitors",
+   "a": "r",
+   "x": 12,
+   "w": 30,
+   "h": 28,
+   "decor": true
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 38
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": 6
+  },
+  {
+   "a": "r",
+   "x": 50
+  }
+ ],
+ "loot": [
+  {
+   "a": "r",
+   "x": 52,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -18
+  }
+ ]
+}
