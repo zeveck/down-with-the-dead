@@ -406,6 +406,9 @@ window.__game = {
   // like the Node search's (doors open, no enemies): the same movement problem.
   async replayTraversal(sol, ci = 0, { perFrame = 12 } = {}) {
     const c = sol.cases[ci];
+    // nothing held from before (a key, or the last replay's script) may be
+    // blocked through the screen change below
+    input.script = () => new Set(); input.update(STEP); input.update(STEP);
     this.newTower({ seed: c.seed, height: c.height, first: c.first });
     const T = app.tower;
     const cr = T.sendOut(T.nextUp().id); cr.hero = sol.hero;
