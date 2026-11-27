@@ -1,0 +1,549 @@
+# Down With the Dead
+
+*Every death is a map. Get your crew down a hundred floors of zombies.*
+
+## Pitch
+
+The dead chased you up a skyscraper, and the only way out is down. Send your crew out from the roof one at a time, easing or kicking open doors into dark rooms of zombies, turrets and loot, through a tower built fresh every run. Each survivor wears a black box: when they die, everything they saw is radioed back to the roof and lit up on the map, so the next hero knows which door hides the bloater and which vent skips the turret hall. Dying isn't failing. It's how you scout.
+
+## Settings
+
+- Platform: both (desktop and phones, landscape)
+- Target: web (plain HTML and JavaScript ES modules, no build step)
+- Scope: large. Judged from the request: a procedural tower of up to 100 floors, roguelike runs, a crew of eight distinct heroes (two secret), and permanent between-run unlocks. A 25-floor tower is about 25 to 40 minutes; a 100-floor tower is a multi-session haul.
+- Kinds: action, platformer, roguelike (shooter)
+- Budget: $50 for generated art and audio. Up to $20 of it may go on design mockups; what the mockups don't spend returns to the asset pool.
+- Tools available: imagegen2 and anim8gen (OpenAI), nanogen (Gemini), audiogen (ElevenLabs, Creator plan), Pillow, playwright-cli for play-testing
+- Controller: yes (PS5 and others). Save slots: 3. "Report a bug" button: on.
+- Credit: Rich Conlan
+- Decisions made on the player's behalf:
+  - The cop cameo is an **original homage**: Nick "Bare Knuckles" Kowalczyk, with his own name, look and line ("Giddy-up, deadheads!"). He winks at the 80s barefoot-cop movie without its character's name, the actor's likeness or the exact catchphrase. No film or actor name appears in any prompt.
+  - **Every life starts from the roof.** Walking out of the roof door puts the survivor on floor 1's arrival stairs. Once a **relay landing** (every 5 floors) is powered, later survivors can ride the roof elevator down to it instead, so a 100-floor tower never means 80 re-walked floors.
+  - **A dead survivor rises as a zombie** where they fell, carrying their keys and found weapon. Put them down to get those back. (UNIT-9 doesn't rise: its wreck drops them.)
+  - **One payout rule:** supplies a survivor carries are banked the moment they die (the black box sends the count) or reach a relay landing. The risen body never drops supplies, so nothing is paid twice.
+  - **Dying is fine; being stuck alive is not.** The generator proves there's always a way on from everywhere; it never makes a route safer.
+  - The vampire (offered loosely) is in, as a secret unlock found by going through the building the right way.
+  - **Vesper's weakness is UV security lamps,** not daylight: the tower is always night, so the hazard has to be something you can see.
+  - After a slot's first game, **all three heights are open**; the brief prefers tall towers, so none is locked away.
+  - Grindhouse references are mood only; no characters from them.
+
+## The player's fantasy
+
+Being the crew's fixer at the top of a doomed tower: sending out one wisecracking action hero after another, each braver and better informed than the last, until one of them kicks open the lobby doors onto the street.
+
+## Core loop
+
+- **10 seconds:** Reach a door. Listen at it, ease it open to peek and sneak, or kick it in to stun whatever's behind it. The room lights up. Shoot, jump, dodge, grab the loot, find the next door or the stairs down.
+- **1 minute:** Clear or sneak a path across one floor (6 to 10 rooms) to its stairs down, choosing routes: the hall with the turret, the vent above it, or blowing a drum to clear the room.
+- **A life (1 to 5 minutes):** Walk out of the roof door or ride the elevator to the deepest powered landing, push as deep as you can, die or power the next landing. The black box lights up everything you saw.
+- **A run:** One tower. Lose the whole crew and the tower falls; reach the street and you've beaten it.
+- **The session loop:** Supplies buy permanent unlocks at the Roof Workshop: new weapons, new crew types, better black-box sensors and Overload upgrades. The next tower is new, but you go in stronger.
+- **The make-or-break mechanic:** the door. Every room is dimmed until it opens, and the choice between quiet and loud, made with the map's knowledge from earlier deaths, has to feel tense every time. Both must be worth choosing (see "Doors: quiet or loud").
+
+## Controls
+
+Phones play in **landscape**: the tower scrolls sideways along a floor, and a landscape screen shows more of it.
+
+| Action | Keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Move | A / D or ← / → | Left thumb stick (bottom-left) | Left stick or d-pad |
+| Crouch (shoot low, dodge high beams; held at a closed door: listen) | S or ↓ (hold) | Stick down | Stick / d-pad down |
+| Use: open a door quietly, pick up, rescue, flip a switch, take stairs (up or down), enter or leave a vent, call the elevator, drop down a shaft | E | **Use** button (pops up with a label: "Open", "Stairs down", "Vent") | R1 |
+| Up shortcut: hold to take an *upward* way (stairs up, ceiling grate, elevator) | W or ↑, held 0.3 s | Stick pushed up, held 0.3 s | Stick / d-pad up, held 0.3 s |
+| Jump | Space | **Jump** button | Bottom (✕ / A) |
+| Fire (hold for auto) | J or X | **Fire** button (largest) | Left (□ / X), or R2 |
+| Kick: kick a door in (stuns, loud), shove an enemy, or a silent finish on a sleeping or facing-away zombie | K or C | **Kick** button | Right (○ / B) |
+| Special (grenade, mist dash, etc.) | L or V | **Special** button (shows cooldown) | Top (△ / Y), or L2 |
+| **Overload** the black box: a full scan, then it blows (see Win, lose and progress) | B, held 1.5 s | In the pause menu: Overload, then hold the button 1.5 s | L1, held 1.5 s |
+| Tower map (pauses) | Tab or N | Map button, top right | Create / View (8) |
+| Pause | Esc or P | Pause button, top right | Options / Menu (9) |
+| Mute | M | In the pause menu | In the pause menu |
+| Report a bug | Ctrl+Shift+F | In the pause menu and settings | In the pause menu and settings |
+
+**One rule for moving between places:** Use takes any way (up or down) at once. Holding Up for 0.3 s also takes an upward way, with a ring filling round the prompt. Down only ever crouches: it never drops you a floor. Up counts only on a fresh push: the stick must come back near the centre (below 0.3) between pushes, and it must point within 30° of straight up with more than 0.6 tilt, so a drifting thumb never pulls a hero into a vent.
+
+**Spacing rule (generator):** no stairs, grate or shaft door sits within 16 px of a door. Where two things could be used, the nearer wins, and a door beats anything else; the Use label always names the one it will do.
+
+**Fresh presses:** an action counts only on a press made after the screen or state that uses it appeared. A button held through a death, a screen change or a menu opening does nothing until it's released and pressed again.
+
+**Menus:** mouse and tap on every button; arrows/WASD + Enter/Space, Esc to go back; controller stick or d-pad + ✕ to confirm, ○ to go back.
+
+**Touch layout:** the stick sits in the bottom-left safe area (a 120-pixel ring, appearing where the thumb lands in the left third). Fire (88 px), Jump, Kick and Special (64 px each) sit in an arc at bottom-right. The **Use** button (64 px) pops up above the arc only when there's something to use, with its label. Pause and Map sit at top-right, 48 px, inside the notch inset. Every button is 60% opaque. The camera keeps the hero in the upper-middle of the screen so the controls never cover the action. A fullscreen button shows on the title screen on phones.
+
+**Controller extras:** a short rumble on a hit and on a kick, with a Vibration toggle in settings. "Press any button" on the title screen. Pausing on unplug ("Controller disconnected").
+
+## Structure and difficulty
+
+### The tower
+
+Before a run the player picks a height (the Tower Select screen):
+
+| Tower | Floors | Relay landings | Trapped survivors (about) | A run takes about |
+|---|---|---|---|---|
+| **Short** | 25 | floors 5, 10, 15, 20 (4) | 8 + Nick | 25 to 40 minutes |
+| **Tall** | 50 | every 5 floors (9) | 16 + Nick | 1 to 1.5 hours |
+| **Skyscraper** (the full experience) | 100 | every 5 floors (19) | 34 + Nick | 2 to 3 hours, over several sessions |
+
+Floor 1 is the top floor under the roof; the last floor is the street. A slot's first game is always Short (see "The first minute"); after that all three heights are open, and Tower Select marks the shortest one not yet beaten "Recommended".
+
+The tower is split into **five zones**, each a fixed share of its height (5 floors a zone on Short, 20 on Skyscraper). The first floor of each zone is a hand-designed **set piece** (except on a slot's first tower, where floors 1 and 2 are teaching floors and the Penthouse Party is floor 3). Each set piece has a rule for what the next survivor finds:
+
+| Zone | Floors | What's new | Set piece | Next life finds | Rare room |
+|---|---|---|---|---|---|
+| 1. **Penthouse & Executive Suites** | top 20% | Shamblers, a few runners, fuel drums, the first trapped survivors. Glass walls, city views. | **Penthouse Party:** a ballroom of sleeping party-goer zombies; ease through, or blow the drum by the bar. | Ordinary rules: who's dead stays dead, who woke stays awake. | Wine cellar (snacks heal 2) |
+| 2. **Offices** | next 20% | Laser tripwires, lockdown doors, security offices. Screamers. | **Alarm Siege:** entering the copy room seals it (the one door that doesn't open from inside) and 3 waves of 4 zombies come at 0, 15 and 30 s. The lockdown lifts at 45 s, or sooner once every wave is dead. | Lifted = done for good. If the survivor dies mid-siege, its wave zombies are gone and the siege starts over when the next survivor enters. | Mailroom (supplies) |
+| 3. **Research Labs** | next 20% | Turrets, UV lamps. Bloaters. The robot's lab. | **Containment Breach:** each tank bursts a bloater as you pass; turn the turrets on them. | Burst tanks stay burst; their bloaters follow ordinary rules. | Armory lab (a found heavy weapon) |
+| 4. **Hotel & Mall** | next 20% | Two-floor atriums, brutes, crawlers in vents. The vampire's vault. | **Mall Atrium:** a horde on the concourse below a balcony; drop in or go round by the escalator (two-way). | Ordinary rules. | Hotel suite (a trapped survivor and a medkit) |
+| 5. **Lobby** | bottom 20% | Everything, denser. | The last floor is the **Street Doors**: a run across the lobby while a horde of 16 pours in from both ends, ending at the revolving doors (never sealed). | Each attempt meets the same 16; horde zombies still alive when a survivor dies are gone. | Security HQ (cameras show the next 10 floors) |
+
+### How the tower is built (so floors line up)
+
+- **Fixed width:** every floor is 1,440 px wide on a 16-px column grid; rooms (96 to 240 px wide, 90 px tall) snap to it.
+- **The spine first:** for each zone, from the tower seed, the generator places everything that spans floors: each floor's stairs-down column (it becomes the next floor's arrival stairs, and the next stairs down is at least half the floor away, so every floor is crossed), elevator shafts (same column through the zone), atrium pairs, the relay-landing elevator column, set-piece floors (and the first-tower teaching floors), and zone-level placements: Nick (zone 1 or 2), the robot lab and its keycard (zone 3), the vault and its key in the zone-4 records room, and one trapped survivor in each block of 4 floors (never on a landing, set piece, teaching floor or the street floor), plus one waiting at every second relay landing.
+- **Then the rooms:** each floor is filled from its own floor seed with **hand-authored room templates** (about 40: 5 to 8 per zone plus common ones and the 5 set pieces). A template fixes walls, platforms, props, grate positions and spawn spots, and lists its **anchors** (doors, grates, shaft doors, stairs, balcony edges, escalator ends, breach landing spots, inside switches) and the **edges** between them it claims for each movement kind. The seed picks templates and what's in them. An atrium pair is filled as one unit.
+- **Checked as it's built:** after filling a floor, towergen.js builds a graph of every place you can enter it (arrival stairs, landing elevator, shaft bottom, vent exits, breach holes, atrium balcony, stairs up from below) and checks, for two movement kinds (standard heroes, and UNIT-9 with no vents): every reachable place has a way onward to the stairs down, and no spot is a sealed pocket you can't leave. The Alarm Siege's seal counts as passable (it always lifts within 45 s). It proves a way out exists, not that it's survivable: enemies, turrets, glass and UV lamps never count as blocking, and the check never makes a floor safer or easier.
+- **Re-rolls:** a floor that fails is refilled from floor seed + n, up to 20 times; then the zone's spine is re-rolled (spine seed + n) and the zone refilled. All deterministic.
+- **Runs anywhere:** towergen.js takes the templates as an argument and uses no fetch or DOM, so tools/gen-check.mjs runs the same module in Node over 5,000 seeds per height.
+
+### A floor
+
+- A row of **6 to 10 rooms**, joined by doors. Arrival stairs at one spot, stairs down at least half the floor away. Floors are seeded: the same tower is always the same.
+- **Never sealed:** from every place a survivor can end up there's a way onward to the stairs down (a door, a vent, an inside switch) that needs nothing you have to find (no key, no ability), however deadly it is. Floors are as dangerous as generation makes them; dying is expected. Locked doors, vents and hidden rooms are shortcuts and treasure, never the only way out.
+- **Room kinds** (weighted by zone): empty office, break room (snacks heal 1), storage (supplies crates), conference room (crowds), hallway (long, sometimes a turret), restroom (crawlers), server room (laser tripwires), **security office** (cameras light up the next 3 floors' layouts and contents on your map; a gun locker), **records room** (blueprints reveal the zone's vents, hidden rooms and locked rooms' contents), lab (zone 3), atrium (zone 4, two floors), trap room (a survivor behind a lockdown door; its switch is always outside, on the side you can reach), plus each zone's rare room (above, about 1 in 6 floors).
+- **Stairs:** Use (or hold Up) at the stairs to go down or back up. Going up returns you to the floor above at its stairs down, as you left it. Stairs up from floor 1 lead to the roof: the survivor is back on the roof, alive, with their hearts, keys, heavy weapon and charges (not a new life).
+- **Vents:** a duct along the top 16 px of some rooms. Every ceiling grate has a desk, shelf or crate under it to jump from. Use at a grate to climb in; crawl at half speed; Use at another grate to drop out. Every vent grate works both ways. Vent exits never drop into a sealed room (a locked or lockdown room with no other way out). Crawlers live in some vents. UNIT-9 is too big for vents ("Too big to fit").
+- **Elevator shafts:** Use at a broken elevator door to drop one floor (lose 1 heart), landing in the elevator lobby of the floor below (it always has a way onward). At 1 heart the drop kills you, and the Use label warns first: "Drop (fatal)".
+- **Fuel drums:** two to four on most floors. Shoot one and it blows up everything within 64 px (you too: 2 hearts).
+- **Broken glass** (zone 1 and 2 floors): patches at most 24 px wide, always jumpable, drawn as sparkling shards. Only Nick (barefoot) is hurt: ½ heart and a yelp, at most once a second.
+- **UV security lamps** (zones 3 to 5): a violet cone 40 px wide drawn on the floor below the lamp. Only Vesper is hurt inside it: ½ heart a second, a hiss and smoke. Each lamp has a switch on both walls of its room, outside the cone (Use turns it off for good); any shot breaks it too. Her mist form ignores it. The map marks UV rooms with a violet dot once seen.
+
+### Doors: quiet or loud
+
+A closed door shows the room behind it dimmed: you see the layout (walls, platforms, furniture) but not who's in it or what's lying around.
+
+- **Listen (crouch at a closed door, 1 s):** muffled groans and a toast: "Groans: 3, 1 awake" (or "Quiet"). The count goes on the map as a number on that door, at every sensor level, and is sent home like anything else the box records.
+- **Quiet open, the peek (Use):** a 0.6 s creak while the door swings ajar; you can't shoot during it. The whole room is revealed (and recorded). While you stay in the doorway, sleepers stay asleep and facing-away zombies don't turn; you're noticed when you step through, when you shoot unsilenced, or by an awake zombie facing the door (it acts after 0.5 s). Back away and the room stays revealed.
+- **Kick:** 0.25 s. The door flies off. Everything within 48 px of the doorway is stunned for 1 s (stars over its head) and takes double damage while stunned. The noise wakes this room and the rooms on either side.
+- **Sleepers:** each zombie in an unopened room is asleep ("Zzz" over it) with a chance of 50% in zone 1, 40%, 30%, 25%, 20% in zone 5. Awake ones face away half the time.
+- **Waking:** a sleeper wakes on noise (a kick on a door, an unsilenced shot or explosion in its room or the next, an alarm, a screamer's shriek) or after 3 s with the hero within 64 px of it. A "!" pops over it 0.4 s before it acts. Crossing a room past a sleeper at run speed takes about 1.5 s inside that radius, so sneaking past works.
+- **Silent finish:** Kick on a sleeping zombie, or on an awake one from behind while it faces away, kills it without a sound (a bloater still bursts into acid). On a brute it's a 2 s stun instead.
+- **Whisper's** shots never count as noise, and do double damage to sleeping or facing-away zombies.
+
+So: kick when the map or a listen says the room is awake, or you want the stun; go quiet to see first, sneak past, and finish sleepers one by one.
+
+### Enemies
+
+| Enemy | Zone from | What it does |
+|---|---|---|
+| **Shambler** | 1 | Slow walk, bites. The bread and butter. 3 hits. (Party-goers in the Penthouse are shamblers in party clothes, recoloured in code.) |
+| **Runner** | 1 (rare), 2 | Fast sprint once it sees you, lunges. 2 hits. |
+| **Screamer** | 2 | Shrieks when it sees you, waking the rooms next door. Kill it first. 2 hits. |
+| **Bloater** | 3 | Slow; bursts into an acid puddle when killed (hurts ½ a second; fades in 4 s). Kill from range. 5 hits. |
+| **Brute** (a huge security guard) | 4 | Charges in a line, knocks you back; can smash a door. 12 hits; stunned by a kick to the back. |
+| **Crawler** | 4 | Low on the floor and in vents; only crouched shots hit it. 2 hits. |
+| **Risen crew** | any | A fallen survivor of yours, in their own look gone grey-green and hunched; a little faster than a shambler. Drops their keys and found weapon. 4 hits. |
+
+Zombies never leave their floor. Only the current floor and the ones above and below are simulated; the rest are saved as they were.
+
+**Security:** wall **turrets** (sweep the room and shoot anything that moves, zombies too; shoot or kick the control box to turn one off), **laser tripwires** (low beams: jump; high beams: crouch; breaking one sounds an alarm that wakes the floor and shuts its lockdown doors for 20 s), **lockdown doors** (close on alarm, or hold a trapped survivor; opened by a wall switch, or from the inside with Use; the Alarm Siege's copy room is the one exception, and it lifts on its own), **UV lamps** (above).
+
+### The difficulty curve
+
+- Each zone brings in one new enemy or hazard and raises the density a notch (zombies per room 0 to 2 in zone 1, up to 3 to 6 in zone 5).
+- A Short tower squeezes the five zones into 25 floors, so it ramps faster; a Skyscraper gives each zone 20 floors to breathe, with a set piece and rare rooms to break them up.
+- **Easing the pain:** generous hitboxes (bites hit only within the mouth area), 1 s of flashing invulnerability after a hit, 4 to 5 hearts per hero, snacks and medkits, a dead survivor's keys and weapon are always recoverable, relay landings remove the long walk back, and **sprinting on cleared floors**: on a floor the map shows as clear (every room seen, no known living enemy), heroes move 1.5× faster and a route arrow points to the stairs down. A drift-in zombie, once seen, ends the sprint on that floor until it's dead.
+- **Drift-ins:** each time a survivor sets out, up to 3 zombies of the zone's kinds wander into cleared floors between where they start and the deepest floor reached (one per floor, nearest first), so a cleared path is safer, not empty.
+
+### The first minute
+
+On a new save slot, New Game skips Tower Select (it's a Short tower) and the crew pick (Deuce goes first, with Mags and Whisper waiting). Deuce walks out of the roof door and the game opens on floor 1's arrival stairs, with a 4-second controls strip for the device in use along the bottom, not blocking play.
+
+- **Floor 1 (hand-built):** the first door hides one sleeping shambler (a sign: "Ease it open: Use"); inside, a second sign: "Kick it while it sleeps: silent". The next room has a fuel drum among three awake shamblers ("Shoot the drum"). The last room before the stairs holds four sleepers in a long hall ("Loud wakes them all"): a kick there wakes the hall and the room behind you; a quiet open lets you finish them one by one or slip past.
+- **Floor 2 (hand-built):** a door with a sign "Crouch to listen": a listen says "1 awake", and the runner is right behind it, facing you ("Kick it in"); kicking stuns it, easing it open gets you bitten. Then a vent over a turret hall, and the stairs.
+- **Floor 3** is the Penthouse Party; procedural floors start at 4.
+- Signs are drawn in code, naming the right key or button for the device.
+
+## The crew
+
+All heroes share the same run speed (90 px/s) and jump (40 px), so one set of recorded traversals fits them all; only UNIT-9 can't use vents. Each has hearts, a signature weapon, a Workshop alternate weapon, a special, three voice lines and a short bio.
+
+| Hero | How you get them | Hearts | Weapon / alternate (Workshop) | Special | Character and look |
+|---|---|---|---|---|---|
+| **Deuce** | Starting crew | 4 | Dual pistols, fast, light / **Twin hand cannons**: slow, heavy, pierce one | **Roll** (3 s): dodge through enemies, untouchable | Cocky ex-stuntman. Brown leather jacket, quiff. |
+| **Mags** | Starting crew | 5 | Pump shotgun, short range, knockback / **Double-barrel**: two-shot burst, wider spread | **Slam** (6 s): shoulder charge that breaks ordinary doors and shoves a room | Building maintenance chief. Orange overalls, tool belt. |
+| **Whisper** | Starting crew | 4 | Silenced pistol: silent, double damage on unaware enemies / **Silenced SMG**: silent, automatic, lighter | **Smoke** (10 s): zombies lose track of her for 3 s | Quiet security analyst. Grey suit, red tie. |
+| **Kaboom** | Workshop unlock, then rescuable | 4 | Grenade launcher, lobbed arcs / **Cluster launcher**: splits into 3 small blasts | **Breach charge** (2 a life): blows a hole to drop one floor (rules below) | Demolitions expert. Yellow hard hat, bandolier. |
+| **Patch** | Workshop unlock, then rescuable | 4 | Nail gun / **Nail spray**: short cone of nails | **Patch up** (once a floor): heals 2 hearts | Paramedic. Teal scrubs, white cross. |
+| **Nick "Bare Knuckles" Kowalczyk** | Always trapped in zone 1 or 2 of every tower; once found, pickable as starting crew | 5 | Snub-nosed revolver and machine pistol, short bursts / **Lever-action rifle**: slow, pierces a row | **Elbow drop** (6 s): a jumping slam that stuns a group | Barefoot off-duty cop, hates heights, talks to himself. Stocky, big moustache, dark curly mullet, white torn grimy undershirt, badge on a lanyard, one bandaged bare foot. Hurt by broken glass. Shouts **"Giddy-up, deadheads!"** when rescued and every time he sets out. |
+| **UNIT-9** (secret) | Find the keycard on its lab floor (zone 3) and power up the robot in its charging bay | 5 | Arm laser, pierces a row / **Arc zapper**: chains to 3 enemies | **Overcharge** (15 s): a shield that blocks all damage for 3 s. Immune to acid. No vents. | Polite old lab security robot, slightly glitchy. Pale blue casing, one red eye. |
+| **Countess Vesper** (secret) | Find the vault key in the zone-4 records room, open the vault, wake her from her coffin | 4 | Claw swipe (melee), heals ½ heart per kill / **Bat swarm**: short-range homing bats, same healing | **Mist dash** (6 s): turns to mist and passes through one ordinary closed door; untouchable | 300-year-old vampire, bored and dramatic. Black gown, crimson cape. Hurt by UV lamps. |
+
+- **Starting crew:** 3 survivors (4 with the Workshop kit), picked from the heroes you have unlocked (at first: Deuce, Mags, Whisper). Duplicates are fine once there are more types ("Mags II").
+- **Rescues:** about one trapped survivor every 4 floors, plus one waiting at every second relay landing (it joins when the landing is powered), each a random unlocked type, plus Nick. Rescuing one adds them to the crew for this tower. Secret heroes, once found in any tower, can be starting crew later.
+- **Weapons:** each hero carries their signature weapon or, once bought, their alternate (chosen on their crew card). Both have unlimited ammo. A **found heavy weapon** (flamethrower: 6 s of fuel; rocket launcher: 3 rockets), from armory labs and gun lockers, takes over Fire until it's empty (an empty click), then the hero goes back to their own gun. Any hero can carry one.
+- **Breach charge rules:** it works only where the room below has a way out (a red X shows where it's refused: over landings, the street floor, atriums, vaults, trap rooms and set pieces, so no one drops into a sealed pocket). The hole stays.
+- **Mist dash rules:** only through ordinary doors (never lockdown, locked or vault doors), landing in the next room.
+
+### Voice lines (original, short)
+
+| Hero | Setting out | Rescued | Overload |
+|---|---|---|---|
+| Deuce | "Showtime, baby." | "About time. I was getting bored." | "Encore's on me!" |
+| Mags | "My building. My rules." | "Hand me something loud." | "This floor's condemned." |
+| Whisper | "Quietly, now." | "Saw you on camera. Thanks." | "Sorry. This one's loud." |
+| Kaboom | "Fire in the hole!" | "Any more of those drums?" | "Now THAT'S a blast!" |
+| Patch | "Try not to bleed." | "Who's hurt? Everyone? Great." | "Do not resuscitate." |
+| Nick | "Giddy-up, deadheads!" | "Giddy-up, deadheads!" | "Happy trails, deadheads!" |
+| UNIT-9 | "Commencing patrol. Have a nice day." | "Power restored. Hello, friend." | "Warranty void. Goodbye, friend." |
+| Vesper | "How tedious. Lead on." | "Three centuries, and *this* wakes me?" | "Remember me... dramatically." |
+
+Plus Nick's glass yelp ("Ow! Glass!"): **25 recorded lines** (Nick's two "Giddy-up" lines are one recording). One premade ElevenLabs voice per hero, chosen by role (Nick: "gravelly Midwestern cop"; UNIT-9: a calm voice, robot-filtered in code). Death sounds are three effects: a male grunt, a female grunt, a robot shutdown.
+
+## Black box: how knowledge passes
+
+- **What the map remembers:** every room a survivor has *seen* (opened, peeked into from a doorway, or lit while in view): its layout, enemies and their kind, traps, turrets, UV lamps, loot, vents and switches; and every listen count. Unseen rooms stay as an outline (if a blueprint or camera revealed them) or nothing.
+- **How enemies show:** in a seen room, the tower's own zombies are drawn where they are now; drift-ins and risen crew only once a survivor has seen them.
+- **Always recorded, at every sensor level:** where each survivor died, what killed them, and that it's still there: a cross on the map with a label ("Bloater, still here").
+- **Sensor upgrades** (Workshop) make it record more:
+  - Mk I (start): rooms seen and listens, plus the death mark.
+  - Mk II: also the rooms next to them, through the walls (layout and enemies).
+  - Mk III: the whole floor's layout, once you step on it.
+  - Mk IV: hidden rooms and vents on any floor you visit.
+  - Mk V: what's behind locked doors, and which rooms hold a trapped survivor.
+- **When it's recorded:** live, as they play. When they die, the screen freezes on their last frame under static ("SIGNAL LOST", the killer named), then the Roof opens with what the box sent (see Win, lose and progress).
+- **What stays changed:** dead zombies stay dead, opened doors stay open, turrets and UV lamps turned off stay off, loot taken stays taken, breach holes stay, set pieces follow their table rule.
+- **Within one tower only.** A new tower starts with a blank map; Workshop upgrades stay.
+
+## Win, lose and progress
+
+- **A life ends** when a survivor runs out of hearts. Their black box sends the map, their carried supplies are banked, and their body rises as a zombie there, carrying their keys and found weapon. A body that falls in a vent rises in the room under the nearest grate; a key or weapon dropped in a vent pops out at the nearest grate. UNIT-9 doesn't rise: its wreck sparks and drops its keys and heavy weapon as pickups.
+- **From death to the next door** (about 5 s, 2 presses if you skip): Signal Lost (2 s; a fresh press after 0.5 s skips) → the Roof, with the next survivor already chosen, the deepest powered landing already picked, and one line on the monitor: "Deuce's black box: 7 rooms, 2 traps, Bloater marked on floor 4", the new rooms flashing on the small map → **Send next** (a fresh press, taken only after the Roof has been up 0.3 s) → the elevator ride (1.5 s, any fresh press skips) or the walk out of the roof door. Changing who goes, their weapon, or visiting the Workshop is optional.
+- **The first death on a slot** opens the full map for 3 s instead, with "Everything Deuce saw is on the map now. Mags goes in knowing." Then the Roof.
+- **A relay landing** (every 5 floors): a safe room with a dead elevator and a fuse box. Flip the fuse box: the elevator connects to the roof and carried supplies are banked. The survivor carries on or **rides back up** (not a death, not a new life: they keep hearts, keys, heavy weapon and charges). Every new life can ride down to any powered landing.
+- **Overload** (a choice, never an accident): hold B / L1 for 1.5 s (or pick it in the pause menu and hold), with the box whining louder and a countdown ring; letting go cancels. The survivor hits the black box's **Overload** switch and shouts their Overload line: it fires one last full-power scan pulse (a ring sweeping out across the whole floor), then the box blows: a blast that kills or wrecks everything within 64 px (doors in it fly off, drums in it chain-explode), and those dead zombies stay dead for the next survivor. That final pulse records the whole current floor's layout and every enemy on it, whatever the sensor level. It costs the survivor as any death does (supplies bank, keys and found weapon drop as pickups at the spot, or at the nearest grate if in a vent; nothing rises, there's nothing left to). Uses: go out swinging when a horde corners you, clear a room the next survivor needs, scout a floor at the price of a life, or end a hopeless life fast. Not allowed in relay landings or on the roof. It also guarantees that a survivor can always end a life on purpose; it's a backstop, not a substitute for the generator's no-sealed-pockets proof.
+- **Save and quit** (pause menu) saves everything and goes to the title. On resume, the survivor who was out continues from the arrival stairs of the floor they were on, with that floor as it was saved (woken and moved zombies included).
+- **The run is lost** when the last crew member dies: "Tower Fallen" with deepest floor reached, zombies killed, rescues, supplies banked and time. Then Tower Select for a new tower.
+- **The run is won** when a survivor bursts through the street doors: "The Street" with the tower's stats, the surviving crew walking out into the dawn, and a big supplies bonus.
+- **Supplies** come from crates, a reward for each new floor reached (5), and each landing powered (20). They buy, at the **Roof Workshop** (20 purchases in all, priced so a player who beats a Short tower can buy 5 or 6, and buying everything takes about a beaten Tall tower plus a few Skyscraper tries):
+  - **Weapons (8):** each hero's alternate weapon. UNIT-9's and Vesper's appear once those heroes are found.
+  - **Crew types (2):** Kaboom, Patch.
+  - **Black-box sensors (4):** Mk II to Mk V.
+  - **Overload upgrades (3), bought in order:**
+    1. **Bigger Bang:** blast radius 64 → 96 px.
+    2. **Deep Pulse:** the final scan also records the floors directly above and below.
+    3. **Dead Man's Switch:** a survivor who dies in a fight (not in a landing or on the roof) Overloads automatically, with the scan and blast, so no death is wasted. Can be turned off on the crew card.
+  - **Kit (3):** +1 heart for every hero; a medkit at the start of each life; a 4th starting survivor.
+- **Saving (3 slots):** each slot holds Workshop unlocks, banked supplies, found secret heroes, towers beaten, and the tower in progress. It saves at every new floor, every death, every landing, every purchase, and on Save and quit, so closing the tab loses at most one floor. Each slot shows: tower height and deepest floor ("Skyscraper, floor 63"), crew left, towers beaten, last played. Settings (volumes, vibration, screen shake) and records (deepest floor per height, fastest Short tower) are shared by all slots.
+
+## Screens
+
+Every screen has a background from existing art; none is a blank fill.
+
+- **Title:** title-art (the tower at night with the horde at its foot) with the horde loop, the logo drawn in code, Continue (last slot), Load, New Game, Settings. "Press any key or button". Fullscreen button on phones.
+- **Load:** over title-art dimmed: the 3 slots with summaries, Delete (asks first). New Game with all three full asks which to replace ("Replace Skyscraper, floor 63?"). An unreadable slot says "This save can't be read", with Delete.
+- **How to play:** one card drawn in code from the game's sprites (doors and listening, kick, silent finish, black box, relay landings, the controls for the device in use). In the pause menu; not forced before play.
+- **Tower Select:** Short, Tall, Skyscraper as three silhouettes of different heights drawn in code over bg-skyline; "Recommended" on the shortest one not yet beaten. Skipped on a slot's first game.
+- **The Roof** (between lives): roof-hub, with the living crew drawn from their sprites round the radio monitor, whose screen shows the death summary line. A crew strip along the bottom (next survivor highlighted, change by tapping or arrows), the landing picker (deepest preselected), and buttons: **Send next** (focused), Workshop (a badge when something's affordable), Map, Tower stats.
+- **Crew card:** opens from the crew strip: portrait, name, hearts, weapon (signature or alternate), special, bio, Dead Man's Switch on/off once bought.
+- **Workshop:** roof-hub dimmed, with the workbench prop in front; a grid of unlocks by tab (Weapons, Crew, Sensors, Overload, Kit), each with icon, cost and what it does.
+- **Elevator ride:** the car interior built from the zone-1 elevator door tiles, over the shaft tiles scrolling past, floor numbers ticking (1.5 s, skippable).
+- **Gameplay HUD:** top-left hearts, hero portrait, special cooldown, heavy-weapon ammo when held; top-right "Floor 63 / 100", supplies carried, pause and map buttons. The Use prompt with its label and hold ring; the listen ring at a door; the route arrow on cleared floors; the siege timer during the Alarm Siege. Toasts ("Black box signal: strong", "Alarm!", "Too big to fit", "Groans: 3, 1 awake").
+- **Tower map:** the whole tower as a stack of floors, scrollable, 10 floors at once; known rooms with icons drawn in code (enemies, loot, survivors, turrets, UV, vents, landings), listen counts on doors, unknown floors dark, death crosses with labels, cleared floors marked "Clear".
+- **Signal Lost:** the frozen last frame under static inside the radio-monitor frame, the killer named, then the Roof.
+- **Pause:** over the frozen game, dimmed: Resume, Map, How to play, Settings, Report a bug, Overload (hold to confirm), Save and quit.
+- **Settings:** over title-art dimmed (or the frozen game when opened from pause): music volume, effects volume, mute, vibration, screen shake on/off, Report a bug, Credits.
+- **Tower Fallen:** roof-hub darkened, the radio monitor showing static, with the stats.
+- **The Street** (win): street-dawn, with the surviving crew drawn from sprites walking out, and the stats.
+- **Credits:** over title-art dimmed: made by gamegen with Claude, idea by Rich Conlan, the font and its license.
+
+## Juice
+
+**The feel (from the person, request 11): quality pixel effects and fun animations, sometimes flashy fun, like an 80s action movie.** Explosions especially should be fun and feel *a little non-deterministic but predictable*. How that works:
+
+- **Predictable where it matters:** every explosion's damage radius, damage and timing are fixed and readable (a drum always blasts 64 px; the Overload 64/96 px; a grenade's fuse is always 1.2 s with a blinking light), and the danger area flashes a ring for a frame or two before it goes. Gameplay stays on the seeded streams, so replays and recorded solutions still match.
+- **Never the same twice in the look:** everything cosmetic comes from a separate *cosmetic* random stream that gameplay never reads: a fireball built from 3 to 6 overlapping pixel puffs of varied size and timing, 8 to 20 debris chunks (glass, paper, ceiling tile, zombie bits) on varied arcs that bounce and settle, sparks, a smoke column that drifts and thins, a light flash that tints the room orange and fades, a varied camera kick (direction and strength within a fixed band), and 0 to 2 delayed "secondary pops" (small cosmetic bursts after the main blast).
+- **Chain reactions read like a movie:** drums caught in a blast go off one after another with a short stagger (0.12 to 0.3 s each, from the seeded gameplay stream, so the same chain plays the same way in a replay), each a little bigger on screen, with the camera kick building.
+- **Big moments get the 80s treatment:** a brief slow-motion beat (0.4 s at 30%) and a white-hot flash frame on the biggest blasts (Overload, a chain of 3 or more drums, the brute's death), a low "boom" layered under the sound, and lingering scorch marks, embers and smoke.
+- **Pixel-effect rules:** all effects are drawn on the 1× pixel grid (no smooth blurs or sub-pixel scaling), in the game palette's ramps (fire on yellow → orange → red → smoke grey; acid on green; sparks on yellow/white), with additive-looking light done by palette steps. A "Screen shake" off setting also tones down flashes for players who need it.
+- **Fun animations:** squash and stretch on jumps and landings, recoil on every shot (the hero's arm kicks back a pixel, the screen nudges for heavy guns), zombies that stagger, spin and crumple differently each time (cosmetic stream), heroes' one-liners with a comic-book pop-in, kicked doors that tumble and skid, and a little victory pose on rescues and landings.
+
+Must-haves:
+- Door kick: a hit pause (60 ms), the door flies off its hinges, dust, a thud, and the room's darkness peels away left to right. Quiet open: a slow creak and a soft reveal. Listening: groans muffled in code, a ring filling.
+- "Zzz" over sleepers, "!" on waking (with its sting), stars on stunned zombies; a silent finish with a soft crunch and no "!" anywhere.
+- Muzzle flashes, shell casings that bounce and stay a few seconds, enemy hit flashes, hit sounds and knockback.
+- Fuel drum explosions: screen shake, a flash, flying debris, zombie bits, a scorch mark that stays.
+- The black box: static, "SIGNAL LOST", then the Roof summary with new rooms flashing.
+- Overload: the box's whine rising and a countdown ring, the hero's Overload line, the scan ring sweeping the floor and lighting every room it crosses, a white flash, the Overload blast (the biggest in the game), a long screen shake, and "FULL SCAN SENT" over the static.
+- Rescue: the survivor's voice line, a portrait slide-in, "+1 crew".
+- The elevator ride with floors ticking past.
+- Sound on every action (see Audio).
+
+Nice:
+- Flickering lights, sparking wires, rain on the penthouse windows.
+- Blood decals on walls (cartoonish, dark red, no gory close-ups).
+- A slow-motion beat when the last zombie in a room dies.
+- Squash and stretch on landing.
+- With Mk II sensors, zombie silhouettes moving behind dimmed room glass (a hint, not a reveal).
+
+## Art direction
+
+- **Style line (in every image prompt):** "gritty 16-bit pixel art, side-view cutaway of a night-time office skyscraper, sodium-orange emergency lighting, sickly green zombie glow, deep navy shadows, crisp dark outlines, chunky readable silhouettes, 80s action-movie camp". Prompts never name a film, actor or real character.
+- **Nick's likeness:** every Nick prompt leads with his own features (big moustache, dark curly mullet, stocky). Look at mock-hero-nick and portrait-nick when made; if the face reads as a real actor, regenerate.
+- **Style anchor:** Deuce in an idle pose, made first in imagegen2 and checked at game size against a zone-1 tile at 1×. Every other character mockup is made with it as reference, so the mockups are the production references.
+- **Palette:** one shared palette of about 32 colours saved as game/assets/palette.png: 8 key colours (night navy #121a2e, shadow #0a0d16, emergency orange #ff8a2a, warning yellow #ffd23f, zombie green #7bd84a, blood red #a8222c, office grey #8a8f9c, glass cyan #6fd3e0) plus 3-step ramps for skin, hair, cloth, metal, a zombie-skin ramp, and a reserved 3-colour **weapon ramp** (code recolours it to show the alternate weapon).
+- **Readable on a phone:** lit room interiors are mid-value warm orange, not dark; heroes get a 1-px warm rim light; zombies a 1-px green glow outline; each hero has one signature colour block (Deuce brown jacket, Mags orange overalls, Whisper grey suit, Kaboom yellow hat, Patch teal scrubs, Nick white undershirt, UNIT-9 pale blue, Vesper crimson cape).
+- **Camera:** side view following the hero; the floors above and below show as dark slices. Logical height **270**; logical width grows with the screen's shape from 480 up to 600, so wider screens show more of the floor rather than bars. Heroes about 28 px tall in a 32×32 frame, rooms 90 px tall. Full-screen paintings are 600×270 with everything important in the centre 480; the skyline is 960×270 for parallax. The HUD anchors to the real edges.
+- **Scaling:** worked out in device pixels (window size × devicePixelRatio). Use the largest whole-number scale for 270 rows; if that fills less than 85% of the screen height, use the exact fractional scale instead (nearest-neighbour, `image-rendering: pixelated`, smoothing off). The rest is navy letterbox. For example: 1920×1080 → 4×; 1280×720 → 2.67×; 667×375 at 2× DPR → 2.78×; 844×390 at 3× DPR → 4× with 600 wide.
+- **Pixel pipeline (every character sprite and frame), in this order:**
+  1. imagegen2 at 1024×1024 (its smallest square; under 655,360 pixels is refused), transparent, prompted for big chunky pixels, with the **raw 1024 mock** as the first reference (anim8gen's canonical reference) and the anchor second. The weapon (Vesper's claws, UNIT-9's emitter) is prompted as **flat magenta #ff00ff**; frame review rejects frames where it isn't.
+  2. anim8gen aligns each animation's frames on one shared canvas (stabilised anchor X).
+  3. Brightness-match every frame to frame 0, at full size.
+  4. Downscale by **one fixed factor and feet row per character**, taken from its base mock (never fitted per frame), with a box (area) filter.
+  5. Quantise to palette.png. Magenta pixels map to the weapon ramp and are written out as the frame's **weapon mask**; the mask's centre is the hand point for a held heavy weapon (masked pixels are hidden while one is held). The base idle sprite's weapon pixels are marked once by hand in Pillow.
+  6. Add the 1-px rim light (heroes) or green outline (zombies) in Pillow, then hand-check and fix stray pixels.
+- **Portraits:** imagegen2 with the raw 1024 mock and the cleaned 32-px sprite upscaled nearest-neighbour as references, then the same downscale and quantise to 64×64.
+- **Risen crew:** drawn in code from that hero's own frames: zombie-skin ramp swapped in, hunched (top rows shifted 2 px forward), green outline, run frames at the risen's speed, run frame 2 as the lunge. No new art.
+- **Backgrounds and tiles:** nanogen pro with the zone's cutaway mockup as reference, then the same quantise step. "Seamless" is only prompt wording in nanogen, so wall and floor textures are made at 64×64 or larger and offset-checked in Pillow (shift by half, look for seams, patch). Paintings are made at 21:9 and cropped to 600×270. Map icons, the HUD heart, the logo, signs and every bit of text are drawn in code with one bundled pixel font (Silkscreen, OFL).
+- **Props with two states:** the second state (burst tank, open vault, open coffin, powered charging bay, fuse on, open lockdown door, broken crate, broken UV lamp, turret off, open gun locker) is an imagegen2 edit of the first state's sheet with it as reference, so they match.
+- **Paintings never show the crew:** roof-hub and street-dawn are painted empty; the real crew is drawn on top from their sprites in code, so the picture matches who's alive.
+
+## Audio direction
+
+- **Music** (120 s each, instrumental, looped in code with a 1.5 s crossfade; a short quiet gap of 2 to 4 s between some loops so it doesn't drone):
+  - Title / Roof: a tense, lonely synth theme, wind and radio static under it.
+  - Zone 1 Penthouse: slow-burn 80s synth action, low bass pulse.
+  - Zone 2 Offices: driving synthwave with a drum machine.
+  - Zone 3 Labs: cold, glitchy electronic.
+  - Zone 4 Hotel & Mall: grimy, distorted mall muzak turned sinister.
+  - Zone 5 Lobby / Street Doors: full-throttle action, guitars and synths.
+  - Victory sting and Tower Fallen sting (5 to 8 s).
+
+### Music: still to decide (ask again once the game is playable)
+
+The current plan is 80s action movie as the backbone, with each zone giving it its own flavour, all instrumental:
+
+| Where | Mood |
+|---|---|
+| Title and the Roof | Tense, lonely synth theme, wind and radio static under it: the crew waiting by the radio |
+| Zone 1, Penthouse | Slow-burn 80s synth action, low bass pulse: the opening of the movie |
+| Zone 2, Offices | Driving synthwave with a drum machine |
+| Zone 3, Labs | Cold, glitchy electronic |
+| Zone 4, Hotel & Mall | Grimy, distorted mall muzak turned sinister |
+| Zone 5, Lobby and Street Doors | Full-throttle action, guitars and synths: the final reel |
+| Stings | A short victory blast, a short "Tower Fallen" sting |
+
+The arc is deliberate: lonely and slow at the top, building to full action by the street, so the music climbs as you descend. Each track is about 2 minutes, looped with a crossfade and an occasional short silence so it doesn't drone over a long tower.
+
+Two other directions are on the table:
+- **All-in 80s action-movie score** everywhere (big gated drums, saxophone, power chords), with Labs and Mall as flavours of it rather than departures.
+- **Horror-first:** minimal, dread-heavy analogue synth, with the action sound saved for the finale.
+
+**Decision:** made by listening, once the game is playable. The build makes the planned set first; the person then hears it in play and picks this mix or one of the other directions, and the tracks are remade to suit.
+
+- **Sound effects** (short and punchy, 83):
+  - Signature weapons (8): dual pistols, shotgun, silenced shot, grenade launch, nail gun, revolver/machine pistol, arm laser, claw swipe.
+  - Alternate weapons (8): hand cannon, double-barrel, silenced SMG, cluster pop, nail spray, lever rifle, arc zap, bat swarm.
+  - Heavy weapons (3): flamethrower loop, rocket launch, empty click.
+  - Explosions (2): explosion (shared by drums, grenades, rockets, breach); the Overload blast (deeper and longer, layered with the explosion in code).
+  - Hits (4): bullet hits zombie (2 variants), zombie death splat, silent-finish crunch.
+  - Specials (8): roll whoosh, shoulder slam, smoke puff, breach beep, heal chime, elbow-drop impact, shield hum, mist whoosh.
+  - Movement (4): jump, land, footsteps in shoes, bare footsteps.
+  - Doors (7): creak, kick, kick-shove, brute door smash, lockdown slam, vault door, revolving door.
+  - Hurt and death (5): hurt, male death grunt, female death grunt, robot shutdown, glass crunch.
+  - Zombies (9): groan (also muffled in code for listening), bite, runner screech, screamer shriek, bloater pop, acid sizzle, brute roar, crawler skitter, "!" wake sting.
+  - Horde (1): a horde loop (audiogen `--loop`) under the title and the Street Doors.
+  - Security (4): turret beep, turret shot, tripwire alarm, UV burn hiss.
+  - World (8): vent crawl, elevator ding, elevator hum, fuse box flip, switch click, keycard beep, coffin creak, robot power-up.
+  - Pickups (3): supplies, medkit/snack, weapon pickup.
+  - UI and story (9): Overload whine, scan pulse, rescue fanfare, Workshop purchase, UI move, UI select, map open, toast, radio static ("signal lost").
+- **Voice:** the 25 lines in "Voice lines" above.
+
+## Asset list
+
+Prices used below (real logs): imagegen2 medium 1024² with a reference ≈ $0.06, estimated at $0.08 (knit-knack ASSETS.md); nanogen pro 1K/2K $0.134; an anim8gen 4-frame animation ≈ $0.21 (knit-knack) and 4 frames from 6 edits ≈ $0.45 (xmas-everywhere), so about $0.09 a frame with retries; music ≈ $0.30 a minute; sound effects ≈ $0.12 a try; voice lines ≈ $0.01 each.
+
+| ID | What it is | Tool | Refs | Size and format | Transparent | Animation | Priority |
+|---|---|---|---|---|---|---|---|
+| anchor-deuce | Deuce idle, the style anchor, made first | imagegen2 medium, style line | — | 1024² → 32×32 PNG | yes | — | must |
+| mock-hero-{mags,whisper,kaboom,patch,nick,unit9,vesper} | A sprite-style mock of every other hero, idle (each becomes that hero's base sprite) | imagegen2 medium, style line | anchor-deuce | 1024² → 32×32 | yes | — | must |
+| mock-zombie-{shambler,runner,screamer,bloater,brute,crawler} | A sprite-style mock of every zombie kind (each becomes its base sprite) | imagegen2 medium, style line | anchor-deuce | 1024² → 32×32 (brute 48×48) | yes | — | must |
+| mock-risen | Risen Deuce, from Deuce's sprite by the risen rule | code | anchor-deuce | 32×32 | yes | — | must |
+| mock-lineup | All 8 heroes and all zombies side by side, at 1× and 4× | code (Pillow composite) | the mocks | — | — | — | must |
+| mock-zone{1..5} | One cutaway floor per zone, characters from the mocks composited in | nanogen pro 2K 16:9 | anchor-deuce, mock-lineup | → 480×270 reference | no | — | must (zones 1 and 3), should (2, 4, 5) |
+| mock-nick | Nick portrait (becomes portrait-nick) | imagegen2 medium | anchor-deuce, mock-hero-nick | 1024² → 64×64 | yes | — | must |
+| roof-hub | The empty rooftop at night with the radio mast | nanogen pro 2K 21:9 | mock-zone1 | 600×270 | no | — | must |
+| mock-map | The tower map screen | code (Pillow composite) | mock-zone1 | — | — | — | should |
+| hero-{deuce,mags,whisper,kaboom,patch,nick,unit9,vesper} | Base sprites and frames | anim8gen (imagegen2), pipeline above | raw 1024 mock first, anchor second | 32×32 + weapon mask per frame | yes | **anim8gen:** run 4f, shoot 2f (Vesper: claw swipe), kick 3f, crouch-shoot 2f, crawl 2f (not UNIT-9), special pose 2f. **Code:** idle bob, jump/fall (run frame 2 + squash), hurt flash, die (fall, flash), stairs and elevator (fade through the door), vent in/out (crawl frame sliding) | must (Patch, Kaboom: should) |
+| portrait-{8 heroes} | Crew-card portraits | imagegen2 medium | raw 1024 mock, cleaned sprite upscaled | 1024² → 64×64 | yes | — | must |
+| zombie-{shambler,runner,screamer,bloater,brute,crawler} | Enemy sprites | anim8gen (imagegen2), pipeline above | raw 1024 mock | 32×32 (brute 48×48) | yes | **anim8gen:** walk 4f, attack 2f. **Code:** sleep (slumped squash + Zzz), stun stars, death (fall, bits); party-goers are shambler recolours | must |
+| zombie-risen | Fallen crew as zombies (not UNIT-9) | code (risen rule) | that hero's frames | 32×32 | yes | the hero's run frames | must |
+| tiles-zone{1..5} | Walls, floors, ceilings, windows, door frames, stairwell, elevator shaft and doors, vent duct interior, relay-landing safe room | nanogen pro, Pillow offset-check | mock-zone{n}, anchor-deuce | 16 px grid, textures ≥64 px, one sheet per zone | some | — | must |
+| props-zone{1..5} | Named props (below): two sheets for zones 1, 3 and 4, one for 2 and 5 | imagegen2 sheets (8) | mock-zone{n}, anchor-deuce | 1536×1024 → 16–48 px | yes | — | must (set-piece props), should (rest) |
+| props-common | Doors (closed, ajar, kicked-off: the closed sprite thrown in code), lockdown door, vault door, fuel drum, supplies crate, medkit, snack, keycard, vault key, fuse box, wall switch, vent grate, turret, laser emitter, UV lamp, broken glass patch, gun locker, monitor bank, blueprint table, shelves, restroom stalls, workbench | imagegen2 sheets (4) | anchor-deuce, mock-zone1 | 1536×1024 → 16–48 px | yes | turret sweep, beams, UV cone, door swing in code | must |
+| props-states | Second states of every two-state prop (Art direction) | imagegen2 edits (2) | the sheet it edits | as its sheet | yes | — | must |
+| weapons | 8 alternate-weapon icons; flamethrower and rocket launcher as pickup, icon and held overlay (drawn at the mask's hand point) | imagegen2 sheet (1) | anchor-deuce, mock-zone1 | → 16×8 to 24×12 | yes | — | must (heavy: should) |
+| radio-monitor | The roof radio set; its screen frames Signal Lost and the death summary | imagegen2 | anchor-deuce, mock-zone1 | → 64×48 | yes | static in code | must |
+| bg-skyline | Night city skyline, 2 parallax layers | nanogen pro 2K 21:9 | mock-zone1 | 960×270 | no | — | must |
+| title-art | The tower at night with the horde at its foot | nanogen pro 2K 21:9 | mock-zone1 | 600×270 | no | — | must |
+| street-dawn | The empty street at dawn outside the revolving doors | nanogen pro edit | title-art | 600×270 | no | — | should |
+| ui-panel | Panel frame and button 9-slice, 20 Workshop icons | imagegen2, 2 sheets | anchor-deuce, mock-zone1 | sheet | yes | — | should |
+| ui-code | Map icons, HUD heart, logo, signs, How-to-play card, controller symbols, and every effect (below) | code | palette.png | 2–16 px | — | particles | must |
+| app-icon | Square app icon from the anchor | imagegen2 + code sizes | anchor-deuce | 512 | no | — | must |
+| social-card | Link preview | screenshot of the game | — | 1200×630 JPG | no | — | must |
+| music-{title,z1..z5} | 6 looping tracks | audiogen music | — | 120 s mp3 | — | — | must (title, z1, z5), should (z2–z4) |
+| sting-{win,fallen} | Short stings | audiogen music | — | 5–8 s | — | — | should |
+| sfx-* | 83 effects (Audio direction) | audiogen sfx | — | 0.3–2 s mp3 (horde loop 8 s) | — | — | must (signature weapons, hits, doors, explosions, hurt, deaths, zombies, UI), should (the rest) |
+| vo-* | 25 lines (Voice lines) | audiogen voice | — | 1–3 s | — | — | should (Nick's lines: must) |
+
+**Named props per zone:**
+- Zone 1 (2 sheets): ballroom bar, champagne tower, grand piano, party sofa, wine rack, executive desk, bookshelf, potted palm, coat rack, snack table.
+- Zone 2 (1): office desk, copy machine, filing cabinet, conference table, water cooler, cubicle wall, mail sorter, server rack.
+- Zone 3 (2): lab tank, lab bench, specimen fridge, centrifuge, server rack (lab), robot charging bay, chemical shelf, decon shower, lab desk, warning sign.
+- Zone 4 (2): hotel bed, mall clothes rack, balcony rail, escalator, fountain, shop counter, coffin, luggage cart, mannequin, vending machine.
+- Zone 5 (1): lobby desk, revolving doors, lobby sofa, Security HQ monitor wall, planter, elevator bank sign.
+
+**Code effects** (palette colours named): muzzle flash (4–6 px, yellow/orange), shell casings (2×1 px, yellow), bullet hits (3 px, green), explosion (32–64 px, orange/yellow/shadow), blood (2–4 px, blood red), acid puddle (24×4 px, zombie green), dust (2 px, office grey), static (full screen, navy/grey), smoke cloud (Whisper, 48 px, office grey, 3 s), mist form (Vesper's sprite dissolving into violet particles), UNIT-9 shield (36 px ring, glass cyan), flamethrower stream (64 px of orange/yellow particles), rocket (6×3 px) and trail (grey puffs), arm-laser and arc-zap beams (1–2 px, glass cyan, with 3-step branch jags for the arc), homing bats (6 px, 2 flap frames, shadow/blood red), nails (3×1 px, metal ramp), grenades and cluster bomblets (4 px / 2 px, in arcs), UV cone (40 px, violet), scan ring (expanding 1-px ring, glass cyan, lighting rooms it crosses), Overload white flash (full screen, 3 frames).
+
+Animation count: 15 frames for each hero (13 for UNIT-9) = 118, plus 6 per zombie kind = 36: **154 frames**.
+
+## Tech plan
+
+```
+game/
+  index.html  manifest.webmanifest  sw.js  icons...
+  vendor/ gh-feedback.js  report.js
+  data/rooms/     ~40 room templates (JSON: walls, platforms, props, grates, spawn spots, anchors, claimed edges per kind)
+  src/
+    main.js       boot, loop (60 Hz fixed step, accumulator, clamped gaps), screen manager
+    input.js      keyboard + touch + gamepad → actions (fresh-press edges, 0.3 s Up hold, stick angle rule)
+    audio.js      music crossfade loops per zone, sfx pool, muffle filter, mute, volumes
+    rng.js        mulberry32 streams: floor = hash(seed, floor, reroll); spine = hash(seed, zone, reroll); life = hash(seed, lifeNo); setpiece = hash(seed, floor, attempt)
+    physics.js    movement and collision, DOM-free (used by the game and by tools/ in Node)
+    towergen.js   zone spines, floor filling from templates (passed in), the floor graph check and re-rolls; no fetch, no DOM
+    graph.js      floor graph (entry nodes, edges per movement kind; sealed-pocket check), route()
+    tower.js      the live tower: floors, rooms, deltas from the seed, drift-ins, set-piece state
+    blackbox.js   what each sensor level records; the map model; listens; death marks
+    entities/     hero.js  zombies.js  security.js  props.js
+    crew.js       hero definitions, roster, rescue, weapons
+    workshop.js   unlock catalogue and prices
+    screens/      title, load, towerSelect, roof, crewCard, workshop, elevator, play, map, pause, settings, signalLost, fallen, street, credits, howto
+    saves.js      gamegen's template, unchanged (3 slots, version 1)
+    render.js     tiles, sprites, palette and weapon-mask recolour, risen rule, room darkness mask, particles, camera, scaling
+  assets/ ...
+tools/
+  gen-check.mjs        imports towergen.js: 5,000 seeds × 3 heights (see Proof)
+  find-traversals.mjs  searches inputs for each claimed template edge over physics.js in Node
+  play-route.js        the body passed to playwright-cli run-code for the whole-tower run
+  balance.mjs          supplies earned per floor vs. Workshop prices; crew available vs. floors per height
+design/solutions/ room-<id>-<edge>-<std|unit9>.json, recorded traversals
+```
+
+- **Determinism:** all gameplay randomness comes from the seeded streams on the fixed step; no `Math.random` in gameplay. Cosmetic particles use their own stream that never touches game state. Siege waves and the Street Doors horde come from the set-piece stream with the attempt number. The same seed and the same inputs give the same game.
+- **Only the changes are saved.** A tower is rebuilt from its seed; the save holds the deltas, with stable ids from the seed (room `f-r`, zombie `f-r-k`, door, loot, switch, tank ids). Saves use version 1. Schema:
+
+```
+slot = {
+  unlocks: { weapons: [heroId], crew: [heroId], sensor: 1-5, overload: 0-3, kit: { heart, medkit, fourth } },
+  found: { nick, unit9, vesper }, supplies, towersBeaten: { short, tall, sky }, firstGameDone, firstDeathShown,
+  tower: null | {
+    seed, height, lifeNo, deepest, landingsPowered: [floor],
+    stats: { kills, banked, timeMs },
+    crew: [{ id, hero, name, hearts, weapon: 'sig'|'alt', status: 'ready'|'out'|'dead',
+             keys: [keyId], heavy: { type, ammo } | null, charges, patchFloor, medkit, deadMans }],
+    out: null | { crewId, floor, supplies },
+    floors: { "<n>": {
+      seen: bitmask, known: bitmask, heard: { doorId: [count, awake] },
+      doors: { doorId: 'open'|'kicked' }, dead: [zombieId], woken: [zombieId],
+      moved: { zombieId: [roomId, x] }, drift: [{ id, type, roomId, x, dead, seen }],
+      loot: [lootId], turretsOff: [id], uvOff: [id], lockdownsOpen: [id], switches: [id],
+      breaches: [roomId], rescued: [spotId], deaths: [{ crewId, roomId, x, killer }],
+      risen: [{ id, crewId, hero, roomId, x, keys: [keyId], heavy, dead, seen }],
+      items: [{ id, kind: 'key'|'heavy', type, ammo, roomId, x }],
+      setPiece: null | 'done', burst: [tankId]
+    } }
+  }
+}
+shared key: settings + records (deepest per height, fastest Short tower)
+```
+
+  Hearts live only in the crew entry. A key or heavy weapon is always in exactly one place: a crew entry, a risen's `keys`/`heavy`, or a floor's `items`. Riding back up or walking up to the roof keeps everything in the crew entry and doesn't bump `lifeNo`. An unfinished siege (`setPiece` null) restarts on the next entry. A 100-floor save stays well under 100 KB.
+- **Lighting:** each room has a darkness overlay: dimmed (layout visible, contents hidden) until its door opens; then it fades out over 300 ms (peels left to right on a kick).
+- **Saving, installing, offline:** web-target.md's service worker and manifest; saves.md's template for the slots.
+- **Controller:** gamepad.md's input, symbols drawn in code, rumble with toggle, pause on unplug.
+- **Report a bug:** feedback.md's bundled files, in the pause menu and settings, `visibility: 'on'`; Ctrl+Shift+F (the game uses no Ctrl+Shift keys).
+- **Debug hook** `window.__game`:
+  - `state()`: screen, tower seed and height, floor, room, hero, hearts, crew, supplies, sensor level, heavy weapon, input type and controller id, lifeNo, set-piece state, `traversal` (the clip running and its result), `towerWon`, `towerFallen`.
+  - `saveData()`: the current slot as saved. `frames()` (the frame log), `buttons()` (canvas menus), `audioState()`.
+  - `newTower({ seed, height })`, `goto(floor, room)`, `god(on)`, `kill()`, `reveal(floor)`, `give(supplies)`, `spawn(type)`, `step(n)` (all for building and soak tests; none used in proof 3 or 4).
+  - `route()`: the path from the hero to the stairs down as a list of per-room traversal clips (input timelines with timings, from design/solutions/); `floorGraph(n)`.
+  - `autopilot(on)`: follows `route()` in the page, for quick soak tests only (not proof).
+  - `recordTraversal(templateId, edge, kind)` / `replayTraversal(file)`: for the room solutions.
+  - `window.__runLog`: one line per floor (floor, life, deaths, time) pushed by play-route.js.
+
+### Proof it can be finished
+
+1. **Every floor, every seed:** towergen.js checks each floor's graph as it builds it (every entry place reaches the stairs down, per movement kind; no room you can't leave; vents two-way; breach marks right; spine lined up). `gen-check.mjs` runs it for 5,000 seeds per height and checks: every secret reachable (keycard before the robot bay, vault key before the vault), Nick placed, one rescue per 4-floor block, every set piece and landing present, the first-tower layout (teaching floors 1–2, Penthouse Party on 3, the block 1–4 rescue on floor 4); it reports the most re-rolls any floor and spine needed, and fails if a spine re-rolled more than 2 times or if towergen used any edge that has no traversal file.
+2. **Every claimed edge:** each template edge, for each movement kind that claims it (UNIT-9 wherever the standard route used no vent), has a recorded traversal in design/solutions/ (found by find-traversals.mjs or recorded by hand), replayed in the browser twice with matching end states after every change to templates, physics or controls.
+3. **Whole floors:** one fixed seed per zone, both teaching floors, every set piece (the siege waited out and won) and the Street Doors, played floor-to-floor by real key presses from `route()`.
+4. **The whole game:** one Short tower from New Game to The Street by real input, in one session, with no `goto` or `god`. play-route.js plays `route()`'s clips as real key presses with a simple combat rule (stop and fire at the nearest awake enemy ahead in the room, kick closed doors, wait out the siege), one `run-code` per floor (playtest-guide.md "Long runs"), logging to `__runLog`, with a time limit and a stop after 3 straight deaths on the same floor (reported as a finding). Deaths along the way are part of it.
+
+## Cut list
+
+In order, drop first (savings from the prices above):
+1. Found heavy weapons (flamethrower, rocket launcher) and the armory lab rare room: ~$0.45 and a day of work.
+2. Two-floor atriums (ordinary wide rooms; the Mall Atrium set piece becomes a wide concourse): work only.
+3. The street-dawn painting (title-art with a dawn tint in code): ~$0.27.
+4. The second props sheets for zones 1, 3 and 4 (set-piece props stay on the first sheets): ~$0.30.
+5. Alternate-weapon sounds (signature sounds re-pitched in code): ~$1.15.
+6. Music for zones 2 to 4 (reuse zone 1 and 5 tracks): ~$2.00.
+7. Voice lines other than Nick's (death sounds stay): ~$0.35.
+8. Crouch-shoot animations (crouch = shoot frames squashed in code): 16 frames, ~$1.45.
+9. Crawl animations (crouch frame sliding in code): 14 frames, ~$1.25.
+10. Patch (Kaboom stays the Workshop crew unlock): ~$1.60.
+
+Items 5 to 10 together save about $7.80.
+
+Never cut: the door (listen, quiet open, kick and silent finish, with the kick animation), the black box map, relay landings, the three tower heights, alternate weapons, Overload and its upgrades, the robot, the vampire, Nick, controller support, save slots, Report a bug.
+
+## Effort and cost estimate
+
+A forecast, not a promise; only the $50 budget is a limit.
+
+- **Effort:** a tower generator with zone spines, about 40 room templates with anchors and claimed edges, 5 set pieces with next-life rules and a graph check; a DOM-free physics module for the traversal search; 8 heroes with 16 weapons; 7 enemy kinds; 4 security systems; about 17 screens; a persistent map with 5 sensor levels; Workshop progression; 3 save slots; keyboard + touch + controller. About 210 generated images (154 of them animation frames), 8 music pieces, 83 sounds and 25 voice lines.
+- **Riskiest work:** (1) keeping the generator fair across 100 floors (the spine, the graph check, hundreds of edge traversals); (2) the door-and-darkness reveal feeling tense and readable on a phone, with quiet and loud both worth choosing; (3) 100-floor pacing (rescues, drift-ins, sprinting, set pieces); (4) eight heroes' 15-frame sets staying on-model through the pixel pipeline, weapon masks included.
+- **Order to de-risk art:** the anchor, then every character mock and the cutaways (they're also the shared design's pictures); then Deuce's full set (15 frames) through the pipeline, weapon mask and all, and re-forecast from what it really cost before the other heroes. If Deuce's set costs over $2.00, take cut list items 8 and 9 before starting the others.
+- **Cost:**
+  - Mockups (all reused in the game; a mock of every character): anchor $0.25 (3 tries), 7 hero and 6 zombie mocks at $0.08 with 1 in 2 retried ~$1.56, risen and lineup in code $0, 5 zone cutaways ~$0.94 (7 calls), Nick portrait $0.16, roof-hub $0.27: **about $3.20** of the $20 allowed; the other ~$16.80 returns to the pool.
+  - Animations, 154 frames at ~$0.09: **about $13.90**.
+  - Cleanup edits of base sprites, if the mocks need them: about $0.50.
+  - Portraits (7 more): about $0.80.
+  - Sheets (common props 4, zone props 8, prop states 2, weapons 1, UI 2), radio monitor, app icon: about $2.10.
+  - nanogen tiles (5 with retries), skyline, title-art, street-dawn: about $1.80.
+  - Music: 6 tracks × 2 min + 2 stings ≈ 12.3 min, with retries: about $4.55.
+  - Sound effects: 83 at $0.12 with 1 in 5 retried: about $11.95.
+  - Voice: 25 lines with takes: about $0.45.
+  - **Total: about $39 of $50**, leaving about $11 for retries, overruns and what the build turns out to need.
+
+## Definition of done
+
+- [ ] Starts with no errors at desktop (1280×720, 1920×1080, 1920×950) and phone (landscape 844×390 and 667×375) sizes; at each, the game fills at least 85% of the screen height, the logical width is between 480 and 600, and the rest is navy letterbox.
+- [ ] `gen-check.mjs` passes for 5,000 seeds at every height: every entry place on every floor reaches the stairs down without items, for both movement kinds; every secret reachable; one rescue per 4-floor block; spine lined up; the first-tower layout right; no spine re-rolled more than twice; no edge used without a traversal.
+- [ ] Every claimed template edge's recorded traversal replays in the browser twice with matching end states.
+- [ ] A full Short tower is played from New Game to The Street by real input with play-route.js, in one session, with no `goto` or `god`, its `__runLog` showing every floor.
+- [ ] One floor of every zone, both teaching floors, every set piece, the Street Doors, and relay-landing rides on a Tall and a Skyscraper tower are played.
+- [ ] The first game on a new slot goes straight from New Game to Deuce on floor 1's arrival stairs; floors 1 and 2 teach quiet open, the silent finish, the drum, sneaking a sleeping hall, listening and the kick; the Penthouse Party is floor 3. After that game, all three heights are open on Tower Select.
+- [ ] Listening, the peek, kick, sleepers, the 3 s / 64 px wake rule, the silent finish, "Zzz", "!" and stuns behave as written in "Doors: quiet or loud"; on floor 1's sleeping hall, quiet beats loud.
+- [ ] Each set piece's next-life rule holds after a death there (siege lifted stays lifted, an unfinished siege restarts, burst tanks stay burst, the Street Doors horde is the same 16 each attempt), and after Save and quit.
+- [ ] Overload works by keyboard, touch (pause menu) and controller: releasing early cancels, it plays the hero's line, it never fires during the replay of every recorded solution, it records the whole floor, its blast kills stay dead, keys drop at the spot (or the nearest grate in a vent), and it's refused in landings and on the roof. Each Overload upgrade does what it says.
+- [ ] Dying works: Signal Lost, the death mark with its killer, the Roof summary line, the map updates, supplies bank once, the body rises in its own look (UNIT-9 leaves a wreck) with keys and weapon and gives them back; a button held at death does nothing until pressed again; death to the next survivor takes about 5 s with skips; the slot's first death shows the map tip once; losing the whole crew shows Tower Fallen.
+- [ ] Nick, UNIT-9 and Countess Vesper can each be found and played; Nick's line plays when rescued and on setting out; glass hurts only Nick and UV only Vesper, exactly inside what's drawn; Nick doesn't read as a real actor.
+- [ ] Every Workshop unlock can be bought and does what it says (each alternate weapon fires and shows its colour, sensor levels record what they say); a heavy weapon is drawn in the hero's hand with the gun under it hidden.
+- [ ] The game can always go on, even when played wrong ("No soft-locks" in review-roles.md): vents climbed in and out both ways, a 1-heart shaft drop warned as fatal (a death, not a stuck state), breach refused where marked, mist dash only through ordinary doors, lockdown and vault doors open from inside, the siege always lifting by 45 s, trap-room switches reachable, alarms ending, stairs back up to the roof, Save and quit resuming at the arrival stairs.
+- [ ] Holding Down by stairs or a grate never takes them; a drifting stick never enters a vent; the Use label always names what it will do.
+- [ ] Every control works on keyboard, touch and a controller (PlayStation and Xbox names shown right; unplug pauses).
+- [ ] Three save slots: each keeps its own tower and unlocks; Continue, Load, Delete and replace work; an unreadable slot is handled; every delta in the schema survives a reload (woken and moved zombies, drift-ins and what's been seen, risen crew, breach holes, turrets and UV lamps off, lockdowns open, listens, set-piece state, keys and heavy weapons and who holds them, including a survivor back on the roof alive, rescues, tower stats).
+- [ ] "Report a bug" works from the pause menu, settings and Ctrl+Shift+F, and never opens by accident.
+- [ ] Every screen looks finished at every targeted size, from the first load, with its named background; heroes and zombies read clearly against every zone's rooms on a phone; sprites don't jitter or change size between animations.
+- [ ] Music and sound play (after the first tap or key), loops crossfade without a click, and mute works.
+- [ ] Progress is saved and restored mid-tower.
+- [ ] Installs as an app and works offline.

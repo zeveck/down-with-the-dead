@@ -1,0 +1,60 @@
+# Down With the Dead
+
+## Requests
+
+1. (typed) Yes, the next survivor starts from the roof. I'd prefer a taller building. Or else you can choose how many floors from, say, 25, 50, 100. Your between-run unlocks sound good. It'd be fun to somehow do a nod cameo to Bruce Willis's John McClaine. It could just be he's one of the survivors and says "yippee kay yay" when you find him and when he starts his runs or something. Let's do /gamegen --plan-only --mockups 20 --share-design --art-sheet --gamepad --saves --budget 50 --feedback
+   - The game description it refers to (the draft prompt agreed in chat, from the transcript of PXL_20261127_005546424.mp4, with the person's answers folded in), passed to gamegen as: "A side-scrolling 2D action roguelike for desktop and phones. The zombie apocalypse has begun and a horde has chased a small group of survivors to the roof of a skyscraper. The goal is to fight your way down, floor by floor, and get out at the street. The building: a cutaway side view of a tall office tower, newly generated for every run. Before a run the player chooses the tower's height: 25, 50 or 100 floors (taller is preferred; 100 is the full experience), split into themed zones (executive suites, offices, labs, mall and lobby). Each floor is a row of rooms joined by doors, stairwells, elevator shafts and air vents. You can see the layout of a room you haven't entered, but it's dimmed and you can't see who or what is inside. Opening the door reveals it, zombies included. Rooms can hold zombies of several kinds, building security (turrets, laser tripwires, lockdown doors), loot, and explosive fuel drums you can shoot to kill a whole room at once. Special rooms: a security office whose cameras reveal nearby floors, a records room with blueprints that reveal a floor's layout and shortcuts, and vents that let you skip past rooms. Dying is the point: you play one survivor at a time, and each wears a black-box recorder that radios back to the roof. When a survivor dies, everything they uncovered (room layouts, enemies, traps, loot spots) stays revealed on the map for the next survivor, who then sets out from the roof, so each life gets further than the last. You start with 3 survivors. Rescuing trapped survivors in rooms adds them to your crew for the rest of the run. Lose the whole crew and the run is over. Reach the street and you've beaten that tower. The crew: every survivor has a distinct weapon and personality, such as dual pistols, a shotgun, a silenced pistol, or a demolitions expert with grenades. There are also rare secret characters found by searching the right room: a combat robot you can activate in a research lab, and a vampire sleeping in a coffin in a locked room. A nod to 80s action movies: one rescuable survivor is a wisecracking barefoot off-duty cop in a torn, grimy undershirt, an original homage character (not using any real film character's name, actor likeness or exact catchphrase), who shouts an original whooping cowboy-style one-liner when you rescue him and every time he starts a run. These are campy, original, over-the-top action heroes. Between runs: supplies collected during a run unlock new weapons, new crew types and black-box sensor upgrades. Better sensors record more when a survivor dies: whole floors instead of single rooms, enemy types, hidden rooms. The tone is gritty but fun: pixel art, punchy shooting, and a quick restart after every death."
+
+2. (typed) I would like the plan to include at least mocks of all character graphics.
+3. (typed, about the passability rule) Correct, we have to avoid all soft locks. But we COULD have a "detonate" button or something that lets the player just blow themselves up to get their "death" in such a situation. The question is if that fits gameplay or is just covering for lazy level design. If the latter, we should fix all paths. But if that means making it too easy, we should consider. Thoughts?
+4. (typed, approving Last Stand) I like it. Proceed.
+5. (typed) It could, plotwise, be the player hits an Overload button on the black box, perhaps. That would let it do what you said, maybe getting an extra pulse of scanning, but, it blows up.
+6. (typed) That'd also make it sensible to perhaps be able to upgrade it.
+7. (typed, renaming) I don't love that name. Propose some others. / Let's use Dead Drop if that name is available and doesn't clash with a real product in a worrying way. / Last One Down isn't a very good name. / Down With the Dead is good.
+8. (typed, approving the plans page) yes
+9. (typed, about the music) What kind of music / mood are we thinking? 80s action movie?
+10. (typed) We'll have to re-ask that once the game is playable. Perhaps we should capture it in the plan in a music-discussion section that includes the above explanation.
+11. (typed) /gamegen --continue --publish --no-confirm --art-sheet --feedback Make sure we have cool pixel effects and fun animations. We want quality, sometimes flashy fun. Like an 80s action movie. Make the explosions fun would be great, especially if they felt a little non-deterministic but predictable.
+
+## Settings
+
+- Platform: both (desktop and phones)
+- Target: web
+- 3D: no
+- Scope: large (judged from the request: procedural tower up to 100 floors, roguelike runs, a crew of distinct characters, secret characters, between-run unlocks)
+- Budget: $50 (mockups: $20 of it)
+- Design review rounds: 2
+- Plan only: was yes; now building (--continue, 2026-11-27)
+- Publish: yes, at the end, no confirmation (--no-confirm); safety stops still apply
+- Share design: page
+- Art sheet: yes (made once the art is ready, i.e. during --continue)
+- Gamepad: yes
+- Saves: 3
+- Feedback: on
+- Making-of: on (from .env)
+- Plans page: yes (approved)
+- Name: Down With the Dead (renamed from the working name Black Box Tower; Dead Drop rejected for clashing with DeadDrop on Steam and Dead Drop Studios)
+- Gallery: zeveck/synapticnoise (from .env); domain synapticnoise.com
+- ElevenLabs tier: creator
+- Credit: Rich Conlan (from GAMEGEN_CREDIT)
+- Available: openai (imagegen2, anim8gen), gemini (nanogen), elevenlabs (audiogen), node, python3+Pillow, playwright-cli. Plugins up to date.
+- Cameo note: the person asked for a nod to a specific film character and his catchphrase; gamegen makes only original characters, so it's an original homage (no real name, actor likeness, or exact catchphrase).
+
+## Open questions
+
+- **Music direction:** re-ask once the game is playable (see GAME_DESIGN.md, Audio direction, "Music: still to decide").
+
+## Phases
+
+- [x] 1 Brief: BRIEF.md written (checklist of 21 asks)
+- [x] 2 Design: GAME_DESIGN.md v1, large scope, est. ~$48 of $50
+- [x] 3 Design review (2 rounds): round 1 (29 findings) and round 2 (22) refined; converged, nothing open. Overload + upgrades added by the person. Est. ~$39 of $50.
+- [x] Mockups: all 8 heroes, 6 zombies, risen, Nick portrait, lineup, 5 zone cutaways, roof-hub; $1.92 (design/mockups/)
+- [x] Design page on the plans site (approved): https://synapticnoise.com/plans/down-with-the-dead/ (card on https://synapticnoise.com/plans/, status Planned). Design shared there instead of claude.ai, per plans.md. Music discussion section added.
+- [ ] 4 Art, animation and audio (+ art sheet on the plans site)
+- [ ] 5 Build (milestones: core, art+sound, content, whole game, polish)
+- [ ] 6 Play-test
+- [ ] 7 Final review
+- [ ] 8 Polish pass
+- [ ] 9 Wrap up + publish + plans card (Built, then Published) + share design (page, $20 mockups) + plans card
+- [ ] Stop (plan only). Build with /gamegen --continue
