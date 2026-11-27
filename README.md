@@ -2,9 +2,11 @@
 
 *Every death is a map. Get your crew down a hundred floors of zombies.*
 
+**[Play Down With the Dead](https://downwiththedead.synapticnoise.com/)**
+
 The dead chased your crew up a skyscraper, and the only way out is down. Send out one campy action hero at a time, ease or kick open doors into dark rooms full of zombies, turrets and loot, and fight down through a tower that's built fresh every run. Every hero wears a black box: when they die, everything they saw lights up on the map, so the next one goes in knowing which door hides the bloater and which vent skips the turret hall. Dying isn't failing. It's how you scout.
 
-Plays in your browser. No install, and it works on desktop (keyboard or a controller) and on phones. Until it's online, see [Playing locally](#playing-locally).
+[Play it in your browser](https://downwiththedead.synapticnoise.com/): no install, and it works on desktop (keyboard or a controller) and on phones. To run your own copy, see [Playing locally](#playing-locally).
 
 ![The title screen: a skyscraper at night with a zombie horde at its foot](media/screenshots/title.png)
 

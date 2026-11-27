@@ -12,17 +12,19 @@
 <meta name="apple-mobile-web-app-title" content="Down With the Dead">
 <title>Down With the Dead: a zombie tower roguelike where every death is a map</title>
 <meta name="description" content="Send your crew down a skyscraper of zombies one survivor at a time. Ease doors open or kick them in. When someone dies, their black box lights up the map for the next.">
+<link rel="canonical" href="https://downwiththedead.synapticnoise.com/">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://downwiththedead.synapticnoise.com/">
 <meta property="og:title" content="Down With the Dead">
 <meta property="og:description" content="Send your crew down a skyscraper of zombies one survivor at a time. Ease doors open or kick them in. Every death is a map for the next.">
-<meta property="og:image" content="social-card.jpg">
+<meta property="og:image" content="https://downwiththedead.synapticnoise.com/social-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Down With the Dead: eight pixel-art action heroes lined up in front of an exploding skyscraper at night, zombies closing in from both sides.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Down With the Dead">
 <meta name="twitter:description" content="A zombie tower roguelike: every death is a map. Get your crew down a hundred floors.">
-<meta name="twitter:image" content="social-card.jpg">
+<meta name="twitter:image" content="https://downwiththedead.synapticnoise.com/social-card.jpg">
 <meta name="twitter:image:alt" content="Down With the Dead: eight pixel-art action heroes lined up in front of an exploding skyscraper at night, zombies closing in from both sides.">
 <script src="vendor/report.js"></script>
 <script src="src/saves.js"></script>
@@ -55,6 +57,13 @@
   #btn-fs { position: fixed; display: none; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 48px; height: 48px; border-radius: 10px;
              background: rgba(18,26,46,0.7); border: 2px solid rgba(255,210,63,0.7); color: #f4efe6; padding: 0; display: none; align-items: center; justify-content: center; }
   body.touch.on-title #btn-fs { display: flex; }
+  /* title-screen corner links (gallery, repo): over the canvas, title only */
+  .corner-link { position: fixed; display: none; z-index: 5; bottom: calc(4px + env(safe-area-inset-bottom)); padding: 5px 8px 6px; font: 16px/1 'Silkscreen', monospace; color: #9aa0b8; background: rgba(10,13,22,0.75); text-decoration: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  .corner-link:hover, .corner-link:focus-visible { color: #ffd23f; }
+  body.on-title .corner-link { display: block; }
+  #link-gallery { left: calc(4px + env(safe-area-inset-left)); }
+  #link-repo { right: calc(4px + env(safe-area-inset-right)); }
+  @media (pointer: coarse), (max-height: 500px) { .corner-link { font-size: 10px; padding: 5px 6px; } }
   gh-feedback { font-family: 'Silkscreen', monospace; }
   #turn { position: fixed; inset: 0; display: none; background: #121a2e; color: #ffd23f; font: bold 16px 'Silkscreen', monospace; align-items: center; justify-content: center; text-align: center; padding: 20px; }
   #turn { flex-direction: column; gap: 14px; z-index: 50; }
@@ -76,6 +85,12 @@
   <div class="tb" id="btn-map" data-act="map">Map</div>
 </div>
 <button id="btn-fs" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges" fill="#ffd23f"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg></button>
+<a class="corner-link" id="link-gallery" href="https://synapticnoise.com/" target="_blank" rel="noopener">synapticnoise.com</a>
+<a class="corner-link" id="link-repo" href="https://github.com/zeveck/down-with-the-dead" target="_blank" rel="noopener" title="Down With the Dead on GitHub: how it was made" aria-label="Down With the Dead on GitHub: how it was made">GitHub</a>
+<script>
+  // a link keeps no focus after a click, so the next Enter starts the game instead of reopening it
+  document.querySelectorAll('.corner-link').forEach((a) => a.addEventListener('click', () => setTimeout(() => a.blur(), 0)));
+</script>
 <div id="turn"><img src="icon-192.png" alt=""><span>Turn your phone sideways to&nbsp;play</span></div>
 <script type="module" src="src/main.js"></script>
 <script>
@@ -83,6 +98,6 @@
   if ('serviceWorker' in navigator && (!local || new URLSearchParams(location.search).has('sw'))) navigator.serviceWorker.register('sw.js');
 </script>
 <script type="module" src="vendor/gh-feedback.js"></script>
-<gh-feedback id="report" trigger="none" repo="" template="bug.yml" heading="Report a bug" types="bug,feature" theme="dark" color="#ff8a2a"></gh-feedback>
+<gh-feedback id="report" trigger="none" repo="zeveck/down-with-the-dead" template="bug.yml" heading="Report a bug" types="bug,feature" theme="dark" color="#ff8a2a"></gh-feedback>
 </body>
 </html>

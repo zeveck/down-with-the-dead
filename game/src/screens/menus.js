@@ -95,7 +95,11 @@ export class TitleScreen {
       // a pulse, not a blink: the plate is never empty
       text(s, view.W / 2, 158, Math.floor(T * 2) % 2 === 0 ? PAL.yellow : PAL.orange, 'center');
     } else this.menu.draw();
-    { const s = 'Game idea by Derek Z  -  made with gamegen and Claude', w = textWidth(s) + 12; rect(view.W / 2 - w / 2, 257, w, 11, 'rgba(10,13,22,0.8)'); text(s, view.W / 2, 260, '#9aa0b8', 'center', null); }
+    // the credit, as on the Credits screen; the short second line sits between
+    // the corner links (gallery, GitHub: HTML over the canvas, in index.html)
+    [['Game idea by Derek Z, with contributions from Dennis C, Sera G and Rich C', 248], ['Made with gamegen and Claude', 259]].forEach(([s, y]) => {
+      const w = textWidth(s) + 10; rect(view.W / 2 - w / 2, y - 3, w, 10, 'rgba(10,13,22,0.8)'); text(s, view.W / 2, y, '#9aa0b8', 'center', null);
+    });
   }
 
 }

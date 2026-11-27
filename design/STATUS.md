@@ -39,6 +39,7 @@
 - Plans page: yes (approved)
 - Name: Down With the Dead (renamed from the working name Black Box Tower; Dead Drop rejected for clashing with DeadDrop on Steam and Dead Drop Studios)
 - Gallery: zeveck/synapticnoise (from .env); domain synapticnoise.com
+- GitHub preview image: to upload (none set)
 - ElevenLabs tier: creator
 - Credit: game idea by Derek Z, with contributions from Dennis C, Sera G and Rich C (request 13; replaces the GAMEGEN_CREDIT default "Rich Conlan" everywhere: in-game credits, README, publishing)
 - Available: openai (imagegen2, anim8gen), gemini (nanogen), elevenlabs (audiogen), node, python3+Pillow, playwright-cli. Plugins up to date.
