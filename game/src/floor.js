@@ -1351,8 +1351,9 @@ export class Floor {
       if (door) { this.kickDoor(door, c.dir, 'brute'); this.sfx('door-smash'); this.emit({ t: 'shake', mag: 4 }); }
       stepBody(z, this.world, dt);
       const hb = aabb(h), zb = aabb(z);
-      // it charges head down: a well-timed jump clears it
-      if (!h.dead && h.state !== 'vent' && overlap(hb, { ...zb, x0: zb.x0 - 2, x1: zb.x1 + 2, y0: zb.y0 + 6 })) {
+      // it charges head down: a well-timed jump clears it (play-test: the window was
+      // ~0.1 s; with the box 12 px lower and charges starting 44+ px away it's ~0.2 s)
+      if (!h.dead && h.state !== 'vent' && overlap(hb, { ...zb, x0: zb.x0 - 2, x1: zb.x1 + 2, y0: zb.y0 + 12 })) {
         if (this.hurtHero(3, 'Brute', z.x, { knock: 260 })) { h.vy = -160; this.emit({ t: 'bruteHit', x: h.x, y: h.y - 14, dir: c.dir }); this.sfx('door-kick-shove', { rate: 0.7 }); }
         z.charge = null; z.chargeCd = 2.2; z.vx = 0;
         return true;
@@ -1361,7 +1362,7 @@ export class Floor {
       if (c.t > BRUTE_WIND + 1.3) { z.charge = null; z.chargeCd = 1.6; }
       return true;
     }
-    if (z.chargeCd <= 0 && adx > 28 && adx < 200 && Math.abs(h.y - z.y) < 24 && Math.abs(this.roomAt(h.x) - this.roomAt(z.x)) <= 1 && this.lineToHero(z, h)) {
+    if (z.chargeCd <= 0 && adx > 44 && adx < 200 && Math.abs(h.y - z.y) < 24 && Math.abs(this.roomAt(h.x) - this.roomAt(z.x)) <= 1 && this.lineToHero(z, h)) {
       z.charge = { t: 0, dir: Math.sign(dx) || z.face };
       z.face = z.charge.dir;
       this.emit({ t: 'bruteWind', x: z.x, y: z.y - z.h, id: z.id });

@@ -77,8 +77,8 @@
       const dx = z.x - h.x, ad = Math.abs(dx);
       if (z.vx && Math.sign(z.vx) === Math.sign(-dx) && ad < 120) {
         // a jump needs a fresh press: let go first if it's still held from the last one
-        if (h.onGround && mem.jumpHeld && ad < 60) { mem.jumpHeld = false; return { keys: [], why: 'release jump' }; }
-        const k = ad < 60 || !h.onGround ? ['jump'] : [];
+        if (h.onGround && mem.jumpHeld && ad < 64) { mem.jumpHeld = false; return { keys: [], why: 'release jump' }; }
+        const k = ad < 64 || !h.onGround ? ['jump'] : [];
         mem.jumpHeld = k.length > 0;
         return { keys: k, why: ad < 60 ? 'jump the brute' : 'wait for the charge' };
       }
