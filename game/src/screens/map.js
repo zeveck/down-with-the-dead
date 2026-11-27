@@ -10,6 +10,8 @@ import { bg } from '../assets.js';
 import { img } from '../render.js';
 import { zkind } from '../floor.js';
 import { icon, spread, COL, ICON_KINDS, iconSize } from '../mapicons.js';
+import { mapMark } from '../mobsart.js';
+import { blackbox } from '../blackbox.js';
 // the black box's extra map drawing (milestone 3), loaded when it exists
 let bbox = null;
 export const blackboxReady = import('../blackbox.js').then((m) => { bbox = m; }, () => {});
@@ -24,11 +26,12 @@ export function floorView(app, n) {
   const seen = m ? m.seen : new Set();
   let zombies, drums, loot;
   if (live) {
-    zombies = live.zombies.filter((z) => !z.horde).map((z) => ({ x: z.x, asleep: z.asleep, type: z.type, risen: !!z.risenOf }));
+    zombies = live.zombies.filter((z) => !z.horde).map((z) => ({ x: z.x, asleep: z.asleep, type: z.type, risen: !!z.risenOf, elite: z.elite || null, boss: !!z.boss }));
     drums = live.drums.map((q) => q.x); loot = live.loot.map((l) => ({ x: l.x, k: l.kind }));
   } else {
     const dead = new Set(d ? d.dead : []), woken = new Set(d ? d.woken : []), moved = d ? d.moved : {};
-    zombies = fd.zombies.filter((z) => !dead.has(z.id)).map((z) => ({ x: moved[z.id] ? moved[z.id][1] : z.x, asleep: z.asleep && !woken.has(z.id), type: zkind(z.type) }));
+    zombies = fd.zombies.filter((z) => !dead.has(z.id)).map((z) => ({ x: moved[z.id] ? moved[z.id][1] : z.x, asleep: z.asleep && !woken.has(z.id), type: zkind(z.type), elite: z.elite || null }));
+    if (fd.boss && !(d && d.boss && d.boss.dead)) zombies.push({ x: fd.boss.x, asleep: false, type: fd.boss.type, boss: true });
     for (const r of d ? d.risen : []) if (!r.dead) zombies.push({ x: r.x, asleep: false, type: 'risen', risen: true });
     const blown = new Set(d ? d.drums || [] : []), taken = new Set(d ? d.loot : []);
     drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => q.x);
@@ -37,7 +40,8 @@ export function floorView(app, n) {
   const roomOf = (x) => fd.rooms.findIndex((r) => x >= r.x0 && x < r.x1);
   const inSeen = (x) => seen.has(roomOf(x));
   const clear = seen.size === fd.rooms.length && zombies.length === 0;
-  return { fd, seen, zombies: zombies.filter((z) => inSeen(z.x)), drums: drums.filter(inSeen), loot: loot.filter((l) => inSeen(l.x)), heard: m ? m.heard : (d ? d.heard : {}), deaths: d ? d.deaths : [], risen: d ? d.risen : [], clear, any: seen.size > 0 || (d && d.deaths.length > 0) };
+  // Mk II and up: a boss shows in its arena before you get there
+  return { fd, seen, zombies: zombies.filter((z) => inSeen(z.x) || (z.boss && blackbox.level >= 2)), drums: drums.filter(inSeen), loot: loot.filter((l) => inSeen(l.x)), heard: m ? m.heard : (d ? d.heard : {}), deaths: d ? d.deaths : [], risen: d ? d.risen : [], clear, any: seen.size > 0 || (d && d.deaths.length > 0) };
 }
 
 export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
@@ -88,8 +92,9 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
     for (const [ri, list] of byRoom) {
       const r = v.fd.rooms[ri];
       for (const z of spread(list, x + r.x0 * k + 1, x + r.x1 * k - 1, 5 * s)) {
-        const kind = z.risen ? 'risen' : ICON_KINDS.has(z.type) ? z.type : 'shambler';
+        const kind = z.risen ? 'risen' : z.boss ? 'boss' : ICON_KINDS.has(z.type) ? z.type : 'shambler';
         icon(kind, z.px, base, s, z.risen ? COL.risen : z.asleep ? COL.asleep : COL.awake);
+        mapMark(z, z.px, base, s); // Mk II+: elites in their colour, a boss's crown
         if (z.asleep && s > 1) text('z', z.px + 5, base - 13, COL.asleep, 'left', null);
       }
     }

@@ -27,7 +27,7 @@ export const immovable = (z) => z.type === 'brute' || !!z.boss || z.type === 'ma
 // never killed outright (only the One-Liner's chunk, an axe does 3): brutes and bosses
 export const bigOne = (z) => z.type === 'brute' || !!z.boss;
 const WET_W = 32, WET_S = 6, GAS_S = 3, GAS_R = 22;
-const MAX_ADDS = { 'maitre-d': 4, 'middle-manager': 4, specimen: 2, 'mall-santa': 6, doorman: 0 };
+const MAX_ADDS = { 'maitre-d': 4, 'middle-manager': 4, specimen: 2, 'mall-santa': 4, doorman: 0 };
 const fix = (v) => Math.round(v);
 
 export const mobsMethods = {
@@ -61,7 +61,7 @@ export const mobsMethods = {
     const z = this.makeZombie({ id: b.id, type: b.type, x: b.x, room: b.room, asleep: false, awake: false, face: b.face });
     z.home = b.x;
     if (db && db.hp > 0) z.hp = Math.min(z.maxHp, db.hp);
-    if (b.type === 'specimen') { z.y = 52; z.ceiling = true; z.sacs = Math.ceil(z.hp / 12); }
+    if (b.type === 'specimen') { z.y = 55; z.ceiling = true; z.sacs = Math.ceil(z.hp / 12); }
     this.zombies.push(z);
     this.bossZ = z;
     if (b.desk && !(db && db.deskGone)) {
@@ -347,11 +347,11 @@ export const mobsMethods = {
           const reach = { x0: z.face > 0 ? z.x : z.x - z.w / 2 - 16, x1: z.face > 0 ? z.x + z.w / 2 + 16 : z.x, y0: z.y - z.h + 6, y1: z.y };
           if (!h.dead && overlap(aabb(h), reach) && this.hurtHero(2, MOB_NAMES[z.bossId], z.x, { knock: 200 })) this.emit({ t: 'bite', x: h.x, y: h.y - 14 });
         }
-        if (a.t >= 0.65) { z.act = null; z.cd = Math.max(z.cd, 0.9); }
+        if (a.t >= 0.65) { z.act = null; z.cd = Math.max(z.cd, 1.6); }
       } else if (a.k === 'throw') {
         if (!a.done && a.t >= 0.35) {
           a.done = true;
-          if (z.bossId === 'maitre-d') { this.lob(z, 'bottle', z.x + z.face * 10, z.y - 44, h.x, 2, 0.85); this.sfx('briefcase-whoosh', { rate: 0.8 }); }
+          if (z.bossId === 'maitre-d') { this.lob(z, 'bottle', z.x + z.face * 10, z.y - 44, h.x, 1, 0.85); this.sfx('briefcase-whoosh', { rate: 0.8 }); }
           else { this.lob(z, 'stapler', z.x + z.face * 8, z.y - 34, h.x, 1, 0.7); this.sfx('briefcase-whoosh', { rate: 1.2 }); }
         }
         if (a.t >= 0.6) { z.act = null; z.cd = z.bossId === 'maitre-d' ? 2.3 : 2.6; }
@@ -360,7 +360,7 @@ export const mobsMethods = {
         if (a.t >= 0.9) { z.act = null; z.cd2 = z.bossId === 'maitre-d' ? 9 : 8; }
       } else if (a.k === 'fling') {
         if (!a.done && a.t >= 0.45) { a.done = true; this.flingCrawlers(z, h); }
-        if (a.t >= 0.8) { z.act = null; z.cd2 = 6; }
+        if (a.t >= 0.8) { z.act = null; z.cd2 = 8; }
       }
       return busy();
     }
@@ -408,7 +408,7 @@ export const mobsMethods = {
         const reach = { x0: z.face > 0 ? z.x : z.x - 28, x1: z.face > 0 ? z.x + 28 : z.x, y0: z.y - 40, y1: z.y };
         if (!h.dead && overlap(aabb(h), reach) && this.hurtHero(2, 'The Doorman', z.x, { knock: 220 })) this.emit({ t: 'bite', x: h.x, y: h.y - 14 });
       }
-      if (z.act.t >= 0.65) { z.act = null; z.cd = Math.max(z.cd, 1); }
+      if (z.act.t >= 0.65) { z.act = null; z.cd = Math.max(z.cd, 1.6); }
       stepBody(z, this.world, dt); this.clampArena(z); return;
     }
     z.face = Math.sign(dx) || z.face;
@@ -498,7 +498,8 @@ export const mobsMethods = {
       a.state = 'on'; a.t = 0;
       for (const d of this.doors) if (d.rooms.includes(a.room)) {
         d.sealed = true; d.wasState = d.state; d.state = 'closed'; d.panel.off = false; d.swing = 0;
-        for (const z of this.zombies) if (Math.abs(z.x - d.x) < 6) z.x = d.x + (d.rooms[0] === a.room ? -8 : 8);
+        // a zombie caught in the doorway is pushed out (the arena is the boss's)
+        for (const z of this.zombies) if (!z.boss && !z.add && Math.abs(z.x - d.x) < 10) z.x = d.x + (d.rooms[0] === a.room ? 12 : -12);
       }
       B.aware = true; B.alert = 0.8;
       this.sfx('lockdown-slam');

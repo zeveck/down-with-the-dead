@@ -432,10 +432,10 @@ window.__game = {
   frames: () => frameLog,
   buttons: () => buttonsShown(),
   audioState: () => audio.state(),
-  newTower({ seed = 1234, height = 25, first = false } = {}) {
+  newTower({ seed = 1234, height = 25, first = false, mobs = 1 } = {}) {
     app.slot.firstGameDone = !first;
     if (!app.slotId) { const id = saves.create() ?? 1; app.slotId = id; }
-    app.tower = new Tower({ seed, height, firstTower: first, ...app.data });
+    app.tower = new Tower({ seed, height, firstTower: first, mobs, ...app.data });
     for (const c of app.tower.crew) { c.maxHearts = kitHearts(c, app.slot.unlocks.kit); c.hearts = c.maxHearts; }
     app.bankSynced = 0;
     app.toRoof();
@@ -475,7 +475,7 @@ window.__game = {
     // nothing held from before (a key, or the last replay's script) may be
     // blocked through the screen change below
     input.script = () => new Set(); input.update(STEP); input.update(STEP);
-    this.newTower({ seed: c.seed, height: c.height, first: c.first });
+    this.newTower({ seed: c.seed, height: c.height, first: c.first, mobs: c.mobs ?? 0 }); // cases from before the new zombies are mobs 0
     const T = app.tower;
     const cr = T.sendOut(T.nextUp().id); cr.hero = sol.hero;
     if (app.play) app.play.leaveFloor();

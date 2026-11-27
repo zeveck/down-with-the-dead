@@ -1,0 +1,271 @@
+// tools/mob-soak.mjs: the new zombies on the game's own floor.js in Node
+// (fixed 60 Hz steps), through the same calls the browser makes.
+//   1. every kind x every elite it may wear: spawned awake in a wide room and
+//      shot down (god on), with each kind's and elite's rule checked (riot shield
+//      blocks front shots and pierce, a kick knocks it up; armour 1/3 from the
+//      front, a shove turns it; the mascot's shambler; toxic gas; a burning
+//      bite; rager speed capped at 90; tough = 2x hp; briefcases thrown; wet
+//      floors at most 32 px and never within 48 px of a way in; a swarm bursting
+//      from its grate only with the hero in the room)
+//   2. every boss x all 8 heroes, god OFF, by tools/boss-brain.js, within 90 s
+//      (the seal), twice: carrying a found weapon, and with the hero's own weapon only
+//   3. dying in the arena: the body rises outside its door, the boss keeps its
+//      damage, adds are gone, the next life meets it with the doors open
+//   4. Save and quit mid-boss: HP kept, adds cleared, back at the arrival
+//      stairs with the arena door open
+//   node tools/mob-soak.mjs [--verbose] [--boss=<id>] [--hero=<id>]
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+import { Tower } from '../game/src/tower.js';
+import { Floor, emptyDelta } from '../game/src/floor.js';
+import { HEROES, WEAPONS, weaponIdOf } from '../game/src/crew.js';
+import { ARSENAL } from '../game/src/arsenal.js';
+import { ROOM_H, STEP } from '../game/src/consts.js';
+import { BOSS_IDS, MOB_ZT, HAZARD_CLEAR, waysIn } from '../game/src/mobs.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', 'game', 'data');
+const ids = JSON.parse(readFileSync(join(root, 'rooms', 'index.json'), 'utf8'));
+const templates = ids.map((id) => JSON.parse(readFileSync(join(root, 'rooms', `${id}.json`), 'utf8')));
+const handFloors = Object.fromEntries(['teach1', 'teach2', 'street'].map((id) => [id, JSON.parse(readFileSync(join(root, 'floors', `${id}.json`), 'utf8'))]));
+vm.runInThisContext(readFileSync(join(here, 'boss-brain.js'), 'utf8'));
+const brain = globalThis.__bossBrain;
+const args = process.argv.slice(2);
+const verbose = args.includes('--verbose');
+const only = (k) => (args.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || null;
+let fails = 0, checks = 0;
+const check = (ok, msg) => { checks++; if (!ok) { fails++; console.log('FAIL', msg); } return ok; };
+const HERO_IDS = Object.keys(HEROES);
+
+class Inp { constructor() { this.now = new Set(); this.prev = new Set(); } set(a) { this.prev = this.now; this.now = new Set(a); } held(a) { return this.now.has(a); } pressed(a) { return this.now.has(a) && !this.prev.has(a); } }
+
+const SEED = 9100;
+const T = new Tower({ seed: SEED, height: 100, templates, handFloors, crew: HERO_IDS });
+check(T.mobs === 1, 'a new tower carries mobs 1');
+const bossFloors = T.gen.floors.filter((fd) => fd && fd.boss).map((fd) => fd.n);
+check(bossFloors.join() === '19,39,59,79,99', `Skyscraper boss floors ${bossFloors}`);
+
+function freshFloor(n, hero, { god = true, x = null, keep = false } = {}) {
+  if (!T.out) T.sendOut(T.crew[0].id);
+  const c = T.crewById(T.out.crewId);
+  c.hero = hero; c.name = HEROES[hero].name; c.hearts = HEROES[hero].hearts * 2; c.maxHearts = c.hearts; c.heavy = null; c.hand = undefined; c.keys = []; c.weapon = 'sig'; c.medkit = false; c.charges = HEROES[hero].charges || 2; c.patchFloor = null;
+  if (!keep) T.floors[n] = emptyDelta();
+  const fd = T.fd(n);
+  const f = new Floor(fd, T.delta(n), { seed: T.seed, lifeNo: T.lifeNo, visit: 1, crew: c, heroDef: HEROES[hero], map: T.mapOf(n), entryX: x ?? fd.arrivalX, entryKind: 'stairs', god, tower: T, unlocks: null, kit: {} });
+  for (const r of f.rooms) { r.lit = true; r.fade = 1; }
+  return f;
+}
+const zoneFloor = (z) => { for (let n = 1; n <= 100; n++) { const fd = T.fd(n); if (fd.zone === z && fd.kind === 'gen' && !fd.setPiece && !fd.landing && !fd.boss) return n; } return 30; };
+
+// ------------------------------------------------------------ 1. kinds x elites
+const KINDS = ['shambler', 'runner', 'screamer', 'bloater', 'crawler', 'riot', 'mascot', 'exec', 'janitor', 'swarm'];
+const ELITES = [null, 'armoured', 'burning', 'toxic', 'rager', 'tough'];
+const noElite = new Set(['riot', 'mascot', 'swarm', 'brute']);
+const BASE_HP = { shambler: 3, runner: 2, screamer: 2, bloater: 5, crawler: 2, ...Object.fromEntries(Object.entries(MOB_ZT).map(([k, v]) => [k, v.hp])) };
+let kindRuns = 0;
+for (const kind of KINDS) for (const elite of ELITES) {
+  if (elite && noElite.has(kind)) continue;
+  if (elite === 'rager' && kind === 'runner') continue; // no rager runners
+  const f = freshFloor(zoneFloor(3), 'deuce');
+  f.zombies.length = 0; f.drums.length = 0; f.turrets.length = 0; f.lasers.length = 0; f.swarm = null;
+  for (const d of f.doors) if (d.kind === 'door') { d.state = 'open'; d.panel.off = true; }
+  const R = f.fd.rooms.filter((r) => !r.door && !r.hidden && r.w >= 160).sort((p, q) => q.w - p.w)[0];
+  const h = f.hero; h.x = R.x0 + 30; h.y = ROOM_H; h.face = 1;
+  const z = f.makeZombie({ id: `soak-${kind}-${elite}`, type: kind, x: R.x0 + 130, room: R.i, asleep: false, awake: true, face: -1, elite });
+  z.aware = true; z.alert = 0;
+  f.zombies.push(z);
+  const tag = `${kind}${elite ? ` (${elite})` : ''}`;
+  check(z.maxHp === BASE_HP[kind] * (elite === 'tough' ? 2 : 1), `${tag}: hp ${z.maxHp}`);
+  const inp = new Inp();
+  const run = (keys, steps, fn = null) => { for (let i = 0; i < steps; i++) { inp.set(keys); f.hero.invuln = 99; f.update(inp, STEP); if (fn) fn(); f.events.length = 0; f.request = null; } };
+  // riot: front shots (pierce too) do nothing; a kick opens it up
+  if (kind === 'riot') {
+    z.vx = 0; const hp0 = z.hp; const fid = weaponIdOf(f.crew);
+    f.crew.weapon = 'alt'; // twin hand cannons pierce one
+    let blocked = 0; z.shieldUp = 0;
+    for (let i = 0; i < 40; i++) { inp.set(['fire']); f.update(inp, STEP); blocked += f.events.filter((e) => e.t === 'shieldBlock').length; f.events.length = 0; z.x = R.x0 + 130; z.face = -1; z.vx = 0; z.bite = 0; }
+    check(z.hp === hp0 && blocked > 0, `riot: front shots (piercing cannons) blocked (hp ${z.hp}/${hp0}, ${blocked} clangs)`);
+    f.crew.weapon = 'sig'; void fid;
+    h.x = z.x - 14; h.face = 1; z.face = -1; z.stun = 0;
+    run(['kick'], 1); run([], 20);
+    check(z.shieldUp > 0, 'riot: a kick knocks the shield up');
+  }
+  if (elite === 'armoured') {
+    z.face = -1; const hp0 = z.hp; f.damageZombie(z, 3, 1, false);
+    check(Math.abs(hp0 - z.hp - 1) < 1e-6, `${tag}: a front hit takes 1/3 (${hp0 - z.hp})`);
+    const hp1 = z.hp; z.face = 1; f.damageZombie(z, 0.5, 1, false); z.face = -1;
+    check(Math.abs(hp1 - z.hp - 0.5) < 1e-6, `${tag}: a hit from behind takes it all`);
+    h.x = z.x - 14; h.face = 1; z.face = -1; z.stun = 0; z.knock = 0; z.bite = 0;
+    run(['kick'], 1); run([], 6);
+    check(z.face === 1 || !f.zombies.includes(z), `${tag}: a shove turns it round`);
+  }
+  if (elite === 'rager') { let top = 0; h.x = R.x0 + 20; run([], 90, () => { if (z.lunge <= 0 && z.knock <= 0) top = Math.max(top, Math.abs(z.vx)); }); check(top <= 90.01 && top > 0, `${tag}: chases at ${top.toFixed(1)} px/s (cap 90)`); }
+  if (elite === 'burning') {
+    // let it bite once (god off, a fresh hero)
+    f.ctx.god = false; h.invuln = 0; z.x = h.x + 10; z.face = -1; z.biteCd = 0; z.bite = 0; z.stun = 0; z.knock = 0;
+    let bit = false;
+    for (let i = 0; i < 90 && !bit; i++) { inp.set([]); f.update(inp, STEP); if (f.events.some((e) => e.t === 'heroIgnite')) bit = true; f.events.length = 0; }
+    check(bit && f.burnHero > 0, `${tag}: its bite sets the hero burning`);
+    const before = f.crew.hearts; run([], 130);
+    check(before - f.crew.hearts >= 1 && f.burnHero === 0, `${tag}: burning costs half a heart over 2 s (${before - f.crew.hearts} halves)`);
+    f.ctx.god = true; f.crew.hearts = f.crew.maxHearts;
+  }
+  if (kind === 'exec') { let thrown = 0; h.x = z.x - 110; h.face = 1; run([], 240, () => { thrown += f.events.filter((e) => e.t === 'thrownHit' || e.t === 'thrownBreak').length; }); check(thrown > 0, 'exec: throws briefcases from range'); }
+  if (kind === 'janitor') {
+    let slid = 0; h.x = z.x - 100; h.face = 1;
+    run([], 240, () => { slid += f.events.filter((e) => e.t === 'janitorSlide').length; });
+    check(slid > 0 && f.wet.length > 0, `janitor: slides in, leaving a wet floor (${f.wet.length} patches)`);
+    const ways = waysIn(f.fd);
+    for (const w of f.wet) check(w.x1 - w.x0 <= 32, `janitor: patch ${w.x1 - w.x0} px wide`);
+    check(f.wet.every((w) => !ways.some((q) => Math.abs(q - Math.max(w.x0, Math.min(w.x1, q))) < HAZARD_CLEAR)), 'janitor: no wet floor within 48 px of a way in');
+  }
+  // shoot it down (crouched for the low ones)
+  const low = kind === 'crawler' || kind === 'swarm';
+  h.x = Math.max(R.x0 + 14, (f.zombies.includes(z) ? z.x : R.x0 + 130) - 70); h.face = 1;
+  let t = 0, events = [];
+  while (f.zombies.includes(z) && t < 30) {
+    if (!f.zombies.includes(z)) break;
+    h.face = Math.sign(z.x - h.x) || 1;
+    if (kind === 'riot' && z.face === -h.face && !(z.shieldUp > 0)) { h.x = z.x + z.face * -14; run(['kick'], 1); run([], 3); }
+    inp.set(low ? ['fire', 'down'] : ['fire']); f.hero.invuln = 99; f.update(inp, STEP); events.push(...f.events); f.events.length = 0; f.request = null; t += STEP;
+  }
+  check(!f.zombies.includes(z), `${tag}: shot down (${t.toFixed(1)} s)`);
+  if (kind === 'mascot') check(f.zombies.some((q) => q.id === `${z.id}-in` && q.type === 'shambler') || events.some((e) => e.t === 'mascotRip'), 'mascot: the costume falls apart and a shambler crawls out');
+  if (elite === 'toxic') check(f.gas.length > 0 || events.some((e) => e.t === 'gasCloud') || waysIn(f.fd).some((w) => Math.abs(w - z.x) < HAZARD_CLEAR), `${tag}: leaves a gas cloud`);
+  if (elite === 'burning') check(events.some((e) => e.t === 'fireBurst'), `${tag}: dies in a burst`);
+  kindRuns++;
+  if (verbose) console.log(`  ${tag}: down in ${t.toFixed(1)} s`);
+}
+console.log(`kinds x elites: ${kindRuns} runs`);
+
+// the swarm: a room-side grate bursts only with the hero in that room, once
+{
+  let n = null;
+  for (let k = 1; k <= 100 && n === null; k++) if (T.fd(k).swarm) n = k;
+  if (check(n !== null, 'a swarm grate somewhere in the Skyscraper')) {
+    const f = freshFloor(n, 'deuce');
+    const s = f.fd.swarm, R = f.fd.rooms[s.room];
+    const inp = new Inp();
+    f.hero.x = R.x0 > 40 ? R.x0 - 30 : R.x1 + 30; f.hero.y = ROOM_H;
+    for (let i = 0; i < 120; i++) { inp.set([]); f.update(inp, STEP); f.events.length = 0; }
+    check(!f.d.swarmDone && !f.zombies.some((z) => z.type === 'swarm'), 'swarm: no burst while the hero is outside its room');
+    f.hero.x = (R.x0 + R.x1) / 2 + (s.x < (R.x0 + R.x1) / 2 ? 40 : -40); f.hero.lastRoom = -1;
+    for (let i = 0; i < 120; i++) { inp.set([]); f.hero.invuln = 99; f.update(inp, STEP); f.events.length = 0; }
+    const sw = f.zombies.filter((z) => z.type === 'swarm');
+    check(f.d.swarmDone && sw.length === 5 && sw.every((z) => z.maxHp === 1), `swarm: 5 small crawlers on 1 HP (${sw.length})`);
+    check(!waysIn(f.fd).some((w) => w !== s.x && Math.abs(w - s.x) < HAZARD_CLEAR), 'swarm grate clear of the ways in');
+  }
+}
+
+// ------------------------------------------------------------ 2. bosses x heroes
+const FOUND = 'big-iron';
+const results = [];
+function fightBoss(n, hero, found, opts = {}) {
+  const f = freshFloor(n, hero, { god: false });
+  const B0 = f.bossZ, a = f.arena;
+  // the boss alone in its arena (the rest of the floor is someone else's test)
+  f.zombies = f.zombies.filter((z) => z === B0); f.turrets.length = 0; f.lasers.length = 0; f.drums.length = 0; f.swarm = null;
+  for (const d of f.doors) if (d.kind !== 'arch' && d.kind !== 'wall' && d.kind !== 'cracked') { d.state = 'open'; d.panel.off = true; d.swing = 1; }
+  const c = f.crew;
+  if (found) { c.heavy = { type: FOUND, ammo: ARSENAL[FOUND].ammo }; c.hand = 'found'; }
+  if (opts.hp) c.hearts = opts.hp;
+  const away = f.fd.travel || 1;
+  const h = f.hero; h.x = away > 0 ? a.x0 - 18 : a.x1 + 18; h.y = ROOM_H; h.face = away; h.invuln = 0;
+  const inp = new Inp(), mem = {};
+  let t = 0, sealed = false, why = {};
+  while (t < (opts.limit ?? 95)) {
+    let keys;
+    if (a.state === 'idle') keys = [away > 0 ? 'right' : 'left'];
+    else if (opts.idle) keys = [];
+    else { const o = brain(f, mem); keys = o.keys; why[o.why] = (why[o.why] || 0) + 1; }
+    inp.set(keys); f.update(inp, STEP); t += STEP;
+    if (a.state === 'on') sealed = true;
+    f.events.length = 0;
+    if (f.request && f.request.t !== 'death') f.request = null;
+    if (h.dead || !f.zombies.includes(B0)) break;
+    if (opts.stopAt && opts.stopAt(f)) break;
+    if (process.env.TRACE && Math.floor(t * 2) !== Math.floor((t - STEP) * 2)) console.log(`    t ${t.toFixed(1)} hero ${h.x.toFixed(0)},${h.y.toFixed(0)} g${h.onGround ? 1 : 0} hp ${c.hearts} | boss ${B0.x.toFixed(0)} ${B0.hp.toFixed(1)} act ${B0.act?.k || '-'} ch ${B0.charge ? 1 : 0} | adds ${f.zombies.filter((z) => z.add).length} | ${JSON.stringify(mem)} | desk ${f.desk ? f.desk.x : '-'} arena ${a.x0}-${a.x1}`);
+  }
+  return { f, t, won: !f.zombies.includes(B0), dead: h.dead, hearts: c.hearts, sealed, why, boss: B0, killer: h.killer };
+}
+const bosses = BOSS_IDS.filter((b) => !only('boss') || only('boss') === b);
+const heroes = HERO_IDS.filter((x) => !only('hero') || only('hero') === x);
+for (const id of bosses) {
+  const n = T.gen.floors.find((fd) => fd && fd.boss && fd.boss.type === id).n;
+  for (const found of [true, false]) for (const hero of heroes) {
+    const r = fightBoss(n, hero, found);
+    const time = r.t.toFixed(1);
+    results.push({ id, hero, found, ...r });
+    const tag = `${id} vs ${hero}${found ? ` + ${FOUND}` : ' (own weapon only)'}`;
+    check(r.sealed, `${tag}: the arena sealed`);
+    check(r.won && r.t <= 90, `${tag}: ${r.won ? `won in ${time} s` : r.dead ? `died at ${time} s (${r.killer}), boss ${r.boss.hp.toFixed(1)}/${r.boss.maxHp}` : `timed out, boss ${r.boss.hp.toFixed(1)}/${r.boss.maxHp}`}`);
+    if (r.won) {
+      const it = r.f.items.find((q) => q.kind === 'heavy' && q.type === r.f.fd.boss.reward);
+      check(!!it && ['rare', 'legendary'].includes(ARSENAL[it.type].tier), `${tag}: drops its ${r.f.fd.boss.reward}`);
+      check(r.f.arena.state === 'done' && r.f.doors.filter((d) => d.rooms.includes(r.f.arena.room)).every((d) => !d.sealed && d.state !== 'closed'), `${tag}: the arena opens`);
+      check(r.f.d.boss && r.f.d.boss.dead, `${tag}: the delta says dead`);
+    }
+    if (verbose || !r.won) console.log(`  ${tag}: ${r.won ? 'WON' : 'LOST'} ${time} s, ${r.hearts / 2} hearts left ${verbose ? JSON.stringify(r.why) : ''}`);
+  }
+  const rs = results.filter((q) => q.id === id);
+  const won = rs.filter((q) => q.won);
+  console.log(`${id}: ${won.length}/${rs.length} won; time ${Math.min(...won.map((q) => q.t)).toFixed(1)}-${Math.max(...won.map((q) => q.t)).toFixed(1)} s; hearts left ${Math.min(...won.map((q) => q.hearts)) / 2}-${Math.max(...won.map((q) => q.hearts)) / 2}`);
+}
+
+// ------------------------------------------------------------ 3. dying in the arena, then the next life
+{
+  const n = T.gen.floors.find((fd) => fd && fd.boss && fd.boss.type === 'doorman').n;
+  const r = fightBoss(n, 'whisper', false, { hp: 2, limit: 60, idle: true, stopAt: (g) => g.hero.x > g.arena.x0 + 40 && g.hero.x < g.arena.x1 - 40 && g.bossZ.hp === g.bossZ.maxHp && !g._hitOnce && (g.damageZombie(g.bossZ, 7, 1, false), g._hitOnce = true) && false });
+  const f = r.f;
+  check(r.dead, 'arena death: a one-heart survivor falls in the arena');
+  if (r.dead) {
+    const hpLeft = f.bossZ.hp;
+    f.captureDelta();
+    const sum = T.death({ floor: n, roomId: f.roomAt(f.hero.x), x: f.hero.x, killer: r.killer });
+    void sum;
+    const d = T.delta(n);
+    const rz = d.risen[d.risen.length - 1];
+    check(rz && rz.roomId !== f.arena.room, `arena death: the body rises outside the arena (room ${rz?.roomId}, arena ${f.arena.room})`);
+    check(d.boss && Math.abs(d.boss.hp - hpLeft) < 1e-6 && !d.boss.dead, `arena death: the boss keeps its damage (${d.boss?.hp})`);
+    // the next life
+    const next = T.crew.find((c) => c.status === 'ready');
+    T.sendOut(next.id);
+    const g = new Floor(T.fd(n), T.delta(n), { seed: T.seed, lifeNo: T.lifeNo, visit: 2, crew: next, heroDef: HEROES[next.hero], map: T.mapOf(n), entryX: T.fd(n).arrivalX, entryKind: 'stairs', god: false, tower: T });
+    check(g.bossZ && Math.abs(g.bossZ.hp - hpLeft) < 1e-6, `next life: the boss has ${g.bossZ?.hp} (was ${hpLeft})`);
+    check(!g.zombies.some((z) => z.add), 'next life: no adds');
+    check(g.arena.state === 'idle' && !g.doors.some((d) => d.sealed), 'next life: the arena waits, doors not sealed');
+    check(g.zombies.some((z) => z.risenOf && z.risenOf.id === rz.id && g.roomAt(z.x) !== g.arena.room), 'next life: the risen body stands outside the arena');
+  }
+}
+
+// ------------------------------------------------------------ 4. Save and quit mid-boss, then resume
+{
+  const n = T.gen.floors.find((fd) => fd && fd.boss && fd.boss.type === 'maitre-d').n;
+  const r = fightBoss(n, 'mags', false, { stopAt: (f) => f.bossZ && f.bossZ.hp < f.bossZ.maxHp * 0.7 && f.zombies.some((z) => z.add) });
+  const f = r.f;
+  check(f.arena.state === 'on' && f.zombies.some((z) => z.add), 'mid-boss: sealed, with adds');
+  const hpLeft = f.bossZ.hp;
+  f.captureDelta(); T.syncSeen();
+  const s = JSON.parse(JSON.stringify(T.serialise()));
+  check(s.mobs === 1 && s.floors[n].boss && Math.abs(s.floors[n].boss.hp - hpLeft) < 0.01, `save: mobs 1 and the boss delta (${s.floors[n].boss?.hp})`);
+  check(!JSON.stringify(s.floors[n]).includes('boss-a'), 'save: no adds in the save');
+  const T2 = Tower.restore(s, templates, handFloors);
+  const c = T2.crewById(T2.out.crewId);
+  const fd = T2.fd(n);
+  const g = new Floor(fd, T2.delta(n), { seed: T2.seed, lifeNo: T2.lifeNo, visit: 3, crew: c, heroDef: HEROES[c.hero], map: T2.mapOf(n), entryX: fd.arrivalX, entryKind: 'stairs', god: false, tower: T2 });
+  check(g.bossZ && Math.abs(g.bossZ.hp - hpLeft) < 0.01, `resume: the boss has ${g.bossZ?.hp} (saved ${hpLeft})`);
+  check(!g.zombies.some((z) => z.add), 'resume: adds cleared');
+  check(Math.abs(g.hero.x - fd.arrivalX) < 1, 'resume: at the arrival stairs');
+  const ad = g.doors.filter((d) => d.rooms.includes(g.arena.room));
+  check(ad.every((d) => !d.sealed && d.state !== 'closed'), `resume: the arena door open (${ad.map((d) => d.state)})`);
+  check(g.arena.state === 'idle', 'resume: the arena seals again on entry');
+}
+
+const wins = results.filter((q) => q.won).length;
+console.log(`\nbosses: ${wins}/${results.length} fights won (god off, 90 s limit)`);
+console.log(`${checks} checks, ${fails} failed`);
+if (fails) { console.log('FAILED'); process.exit(1); }
+console.log('PASS');
+void WEAPONS;

@@ -18,6 +18,12 @@ const ICONS = {
   bloater: ['.###.', '#####', '##o##', '#####', '.#.#.'],
   brute: ['#.#.#', '#####', '#####', '.###.', '##.##'],
   crawler: ['.##..', '#####'],
+  riot: ['##.#.', '##.##', '##.#.', '##.#.'],
+  mascot: ['#...#', '#####', '##o##', '#####', '.#.#.'],
+  exec: ['.#..', '###.', '.#.#', '.#.#'],
+  janitor: ['.#..#', '###.#', '.#..#', '.#.##'],
+  swarm: ['#.#.#', '#####'],
+  boss: ['#.#.#', '#####', '#o#o#', '#####', '.###.'],
   risen: ['.#.', '###', '#.#', '#.#'],
   drum: ['###', 'ooo', '###'],
   crate: ['###', '#o#', '###'],
@@ -30,7 +36,7 @@ const ICONS = {
   death: ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'],
   landing: ['####', '#o##', '#o##', '####'],
 };
-export const ICON_KINDS = new Set(['shambler', 'runner', 'screamer', 'bloater', 'brute', 'crawler']);
+export const ICON_KINDS = new Set(['shambler', 'runner', 'screamer', 'bloater', 'brute', 'crawler', 'riot', 'mascot', 'exec', 'janitor', 'swarm']);
 export const iconSize = (k) => { const a = ICONS[k]; return a ? [a[0].length, a.length] : [3, 3]; };
 
 // Draws icon k standing on (x, y) at scale s; top=true hangs it from y instead.

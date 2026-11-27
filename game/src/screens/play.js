@@ -18,6 +18,8 @@ import { ui } from '../assets.js';
 import { FLOOR_W, ROOM_H, FLOOR_PITCH, DUCT_H } from '../consts.js';
 import { HEIGHT_NAMES, ZONES } from '../consts.js';
 import { zoneOf } from '../towergen.js';
+import { drawMobFront, drawBossBar, drawBossCard } from '../mobsart.js';
+import { BOSSES } from '../mobs.js';
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
 const DOOR_WAIT = 1.5, DOOR_STIR = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'swap'];
@@ -80,8 +82,9 @@ export class PlayScreen {
   update(dt) {
     const f = this.floor;
     // the touch buttons step aside while the hero card is up (a tap anywhere goes)
-    if (typeof document !== 'undefined') document.body.classList.toggle('intro', !!this.intro);
+    if (typeof document !== 'undefined') document.body.classList.toggle('intro', !!this.intro || !!this.bossCard);
     if (this.intro) { this.updateIntro(dt); return; }
+    if (this.bossCard) { this.updateBossCard(dt); return; }
     if (this.outro && !this.outro.gone) { this.updateOutro(dt); return; }
     if (this.trans) {
       this.trans.t += dt;
@@ -117,7 +120,7 @@ export class PlayScreen {
     const live = !(f.hitStop > 0) && !(f.scanBeat > 0);
     f.update(live && this.carry.size ? this.carried : input, dt);
     if (live) this.carry.clear();
-    for (const e of f.events) { if (e.t === 'toast') this.toast(e.text, e.kind); if (e.t === 'arsenalFound') this.app.rackAdd?.(e.type); }
+    for (const e of f.events) { if (e.t === 'toast') this.toast(e.text, e.kind); if (e.t === 'arsenalFound') this.app.rackAdd?.(e.type); if (e.t === 'bossCard') this.startBossCard(e); }
 
     this.decorate(f);
     this.fx.consume(f.events, f);
@@ -275,6 +278,25 @@ export class PlayScreen {
       }
     }
     if (t > 0.5 && out === 0) text(this.app.touch ? 'tap: go' : 'any button: go', W - 10, 270 - 16, PAL.grey, 'right', null);
+  }
+
+  // The boss's name card: an 80s freeze-frame (the hero shot's sting under the
+  // boss's own), the floor waits, any button skips after a beat.
+  startBossCard(e) {
+    this.bossCard = { t: 0, life: 2.1, id: e.id, name: e.name, tag: e.tag, hp: e.hp, maxHp: e.maxHp, touch: this.app.touch };
+    input.setUse(null);
+    audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 });
+    audio.sfx(BOSSES[e.id].sting, { vary: false, max: 1 });
+    this.fx.shake(4);
+  }
+  updateBossCard(dt) {
+    const c = this.bossCard;
+    c.t += dt;
+    const any = ['confirm', 'jump', 'fire', 'kick', 'use', 'special', 'left', 'right'].some((a) => input.pressed(a)) || !!pointer.up;
+    if (c.t > 0.45 && any && c.t < c.life - 0.25) { c.t = c.life - 0.25; input.block(); }
+    if (input.pressed('pause')) { this.app.pause(); return; }
+    this.fx.update(dt * 0.15);
+    if (c.t >= c.life) { this.bossCard = null; input.block(); }
   }
 
   // The Street Doors burst: a white-hot flash, the dawn light pouring in, the hero
@@ -439,6 +461,7 @@ export class PlayScreen {
       rect(X - 1, Y, 2, 1, b.from === 'turret' ? PAL.red : PAL.white);
     }
     drawFloorArsenal(f, cam, oy, f.t);
+    drawMobFront(f, cam, oy, f.t);
     drawHero(f.hero, cam, oy, f.t, { crew: T.crewById(T.out?.crewId) });
     this.fx.draw(cam, oy);
     if (f.smoke) { /* drawn by fx puffs */ }
@@ -452,6 +475,7 @@ export class PlayScreen {
   drawScreenLayer() {
     this.fx.drawScreen();
     if (this.intro) { this.drawIntro(); return; }
+    if (this.bossCard) { const h = this.floor.hero, Z = this.zoom(), bz = this.floor.bossZ || h; drawBossCard(this.bossCard, view.W, Math.round((bz.x - this.cam.x) * Z), Math.round((this.floorY() + (bz.ceiling ? 40 : bz.y - 24)) * Z)); return; }
     this.drawHud();
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
@@ -463,7 +487,7 @@ export class PlayScreen {
 
   drawPrompts(cam, oy) {
     const f = this.floor, h = f.hero;
-    if (h.dead || this.outro || this.intro) return;
+    if (h.dead || this.outro || this.intro || this.bossCard) return;
     const X = Math.round(h.x - cam.x), top = oy + Math.round(h.y - h.h);
     const ut = h.useTarget;
     if (ut && h.state !== 'creak' && ut.k === 'door' && ut.label === 'Open' && !this.app.touch && this.doorStand >= DOOR_WAIT && h.listenT <= 0) {
@@ -618,6 +642,8 @@ export class PlayScreen {
     text(fl, right, 6, PAL.white, 'right');
     text(`${T.out ? T.out.supplies : 0} supplies`, right, 16, PAL.green, 'right');
     if (f.isClear()) text('CLEAR: sprint', right, 26, PAL.green, 'right');
+    // a boss fight: its health bar and the seal's countdown (top centre)
+    drawBossBar(f.bossInfo?.(), this.app.touch, f.t);
     // toasts, stacked, under the top bar
     this.toasts.forEach((t, i) => {
       const a = Math.min(1, t.life / 0.3);

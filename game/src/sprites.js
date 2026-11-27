@@ -42,6 +42,8 @@ export function sheetOf(id, variant = 'base') {
     const m = im(`sprites/${def.maskSheet}`);
     if (m) { const mc = document.createElement('canvas'); mc.width = m.width; mc.height = m.height; const mg = mc.getContext('2d'); mg.drawImage(m, 0, 0); mask = mg.getImageData(0, 0, m.width, m.height).data; }
   }
+  // the new zombies: zone variants (v:<name>) and elites (e:<name>), joined by '|'
+  if (variant.includes(':')) { mobSheet(id, def, g, d, variant); cache.set(key, c); return c; }
   const ramp = ALT_RAMP[id];
   const party = variant.startsWith('party') ? PARTY[+variant.slice(5) % PARTY.length] : null;
   for (let i = 0; i < px.length; i += 4) {
@@ -135,6 +137,103 @@ export function portrait(heroId) { const d = charDef(heroId); return d?.portrait
 export function zombieSprite(z) {
   if (z.type === 'risen' && z.hero && charDef(`risen-${z.hero}`)) return `risen-${z.hero}`;
   const k = z.shownType || z.type;
+  if (k === 'swarm') return 'crawler-small';
   if (charDef(k)) return k;
   return 'shambler';
+}
+
+// ---------------------------------------------------------------- the new zombies' looks
+// Zone variants: clothes recoloured two-tone by brightness (skin and the glow
+// outline kept), a small accessory per frame. Elites: the glow outline in the
+// elite's colour (armoured steel, rager red, tough gold with a second pixel of
+// outline, toxic acid-green; burning keeps the green: its flames are the cue),
+// the helmet and vest baked onto armoured frames (vest clipped to the body).
+const OUTLINE = [123, 216, 74];
+const VAR_COL = {
+  caterer: [[236, 232, 222], [34, 32, 40]], office: [[150, 182, 224], [52, 56, 70]], 'office-badge': [[150, 182, 224], [52, 56, 70]],
+  lab: [[226, 230, 234], [70, 82, 96]], hazmat: [[226, 196, 52], [120, 100, 34]], bellhop: [[176, 42, 46], [70, 24, 34]],
+  shopper: [[214, 140, 176], [64, 84, 136]], guard: [[48, 66, 118], [26, 30, 44]], porter: [[34, 116, 112], [24, 44, 54]],
+};
+export const ELITE_RGB = { armoured: [184, 196, 212], rager: [255, 58, 58], tough: [255, 210, 63], toxic: [214, 244, 70] };
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function framesOf(def) { const out = []; for (const an of Object.values(def.animations)) for (const fr of an.frames) out.push({ fr, ax: an.anchorX ?? fr[2] / 2 }); return out; }
+// the head: the first opaque row in a frame and the middle of its first rows
+function headOf(px, W, fr) {
+  const [fx, fy, fw, fh] = fr;
+  for (let y = fy; y < fy + fh; y++) {
+    let n = 0, sum = 0;
+    for (let yy = y; yy < Math.min(fy + fh, y + 4); yy++) for (let x = fx; x < fx + fw; x++) {
+      const i = (yy * W + x) * 4;
+      if (px[i + 3] && !(px[i] === OUTLINE[0] && px[i + 1] === OUTLINE[1] && px[i + 2] === OUTLINE[2])) { n++; sum += x; }
+    }
+    if (n) return { top: y, cx: Math.round(sum / n) };
+  }
+  return { top: fy, cx: fx + fw / 2 };
+}
+function mobSheet(id, def, g, d, variant) {
+  const px = d.data, W = d.width;
+  const tok = Object.fromEntries(variant.split('|').map((t) => t.split(':')));
+  const vc = VAR_COL[tok.v];
+  const ec = ELITE_RGB[tok.e];
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] === 0) continue;
+    const r = px[i], gg = px[i + 1], b = px[i + 2];
+    const outline = r === OUTLINE[0] && gg === OUTLINE[1] && b === OUTLINE[2];
+    if (outline) { if (ec) { [px[i], px[i + 1], px[i + 2]] = ec; } continue; }
+    if (vc) {
+      const skin = gg > r + 8 && gg > b;
+      if (skin) continue;
+      const lum = (r * 0.3 + gg * 0.55 + b * 0.15) / 255;
+      const col = lum > 0.33 ? vc[0] : vc[1], k = 0.55 + lum * 0.9;
+      px[i] = Math.min(255, col[0] * k); px[i + 1] = Math.min(255, col[1] * k); px[i + 2] = Math.min(255, col[2] * k);
+    }
+  }
+  const frames = framesOf(def);
+  const put = (x, y, rgb) => { if (x < 0 || y < 0 || x >= W || y >= d.height) return; const i = (y * W + x) * 4; px[i] = rgb[0]; px[i + 1] = rgb[1]; px[i + 2] = rgb[2]; px[i + 3] = 255; };
+  const solid = (x, y) => px[(y * W + x) * 4 + 3] > 0;
+  for (const { fr, ax } of frames) {
+    const hd = headOf(px, W, fr);
+    const [fx, fy, fw, fh] = fr;
+    // accessories
+    if (tok.v === 'office-badge') { put(fx + ax + 1, hd.top + 12, [244, 239, 230]); put(fx + ax + 1, hd.top + 13, [244, 239, 230]); put(fx + ax + 2, hd.top + 12, [58, 110, 200]); put(fx + ax + 2, hd.top + 13, [244, 239, 230]); }
+    if (tok.v === 'bellhop' || tok.v === 'guard' || tok.v === 'porter') {
+      const cap = tok.v === 'bellhop' ? [176, 42, 46] : tok.v === 'guard' ? [40, 52, 96] : [30, 96, 92];
+      for (let x = hd.cx - 3; x <= hd.cx + 3; x++) { put(x, hd.top, cap); put(x, hd.top + 1, x === hd.cx + 3 ? [20, 20, 26] : cap); }
+      put(hd.cx + 4, hd.top + 1, [20, 20, 26]);
+      if (tok.v !== 'porter') put(hd.cx, hd.top, [255, 210, 63]);
+    }
+    if (tok.v === 'shopper') { const by = fy + (def.feetRow || fh - 3) - 13; for (let y = by; y < by + 5; y++) for (let x = fx + ax + 5; x < fx + ax + 9; x++) put(x, y, y === by ? [120, 60, 90] : [236, 170, 200]); put(fx + ax + 6, by - 1, [120, 60, 90]); put(fx + ax + 7, by - 1, [120, 60, 90]); }
+    if (tok.e === 'rager') { put(hd.cx + 2, hd.top + 4, [255, 40, 40]); put(hd.cx + 3, hd.top + 4, [255, 120, 80]); }
+    if (tok.e === 'tough') {
+      // scars, and a second pixel of gold outline round the first
+      put(hd.cx - 1, hd.top + 3, [120, 30, 30]); put(hd.cx, hd.top + 4, [120, 30, 30]); put(hd.cx + 1, hd.top + 5, [120, 30, 30]);
+      const add = [];
+      for (let y = fy; y < fy + fh; y++) for (let x = fx; x < fx + fw; x++) {
+        if (solid(x, y)) continue;
+        if ((x > fx && solid(x - 1, y)) || (x < fx + fw - 1 && solid(x + 1, y)) || (y > fy && solid(x, y - 1)) || (y < fy + fh - 1 && solid(x, y + 1))) add.push([x, y]);
+      }
+      for (const [x, y] of add) put(x, y, ELITE_RGB.tough);
+    }
+  }
+  g.putImageData(d, 0, 0);
+  // armoured: the helmet on the brow and the vest plates clipped to the body
+  if (tok.e === 'armoured' && A.elite) {
+    const P = A.elite.parts;
+    const helm = im(`sprites/${P.helmet.files[0]}`), vest = im(`sprites/${P.vest.files[0]}`);
+    const W2 = d.width;
+    for (const { fr, ax } of frames) {
+      const hd = headOf(px, W2, fr);
+      const [fx, fy, fw, fh] = fr;
+      if (vest) {
+        const t = document.createElement('canvas'); t.width = fw; t.height = fh;
+        const tg = t.getContext('2d');
+        tg.drawImage(g.canvas, fx, fy, fw, fh, 0, 0, fw, fh);
+        tg.globalCompositeOperation = 'source-atop';
+        tg.drawImage(vest, Math.round(ax - P.vest.anchor[0]), hd.top - fy + 8);
+        g.clearRect(fx, fy, fw, fh); g.drawImage(t, fx, fy);
+      }
+      if (helm) g.drawImage(helm, hd.cx - P.helmet.anchor[0], hd.top + 3 - P.helmet.anchor[1]);
+    }
+  }
+  void hex;
 }

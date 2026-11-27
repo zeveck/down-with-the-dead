@@ -251,7 +251,7 @@ export class Floor {
     const placed = [];
     for (const z of zs) {
       const ri = this.roomAt(z.x);
-      const rooms = R.filter((r) => seg[r.i] === seg[ri] && !r.safe && r.tpl !== 'landing' && r.x1 - r.x0 >= 64);
+      const rooms = R.filter((r) => seg[r.i] === seg[ri] && !r.safe && r.tpl !== 'landing' && r.tpl !== 'boss-arena' && r.x1 - r.x0 >= 64);
       // a few seeded tries, keeping the best: away from the hero's way in
       // and from where it was camped, clear of stairs and lifts, not on top of another one; never in a prop
       let x = null, best = -1;
@@ -519,7 +519,7 @@ export class Floor {
     }
     // acid: half a heart a second (UNIT-9 is immune)
     h.acidT = Math.max(0, h.acidT - dt);
-    if (!def.acidProof && !mist && h.onGround && h.acidT <= 0) {
+    if (!def.acidProof && !mist && h.onGround && h.y > ROOM_H - 2 && h.acidT <= 0) { // (not from up on a desk or ledge)
       for (const a of this.acid) if (!a.own && Math.abs(h.x - a.x) < ACID_W / 2) { h.acidT = 1; this.hurtHero(1, 'Acid', null, { soft: true, acid: true }); this.sfx('acid-sizzle', { max: 1 }); break; }
     }
     // UV lamps burn Vesper: half a heart a second in the cone
@@ -1499,7 +1499,7 @@ export class Floor {
         z.bite -= dt;
         z.vx = 0;
         if (z.bite <= 0) {
-          if (this.inMouth(z, h)) { if (this.hurtHero(2, ZOMBIE_NAMES[z.shownType] || cap(z.shownType), z.x)) { this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); if (z.elite) this.biteFx(z); } }
+          if (this.inMouth(z, h)) { if (this.hurtHero(z.type === 'swarm' ? 1 : 2, ZOMBIE_NAMES[z.shownType] || cap(z.shownType), z.x)) { this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); if (z.elite) this.biteFx(z); } }
           z.biteCd = 0.9;
         }
         stepBody(z, this.world, dt);
@@ -1750,8 +1750,9 @@ export class Floor {
     if (chain >= 2 && cause === 'drum') this.slowmo = { t: 0.4, scale: 0.3 };
     this._blast = true;
     for (const z of this.zombies.slice()) {
-      const zy = z.vent !== null ? DUCT_H - 5 : z.ceiling ? z.y - z.h / 2 : z.y - 12;
-      if (Math.hypot(z.x - x, zy - y) > r) continue;
+      const zy = z.vent !== null ? DUCT_H - 5 : z.ceiling ? Math.max(z.y - z.h, Math.min(z.y, y)) : z.y - 12; // the Specimen: its nearest sac
+      const zx = z.ceiling ? Math.max(z.x - z.w / 2, Math.min(z.x + z.w / 2, x)) : z.x;
+      if (Math.hypot(zx - x, zy - y) > r) continue;
       // a boss is never knocked about or killed outright: a blast takes a chunk
       if (z.boss) { this.damageZombie(z, cause === 'overload' ? Math.ceil(z.maxHp * 0.3) : o.bruteDmg || o.dmg || 10, Math.sign(z.x - x) || 1, true); continue; }
       if (z.type === 'mascot' && o.dmg && z.hp > o.dmg) { this.damageZombie(z, o.dmg, Math.sign(z.x - x) || 1, true); continue; }

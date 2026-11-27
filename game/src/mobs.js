@@ -24,11 +24,11 @@ export const MOB_ZT = {
   exec: { hp: 3, w: 10, h: 24, speed: 34, wander: 10 },
   janitor: { hp: 4, w: 10, h: 24, speed: 26, wander: 9 },
   swarm: { hp: 1, w: 10, h: 10, speed: 62, wander: 16 },
-  'maitre-d': { hp: 60, w: 24, h: 50, speed: 24, wander: 0 },
-  'middle-manager': { hp: 50, w: 22, h: 48, speed: 0, wander: 0 },
-  specimen: { hp: 48, w: 56, h: 18, speed: 0, wander: 0 },
-  'mall-santa': { hp: 70, w: 26, h: 50, speed: 22, wander: 0 },
-  doorman: { hp: 80, w: 24, h: 50, speed: 30, wander: 0 },
+  'maitre-d': { hp: 50, w: 24, h: 50, speed: 24, wander: 0 },
+  'middle-manager': { hp: 50, w: 22, h: 50, speed: 0, wander: 0 },
+  specimen: { hp: 48, w: 56, h: 21, speed: 0, wander: 0 }, // the sac band: 34-55 px below the ceiling
+  'mall-santa': { hp: 50, w: 26, h: 50, speed: 22, wander: 0 },
+  doorman: { hp: 70, w: 24, h: 50, speed: 30, wander: 0 },
 };
 export const MOB_NAMES = {
   riot: 'Riot zombie', mascot: 'Mall mascot', exec: 'Briefcase exec', janitor: 'Janitor', swarm: 'Crawler swarm',
@@ -192,7 +192,7 @@ export function mobsPass(seed, H, floors) {
       const away = fd.travel || 1; // which way the survivor is heading
       const cx = r.x0 + r.w / 2;
       let x = cx;
-      if (type === 'middle-manager') x = cx + away * 70; // behind his desk on the far side
+      if (type === 'middle-manager') x = cx + away * 84; // behind his desk on the far side, clear of the catwalk
       else if (type === 'specimen') x = cx - away * 30; // over the near end of the catwalk: its far end is clear of the lash
       else x = cx + away * 60;
       const reward = bossReward(seed, f, zoneIdx(f, H));

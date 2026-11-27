@@ -11,6 +11,7 @@ import { drawFrame, anim, frameAt, charDef, zombieSprite, handPoint } from './sp
 import { HEAVY } from './crew.js';
 import { artOf, drawHeld, drawSwing, drawPickup, zombieOverlay, zombieLook } from './arsenalart.js';
 import { ARSENAL } from './arsenal.js';
+import { mobAnim, mobOverlay, drawSpecimen, drawMobBack } from './mobsart.js';
 import { settings as fxSettings } from './fx.js';
 import './m3debug.js';
 
@@ -118,6 +119,13 @@ function drawPropCode(p, x, oy) {
     rect(x + w / 2, oy, 1, 3, '#c0a050');
     rect(x + 2, oy + 3, w - 4, 2, '#c0a050'); rect(x + 5, oy + 5, w - 10, 2, '#8a6a2a');
     for (let k = 3; k < w - 2; k += 4) { rect(x + k, oy + 1, 1, 2, '#fff6c8'); rect(x + k, oy + 7, 1, 2, '#ffd23f'); }
+    return;
+  }
+  if (p.t === 'catwalk') { // the boss arena's ledge: a steel grate on two legs
+    rect(x, y, w, 3, '#5a6272'); rect(x, y, w, 1, '#9aa4b4'); rect(x, y + 3, w, 1, '#1a1e26');
+    for (let k = 2; k < w - 2; k += 4) rect(x + k, y + 1, 1, 1, '#2a2e38');
+    rect(x + 3, y + 4, 2, p.h - 4, '#3a404c'); rect(x + w - 5, y + 4, 2, p.h - 4, '#3a404c');
+    for (let yy = y + 8; yy < y + p.h - 2; yy += 7) { rect(x + 5, yy, w - 10, 1, '#2a2e38'); }
     return;
   }
   if (p.t === 'pipes') { rect(x, y, w, 3, '#5a6068'); rect(x, y + 6, w, 3, '#4a5056'); rect(x, y, w, 1, '#8a9098'); for (let k = 4; k < w; k += 12) rect(x + k, y - 1, 2, 11, '#3a3e44'); return; }
@@ -474,6 +482,7 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     rect(BX - 1, BY + 13, 2, ROOM_H - 32 - 13 + oy - BY + 32 - 1, '#2a2e34');
   }
   drawMechanics(floor, fd, cam, oy, vis, litAt, t);
+  drawMobBack(floor, cam, oy, t, vis, litAt); // wet floors, the desk fortress, a rattling grate, a sealed arena
   // the darkness: dimmed rooms show their layout only
   for (const r of floor.rooms) {
     const fr = fd.rooms[r.i];
@@ -494,6 +503,9 @@ export function drawFloor(floor, cam, fx, opts = {}) {
   if (floor.map.peek) for (const zb of floor.zombies) {
     const ri = floor.roomAt(zb.x), r = floor.rooms[ri];
     if (r.fade > 0.02 || !floor.map.peek.has(ri) || zb.vent !== null || !vis(zb.x - 20, zb.x + 20)) continue;
+    if (zb.ceiling) continue;
+    // lab coats glow faintly in the dark (Tall and up)
+    if (zb.variant === 'lab' && floor.H >= 50) { const g = ctx2d(); g.globalAlpha = 0.18 + 0.08 * Math.sin(t * 3 + zb.x); rect(sx(zb.x, cam) - 7, oy + Math.round(zb.y) - 26, 14, 26, '#9af06a'); g.globalAlpha = 1; }
     drawFrame(zombieSprite(zb), 'idle', 0, sx(zb.x, cam), oy + Math.round(zb.y), zb.face, { variant: 'dark', alpha: 0.55 });
   }
   // walls between rooms, doors behind their frames
@@ -945,12 +957,13 @@ export function drawHeroPose(heroId, pose, x, feetY, face, t, o = {}) {
 const idHash = new Map();
 const zh = (id) => { if (!idHash.has(id)) idHash.set(id, hashStr(id)); return idHash.get(id); };
 export function drawZombie(z, cam, oy, t) {
+  if (z.ceiling) return drawSpecimen(z, cam, oy, t);
   const id = zombieSprite(z);
   const def = charDef(id);
-  const X = sx(z.x, cam), Y = oy + Math.round(z.y);
+  const X = sx(z.x, cam) + (z.elite === 'rager' && z.aware && Math.floor(t * 20) % 2 ? 1 : 0), Y = oy + Math.round(z.y);
   const f = z.face;
   const hsh = zh(z.id);
-  const o = { variant: z.flash > 0 ? 'white' : z.party ? `party${hsh % 4}` : 'base' };
+  const o = { variant: z.flash > 0 ? 'white' : z.party ? `party${hsh % 4}` : mobVariant(z) };
   const fh = def ? def.frameSize[1] : 32;
   const top = Y - (def ? def.feetRow : 29);
   if (z.asleep) {
@@ -980,12 +993,16 @@ export function drawZombie(z, cam, oy, t) {
       fi = frameAt(anim(id, a), t * speedK + (hsh % 13) / 13);
     }
   } else { o.breathe = Math.floor(t * 1.2 + (hsh % 5) / 5) % 2; }
-  if (z.knock > 0) o.rot = (o.rot || 0) - 0.15;
+  if (z.knock > 0 && !z.boss) o.rot = (o.rot || 0) - 0.15;
+  const mp = z.mob ? mobAnim(z, t, def) : null;
+  if (mp) { a = mp.a; fi = mp.fi; o.breathe = 0; if (z.boss || z.type === 'mascot') o.rot = 0; }
+  if (z.boss && z.stun > 0) o.rot = 0;
   const look = zombieLook(z, t);
   if (look?.stiff) { a = 'idle'; fi = 0; o.breathe = 0; o.rot = 0; }
   if (look?.rot) { o.rot = (o.rot || 0) + look.rot; }
   drawFrame(id, a, fi, X, Y - (look?.hop || 0), f, o);
   zombieOverlay(z, X, Y, t);
+  if (z.elite || z.type === 'riot') mobOverlay(z, X, Y, t);
   if (z.alert > 0) {
     const pop = z.alert > 0.5 ? 3 : 2;
     text('!', X, top - 8 - (pop === 3 ? 2 : 0), PAL.yellow, 'center', PAL.red, pop);
@@ -1049,4 +1066,12 @@ function scorchPattern(x, big) {
   for (let i = 0; i < Math.round(12 * big); i++) put(Math.round((rnd() * 2 - 1) * (w + 8)), Math.round(rnd() * rnd() * 22 * big), 2);
   SCORCH.set(key, p);
   return p;
+}
+
+// the sheet variant for a zone variant and/or an elite (sprites.js mobSheet)
+function mobVariant(z) {
+  const p = [];
+  if (z.variant) p.push(`v:${z.variant}`);
+  if (z.elite && z.elite !== 'burning') p.push(`e:${z.elite}`);
+  return p.length ? p.join('|') : 'base';
 }

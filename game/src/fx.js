@@ -13,6 +13,7 @@ import { blackbox } from './blackbox.js';
 import { audio } from './audio.js';
 import { input } from './input.js';
 import { HEROES } from './crew.js';
+import { mobFx } from './mobsfx.js';
 
 const FLOOR_PITCH_FX = FLOOR_PITCH; // the floors above and below, for falling dust
 const CHAIN_GAP = 1.8; // s between kills that keeps a chain going
@@ -97,6 +98,7 @@ export class Fx {
   // Milestone 3 events (sounds that aren't in audio.soundEvents play here).
   more(e, floor) {
     const A = audio;
+    if (mobFx(this, e, floor)) return true; // the new zombies (mobsfx.js)
     switch (e.t) {
       case 'sfx': A.sfx(e.id, e.opts || {}); return true;
       case 'voice': A.voice(e.hero, e.kind); return true;
@@ -324,8 +326,12 @@ export class Fx {
   zdie(e, floor) {
     const style = e.how === 'blast' ? 'fly' : e.how === 'finish' ? 'crumple' : cr.pick(['crumple', 'spin', 'stagger', 'backflop', 'knees']);
     const dir = e.dir || 1;
+    if (e.type === 'specimen') return; // it bursts from the ceiling (bossDown)
     const sprite = zombieSprite({ type: e.type, shownType: e.type, hero: e.hero });
-    this.corpses.push({ x: e.x, y: e.y, dir, style, t: 0, life: 5, vx: dir * (style === 'fly' ? cr.range(80, 170) : style === 'stagger' ? cr.range(20, 40) : style === 'backflop' ? cr.range(30, 60) : 8), vy: style === 'fly' ? cr.range(-200, -110) : style === 'backflop' ? -70 : style === 'spin' ? -50 : 0, oy: 0, spin: cr.range(10, 18) * (cr.chance(0.5) ? 1 : -1), party: e.party, type: e.type, hero: e.hero, sprite, face: -dir, rot: 0, landed: false, flash: 0.06 });
+    this.corpses.push({ x: e.x, y: e.y, dir, style, t: 0, life: 5, vx: dir * (style === 'fly' ? cr.range(80, 170) : style === 'stagger' ? cr.range(20, 40) : style === 'backflop' ? cr.range(30, 60) : 8), vy: style === 'fly' ? cr.range(-200, -110) : style === 'backflop' ? -70 : style === 'spin' ? -50 : 0, oy: 0, spin: cr.range(10, 18) * (cr.chance(0.5) ? 1 : -1), party: e.party, type: e.type, hero: e.hero, sprite, face: -dir, rot: 0, landed: false, flash: 0.06, variant: e.variant ? `v:${e.variant}` : null });
+    // the mascot's empty costume stays as a heap (its collapse frames)
+    if (e.type === 'mascot') { const c = this.corpses[this.corpses.length - 1]; c.style = 'heap'; c.vx = 0; c.vy = 0; c.life = 8; }
+    if (e.boss) { const c = this.corpses[this.corpses.length - 1]; c.life = 9; }
     if (e.how !== 'finish') this.word(e.x, e.y - 34, cr.pick(['SPLAT', 'GLORK', 'SPLUT', 'BLAM']), '#c8ff9a', 1);
     // a cartoon splat on the wall behind (dark red, no gore), until you leave the floor
     if (e.how !== 'finish' && cr.chance(0.7)) {
@@ -670,6 +676,7 @@ export class Fx {
     for (const c of this.corpses) {
       c.t += dt; c.life -= dt; c.flash -= dt;
       const st = c.style;
+      if (st === 'heap') continue;
       if (st === 'stagger' && c.t < 0.45) { c.x += c.vx * dt; c.rot = Math.sin(c.t * 22) * 0.12; continue; }
       if (st === 'knees' && c.t < 0.35) { c.sink = Math.min(1, c.t / 0.25); continue; }
       c.vy += 520 * dt; c.x += c.vx * dt; c.oy += c.vy * dt;
@@ -739,7 +746,8 @@ export class Fx {
     for (const c of this.corpses) {
       // blink out at the end (pixel style, no smooth fade)
       if (c.life < 1 && Math.floor(c.life * 12) % 2) continue;
-      const o = { variant: c.flash > 0 ? 'white' : c.party ? 'party0' : 'base', rot: c.rot, pivotY: 6 };
+      if (c.style === 'heap') { drawFrame(c.sprite, 'collapse', Math.min(2, Math.floor(c.t * 6)), X(c.x), Y(ROOM_H), c.face, {}); continue; }
+      const o = { variant: c.flash > 0 ? 'white' : c.party ? 'party0' : c.variant || 'base', rot: c.rot, pivotY: 6 };
       if (c.style === 'crumple' && !c.landed) { o.sy = Math.max(0.45, 1 - c.t * 1.6); o.rot = c.rot * 0.4; }
       if (c.sink) o.sy = 1 - c.sink * 0.35;
       drawFrame(c.sprite, 'idle', 0, X(c.x), Y(ROOM_H + c.oy) + (c.landed ? 2 : 0), c.face, o);
@@ -760,6 +768,7 @@ export class Fx {
       const age = 1 - p.life / p.max;
       let c;
       if (p.mist) c = `rgba(150,110,190,${(0.6 * Math.min(1, p.life * 1.5)).toFixed(2)})`;
+      else if (p.smoke && p.toxic) c = `rgba(170,230,80,${(0.55 * Math.min(1, p.life)).toFixed(2)})`;
       else if (p.smoke) c = p.grey ? `rgba(160,164,172,${(0.75 * Math.min(1, p.life)).toFixed(2)})` : `rgba(70,66,72,${(0.6 * Math.min(1, p.life / 1.5)).toFixed(2)})`;
       else c = FIRE[Math.min(FIRE.length - 1, Math.floor(age * FIRE.length))];
       disc(X(p.x), Y(p.y), Math.round(p.r * (p.smoke ? 1 : (1 - age * 0.3))), c);

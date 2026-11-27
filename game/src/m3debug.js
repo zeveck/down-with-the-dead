@@ -66,11 +66,17 @@ const api = {
   spawn(type = 'shambler', dx = 40, o = {}) {
     const f = F(); if (!f) return null;
     const x = f.hero.x + dx * (o.abs ? 1 : f.hero.face);
-    const z = f.makeZombie({ id: `dbg3-${type}-${Math.round(f.t * 60)}-${f.zombies.length}`, type, x, room: f.roomAt(x), asleep: !!o.asleep, awake: !o.asleep && !o.unaware, face: o.face ?? -f.hero.face, horde: true });
+    const z = f.makeZombie({ id: o.id || `dbg3-${type}-${Math.round(f.t * 60)}-${f.zombies.length}`, type, x, room: f.roomAt(x), asleep: !!o.asleep, awake: !o.asleep && !o.unaware, face: o.face ?? -f.hero.face, horde: o.horde ?? true, elite: o.elite || null });
+    if (o.variant !== undefined) z.variant = o.variant;
     if (o.unaware) z.aware = false;
     f.zombies.push(z);
     return z.id;
   },
+  // the new zombies: boss floors, the live boss and arena, a fight's numbers
+  bosses() { const t = T(); return t ? t.gen.floors.filter((fd) => fd && fd.boss).map((fd) => ({ floor: fd.n, ...fd.boss })) : []; },
+  boss() { const f = F(); if (!f || !f.fd.boss) return null; const z = f.bossZ; return { type: f.fd.boss.type, hp: z ? z.hp : 0, max: z ? z.maxHp : 0, alive: !!z && f.zombies.includes(z), x: z ? Math.round(z.x) : null, arena: f.arena ? { ...f.arena } : null, adds: f.zombies.filter((q) => q.add).length, delta: f.d.boss }; },
+  bossHp(hp) { const f = F(); const z = f?.bossZ; if (!z) return null; z.hp = hp; f.saveBoss(); return z.hp; },
+  mobs() { const t = T(); return t ? { mobs: t.mobs, height: t.height } : null; },
   clearZombies() { const f = F(); if (f) f.zombies = []; return true; },
   state() {
     const f = F(), t = T(), c = crewOut();

@@ -1,7 +1,7 @@
 // assets.js: loads the manifests and every image the game draws, with
 // progress for the loading bar. Images are keyed by their path under assets/.
 export const A = {
-  sprites: null, env: null, audio: null, overload: null, arsenal: null,
+  sprites: null, env: null, audio: null, overload: null, arsenal: null, elite: null,
   img: new Map(),       // 'tiles/zone1/wall-a.png' -> HTMLImageElement
   ready: false,
 };
@@ -30,7 +30,9 @@ export async function loadAssets(onProgress, audioPreload) {
   const j = (p) => fetch(BASE + p).then((r) => r.json());
   const [sprites, env, aud] = await Promise.all([j('sprites/manifest.json'), j('env-manifest.json'), j('audio/manifest.json')]);
   A.sprites = sprites.characters; A.env = env; A.audio = aud;
+  A.elite = sprites.elite || null; // the elite overlays (helmet, vest, flames, gas)
   const paths = new Set();
+  for (const p of Object.values(A.elite?.parts || {})) for (const f of p.files || []) paths.add(`sprites/${f}`);
   for (const c of Object.values(A.sprites)) {
     paths.add(`sprites/${c.sheet}`);
     if (c.maskSheet) paths.add(`sprites/${c.maskSheet}`);
