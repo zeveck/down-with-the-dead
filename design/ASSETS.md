@@ -42,3 +42,9 @@ Running total (flat rates): $30.19 of $50
 bg/sound-booth.png (nanogen, $0.134), items/soundcheck/boombox.png and target-zombie.png (imagegen2, $0.106), ui/soundcheck/ 16 pad icons (imagegen2, 2 sheets, $0.09; radio icon drawn in Pillow). **$0.33.**
 
 Running total (flat rates): $30.52 of $60
+
+## Remakes (2026-11-27)
+
+tiles/zone1/wall-b (mid-value warm), ui/radio-monitor (now 128×96), items/zone4/escalator (114×88, fits a room), items/common/snack (12×10). **$0.19.** (zone1 wall-c is also pale; consider the same fix.)
+
+Running total (flat rates): $30.71 of $60

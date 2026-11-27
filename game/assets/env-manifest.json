@@ -1390,13 +1390,13 @@
   "zone4/escalator": {
    "file": "items/zone4/escalator.png",
    "size": [
-    129,
-    100
+    114,
+    88
    ],
    "mount": "floor",
    "anchor": [
-    64,
-    100
+    57,
+    88
    ]
   },
   "zone4/fountain": {
@@ -1813,13 +1813,13 @@
   "common/snack": {
    "file": "items/common/snack.png",
    "size": [
-    9,
-    5
+    12,
+    10
    ],
    "mount": "floor",
    "anchor": [
-    4,
-    5
+    6,
+    10
    ]
   },
   "common/turret-off": {
@@ -2254,18 +2254,18 @@
   "radio-monitor": {
    "file": "ui/radio-monitor.png",
    "size": [
-    64,
-    48
+    128,
+    96
    ],
    "anchor": [
-    32,
-    48
+    64,
+    96
    ],
    "screen": {
-    "x": 8,
-    "y": 13,
-    "w": 32,
-    "h": 25
+    "x": 14,
+    "y": 30,
+    "w": 66,
+    "h": 48
    },
    "use": "roof radio set; draw static / Signal Lost / summary inside screen rect"
   },
