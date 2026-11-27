@@ -53,7 +53,7 @@
 - [x] Mockups: all 8 heroes, 6 zombies, risen, Nick portrait, lineup, 5 zone cutaways, roof-hub; $1.92 (design/mockups/)
 - [x] Design page on the plans site (approved): https://synapticnoise.com/plans/down-with-the-dead/ (card on https://synapticnoise.com/plans/, status Planned). Design shared there instead of claude.ai, per plans.md. Music discussion section added.
 - [x] 4 Art, animation and audio: characters $10.10, scenery/UI $2.61, audio $15.56 (flat rate; ≈$4.20 real credits); total with mockups $30.19 of $50. Art sheet: https://synapticnoise.com/plans/down-with-the-dead/art/ (copies; rebuild with links once published: .gamegen/art-sheet/stage.py + art-sheet-patched.py, which fixes a phone-layout bug in gamegen's art-sheet.py). Sound Check art $0.33 (budget now $60).
-- [ ] 5 Build (milestones: core, art+sound, content, whole game, polish): milestone 1 (playable core with shapes) in progress. Game folder is now a git repo (local only).
+- [ ] 5 Build (milestones: core, art+sound, content, whole game, polish): milestone 1 done (plays start to finish with shapes; gen-check passes 5,000 seeds × 3 heights; handoff .gamegen/handoff/m1.md). Milestone 2 (art + sound in) and the remaining room templates in progress. Game folder is a git repo (local only).
 - [ ] 6 Play-test
 - [ ] 7 Final review
 - [ ] 8 Polish pass
