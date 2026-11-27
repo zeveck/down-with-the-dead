@@ -173,6 +173,50 @@ So: kick when the map or a listen says the room is awake, or you want the stun; 
 | **Crawler** | 4 | Low on the floor and in vents; only crouched shots hit it. 2 hits. |
 | **Risen crew** | any | A fallen survivor of yours, in their own look gone grey-green and hunched; a little faster than a shambler. Drops their keys and found weapon. 4 hits. |
 
+### More zombies for tall towers (requests 43–44)
+
+Six kinds are enough for a Short tower; a Skyscraper's 20-floor zones need more. Three layers, scaled to the tower (Short keeps today's mix plus zone variants; Tall adds elites and the first new kinds; Skyscraper gets everything):
+
+**1. Zone variants** (looks and a small twist, mostly code recolours/outfits on existing frames):
+| Zone | Crowd | Twist |
+|---|---|---|
+| 1 Penthouse | party-goers (as now), caterers | caterers drop a snack on death |
+| 2 Offices | office workers (shirt, tie, lanyard) | some carry a keycard-looking lanyard: cosmetic |
+| 3 Labs | lab-coat zombies; bloaters in hazmat | lab zombies glow faintly in dark rooms (visible before the door opens with Mk II) |
+| 4 Hotel & Mall | bellhops, shoppers with bags | shoppers drop supplies |
+| 5 Lobby | security guards, doormen | guards are more often armoured elites |
+
+**2. Elite modifiers** (any kind except brutes; chance grows with depth and tower height; each has a clear look):
+| Elite | Look | Effect |
+|---|---|---|
+| Armoured | helmet and vest | front shots glance off (sparks); hit from behind, kick, or explosives |
+| Burning | flames | its bite sets you burning (½ heart over 2 s); dies in a burst |
+| Toxic | green gas wisps | leaves a gas cloud for 3 s when killed (½ heart a second) |
+| Rager | red eyes, shaking | never stops chasing, 1.3× speed |
+| Tough | bigger, scarred | double health |
+
+**3. New kinds** (generated animated sprites; Tall and Skyscraper only, from the zone listed):
+| Kind | From | What it does |
+|---|---|---|
+| Riot zombie | zone 2 | a riot shield blocks shots from the front; flank it, kick it to knock the shield up for 1 s, or use explosives |
+| Mall mascot | zone 4 | a big foam costume soaks 20 hits, wobbles, then the costume falls apart and a shambler crawls out |
+| Briefcase exec | zone 2 | keeps its distance and throws briefcases/staplers in an arc (½ heart) |
+| Janitor | zone 3 | slides in on a wet floor it leaves behind (slippery for you too) |
+| Crawler swarm | zone 4 | a vent grate bursts and 5 small crawlers pour out (crouch-fire or blast) |
+
+**4. Zone mini-bosses** (Tall: zones 3 and 5; Skyscraper: the last floor of zones 1–4 and the Street Doors), each in a room of its own with a clear arena:
+| Boss | Zone | Fight |
+|---|---|---|
+| The Maître d' | 1 | a huge party zombie that throws champagne bottles and summons party-goers |
+| The Middle Manager | 2 | sits behind a desk fortress, sends office workers; flank and blow the desk |
+| The Specimen | 3 | a fused lab mass on the ceiling; drops bloaters; shoot its glowing sacs |
+| The Mall Santa | 4 | (always) a giant in a stained red suit with a sack of crawlers |
+| The Doorman | 5 | a giant brute in a long coat guarding the street doors; charges, stuns on walls |
+
+Rules: bosses have a health bar, a name card freeze-frame (80s style), drop a rare or legendary Arsenal weapon and supplies, and never leave their arena; the arena always has a way out after the boss dies and the room is passable (the graph treats the boss door like the siege: it opens when the boss falls, or after 90 s if the survivor dies and the next one arrives). Brute rules apply to bosses (never moved; only the One-Liner deals its full damage: a big chunk, not an instant kill). Mk II+ show elites and bosses on the map with their icon.
+
+Art: zone variants and elites drawn in code over existing frames (recolours, outfits, helmet/flame/gas overlays); 5 new kinds and 5 bosses as generated animated sprites (walk 4f, attack 2f; bosses 48–64 px with 2–3 attack poses); about $8–12. Sounds: a few new barks and boss stings.
+
 Zombies never leave their floor. Only the current floor and the ones above and below are simulated; the rest are saved as they were.
 
 **Security:** wall **turrets** (sweep the room and shoot anything that moves, zombies too; shoot or kick the control box to turn one off), **laser tripwires** (low beams: jump; high beams: crouch; breaking one sounds an alarm that wakes the floor and shuts its lockdown doors for 20 s), **lockdown doors** (close on alarm, or hold a trapped survivor; opened by a wall switch, or from the inside with Use; the Alarm Siege's copy room is the one exception, and it lifts on its own), **UV lamps** (above).
@@ -671,6 +715,7 @@ A forecast, not a promise; only the $50 budget is a limit.
 - [ ] Overload works by keyboard, touch (pause menu) and controller: releasing early cancels, it plays the hero's line, it never fires during the replay of every recorded solution, it records the whole floor, its blast kills stay dead, keys drop at the spot (or the nearest grate in a vent), and it's refused in landings and on the roof. Each Overload upgrade does what it says.
 - [ ] Dying works: Signal Lost, the death mark with its killer, the Roof summary line, the map updates, supplies bank once, the body rises in its own look (UNIT-9 leaves a wreck) with keys and weapon and gives them back; a button held at death does nothing until pressed again; death to the next survivor takes about 5 s with skips; the slot's first death shows the map tip once; losing the whole crew shows Tower Fallen.
 - [ ] Nick, UNIT-9 and Countess Vesper can each be found and played; Nick's line plays when rescued and on setting out; glass hurts only Nick and UV only Vesper, exactly inside what's drawn; Nick doesn't read as a real actor.
+- [ ] More zombies: zone variants show in every zone; elites appear and behave as listed; the 5 new kinds and 5 bosses appear only in the right towers and zones, can be beaten, drop their loot, and never soft-lock (gen-check, soak).
 - [ ] The Arsenal: every one of the 26 found weapons fires, runs dry and drops; swap works on every device; the Gun Rack saves; the Arsenal soak and gen-check's weapon assertions pass.
 - [ ] Every Workshop unlock can be bought and does what it says (each alternate weapon fires and shows its colour, sensor levels record what they say); a heavy weapon is drawn in the hero's hand with the gun under it hidden.
 - [ ] The game can always go on, even when played wrong ("No soft-locks" in review-roles.md): vents climbed in and out both ways, a 1-heart shaft drop warned as fatal (a death, not a stuck state), breach refused where marked, mist dash only through ordinary doors, lockdown and vault doors open from inside, the siege always lifting by 45 s, trap-room switches reachable, alarms ending, stairs back up to the roof, Save and quit resuming at the arrival stairs.

@@ -46,6 +46,8 @@
 40. (typed) When you're selecting should it show a character card with stats/loadout or something?
 41. (typed) Do we find weapons in the tower or just what we start with? It'd be fun to have, say, 20-30 weapons you can find that randomize on different runs. Kinda like Enter the Gundeon. Some can be silly or move references. Usable, fun, good graphics.
 42. (typed) Sounds good. Proceed as you think best and republish.
+43. (typed) Do we need a wider variety of zombies for the tall tower? Worth keeping in mind to keep the game interesting.
+44. (typed) I like the idea of adding all of those and then another polish pass and another bugcheck/fix round, then publish no-confirm and report.
 
 ## Settings
 
