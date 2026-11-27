@@ -54,7 +54,9 @@ export class TitleScreen {
     const sm = last ? app.saves.list().find((r) => r.id === last)?.summary : null;
     const items = [];
     if (last) items.push({ label: sm?.inTower ? `Continue: ${sm.height}, floor ${Math.max(1, sm.deepest)}` : 'Continue', act: () => app.resumeSlot(last) });
-    items.push({ label: 'Load', act: () => app.open('load') });
+    // a first visit (nothing saved): New Game leads, and Load (three empty slots) isn't offered
+    const any = app.saves.list().some((r) => !r.empty);
+    if (any) items.push({ label: 'Load', act: () => app.open('load') });
     items.push({ label: 'New Game', act: () => app.newGame() });
     items.push({ label: 'Sound Check', act: () => app.open('soundCheck') });
     items.push({ label: 'Settings', act: () => app.open('settings') });
