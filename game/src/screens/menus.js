@@ -61,7 +61,7 @@ export class TitleScreen {
     if (any) items.push({ label: 'Load', act: () => app.open('load') });
     items.push({ label: 'New Game', act: () => app.newGame() });
     items.push({ label: 'Settings', act: () => app.open('settings') });
-    this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3, touch: { cols: 2, w: 150, y: items.length > 4 ? 110 : 128, wide: ['Continue', ...(items.filter((i) => !i.label.startsWith('Continue')).length % 2 ? ['New Game'] : [])] } });
+    this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3, touch: { cols: 2, w: 150, y: 128, order: ['Continue', 'New Game'], wide: last ? ['Continue', 'New Game'] : [] } }); // phones: Continue and New Game full width, Load and Settings side by side
   }
   update(dt) {
     this.t += dt;

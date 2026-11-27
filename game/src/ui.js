@@ -55,11 +55,15 @@ export class Menu {
       const tx = T.x ? (typeof T.x === 'function' ? T.x() : T.x) : X;
       const tw = cols * cw + (cols - 1) * gap, left = Math.round(tx - tw / 2);
       const Y = typeof T.y === 'function' ? T.y() : (T.y ?? this.y);
+      // T.order (label prefixes) places the buttons in another order on touch;
+      // the result stays indexed by item
+      const rank = (it) => { const k = (T.order || []).findIndex((l) => it.label.startsWith(l)); return k < 0 ? 99 : k; };
+      const seq = this.items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || a.i - b.i);
       const out = []; let col = 0, row = 0;
-      this.items.forEach((it, i) => {
+      seq.forEach(({ it, i }) => {
         const wide = (T.wide || []).some((l) => it.label.startsWith(l));
-        if (wide) { if (col) { row++; col = 0; } out.push({ it, i, x: left, y: Y + row * (h + gap), w: tw, h }); row++; return; }
-        out.push({ it, i, x: left + col * (cw + gap), y: Y + row * (h + gap), w: cw, h });
+        if (wide) { if (col) { row++; col = 0; } out[i] = { it, i, x: left, y: Y + row * (h + gap), w: tw, h }; row++; return; }
+        out[i] = { it, i, x: left + col * (cw + gap), y: Y + row * (h + gap), w: cw, h };
         if (++col === cols) { col = 0; row++; }
       });
       return out;

@@ -289,7 +289,7 @@ Plus Nick's glass yelp ("Ow! Glass!"): **25 recorded lines** (Nick's two "Giddy-
 
 Every screen has a background from existing art; none is a blank fill.
 
-- **Title:** title-art (the tower at night with the horde at its foot) with the horde loop, the logo drawn in code, Continue (last slot), Load, New Game, Settings. No credit line on the title (credits live on the Credits screen). "Press any key or button". Fullscreen button on phones.
+- **Title:** title-art (the tower at night with the horde at its foot) with the horde loop, the logo drawn in code, Continue (last slot), Load, New Game, Settings. On phones: Continue and New Game full width, Load and Settings side by side under them, all above the horde (no save yet: New Game and Settings side by side). No credit line on the title (credits live on the Credits screen). "Press any key or button". Fullscreen button on phones.
 - **Load:** over title-art dimmed: the 3 slots with summaries, Delete (asks first). New Game with all three full asks which to replace ("Replace Skyscraper, floor 63?"). An unreadable slot says "This save can't be read", with Delete.
 - **How to play:** one card drawn in code from the game's sprites (doors and listening, kick, takedown, black box, relay landings, the controls for the device in use). In the pause menu; not forced before play.
 - **Tower Select:** Short, Tall, Skyscraper as three silhouettes of different heights drawn in code over bg-skyline; "Recommended" on the shortest one not yet beaten. Skipped on a slot's first game.
