@@ -375,7 +375,7 @@ function draw() {
 // Storage full: a banner on every screen until a save goes through again
 // (each later save retries; Settings > Report a bug still works).
 function saveBanner() {
-  const s = "CAN'T SAVE: BROWSER STORAGE IS FULL", w = textWidth(s) + 12, x = Math.round(view.W / 2 - w / 2), y = 2;
+  const s = "CAN'T SAVE: STORAGE FULL", w = textWidth(s) + 12, x = Math.round(view.W / 2 - w / 2), y = 2;
   rect(x, y, w, 11, 'rgba(10,13,22,0.94)'); box(x, y, w, 11, PAL.red);
   text(s, view.W / 2, y + 3, Math.floor(performance.now() / 600) % 2 ? '#ff6a5a' : PAL.white, 'center', null);
 }

@@ -113,7 +113,8 @@ export class LoadScreen {
         if (sm.best && !sm.inTower) bits.push(`Best floor ${sm.best}`);
         bits.push(`${sm.supplies || 0} supplies`);
         if (sm.found) bits.push(`Found ${sm.found} ${sm.found > 1 ? 'heroes' : 'hero'}`);
-        while (bits.length > 1 && textWidth(bits.join('   ')) > R.w - 110) bits.pop();
+        const room = R.w - 12 - (touchUI() ? 86 + 74 : 86) - 6; // left of the buttons
+        while (bits.length > 1 && textWidth(bits.join('   ')) > room) bits.pop();
         text(bits.join('   '), R.x + 12, R.y + 31, PAL.green);
         text(`Last played ${ago(r.savedAt)}`, R.x + 12, R.y + 42, '#8a8f9c');
       }
@@ -221,7 +222,7 @@ export class SettingsScreen {
     let col = 0;
     const row = (o, h = 15) => {
       if (!T) { out.push({ x, y, w, h, ...o }); y += h + 3; return; }
-      const hh = TAP(), half = (w - 4) / 2, wide = o.id === 'shake';
+      const hh = TAP(), half = (w - 4) / 2, wide = o.id === 'shake' || (o.id === 'mute' && !input.padConnected); // Sound takes the row when there's no rumble toggle
       if (wide && col) { y += hh + 4; col = 0; }
       out.push({ x: wide ? x : Math.round(x + col * (half + 4)), y, w: wide ? w : Math.floor(half), h: hh, ...o });
       if (wide || col === 1) { y += hh + 4; col = 0; } else col = 1;
