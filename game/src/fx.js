@@ -388,8 +388,11 @@ export class Fx {
       if (pi) img(pi, x + 5, y + 5, { sx: 17, sy: 4, sw: 30, sh: 30 }); else rect(x + 5, y + 5, 30, 30, HEROES[sl.hero]?.color || PAL.grey);
       text(sl.secret ? `${sl.name} joins!` : `${sl.name} rescued`, x + 42, y + 6, PAL.white);
       text('+1 crew', x + w - 6, y + 6, PAL.green, 'right');
-      const line = sl.line.length > 34 ? sl.line.slice(0, 33) + '...' : sl.line;
-      text(`"${line}"`, x + 42, y + 20, PAL.yellow);
+      // the line, wrapped to two rows
+      const words = `"${sl.line}"`.split(' ');
+      const rows = [''];
+      for (const wd of words) { const cur = rows[rows.length - 1]; if (textWidth(cur ? `${cur} ${wd}` : wd) > w - 50 && cur) rows.push(wd); else rows[rows.length - 1] = cur ? `${cur} ${wd}` : wd; }
+      rows.slice(0, 2).forEach((r2, i) => text(r2, x + 42, y + 18 + i * 10, PAL.yellow));
     }
     if (this.alarmT > 0 && Math.floor(this.alarmT * 4) % 2) { rect(0, 0, view.W, 2, PAL.red); rect(0, 268, view.W, 2, PAL.red); rect(0, 0, 2, 270, PAL.red); rect(view.W - 2, 0, 2, 270, PAL.red); }
     if (this.flash > 0) rect(0, 0, view.W, 270, `rgba(${this.flashColor},${(this.flash * (settings.shake ? 0.5 : 0.2)).toFixed(3)})`);

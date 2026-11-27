@@ -280,8 +280,11 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     if (tr.on) {
       const ang = 0.15 + tr.ang * 0.6;
       const g = ctx2d();
+      const rr = fd.rooms[tr.room];
+      g.save(); g.beginPath(); g.rect(sx(rr.x0, cam), oy, rr.w, ROOM_H); g.clip();
       g.fillStyle = tr.target ? 'rgba(255,60,40,0.16)' : 'rgba(255,60,40,0.07)';
       g.beginPath(); g.moveTo(X, Y); g.lineTo(X + 200 * dir, Y + 200 * Math.tan(ang - 0.1)); g.lineTo(X + 200 * dir, Y + 200 * Math.tan(ang + 0.25)); g.fill();
+      g.restore();
     }
     const it = item(tr.on ? 'common/turret' : 'common/turret-off');
     if (it?.img) img(it.img, X - it.anchor[0], Y - it.anchor[1], { flip: dir < 0 });
@@ -354,7 +357,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     rect(X - 8, oy + F - 1, 16, 8, '#05070c'); rect(X - 10, oy + F - 1, 2, 2, '#6a6e78'); rect(X + 8, oy + F - 1, 2, 2, '#6a6e78'); rect(X - 6, oy + F + 1, 12, 1, '#2a1a10');
   }
   for (const ch of floor.charges) { const X = sx(ch.x, cam); rect(X - 3, oy + F - 4, 6, 4, '#3a3020'); if (Math.floor(ch.t * 10) % 2) rect(X - 1, oy + F - 6, 2, 2, PAL.red); }
-  if (floor.breachX) { const X = sx(floor.breachX.x, cam), Y = oy + F - 6; if (Math.floor(floor.breachX.t * 8) % 2 === 0) for (let k = -4; k <= 4; k++) { rect(X + k, Y + k, 2, 2, PAL.red); rect(X + k, Y - k, 2, 2, PAL.red); } }
+  if (floor.breachX) { const X = sx(floor.breachX.x, cam), Y = oy + F - 6; if (Math.floor(floor.breachX.t * 6) % 4 !== 0) for (let k = -4; k <= 4; k++) { rect(X + k, Y + k, 2, 2, PAL.red); rect(X + k, Y - k, 2, 2, PAL.red); } }
   // grenades: a blinking light on a fixed 1.2 s fuse
   for (const g of floor.grenades) { const X = sx(g.x, cam), Y = oy + Math.round(g.y); rect(X - 2, Y - 2, 4, 4, '#3a4030'); rect(X - 1, Y - 3, 2, 1, '#6a7050'); if (Math.floor(g.t * (g.t < 0.4 ? 20 : 8)) % 2) rect(X - 1, Y - 1, 2, 2, PAL.red); }
   // laser tripwires: emitters and a beam (low: jump it, high: crouch under)

@@ -1040,7 +1040,7 @@ export class Floor {
     if ((c.charges || 0) <= 0) { this.toast('No breach charges left', 'bad'); this.sfx('empty-click'); return; }
     const why = this.breachRefused(h.x);
     if (why) {
-      this.breachX = { x: h.x, t: 1.2 };
+      this.breachX = { x: h.x, t: 2 };
       this.toast(`Can't breach here: ${why}`, 'bad');
       this.sfx('empty-click');
       this.emit({ t: 'breachRefused', x: h.x });

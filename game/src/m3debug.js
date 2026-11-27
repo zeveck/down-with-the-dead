@@ -44,7 +44,7 @@ const api = {
     const t = T(); if (!t) return null;
     if (!t.out) t.sendOut(t.nextUp().id);
     const c = crewOut();
-    c.hero = id; c.name = HEROES[id].name; c.hearts = progress.maxHearts(id); c.maxHearts = c.hearts; c.charges = HEROES[id].charges || 0; c.patchFloor = null;
+    c.hero = id; c.name = HEROES[id].name; c.weapon = progress.alt[id] ? 'alt' : 'sig'; c.hearts = progress.maxHearts(id); c.maxHearts = c.hearts; c.charges = HEROES[id].charges || 0; c.patchFloor = null;
     if (reenter && F()) { const f = F(); const x = f.hero.x; window.__game.goto(f.n); api.tp(x); }
     return c;
   },
