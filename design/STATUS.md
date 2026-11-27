@@ -57,6 +57,7 @@
 51. (typed) Would respawning enemies and supplies make sense? Then you know where they are and can plan using the map. Are you able to bring up the map mid-run? I like the idea that the elevator gives you a solid jump-back every 5 floors, so I'd prefer to just make it more interesting when you do play your way back through. I even wonder if it should reset doors, but now you know who's in every room. Debating. Thoughts?
 52. (typed) Hrm. You're right about making the Overload have value. Unless you just gain XP from all kills that translates into loot.
 53. (typed) so you just get some supplies from killing zombies. we just need to keep the prices reasonable so you don't just get so much to buy everything instantly but not make stuff annoyingly expensive, though, better things cost more, of course
+54. (typed) Could we have respawn be a toggle in settings for now? So whether a run re-spawns enemies can be turned on/off? Maybe also a restock toggle that determines whether supplies stay empty, restock half, or restock full?
 
 ## Settings
 
