@@ -1,0 +1,8 @@
+fixes3 (bug-check fixes, after 5334d1d): fresh slot, ?seed=555, New Game by click, real keys, Chromium 1280x720
+Roof: picked Mags
+floor 1 life 1 mags [mix keys]: cleared at 0.4 min (21 s on the floor)
+floor 2 life 1 mags [mix keys]: cleared at 0.7 min (15 s on the floor)
+floor 3 life 1 mags [mix keys]: cleared at 0.9 min (14 s on the floor)
+floor 4 life 1 mags [mix keys]: cleared at 1.1 min (14 s on the floor)
+floor 5 life 1 mags [mix keys]: cleared at 1.4 min (17 s on the floor)
+floor 6 life 1 mags [mix keys]: cleared at 2.3 min (50 s on the floor)
