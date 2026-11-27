@@ -38,7 +38,12 @@ async (page) => {
   while (Date.now() < budget) {
     s = await S();
     if (s.won || s.screen === 'street') { await setKeys([]); await log(`THE STREET: tower won (deepest ${s.deepest}, life ${s.life}) at ${((Date.now() - s.route.started) / 60000).toFixed(1)} min`); return 'DONE won'; }
-    if (s.fallen || s.screen === 'fallen') { await setKeys([]); await log(`TOWER FALLEN at floor ${s.deepest}`); return 'DONE fallen'; }
+    if (s.fallen || s.screen === 'fallen') {
+      await setKeys([]);
+      const why = await page.evaluate(() => window.__app.tower?.lastSummary);
+      if (why && s.route.floor !== null) await log(`floor ${why.floor} life ${s.route.life} ${why.hero}: DIED (${why.killer}) at ${((Date.now() - s.route.started) / 60000).toFixed(1)} min`);
+      await log(`TOWER FALLEN at floor ${s.deepest}`); return 'DONE fallen';
+    }
     if (s.screen === 'play') {
       // the floor or life changed since the last decision: a log line
       const r = s.route;

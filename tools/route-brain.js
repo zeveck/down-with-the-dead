@@ -63,6 +63,9 @@
     if (h.state === 'normal' && h.onGround && h.y < 89 && h.hitWall) mem.backoff = { dir: -h.hitWall, until: f.t + 0.5 };
     mem.t = f.t;
     // a clip in progress belongs to the caller; nothing to decide
+    // ---- a lit drum (its fuse is short): away from it, before anything else
+    const lit = (f.drums || []).find((d) => d.state === 'fuse' && Math.abs(d.x - h.x) < 90);
+    if (lit && h.state !== 'vent') return { keys: [lit.x > h.x ? 'left' : 'right'], why: 'run from a lit drum' };
     // ---- fight first
     const th = threat(f);
     if (th && h.state !== 'creak' && (h.onGround || h.state === 'vent' || th.ad < 40)) {

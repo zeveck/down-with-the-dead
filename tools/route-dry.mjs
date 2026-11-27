@@ -71,6 +71,7 @@ while (t < LIMIT) {
   inp.set(keys);
   if (f.hitStop > 0) { f.hitStop -= STEP; continue; }
   f.update(inp, STEP);
+  if (process.env.BOOM) for (const e of f.events) if (e.t === 'boom' && Math.abs(e.x - f.hero.x) < 70) console.log(`  BOOM f${f.n} hero ${Math.round(f.hero.x)} boom ${Math.round(e.x)} cause ${e.cause} chain ${e.chain} whys ${(mem.whys || []).slice(-6).join(' / ')} bullets ${f.bullets.map((b) => b.from).join(',')} turrets ${f.turrets.filter((t) => t.on).length}`);
   if (process.env.HURT) for (const e of f.events) if (e.t === 'hurt') { const h = f.hero; const zs = f.zombies.filter((z) => Math.abs(z.x - h.x) < 40).map((z) => z.type + (z.lunge > 0 ? '(lunge)' : '') + (z.asleep ? '(zzz)' : '') + JSON.stringify({ dx: Math.round(z.x - h.x), dy: Math.round(z.y - h.y), aw: z.aware, cb: f.clearBetween(h.x, z.x), st: +z.stun.toFixed(2), og: h.onGround })); console.log(`  hurt f${f.n} x${Math.round(h.x)} hearts ${f.crew.hearts / 2} near [${zs}] why=${mem.lastWhy}`); }
   f.events.length = 0;
   const r = f.request; f.request = null;
