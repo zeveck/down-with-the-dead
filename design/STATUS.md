@@ -35,6 +35,7 @@
 29. (typed) Once you land all this, do a --bugcheck pass, the --fix all or otherwise fix them all, then publish no-confirm and report.
 30. (typed) The overload explosion should be much cooler.
 31. (typed) It looks like it makes a bubble, which is weird.
+32. (typed) It should probably have a special effect explosion that looks awesome.
 
 ## Settings
 
