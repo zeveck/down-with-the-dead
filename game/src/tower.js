@@ -4,7 +4,7 @@
 import { generateTower, zoneOf, KIND_TABLE } from './towergen.js';
 import { emptyDelta, hooks } from './floor.js';
 import { STARTING_CREW, newCrewMember, HEROES, SECRET, liveTowers } from './crew.js';
-import { mapClear, ensure, toBits } from './blackbox.js';
+import { mapClear, ensure, toBits, bits } from './blackbox.js';
 import { Rng, hash } from './rng.js';
 
 export class Tower {
@@ -62,6 +62,9 @@ export class Tower {
   rescue(heroId, floor, spotId) {
     const c = this.addCrew(heroId, 'ready');
     c.rescuedOn = floor;
+    // the Workshop's extra heart reaches rescued survivors too
+    const kit = this.liveFloor?.ctx?.kit;
+    if (kit && kit.heart) { c.maxHearts = (HEROES[heroId].hearts + 1) * 2; c.hearts = c.maxHearts; }
     this.stats.rescues = (this.stats.rescues || 0) + 1;
     if (SECRET.includes(heroId)) {
       const isNew = !this.found[heroId];
@@ -176,7 +179,7 @@ export class Tower {
       const seen = m ? [...m.seen] : d.seen;
       floors[n] = {
         ...d, seen: seen.reduce((a, i) => a | (1 << i), 0), heard: m ? m.heard : d.heard,
-        known: m && m.known ? toBits(m.known) : toBits(new Set(d.known || [])), peek: m && m.peek ? toBits(m.peek) : toBits(new Set(d.peek || [])),
+        known: m && m.known ? toBits(m.known) : toBits(new Set(bits(d.known))), peek: m && m.peek ? toBits(m.peek) : toBits(new Set(bits(d.peek))),
         intel: m && m.intel ? { ...m.intel } : d.intel || null,
       };
     }
@@ -194,7 +197,7 @@ export class Tower {
     for (const [n, d] of Object.entries(s.floors)) {
       const seen = [];
       for (let i = 0; i < 16; i++) if (d.seen & (1 << i)) seen.push(i);
-      t.floors[n] = { ...emptyDelta(), ...d, seen };
+      t.floors[n] = { ...emptyDelta(), ...d, seen, known: bits(d.known), peek: bits(d.peek) };
     }
     return t;
   }

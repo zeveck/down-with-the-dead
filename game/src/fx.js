@@ -351,6 +351,16 @@ export class Fx {
       }
     }
     for (const b of this.bubbles) this.drawBubble(b, X, Y);
+    // the route arrow on a cleared floor: a pixel chevron toward the stairs down
+    const f = this.floor;
+    if (f && f.hero && !f.hero.dead && f.hero.state !== 'vent' && f.isClear()) {
+      const dx = f.fd.downX - f.hero.x;
+      if (Math.abs(dx) > 30) {
+        const d = Math.sign(dx), slide = Math.floor((f.t * 3) % 1 * 4);
+        const ax = X(f.hero.x) + d * (14 + slide), ay = Y(f.hero.y - 34);
+        for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) { rect(ax + d * (i + k * 4), ay - 3 + i, 1, 1, PAL.green); rect(ax + d * (i + k * 4), ay + 3 - i, 1, 1, PAL.green); }
+      }
+    }
     if (this.scan) {
       ring(X(this.scan.x), Y(45), this.scan.r, PAL.cyan, 1, 1);
       ring(X(this.scan.x), Y(45), this.scan.r * 0.96, 'rgba(111,211,224,0.4)', 1, 1);
