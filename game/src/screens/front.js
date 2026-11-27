@@ -143,7 +143,7 @@ export class TowerSelectScreen {
       const x = Math.round(cx + (i - 1) * gap);
       return { id: `t-${T.k}`, label: `${T.name}: ${T.n} floors`, x: x - 40, y: BASE - T.h - 16, w: 80, h: T.h + 44, tower: T, act: () => this.app.startTower(T.k, this.crew), draw: (r, f, d) => this.drawTower(r, f, d) };
     });
-    const n = this.crew.length, cw = 78;
+    const n = this.crew.length, cw = 88; // room for "5 hearts" clear of the rivets
     this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(cx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 228, w: cw, h: tapH(28), act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
     out.push({ id: 'back', label: 'Back', x: 6, y: touchUI() ? 3 : 6, w: 60, h: tapH(16), act: () => this.app.toTitle() });
     return out;
@@ -186,7 +186,7 @@ export class TowerSelectScreen {
     drawPanel(r.x, r.y, r.w, r.h, f ? 1 : 0.85);
     if (f) frame(r.x, r.y, r.w, r.h, PAL.yellow);
     const pi = portrait(h);
-    if (pi) img(pi, r.x + 3, r.y + 3, { sx: 18, sy: 6, sw: 22, sh: 22 });
+    if (pi) img(pi, r.x + 3, r.y + 3, { sx: 24, sy: 13, sw: 22, sh: 22 }); // the face, not the hair
     text(HERO_INFO[h].name.split(' ').pop(), r.x + 27, r.y + 8, f ? PAL.yellow : PAL.white);
     text(`${HERO_INFO[h].hearts + (this.app.slot.unlocks.kit.heart ? 1 : 0)} hearts`, r.x + 27, r.y + 17, PAL.grey);
   }
