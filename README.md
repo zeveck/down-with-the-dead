@@ -34,6 +34,15 @@ Eight heroes, each with their own gun, special move and one-liners: Deuce (dual 
 | ![The Roof Workshop](media/screenshots/workshop.png) | ![The Street](media/screenshots/the-street.png) |
 | Supplies buy weapons, crew, better black-box sensors and Overload upgrades. | Burst through the street doors and you've beaten the tower. |
 
+### The Arsenal
+
+Every tower hides **found weapons**: 26 of them, from a fire axe and an office staple gun to a freeze ray, a chainsaw, a saxophone blaster, a boombox and the One-Liner. Each tower picks its own 10 to 14 (always at least two rares) and puts them in gun lockers, armory labs, hidden rooms, beside supply crates, as set-piece rewards and in the hands of the survivors you rescue. A found weapon rides on top of your own gun until it runs dry (shots, seconds of fuel, or, for melee, kills), then drops with a click. **Swap weapon** (Q or /, R3 or a tap of L1, or tap the weapon in the top-left corner on a phone) switches between it and your own gun, so you can save a legendary or stay quiet. A fallen survivor's body rises still carrying theirs. Everything you've ever picked up hangs in the **Gun Rack** (a Roof button, and in Settings), with a "New!" badge on the Roof after a find.
+
+| | |
+|---|---|
+| ![The freeze ray](design/screenshots/arsenal-freeze-ray-1280x720.png) | ![The Gun Rack](design/screenshots/gun-rack-1280x720.png) |
+| The freeze ray: frozen zombies shatter on the next hit. | The Gun Rack: what you've found, and silhouettes of the rest. |
+
 There's also a **Sound Check**, in Settings: a radio shack where you can play every sound in the game, music, guns, explosions, zombies and the crew's voices, with pictures to go with them.
 
 ![The Sound Check](media/screenshots/sound-check.png)
@@ -51,6 +60,7 @@ Two keyboard layouts are on at once, so either hand can move: **WASD** with J K 
 | **Fire** (hold for auto) | J | X | Fire | □ / X, or R2 / RT |
 | **Kick** (kick a door in, shove) / **Takedown** | K | C | Kick | ○ / B |
 | **Special** (roll, slam, smoke, grenade...) | L | V | Special | △ / Y, or L2 / LT |
+| **Swap weapon** (a found weapon or your own gun) | Q | / | Tap the weapon (top left) | R3, or tap L1 / LB |
 | **Overload** the black box | Hold B | Hold B | Pause menu, Overload, then hold | Hold L1 / LB |
 | **Tower map** | Tab or N | Tab or N | Map (top right) | Create / View |
 | **Show controls** (the hint strip, on or off) | H | H | Settings | Pause menu or Settings |
@@ -161,6 +171,7 @@ A procedural tower is only fair if no floor can trap you, so gamegen proved it:
 - `tools/gen-check.mjs` runs the game's own tower generator over thousands of seeds at every height and fails on any floor with a sealed pocket, a key behind its own door, or a room edge without a recorded way across.
 - `tools/find-traversals.mjs` searched out a way across every room template in every direction (402 recordings in `design/solutions/`), and `tools/replay-traversals.js` replays all 736 cases in the real game, twice, and checks they end the same.
 - `tools/play-route.js` played a whole 25-floor tower by real key presses and clicks, from New Game to the street in one session (`design/solutions/route-run-10-seed555-WON.txt`).
+- `tools/arsenal-soak.mjs` fires all 26 found weapons at a shambler (until each runs dry and drops), a brute (never moved; only the One-Liner kills one outright), a fuel drum, a closed door and inside the siege room, and checks each makes the noise the design says.
 - `tools/screen-tour.js` opened every screen at desktop and two phone sizes, screenshotted each and scanned it for clipped or overlapping text.
 
 ## Replaying the tests
@@ -168,6 +179,8 @@ A procedural tower is only fair if no floor can trap you, so gamegen proved it:
 Every room crossing has a recorded solution in `design/solutions/`. To check the generator (needs Node):
 
     node tools/gen-check.mjs 2000
+    node tools/save-roundtrip.mjs
+    node tools/arsenal-soak.mjs
 
 To replay the room crossings in the browser, serve the project root, open `/game/` with playwright-cli, and run `tools/replay-traversals.js` (the steps are at the top of the file). `tools/play-route.js` plays a whole tower the same way.
 
