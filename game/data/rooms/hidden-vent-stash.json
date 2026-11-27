@@ -1,0 +1,60 @@
+{
+ "id": "hidden-vent-stash",
+ "kind": "hidden",
+ "special": true,
+ "hidden": true,
+ "zones": [
+  2,
+  3,
+  4,
+  5
+ ],
+ "w": [
+  96,
+  112
+ ],
+ "vent": true,
+ "noFeatures": true,
+ "noSpawns": true,
+ "floorEnd": "require",
+ "door": "cracked",
+ "props": [
+  {
+   "t": "crates",
+   "a": "l",
+   "x": 10,
+   "w": 26,
+   "h": 20,
+   "art": "common/crate"
+  },
+  {
+   "t": "shelf",
+   "a": "r",
+   "x": 8,
+   "w": 28,
+   "h": 40,
+   "art": "common/shelves",
+   "decor": true
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 23
+  }
+ ],
+ "loot": [
+  {
+   "a": "c",
+   "x": 4,
+   "k": "medkit",
+   "always": true
+  },
+  {
+   "a": "r",
+   "x": 46,
+   "k": "crate",
+   "always": true
+  }
+ ]
+}

@@ -48,7 +48,7 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
     const seen = v.seen.has(r.i);
     const flash = opts.flash && opts.flash.has(`${n}:${r.i}`) && Math.floor(opts.t * 4) % 2;
     if (seen) rect(rx + 0.5, y + 1, rw - 1, h - 2, flash ? PAL.yellow : theme.wall2);
-    else frame(rx, y, rw, h, '#1e2436');
+    else if (!r.hidden) frame(rx, y, rw, h, '#1e2436'); // a hidden room shows only once known
     if (seen && r.vent) rect(rx + 0.5, y + 1, rw - 1, 1, '#6a707a');
   }
   const Y = (f) => y + h - 2 - f;

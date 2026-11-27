@@ -1,0 +1,61 @@
+{
+ "id": "hidden-stash",
+ "kind": "hidden",
+ "special": true,
+ "hidden": true,
+ "zones": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "w": [
+  96,
+  112
+ ],
+ "noFeatures": true,
+ "noSpawns": true,
+ "floorEnd": "require",
+ "door": "cracked",
+ "props": [
+  {
+   "t": "crates",
+   "a": "l",
+   "x": 8,
+   "w": 26,
+   "h": 20,
+   "art": "common/crate"
+  },
+  {
+   "t": "shelf",
+   "a": "r",
+   "x": 8,
+   "w": 28,
+   "h": 40,
+   "art": "common/shelves",
+   "decor": true
+  }
+ ],
+ "loot": [
+  {
+   "a": "c",
+   "x": -6,
+   "k": "crate",
+   "always": true
+  },
+  {
+   "a": "c",
+   "x": 14,
+   "k": "crate",
+   "always": true
+  },
+  {
+   "a": "l",
+   "x": 40,
+   "k": "snack",
+   "always": true,
+   "heal": 4
+  }
+ ]
+}

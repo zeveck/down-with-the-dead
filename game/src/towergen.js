@@ -125,7 +125,7 @@ function makeRoom(i, tpl, x0, w, flip, floorN) {
     props: lay.props, grateXs: lay.grates, spawnXs: lay.spawns, spawnK: (tpl.spawns || []).map((q) => q.k || null), lootSpots: lay.loot, drumSpots: lay.drums,
     regions: lay.regions, edges: lay.edges, features: lay.pins.slice(), free: lay.free,
     safe: !!tpl.safe, noSpawns: !!tpl.safe || !!tpl.noSpawns, signs: [], theme: tpl.theme || null,
-    rare: !!tpl.rare, door: tpl.door || null, x: lay.extra,
+    rare: !!tpl.rare, door: tpl.door || null, x: lay.extra, hidden: !!tpl.hidden,
     // a breach charge is refused over (and in) these rooms
     noBreach: !!(tpl.safe || tpl.door || tpl.atrium || tpl.setPiece),
   };
@@ -374,6 +374,8 @@ function poolFor(templates, z) {
   return templates.filter((t) => !t.special && (t.zones || []).includes(z + 1));
 }
 
+export const HIDDEN_CHANCE = 0.3;
+
 export function fillFloor(ctx, fl, reroll) {
   const { seed, height: H, templates, handFloors, elevatorX: E } = ctx;
   const z = zoneOf(fl.n, H);
@@ -439,16 +441,27 @@ export function fillFloor(ctx, fl, reroll) {
     if (id === 'trap-room' || !pinned.includes(id)) { pinned.push(id); const t = byId(id); if (t) groups.push(optsFor(t).map((o) => ({ ...o, for: sp }))); }
   }
   if (groups.some((g) => !g.length)) return { ok: false, reason: 'a pinned room has no place' };
+  // A hidden room on some floors: at a floor end behind a cracked wall (Mk IV
+  // and blueprints show it). Optional: if it doesn't fit, the floor has none.
+  // Its own stream, so the decision doesn't shift with rerolls.
+  let hiddenGroup = null;
+  if (!fl.setPiece && !fl.landing && !fl.atrium && reroll < 2) { // a floor that won't fill with one gets none
+    const hr = new Rng(hash(seed, 'hidden', fl.n, reroll));
+    const hp = templates.filter((t) => t.hidden && (t.zones || []).includes(z + 1));
+    if (hp.length && hr.chance(HIDDEN_CHANCE)) { const o = optsFor(hr.pick(hp)); if (o.length) { hiddenGroup = o; groups.push(o); } }
+  }
   const okGap = (g) => g === 0 || g >= minW;
   const combos = [];
   let budget = 3000;
-  const order = groups.map((g, i) => i).sort((p, q) => groups[p].length - groups[q].length);
+  let order = groups.map((g, i) => i).sort((p, q) => groups[p].length - groups[q].length);
   const pick = (k, chosen) => {
     if (combos.length >= 6 || --budget < 0) return;
     if (k === order.length) {
       const fixed = chosen.slice().sort((u, v) => u.x0 - v.x0);
       let pos = 0;
       for (const f of fixed) { if (f.x0 < pos || !okGap(f.x0 - pos)) return; pos = f.x0 + f.w; }
+      // two rooms with their own door kinds (trap, vault, hidden) never share a wall
+      for (let i = 1; i < fixed.length; i++) if (fixed[i].x0 === fixed[i - 1].x0 + fixed[i - 1].w && fixed[i].tpl.door && fixed[i - 1].tpl.door) return;
       if (!okGap(FLOOR_W - pos)) return;
       combos.push(fixed);
       return;
@@ -461,6 +474,11 @@ export function fillFloor(ctx, fl, reroll) {
     }
   };
   pick(0, []);
+  if (!combos.length && hiddenGroup) {
+    groups.splice(groups.indexOf(hiddenGroup), 1);
+    order = groups.map((g, i) => i).sort((p, q) => groups[p].length - groups[q].length);
+    budget = 3000; pick(0, []);
+  }
   if (!combos.length) return { ok: false, reason: 'no place for pinned rooms' };
   let lastReason = '';
   for (const fixed of combos) {

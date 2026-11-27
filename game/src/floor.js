@@ -588,6 +588,7 @@ export class Floor {
       const dx = (d.x - h.x) * h.face;
       if (dx > 0 && dx < 28 && h.y > DOOR_TOP + 10) {
         if (d.kind === 'door' && !d.sealed) { this.kickDoor(d, h.face); return; }
+        if (d.kind === 'cracked') { this.breakWall(d, h.face); return; }
         this.emit({ t: 'clang', x: d.x, y: ROOM_H - 20 });
         this.sfx('door-kick-shove', { rate: 0.7 });
         this.toast(d.sealed ? 'Sealed tight. Hold out!' : d.kind === 'vault' ? 'A vault door. It needs the key' : 'A lockdown door: find its switch', 'bad');
@@ -630,6 +631,19 @@ export class Floor {
     this.emit({ t: 'shove', x: z.x, y: z.y - 12, face: h.face });
   }
 
+  // A cracked wall (a hidden room's) caves in to a kick, a slam or a blast.
+  breakWall(d, dir, cause = 'kick') {
+    d.state = 'kicked'; d.panel.off = true; d.swing = 1;
+    this.d.doors[d.id] = 'kicked';
+    if (cause === 'kick') this.hitStop = 0.07;
+    const beyond = dir > 0 ? d.rooms[1] : d.rooms[0];
+    this.emit({ t: 'wallBreak', x: d.x, dir, id: d.id, blast: cause === 'blast' });
+    this.sfx('door-smash', { rate: 0.8 });
+    this.revealRoom(beyond, 'peel', false, dir);
+    this.revealRoom(dir > 0 ? d.rooms[0] : d.rooms[1]);
+    if (this.fd.rooms[beyond]?.hidden || this.fd.rooms[dir > 0 ? d.rooms[0] : d.rooms[1]]?.hidden) this.toast('A hidden room!', 'good');
+  }
+
   kickDoor(d, dir, cause = 'kick') {
     d.state = 'kicked'; d.panel.off = true; d.swing = 1;
     this.d.doors[d.id] = 'kicked';
@@ -657,7 +671,7 @@ export class Floor {
     }
     const low = h.y > DOOR_TOP + 10;
     for (const d of this.doors) {
-      if (d.state !== 'closed') continue;
+      if (d.state !== 'closed' || d.kind === 'cracked') continue;
       const dist = Math.abs(d.x - h.x);
       if (dist >= 22 || !low) continue;
       const inside = this.roomAt(h.x);
@@ -1091,9 +1105,9 @@ export class Floor {
   slamHits() {
     const h = this.hero;
     for (const d of this.doors) {
-      if (d.state !== 'closed' || d.kind !== 'door' || d.sealed) continue;
+      if (d.state !== 'closed' || (d.kind !== 'door' && d.kind !== 'cracked') || d.sealed) continue;
       const dx = (d.x - h.x) * h.face;
-      if (dx > 0 && dx < 12) { this.kickDoor(d, h.face); this.endState(); return; }
+      if (dx > 0 && dx < 12) { if (d.kind === 'cracked') this.breakWall(d, h.face); else this.kickDoor(d, h.face); this.endState(); return; }
     }
     for (const z of this.zombies) {
       if (z.vent !== null || h.slamHit.has(z) || Math.abs(z.x - h.x) > 12 || Math.abs(z.y - h.y) > 20) continue;
@@ -1524,6 +1538,7 @@ export class Floor {
       if (d.state === 'ok' && Math.hypot(d.x - x, d.y - 8 - y) <= r) this.lightDrum(d, this.rng.range(0.12, 0.3), chain + 1);
     }
     for (const d of this.doors) {
+      if (d.state === 'closed' && d.kind === 'cracked' && Math.abs(d.x - x) <= r && y > DOOR_TOP - 20) { this.breakWall(d, Math.sign(d.x - x) || 1, 'blast'); continue; }
       if (d.state === 'closed' && d.kind === 'door' && !d.sealed && Math.abs(d.x - x) <= r && y > DOOR_TOP - 20) {
         d.state = 'kicked'; d.panel.off = true; this.d.doors[d.id] = 'kicked';
         this.emit({ t: 'doorKick', x: d.x, dir: Math.sign(d.x - x) || 1, id: d.id, blast: true });

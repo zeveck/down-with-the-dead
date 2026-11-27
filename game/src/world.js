@@ -169,21 +169,79 @@ function sign(s, X, y, col = PAL.yellow, bgc = 'rgba(10,13,22,0.85)') {
   rect(X - w / 2, y - 2, w, 9, bgc); frame(X - w / 2, y - 2, w, 9, col);
   text(s, X, y, col, 'center', null);
 }
+
+// ---------------------------------------------------------------- sign spots
+// Signs never sit on top of prop art: each sign's box is moved (up, down,
+// then sideways within its room) to the nearest spot clear of the room's
+// props and of the signs already placed. Worked out once per floor.
+function propBoxes(fd, r) {
+  if (r._boxes) return r._boxes;
+  const out = [];
+  for (const p of r.props) {
+    const a = propArt(fd.zone, p);
+    if (!a) { out.push({ x0: p.x0, x1: p.x1, y0: p.t === 'chandelier' ? 0 : ROOM_H - p.h, y1: p.t === 'chandelier' ? 9 : ROOM_H }); continue; }
+    const [iw, ih] = a.it.size, step = (p.x1 - p.x0) / a.n;
+    for (let k = 0; k < a.n; k++) {
+      const cx = p.x0 + step * (k + 0.5);
+      let top = p.y != null ? p.y : ROOM_H - ih;
+      if (!p.solid && !p.decor && p.y == null && Math.abs(ih - p.h) > 3) top = ROOM_H - p.h;
+      out.push({ x0: cx - iw / 2, x1: cx + iw / 2, y0: top, y1: top + ih });
+    }
+  }
+  const cl = tile(fd.zone, 'ceiling-light');
+  if (cl?.img) for (const lx of lights(r)) { const y0 = r.vent ? DUCT_H : 0; out.push({ x0: lx - cl.anchor[0], x1: lx - cl.anchor[0] + cl.img.width, y0, y1: y0 + cl.img.height }); }
+  for (const f of r.features) {
+    if (f.t === 'escTop') { const es = item('zone4/escalator'); if (es) out.push({ x0: f.x - es.size[0] + 18, x1: f.x + 18, y0: ROOM_H - 26, y1: ROOM_H }); }
+    if (f.t === 'fuse') out.push({ x0: f.x - 12, x1: f.x + 12, y0: ROOM_H - 56, y1: ROOM_H - 20 });
+    if (f.t === 'stairsUp' || f.t === 'stairsDown' || f.t === 'shaft' || f.t === 'elevator' || f.t === 'exit') out.push({ x0: f.x - 14, x1: f.x + 14, y0: ROOM_H - 44, y1: ROOM_H, feature: true });
+  }
+  r._boxes = out;
+  return out;
+}
+const over = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+// box: x = centre, y = top, w, h in floor coords. Returns the (maybe moved) centre x and top y.
+export function signSpot(fd, roomIdx, key, x, y, w, h, kx = 1) {
+  fd._signs = fd._signs || new Map();
+  const hit = fd._signs.get(key);
+  if (hit) return hit;
+  const r = fd.rooms[roomIdx];
+  if (!r) return { x, y };
+  const avoid = propBoxes(fd, r).concat([...fd._signs.values()].filter((q) => q.room === roomIdx).map((q) => ({ x0: q.x - q.w / 2 - 2, x1: q.x + q.w / 2 + 2, y0: q.y - 2, y1: q.y + q.h + 2 })));
+  const minY = (r.vent ? DUCT_H : 0) + 3, maxY = ROOM_H - h - 3;
+  const lo = r.x0 + w / 2 + 4, hi = r.x1 - w / 2 - 4;
+  let best = null, bs = Infinity;
+  for (const dx of [0, -16, 16, -32, 32, -48, 48, -64, 64, -88, 88]) for (const dy of [0, -4, -8, -12, -16, -24, -32, 4, 8, 12, 16]) {
+    const cx = Math.max(lo, Math.min(hi, x + dx)), cy = Math.max(minY, Math.min(maxY, y + dy));
+    const b = { x0: cx - w / 2, x1: cx + w / 2, y0: cy, y1: cy + h };
+    const cost = avoid.reduce((t, a) => t + over(a, b), 0) * 50 + Math.abs(cx - x) * kx + Math.abs(cy - y) * 1.5;
+    if (cost < bs) { bs = cost; best = { x: cx, y: cy }; }
+  }
+  const out = { ...best, w, h, room: roomIdx };
+  fd._signs.set(key, out);
+  return out;
+}
+const roomOfX = (fd, x) => fd.rooms.findIndex((r) => x >= r.x0 && x < r.x1);
+// A feature's sign (text top at room y), moved clear of props.
+function featureSign(s, fd, fx, y, cam, oy, col, key) {
+  const w = textWidth(s) + 6;
+  const p = signSpot(fd, roomOfX(fd, fx), key || `${s}@${fx}`, fx, y - 2, w, 9, 3);
+  sign(s, sx(p.x, cam), oy + p.y + 2, col);
+}
 function drawFeature(f, fd, cam, oy, floor) {
   const X = sx(f.x, cam), z = fd.zone;
   if (f.t === 'stairsUp' || f.t === 'stairsDown') {
     const down = f.t === 'stairsDown';
     placeTile(tile(z, down ? 'stairs-down' : 'stairs-up'), X, oy);
-    sign(down ? '↓ DOWN' : f.roof ? '↑ ROOF' : '↑ UP', X, oy + ROOM_H - 62, down ? PAL.green : PAL.yellow);
+    featureSign(down ? '↓ DOWN' : f.roof ? '↑ ROOF' : '↑ UP', fd, f.x, ROOM_H - 62, cam, oy, down ? PAL.green : PAL.yellow);
   }
   if (f.t === 'exit') {
     const it = item('zone5/revolving-door');
     if (it?.img) img(it.img, X - it.anchor[0], oy + ROOM_H - it.anchor[1]);
-    if (Math.floor(floor.t * 2) % 2 === 0 || true) sign('EXIT', X, oy + ROOM_H - 64, PAL.green);
+    featureSign('EXIT', fd, f.x, ROOM_H - 64, cam, oy, PAL.green);
   }
   if (f.t === 'shaft') {
     placeTile(tile(z, f.drop ? 'elevator-door-open' : 'elevator-door'), X, oy);
-    if (f.drop) sign('SHAFT', X, oy + ROOM_H - 53, PAL.orange);
+    if (f.drop) featureSign('SHAFT', fd, f.x, ROOM_H - 53, cam, oy, PAL.orange);
   }
   if (f.t === 'elevator') {
     const on = floor.ctx.landingPowered;
@@ -196,6 +254,14 @@ function drawFeature(f, fd, cam, oy, floor) {
     placeItemWall(it, X, oy + ROOM_H - 36);
     if (!on && Math.floor(floor.t * 2) % 2) { rect(X - 1, oy + ROOM_H - 52, 2, 4, PAL.yellow); rect(X - 1, oy + ROOM_H - 47, 2, 1, PAL.yellow); }
   }
+}
+
+// A hidden room nobody knows of yet: its cracked wall still stands.
+function hiddenShut(floor, r) {
+  if (!r.hidden) return false;
+  const m = floor.map;
+  if (m.seen.has(r.i) || m.known?.has(r.i) || floor.rooms[r.i]?.lit) return false;
+  return floor.doors.some((d) => d.kind === 'cracked' && d.state === 'closed' && d.rooms.includes(r.i));
 }
 
 // ---------------------------------------------------------------- the floor
@@ -215,6 +281,8 @@ export function drawFloor(floor, cam, fx, opts = {}) {
   }
   for (const r of fd.rooms) {
     if (!vis(r.x0, r.x1)) continue;
+    // a hidden room behind its cracked wall looks like the building's edge
+    if (hiddenShut(floor, r)) { if (st?.img) { const g = ctx2d(); g.save(); g.beginPath(); g.rect(sx(r.x0, cam), oy, r.w, ROOM_H); g.clip(); for (let y = oy; y < oy + ROOM_H; y += 64) tileRow(st, sx(r.x0, cam) - (r.x0 % 64), y, r.w + 64); g.restore(); } else rect(sx(r.x0, cam), oy, r.w, ROOM_H, '#141826'); continue; }
     drawRoomBack(fd, r, cam, oy, t);
     for (const f of r.features) drawFeature(f, fd, cam, oy, floor);
     for (const gx of r.grateXs) { const it = item('common/vent-grate'); if (it?.img) img(it.img, sx(gx, cam) - it.anchor[0], oy + DUCT_H - 4); }
@@ -239,13 +307,12 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     if (!vis(s.x - 60, s.x + 60)) continue;
     const tx = opts.signText ? opts.signText(s.text) : s.text;
     const w = textWidth(tx) + 8;
-    const rr = fd.rooms[s.room];
-    const cx = Math.max(rr.x0 + w / 2 + 6, Math.min(rr.x1 - w / 2 - 6, s.x));
-    const X = sx(cx, cam);
-    rect(X - w / 2, oy + s.y - 3, w, 11, 'rgba(18,26,46,0.88)');
-    frame(X - w / 2, oy + s.y - 3, w, 11, PAL.yellow);
-    rect(X - w / 2 + 3, oy + s.y - 6, 1, 3, '#5a5a66'); rect(X + w / 2 - 4, oy + s.y - 6, 1, 3, '#5a5a66');
-    text(tx, X, oy + s.y, PAL.yellow, 'center', null);
+    const p = signSpot(fd, s.room, `t:${s.text}@${s.x}`, s.x, s.y - 6, w, 14);
+    const X = sx(p.x, cam), Y = oy + p.y + 6;
+    rect(X - w / 2, Y - 3, w, 11, 'rgba(18,26,46,0.88)');
+    frame(X - w / 2, Y - 3, w, 11, PAL.yellow);
+    rect(X - w / 2 + 3, Y - 6, 1, 3, '#5a5a66'); rect(X + w / 2 - 4, Y - 6, 1, 3, '#5a5a66');
+    text(tx, X, Y, PAL.yellow, 'center', null);
   }
   // loot, drums, turrets (only in lit rooms)
   const litAt = (x) => floor.rooms[floor.roomAt(x)].fade > 0.02;
@@ -450,7 +517,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     if (f.t === 'balcony') {
       const rail = item('zone4/balcony-rail');
       for (let x = f.x0; x < f.x1; x += rail?.size[0] || 48) { if (rail?.img) img(rail.img, sx(x, cam), oy + F - rail.size[1], { sw: Math.min(rail.size[0], f.x1 - x) }); }
-      sign('↓ CONCOURSE', sx(f.x, cam), oy + F - 30, PAL.cyan);
+      featureSign('↓ CONCOURSE', fd, f.x, F - 30, cam, oy, PAL.cyan);
     }
     if (f.t === 'escTop' || f.t === 'escBottom') {
       const top = f.t === 'escTop';
@@ -459,7 +526,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
         const es = item('zone4/escalator');
         if (es?.img) { const g = ctx2d(); g.save(); g.beginPath(); g.rect(sx(r.x0, cam), oy, r.w, F); g.clip(); img(es.img, sx(f.x, cam) - es.size[0] + 18, oy + F - 26, { flip: !!r.flip }); g.restore(); }
       }
-      sign(top ? '↓ ESCALATOR' : '↑ ESCALATOR', sx(f.x + (r.flip ? 30 : -30), cam), oy + F - (top ? 40 : 70), PAL.yellow);
+      featureSign(top ? '↓ ESCALATOR' : '↑ ESCALATOR', fd, f.x + (r.flip ? 30 : -30), F - (top ? 40 : 70), cam, oy, PAL.yellow, `esc${f.t}@${f.x}`);
     }
   }
   // the siege room glows red while it's sealed
@@ -501,6 +568,7 @@ function drawDoors(floor, fd, cam, oy, vis) {
     if (st?.img) img(st.img, X - WALL_W / 2, oy, { sw: WALL_W, sh: d.kind === 'arch' ? top : ROOM_H });
     else rect(X - WALL_W / 2, oy, WALL_W, d.kind === 'arch' ? top : ROOM_H, '#141826');
     if (d.kind === 'arch') { rect(X - WALL_W / 2 - 1, oy + top - 2, WALL_W + 2, 2, '#4a3a38'); continue; }
+    if (d.kind === 'cracked') { drawCracked(d, X, oy, floor); continue; }
     const op = fr?.opening || { x: 9, y: 8, w: 17, h: 34 };
     const fx = X - (fr ? fr.anchor[0] : 17), fy = oy + ROOM_H - (fr ? fr.anchor[1] : 42);
     // the opening: a dark passage when open
@@ -525,6 +593,31 @@ function drawDoors(floor, fd, cam, oy, vis) {
   }
 }
 
+// A hidden room's wall: cracked plaster you could kick through (a hint for
+// sharp eyes), then a ragged hole with rubble once it caves in.
+function drawCracked(d, X, oy, floor) {
+  const F = oy + ROOM_H;
+  if (d.state === 'closed') {
+    const known = floor.map.known?.has(d.rooms[0]) && floor.fd.rooms[d.rooms[0]].hidden || floor.map.known?.has(d.rooms[1]) && floor.fd.rooms[d.rooms[1]].hidden;
+    const c = '#05070c', c2 = 'rgba(200,190,170,0.35)';
+    // a zigzag crack up the wall from the floor, a few chips at its foot
+    const pts = [[0, 0], [-2, -7], [1, -13], [-1, -20], [2, -27], [0, -33], [-2, -38]];
+    for (let i = 0; i + 1 < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1]; const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)); for (let k = 0; k <= n; k++) { const px = Math.round(X + ax + (bx - ax) * k / n), py = Math.round(F + ay + (by - ay) * k / n) - 1; rect(px, py, 1, 1, c); rect(px + 1, py, 1, 1, c2); } }
+    rect(X - 3, oy + ROOM_H - 24, 1, 1, c); rect(X - 4, oy + ROOM_H - 23, 1, 1, c); rect(X + 2, oy + ROOM_H - 15, 2, 1, c);
+    rect(X - 4, F - 1, 2, 1, '#8a8478'); rect(X + 3, F - 1, 1, 1, '#8a8478');
+    if (known && Math.floor(floor.t * 2) % 2) rect(X - 1, F - 42, 3, 3, PAL.yellow);
+    return;
+  }
+  // the hole: dark with ragged edges, rubble heaped at its foot
+  const g = ctx2d();
+  rect(X - 7, F - 34, 14, 34, '#07090f');
+  for (let y = F - 36; y < F; y += 3) { const j = ((y * 7) % 5) - 2; rect(X - 8 + (j > 0 ? 1 : 0), y, 2, 3, '#2a2420'); rect(X + 6 - (j < 0 ? 1 : 0), y, 2, 3, '#2a2420'); }
+  rect(X - 6, F - 37, 12, 3, '#2a2420');
+  for (const [dx, w, h] of [[-12, 6, 3], [-6, 5, 4], [0, 7, 5], [6, 5, 3], [10, 4, 2]]) rect(X + dx, F - h, w, h, '#6a6258');
+  for (const [dx, h] of [[-10, 2], [-3, 3], [4, 4], [9, 1]]) rect(X + dx, F - h - 1, 2, 1, '#9a9286');
+  void g;
+}
+
 // Floors above and below: dark slices, with what the map knows dimly.
 export function drawSlice(fd, map, cam, oy, above = false) {
   if (!fd && !above) { rect(0, oy, view.W, ROOM_H, '#07090f'); return; }
@@ -542,6 +635,7 @@ export function drawSlice(fd, map, cam, oy, above = false) {
     const x = sx(r.x0, cam);
     if (x > view.W || x + r.w < 0) continue;
     const seen = map && map.seen.has(r.i);
+    if (r.hidden && !seen && !map?.known?.has(r.i)) continue; // the building's edge, as far as anyone knows
     drawRoomBack(fd, r, cam, oy, 0);
     for (const p of r.props) drawPropArt(p, fd.zone, cam, oy, r.flip);
     rect(x, oy, r.w, ROOM_H, seen ? 'rgba(8,10,24,0.66)' : 'rgba(8,10,24,0.84)');
@@ -676,4 +770,17 @@ export function drawZombie(z, cam, oy, t) {
   }
   if (!z.aware && z.notice > 0) text('?', X, top - 6, PAL.grey, 'center');
   void fh;
+}
+
+// Debug: every sign on a floor, where it ends up, and any prop it still overlaps.
+export function auditSigns(fd) {
+  const out = [];
+  const chk = (s, room, p) => { const r = fd.rooms[room]; const b = { x0: p.x - p.w / 2, x1: p.x + p.w / 2, y0: p.y, y1: p.y + p.h }; const ov = propBoxes(fd, r).filter((a) => over(a, b) > 0); out.push({ s, room, tpl: r.tpl, x: Math.round(p.x), y: p.y, overlaps: ov.length }); };
+  for (const r of fd.rooms) for (const f of r.features) {
+    const L = f.t === 'stairsUp' || f.t === 'stairsDown' ? [f.t === 'stairsDown' ? '↓ DOWN' : f.roof ? '↑ ROOF' : '↑ UP', ROOM_H - 62] : f.t === 'exit' ? ['EXIT', ROOM_H - 64] : f.t === 'shaft' && f.drop ? ['SHAFT', ROOM_H - 53] : f.t === 'balcony' ? ['↓ CONCOURSE', ROOM_H - 30] : null;
+    if (L) { const w = textWidth(L[0]) + 6; chk(L[0], r.i, signSpot(fd, r.i, `${L[0]}@${f.x}`, f.x, L[1] - 2, w, 9, 3)); }
+    if (f.t === 'escTop' || f.t === 'escBottom') { const top = f.t === 'escTop', s = top ? '↓ ESCALATOR' : '↑ ESCALATOR', w = textWidth(s) + 6; chk(s, r.i, signSpot(fd, r.i, `esc${f.t}@${f.x}`, f.x + (r.flip ? 30 : -30), ROOM_H - (top ? 40 : 70) - 2, w, 9, 3)); }
+  }
+  for (const s of fd.signs) { const w = textWidth(s.text) + 8; chk(s.text, s.room, signSpot(fd, s.room, `t:${s.text}@${s.x}`, s.x, s.y - 6, w, 14)); }
+  return out;
 }

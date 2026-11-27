@@ -39,7 +39,7 @@ export function buildGraph(fd, kind) {
   }
   for (const d of fd.doors) {
     if (d.kind === 'wall') continue;
-    if (d.kind === 'locked' || d.kind === 'vault') continue; // needs a key: never counts
+    if (d.kind === 'locked' || d.kind === 'vault' || d.kind === 'cracked') continue; // needs a key (or a kick through a cracked wall): never counts
     // 'lockdown' (trap rooms) is passable: a wall switch outside, Use inside
     const L = fd.rooms[d.rooms[0]], R = fd.rooms[d.rooms[1]];
     const a = nodeId(L, L.regions[L.regions.length - 1].id), b = nodeId(R, R.regions[0].id);

@@ -103,6 +103,14 @@ export class Fx {
       case 'waveIn': this.dust(e.x, ROOM_H, 5); return true;
       case 'hole': for (let k = 0; k < 18; k++) this.part(e.x + cr.range(-8, 8), ROOM_H - 2, cr.range(-120, 120), cr.range(-220, -60), cr.range(1, 3), cr.pick(['#6a6e78', '#8a8f9c', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1); return true;
       case 'breachRefused': return true;
+      case 'wallBreak': {
+        // plaster chunks, a dust cloud, a hole: the hidden room caves open
+        for (let k = 0; k < 16; k++) this.part(e.x + e.dir * cr.range(0, 6), ROOM_H - cr.range(4, 36), e.dir * cr.range(30, 170), cr.range(-170, -20), cr.range(2, 4), cr.pick(['#8a8478', '#6a6258', '#b0a898', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1);
+        for (let k = 0; k < 9; k++) this.puffs.push({ x: e.x + cr.range(-6, 6), y: ROOM_H - cr.range(4, 36), r: cr.range(4, 8), vx: e.dir * cr.range(10, 40), vy: cr.range(-12, 2), life: cr.range(0.8, 1.4), max: 1.4, delay: cr.range(0, 0.1), smoke: true, grey: true });
+        if (!e.blast) this.word(e.x + e.dir * 12, 34, cr.pick(['KRUNCH!', 'SMASH!', 'KA-RACK!']), PAL.white, 2);
+        this.shake(e.blast ? 2 : 6, e.dir > 0 ? 0 : Math.PI);
+        return true;
+      }
       case 'beep': if (e.y > 80) this.texts.push({ x: e.x, y: e.y - 8, s: '·', c: PAL.red, life: 0.2, max: 0.2 }); return false;
       case 'mist': case 'mistEnd': case 'mistDoor': for (let k = 0; k < (e.t === 'mistDoor' ? 8 : 14); k++) this.puffs.push({ x: e.x + cr.range(-8, 8), y: (e.y ?? 60) + cr.range(-10, 10), r: cr.range(3, 7), vx: cr.range(-15, 15), vy: cr.range(-10, 2), life: cr.range(0.5, 0.9), max: 0.9, delay: 0, smoke: true, mist: true }); return true;
       case 'shield': this.waves.push({ x: e.x, y: e.y, r0: 4, r1: 18, t: 0, life: 0.3 }); return true;

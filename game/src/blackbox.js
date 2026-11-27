@@ -46,17 +46,17 @@ export const toBits = (set) => [...set].reduce((a, i) => a | (1 << i), 0);
 export function onSeen(m, fd, i) {
   ensure(m);
   m.known.add(i);
-  if (blackbox.level >= 2) for (const j of [i - 1, i + 1]) if (fd.rooms[j] && !m.seen.has(j)) { m.known.add(j); m.peek.add(j); }
+  if (blackbox.level >= 2) for (const j of [i - 1, i + 1]) if (fd.rooms[j] && !m.seen.has(j) && (!fd.rooms[j].hidden || blackbox.level >= 4)) { m.known.add(j); m.peek.add(j); }
 }
 // A survivor stepped onto a floor.
 export function onVisit(m, fd) {
   ensure(m);
-  if (blackbox.level >= 3) for (const r of fd.rooms) m.known.add(r.i);
+  if (blackbox.level >= 3) for (const r of fd.rooms) if (!r.hidden || blackbox.level >= 4) m.known.add(r.i);
   if (blackbox.level >= 4) m.intel.vents = true;
   if (blackbox.level >= 5) { m.intel.locked = true; m.intel.survivors = true; }
 }
 // Cameras: the next floors' layouts and contents.
-export function revealAll(m, fd) { ensure(m); for (const r of fd.rooms) { m.seen.add(r.i); m.known.add(r.i); } }
+export function revealAll(m, fd) { ensure(m); for (const r of fd.rooms) { if (r.hidden) continue; m.seen.add(r.i); m.known.add(r.i); } }
 // Blueprints: the zone's vents, hidden rooms and locked rooms' contents.
 export function revealPlans(m, fd) { ensure(m); for (const r of fd.rooms) m.known.add(r.i); m.intel.vents = true; m.intel.locked = true; }
 
@@ -88,6 +88,8 @@ export function drawMapExtras(T, n, x, y, w, h, opts = {}) {
     if (m.seen.has(r.i)) continue;
     const rx = x + r.x0 * k, rw = r.w * k;
     if (m.known.has(r.i)) { rect(rx + 0.5, y + 1, rw - 1, h - 2, 'rgba(90,100,130,0.35)'); frame(rx, y, rw, h, '#4a5472'); }
+    // a hidden room the box knows of: a dashed gold outline and a "?"
+    if (r.hidden && m.known.has(r.i)) { for (let xx = 0; xx < rw; xx += 3) { rect(rx + xx, y, 1, 1, PAL.yellow); rect(rx + xx, y + h - 1, 1, 1, PAL.yellow); } if (!small) text('?', rx + rw / 2, y + h / 2 - 2, PAL.yellow, 'center'); }
     // Mk V: what's behind locked doors; trapped survivors
     if (m.intel.locked && r.door === 'vault') rect(rx + rw / 2 - 2, y + 2, 4, h - 4, '#c070ff');
     if (m.intel.survivors && fd.survivors.some((v) => v.room === r.i && !(d && d.rescued.includes(v.id)))) text('+', rx + rw / 2, y + 2, PAL.green, 'center');

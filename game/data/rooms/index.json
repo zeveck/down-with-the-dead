@@ -52,5 +52,8 @@
  "atrium-lower",
  "set-siege",
  "set-breach",
- "set-atrium"
+ "set-atrium",
+ "hidden-stash",
+ "hidden-armory",
+ "hidden-vent-stash"
 ]

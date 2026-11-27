@@ -125,6 +125,19 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         const chk = checkFloor(open);
         if (!chk.ok) fail(`${hname} seed ${s} floor ${f}: with the vault open: ${chk.kind} ${chk.reason}`);
       }
+      // hidden rooms: at a floor end behind a cracked wall, nothing on the route
+      // inside, and with the wall broken the floor still passes
+      for (const hr of fd.rooms.filter((q) => q.hidden)) {
+        r.hidden = (r.hidden || 0) + 1;
+        if (hr.vent) r.hiddenVent = (r.hiddenVent || 0) + 1;
+        if (hr.x0 !== 0 && hr.x1 !== FLOOR_W) fail(`${hname} seed ${s} floor ${f}: hidden room not at a floor end`);
+        if (hr.features.length) fail(`${hname} seed ${s} floor ${f}: feature inside a hidden room`);
+        if (!fd.doors.some((d) => d.kind === 'cracked' && d.rooms.includes(hr.i))) fail(`${hname} seed ${s} floor ${f}: hidden room with no cracked wall`);
+        if (!hr.vent && reachSet(fd, 'std').has(`r${hr.i}:${hr.regions[0].id}`)) fail(`${hname} seed ${s} floor ${f}: hidden room reachable with its wall standing`);
+        const open = { ...fd, doors: fd.doors.map((d) => (d.kind === 'cracked' ? { ...d, kind: 'door' } : d)) };
+        const chk = checkFloor(open);
+        if (!chk.ok) fail(`${hname} seed ${s} floor ${f}: with the cracked wall broken: ${chk.kind} ${chk.reason}`);
+      }
       // trap rooms: a survivor inside, a wall switch outside each door, reachable for both kinds
       for (const rm of fd.rooms.filter((q) => q.tpl === 'trap-room')) {
         if (!fd.survivors.some((v) => v.room === rm.i && v.trap)) fail(`${hname} seed ${s} floor ${f}: trap room with no survivor`);
