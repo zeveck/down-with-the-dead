@@ -1,6 +1,6 @@
 // screens/map.js: the tower map (the black box's memory). Pauses the game.
 // Also draws the small map on the Roof monitor and the first-death tip.
-import { text, rect, frame, PAL, view, ZONE_THEME } from '../render.js';
+import { text, rect, frame, PAL, view, ZONE_THEME, textWidth } from '../render.js';
 import { input } from '../input.js';
 import { FLOOR_W } from '../consts.js';
 import { Menu, buttonsShown, drawPanel } from '../ui.js';
@@ -43,12 +43,18 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
   const k = w / FLOOR_W;
   const theme = ZONE_THEME[v.fd.zone];
   rect(x, y, w, h, '#0a0d16');
+  // a hidden room nobody knows of is drawn as part of its neighbour's wall
+  const m = app.tower.map[n];
+  const secret = (r) => r && r.hidden && !v.seen.has(r.i) && !m?.known?.has(r.i);
   for (const r of v.fd.rooms) {
+    if (secret(r)) continue;
+    const L = v.fd.rooms[r.i - 1], R = v.fd.rooms[r.i + 1];
+    const ex0 = secret(L) ? L.x0 : r.x0, ex1 = secret(R) ? R.x1 : r.x1;
     const rx = x + r.x0 * k, rw = r.w * k;
     const seen = v.seen.has(r.i);
     const flash = opts.flash && opts.flash.has(`${n}:${r.i}`) && Math.floor(opts.t * 4) % 2;
-    if (seen) rect(rx + 0.5, y + 1, rw - 1, h - 2, flash ? PAL.yellow : theme.wall2);
-    else if (!r.hidden) frame(rx, y, rw, h, '#1e2436'); // a hidden room shows only once known
+    if (seen) { rect(rx + 0.5, y + 1, rw - 1, h - 2, flash ? PAL.yellow : theme.wall2); if (ex0 < r.x0 || ex1 > r.x1) rect(x + ex0 * k + (ex0 < r.x0 ? 0.5 : rw), y + 1, (ex1 - ex0 - r.w) * k - 0.5, h - 2, '#141826'); }
+    else frame(x + ex0 * k, y, (ex1 - ex0) * k, h, '#1e2436');
     if (seen && r.vent) rect(rx + 0.5, y + 1, rw - 1, 1, '#6a707a');
   }
   const Y = (f) => y + h - 2 - f;
@@ -115,8 +121,10 @@ export class MapScreen {
       if (n > T.height) break;
       const y = 22 + i * rowH;
       const fd = T.fd(n);
-      const lbl = fd.landing ? `${n}L` : String(n);
-      text(lbl, x - 6, y + 4, T.landingsPowered.includes(n) ? PAL.cyan : n <= T.deepest ? PAL.white : '#4a5068', 'right');
+      const col = T.landingsPowered.includes(n) ? PAL.cyan : n <= T.deepest ? PAL.white : '#4a5068';
+      const lw = text(String(n), x - 6, y + 4, col, 'right');
+      // a relay landing: a little lift-door icon beside the number
+      if (fd.landing) { const ix = x - 6 - (lw || textWidth(String(n))) - 8; frame(ix, y + 3, 6, 7, col); rect(ix + 3, y + 4, 1, 5, col); }
       const v = drawFloorStrip(this.app, n, x, y + 8, w, 12, { flash: this.flash, t: this.t });
       if (v.clear) text('Clear', x + w + 2, y + 9, PAL.green);
       for (const d of v.deaths) {
@@ -126,7 +134,7 @@ export class MapScreen {
         deathLabels.push({ x: x + d.x * (w / FLOOR_W), y: y + 1, s: `${d.killer}${still}` });
       }
     }
-    for (const l of deathLabels) text(l.s, Math.min(view.W - 4 - l.s.length * 6, Math.max(4, l.x - l.s.length * 3)), l.y, PAL.white, 'left');
+    for (const l of deathLabels) { const lw = textWidth(l.s), lx = Math.min(view.W - 8 - lw, Math.max(x, l.x - lw / 2)); rect(lx - 2, l.y - 2, lw + 4, 9, 'rgba(10,13,22,0.85)'); text(l.s, lx, l.y, PAL.white, 'left'); }
     // legend
     let lx = 8;
     const ly = 246;

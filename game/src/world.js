@@ -169,10 +169,10 @@ function rainOn(X, oy, w, t, zone) {
   const g = ctx2d();
   const flash = (t % 11.3) < 0.07 || ((t % 11.3) > 0.16 && (t % 11.3) < 0.22);
   if (flash) { g.fillStyle = `rgba(220,230,255,${fxSettings.shake ? 0.35 : 0.12})`; g.fillRect(X, oy, w, ROOM_H); }
-  g.fillStyle = 'rgba(170,190,230,0.32)';
+  g.fillStyle = 'rgba(170,190,230,0.42)';
   for (let k = 0; k < Math.ceil(w / 9); k++) {
     const x = X + ((k * 53 + Math.floor(t * 30) * 0) % w), y0 = ((k * 37 + t * (150 + (k % 5) * 18)) % (ROOM_H + 12)) - 6;
-    g.fillRect(Math.round(x + (y0 / 10)), oy + Math.round(y0), 1, 4);
+    g.fillRect(Math.round(x + (y0 / 10)), oy + Math.round(y0), 1, 5);
   }
   // slow drips running down the panes
   g.fillStyle = 'rgba(200,215,240,0.45)';

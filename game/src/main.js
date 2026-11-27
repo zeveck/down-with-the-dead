@@ -298,6 +298,11 @@ function boot() {
     rect(x - 2, y - 2, w + 4, 10, PAL.ink); box(x - 2, y - 2, w + 4, 10, '#3a4258');
     const fill = Math.round(w * this.p);
     rect(x, y, fill, 6, PAL.orange); rect(x, y, fill, 2, PAL.yellow);
+    // a little survivor running along the bar, pixel by pixel (no art loaded yet)
+    const rx = x + fill, ry = y - 3, leg = Math.floor(this.t * 8) % 2;
+    rect(rx - 2, ry - 11, 4, 4, '#f2c29a'); rect(rx - 3, ry - 12, 5, 2, '#6b3e22');
+    rect(rx - 2, ry - 7, 4, 5, '#8e5636'); rect(rx + 2, ry - 6, 3, 1, '#8a8f9c');
+    rect(rx - 2 + (leg ? 1 : -1), ry - 2, 1, 2, '#1c2a4c'); rect(rx + (leg ? -1 : 1), ry - 2, 1, 2, '#1c2a4c');
     text(`Loading ${Math.round(this.p * 100)}%`, view.W / 2, y + 16, PAL.grey, 'center');
   } };
   app.setScreen(boot);

@@ -218,7 +218,7 @@ RoofScreen.prototype.drawStats = function () {
   text('TOWER STATS', view.W / 2, y + 10, PAL.orange, 'center', PAL.ink, 2);
   const rows = [['Tower', `${HEIGHT_NAMES[T.height] || T.height} (${T.height} floors)`], ['Deepest floor', `${T.deepest} / ${T.height}`], ['Landings powered', `${T.landingsPowered.length}`], ['Lives used', `${T.lifeNo}`], ['Crew left', `${T.alive().length} of ${T.crew.length}`], ['Zombies killed', `${T.stats.kills}`], ['Supplies banked', `${T.stats.banked}`], ['Time', fmt(T.stats.timeMs)]];
   rows.forEach(([a, b], i) => { text(a, x + 14, y + 32 + i * 12, PAL.grey); text(b, x + w - 14, y + 32 + i * 12, PAL.white, 'right'); });
-  promptLine('{back} or tap to close', view.W / 2, y + 136, PAL.grey, 'center');
+  promptLine(this.app.touch ? 'Tap to close' : '{back} or tap to close', view.W / 2, y + 136, PAL.grey, 'center');
   buttonsShownPush('Close', x, y, w, 150);
 };
 
@@ -324,8 +324,11 @@ export class RideScreen {
       const sh = tile(0, 'shaft');
       const dir = this.to > this.from ? 1 : -1;
       const scroll = Math.round(this.t * 420 * dir);
-      if (sh?.img) for (let x = view.W / 2 - 160; x < view.W / 2 + 160; x += 64) for (let y = -64; y < 334; y += 64) img(sh.img, x, ((y - scroll) % 320 + 320) % 320 - 64);
+      if (sh?.img) for (let x = view.W / 2 - 160 - 64 * Math.ceil((view.W / 2 - 160) / 64); x < view.W; x += 64) for (let y = -64; y < 334; y += 64) img(sh.img, x, ((y - scroll) % 320 + 320) % 320 - 64);
       rect(0, 0, view.W, 270, 'rgba(5,7,12,0.45)');
+      // the shaft's walls beyond the car's runners, in shadow
+      rect(0, 0, view.W / 2 - 160, 270, 'rgba(5,7,12,0.55)'); rect(view.W / 2 + 160, 0, view.W / 2 - 160, 270, 'rgba(5,7,12,0.55)');
+      rect(view.W / 2 - 161, 0, 2, 270, '#2a2e38'); rect(view.W / 2 + 159, 0, 2, 270, '#2a2e38');
       const cx = view.W / 2, cw = 110, chh = 120, top = 70;
       rect(cx - cw / 2 - 4, top - 4, cw + 8, chh + 8, '#2a2e38'); rect(cx - cw / 2, top, cw, chh, '#4a3428');
       for (let x = cx - cw / 2 + 6; x < cx + cw / 2; x += 14) rect(x, top + 6, 1, chh - 20, '#5e4434');
@@ -382,7 +385,7 @@ export class EndScreen {
       const m = uiArt('radio-monitor');
       if (m?.img) {
         const [mw0, mh0] = m.size || [128, 96];
-        const S = mw0 >= 128 ? 1 : 2, mx = Math.round(view.W / 2 + 70), my = 160;
+        const S = mw0 >= 128 ? 1 : 2, mx = Math.round(view.W / 2 + (this.menu.grid ? 122 : 70)), my = 160;
         const g = ctx2d(); g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, mw0 * S, mh0 * S); g.restore();
         staticNoise(mx + m.screen.x * S, my + m.screen.y * S, m.screen.w * S, m.screen.h * S, 420, 0.7);
       }
@@ -391,7 +394,7 @@ export class EndScreen {
     }
     const rows = [
       ['Deepest floor', `${T.deepest} / ${T.height}`], ['Zombies killed', T.stats.kills], ['Rescues', T.stats.rescues],
-      ['Supplies banked', T.stats.banked + (this.won ? 50 : 0)], ['Time', fmt(T.stats.timeMs)], ['Lives', T.lifeNo],
+      ['Supplies banked', T.stats.banked], ['Time', fmt(T.stats.timeMs)], ['Lives', T.lifeNo],
     ];
     const px = this.won ? 14 : Math.round(view.W / 2 - 100);
     drawPanel(px, 62, 200, 98, 0.95);
