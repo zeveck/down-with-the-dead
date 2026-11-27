@@ -106,9 +106,14 @@ export class LoadScreen {
       else {
         const sm = r.summary || {};
         text(slotLine(sm), R.x + 12, R.y + 20, PAL.white);
+        // what the slot holds: as much as fits left of the buttons
         const bits = [];
         if (sm.inTower) bits.push(`Crew left ${sm.crewLeft}`);
-        bits.push(`Towers beaten ${sm.beaten || 0}`);
+        if (sm.beaten) bits.push(`Beaten ${sm.beaten}`);
+        if (sm.best && !sm.inTower) bits.push(`Best floor ${sm.best}`);
+        bits.push(`${sm.supplies || 0} supplies`);
+        if (sm.found) bits.push(`Found ${sm.found} ${sm.found > 1 ? 'heroes' : 'hero'}`);
+        while (bits.length > 1 && textWidth(bits.join('   ')) > R.w - 110) bits.pop();
         text(bits.join('   '), R.x + 12, R.y + 31, PAL.green);
         text(`Last played ${ago(r.savedAt)}`, R.x + 12, R.y + 42, '#8a8f9c');
       }

@@ -233,7 +233,7 @@ Plus Nick's glass yelp ("Ow! Glass!"): **25 recorded lines** (Nick's two "Giddy-
     2. **Deep Pulse:** the final scan also records the floors directly above and below.
     3. **Dead Man's Switch:** a survivor who dies in a fight (not in a landing or on the roof) Overloads automatically, with the scan and blast, so no death is wasted. Can be turned off on the crew card.
   - **Kit (3):** +1 heart for every hero; a medkit at the start of each life; a 4th starting survivor.
-- **Saving (3 slots):** each slot holds Workshop unlocks, banked supplies, found secret heroes, towers beaten, and the tower in progress. It saves at every new floor, every death, every landing, every purchase, and on Save and quit, so closing the tab loses at most one floor. Each slot shows: tower height and deepest floor ("Skyscraper, floor 63"), crew left, towers beaten, last played. Settings (volumes, vibration, screen shake) and records (deepest floor per height, fastest Short tower) are shared by all slots.
+- **Saving (3 slots):** each slot holds Workshop unlocks, banked supplies, found secret heroes, towers beaten, and the tower in progress. It saves at every new floor, every death, every landing, every purchase, and on Save and quit, so closing the tab loses at most one floor. Each slot shows: tower height and deepest floor ("Skyscraper, floor 63"), crew left, towers beaten, supplies, last played; between towers, "Between towers" with best floor, supplies and secret heroes found ("New crew, no tower yet" only for a slot with nothing in it). Settings (volumes, vibration, screen shake) and records (deepest floor per height, fastest Short tower) are shared by all slots.
 
 ## Screens
 

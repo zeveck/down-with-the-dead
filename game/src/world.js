@@ -82,6 +82,18 @@ function drawPropArt(p, zone, cam, oy, flip) {
     }
     const ch = p.y != null ? ih : Math.min(ih, oy + ROOM_H - top);
     img(a.it.img, Math.round(cx - iw / 2), top, { sh: ch, flip: flip && k % 2 === 0 });
+    // a solid prop taller than its art (the server rack): a patch-panel unit
+    // stacked on top, so what you see is what you stand on
+    if (p.solid && p.y == null && ih < p.h - 3) {
+      const bw = Math.min(iw - 2, w - 2), bx = Math.round(cx - bw / 2), by = oy + ROOM_H - p.h, bh = p.h - ih;
+      rect(bx, by, bw, bh, '#262a34'); rect(bx, by, bw, 1, '#5a6272'); rect(bx, by + bh - 1, bw, 1, '#0c0e14');
+      rect(bx, by, 1, bh, '#0c0e14'); rect(bx + bw - 1, by, 1, bh, '#0c0e14');
+      const blink = Math.floor(performance.now() / 300); // cosmetic LEDs
+      for (let ry = by + 3; ry < by + bh - 2; ry += 4) {
+        rect(bx + 3, ry, bw - 6, 2, '#161a22');
+        for (let lx = bx + 4; lx < bx + bw - 4; lx += 5) if ((lx * 7 + ry * 3 + blink) % 5 < 2) rect(lx, ry, 1, 1, (lx + ry) % 3 ? '#4ae070' : '#ffb03a');
+      }
+    }
   }
 }
 function drawPropCode(p, x, oy) {

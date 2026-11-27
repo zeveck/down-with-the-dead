@@ -40,13 +40,15 @@ const HEIGHT_LABEL = { 25: 'Short', 50: 'Tall', 100: 'Skyscraper' };
 // What a slot shows on the Load screen.
 function summaryOf(slot, T) {
   const beaten = slot.towersBeaten.short + slot.towersBeaten.tall + slot.towersBeaten.sky;
-  if (T && !T.fallen && !T.won) return { height: HEIGHT_LABEL[T.height] || `${T.height} floors`, floors: T.height, deepest: T.deepest, crewLeft: T.alive().length, beaten, supplies: slot.supplies, inTower: true };
-  return { height: null, deepest: 0, crewLeft: 0, beaten, supplies: slot.supplies, inTower: false };
+  const more = { best: slot.best || 0, found: Object.values(slot.found).filter(Boolean).length, bought: slot.unlocks.weapons.length + slot.unlocks.crew.length + (slot.unlocks.sensor - 1) + slot.unlocks.overload + Object.values(slot.unlocks.kit).filter(Boolean).length };
+  if (T && !T.fallen && !T.won) return { height: HEIGHT_LABEL[T.height] || `${T.height} floors`, floors: T.height, deepest: T.deepest, crewLeft: T.alive().length, beaten, supplies: slot.supplies, inTower: true, ...more };
+  return { height: null, deepest: 0, crewLeft: 0, beaten, supplies: slot.supplies, inTower: false, ...more };
 }
 export function slotLine(sm) {
   if (!sm) return '';
   if (sm.inTower) return `${sm.height}, floor ${Math.max(1, sm.deepest)}`;
-  return sm.beaten ? 'Between towers' : 'New crew, no tower yet';
+  if (sm.beaten || sm.best || sm.supplies || sm.bought || sm.found) return 'Between towers';
+  return 'New crew, no tower yet';
 }
 
 const frameLog = [];
@@ -104,7 +106,7 @@ const app = {
     const T = this.tower;
     this.syncBank(); this.mergeFound();
     let tower = null;
-    if (T) noteDeepest(T.height, T.deepest);
+    if (T) { noteDeepest(T.height, T.deepest); this.slot.best = Math.max(this.slot.best || 0, T.deepest || 0); }
     if (T && !T.fallen && !T.won) {
       const live = this.play?.floor;
       if (live && T.out) live.captureDelta();

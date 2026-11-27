@@ -90,7 +90,7 @@ export class WorkshopScreen {
     const ic = wsIcon(c.icon);
     const g = ctx2d();
     if (ic) { if (!vis) { g.globalAlpha = 0.25; } img(ic, r.x + 6, r.y + 6); g.globalAlpha = 1; }
-    const nameLines = wrap(vis ? c.name : '???', r.w - 40).slice(0, 2);
+    const nameLines = wrap(vis ? c.name : '???', r.w - (own ? 50 : 40)).slice(0, 2); // clear of the owned check
     nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
     const coin = scIcon('coins');
     if (own) text('OWNED', r.x + 34, r.y + 31, PAL.green);

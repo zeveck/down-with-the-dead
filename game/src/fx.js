@@ -48,7 +48,7 @@ export class Fx {
         case 'finish': for (let k = 0; k < 4; k++) this.part(e.x, e.y, cr.range(-30, 30), cr.range(-50, -10), 0.4, '#4a8a2a', 1, 300, true); break;
         case 'boom': this.boom(e, floor); break;
         case 'fuse': this.rings.push({ x: e.x, y: e.y, r: e.r, life: 0.1, max: 0.1, warn: true }); break;
-        case 'doorKick': this.doorKick(e); if (!e.blast) this.word(e.x + e.dir * 10, 36, cr.pick(['WHAM!', 'BAM!', 'KRAK!', 'THUD!']), PAL.white); break;
+        case 'doorKick': this.doorKick(e); if (!e.blast) this.word(e.x + e.dir * 40, 36, cr.pick(['WHAM!', 'BAM!', 'KRAK!', 'THUD!']), PAL.white); break;
         case 'stun': for (let k = 0; k < 4; k++) this.part(e.x, e.y, cr.range(-40, 40), cr.range(-70, -30), 0.4, PAL.yellow, 1, 200); break;
         case 'wake': this.part(e.x, e.y - 4, 0, -20, 0.3, PAL.yellow, 1, 0); break;
         case 'fuseFlip': for (let k = 0; k < 14; k++) this.part(e.x, 54, cr.range(-90, 90), cr.range(-120, 10), cr.range(0.2, 0.5), k % 2 ? PAL.yellow : PAL.white, 1, 300); this.word(e.x, 30, 'POWER!', PAL.green); break;

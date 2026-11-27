@@ -406,6 +406,7 @@ export class PlayScreen {
       promptLine(s, X, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
       if (h.upHoldT > 0 && ut.upward) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
     }
+    this.drawClimbHint(cam, oy);
     if (h.listenT > 0 && h.listenDoor && !h.listenDone) {
       const DX = Math.round(h.listenDoor.x - cam.x);
       ring(DX, oy + 64, 7, PAL.cyan, Math.min(1, h.listenT), 2);
@@ -419,6 +420,33 @@ export class PlayScreen {
       g.fillStyle = `rgba(255,226,160,${(0.10 + 0.18 * k).toFixed(3)})`;
       g.beginPath(); g.moveTo(DX, oy + 50); g.lineTo(DX + dir * (20 + 70 * k), oy + 90); g.lineTo(DX, oy + 90); g.fill();
       ring(DX, oy + 40, 5, PAL.yellow, k, 2);
+    }
+  }
+
+  // A rack too tall to jump with a crate beside it (server rows): two faint
+  // chevrons, step then top, while the hero stands near it below. Gone once climbed.
+  drawClimbHint(cam, oy) {
+    const f = this.floor, h = f.hero;
+    if (h.state !== 'normal') return;
+    const r = f.fd.rooms[f.roomAt(h.x)];
+    this.climbed ||= new Set();
+    for (const tall of r.props) {
+      if (!tall.solid || tall.h < 40) continue;
+      const key = `${f.n}:${tall.x0}`;
+      if (h.y <= ROOM_H - tall.h + 1 && h.x > tall.x0 - 4 && h.x < tall.x1 + 4) this.climbed.add(key);
+      if (this.climbed.has(key)) continue;
+      const step = r.props.find((p) => p.plat && p.h < tall.h && (Math.abs(p.x1 - tall.x0) < 6 || Math.abs(p.x0 - tall.x1) < 6));
+      if (!step) continue;
+      const side = step.x1 <= tall.x0 + 6 ? -1 : 1; // the step's side of the rack
+      const near = side < 0 ? h.x < step.x1 && h.x > step.x0 - 70 : h.x > step.x0 && h.x < step.x1 + 70;
+      if (!near) continue;
+      const a = 0.5 + 0.2 * Math.sin(f.t * 4), g = this.app.g;
+      g.globalAlpha = a;
+      const chev = (x, y) => { for (let i = 0; i < 4; i++) { rect(x - i, y + i, 1, 1, PAL.yellow); rect(x + i, y + i, 1, 1, PAL.yellow); } };
+      const onStep = h.y <= ROOM_H - step.h + 1;
+      if (!onStep) chev(Math.round((step.x0 + step.x1) / 2 - cam.x), oy + ROOM_H - step.h - 8);
+      chev(Math.round((tall.x0 + tall.x1) / 2 - cam.x), oy + ROOM_H - tall.h - 8 - (onStep ? Math.round(Math.abs(Math.sin(f.t * 4)) * 2) : 0));
+      g.globalAlpha = 1;
     }
   }
 
