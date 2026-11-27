@@ -27,6 +27,7 @@
 21. (typed) DWtD should NOT be showing the credits on the title screen like that. That's weird.
 22. (typed) It doesn't need "Sound Check" on the top main menu. It's already in Settings, which is fine.
 23. (typed) Fix those and re-publish no-confirm.
+24. (typed) On game start the hero runs in too quickly. I should get to pick the survivor each time I hit the roof, including on start, and THEN they should head in.
 
 ## Settings
 
