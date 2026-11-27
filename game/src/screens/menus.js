@@ -1,7 +1,7 @@
 // screens/menus.js: title, roof, signal lost, pause, elevator/roof-door
 // transitions, Tower Fallen and The Street. All drawn in code over
 // backgrounds made of shapes (milestone 2 brings the paintings).
-import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap } from '../render.js';
+import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap, disc } from '../render.js';
 import { input } from '../input.js';
 import { Menu, button, pointer, hit, drawPanel, promptLine, buttonsShownPush } from '../ui.js';
 import { affordable } from '../workshop.js';
@@ -136,6 +136,54 @@ export class RoofScreen {
     if (input.pressed('map')) this.app.openMap();
   }
   cards() { return this.ready.map((c, i) => ({ x: 12 + i * 56, y: 212, w: 50, h: 48 })); }
+  // fun pass: the roof is alive. Searchlights sweep the sky, a helicopter crosses now
+  // and then, the mast beacon pulses, the fire across the street throws embers and the
+  // door lamp buzzes. All cosmetic (the clock and the cosmetic stream).
+  atmosphere(ox) {
+    const g = ctx2d(), t = this.t;
+    // searchlights from the city, slow and pale
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const [bx, sp, ph] of [[ox + 236, 0.23, 0], [ox + 486, 0.17, 2.1], [ox + 140, 0.13, 4]]) {
+      const a = -Math.PI / 2 + Math.sin(t * sp + ph) * 0.55, len = 260;
+      const ex = bx + Math.cos(a) * len, ey = 150 + Math.sin(a) * len, wv = 16;
+      const gr = g.createLinearGradient(bx, 150, ex, ey);
+      gr.addColorStop(0, 'rgba(190,210,255,0.16)'); gr.addColorStop(1, 'rgba(190,210,255,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(bx - 2, 150); g.lineTo(ex - Math.sin(a) * wv, ey + Math.cos(a) * wv); g.lineTo(ex + Math.sin(a) * wv, ey - Math.cos(a) * wv); g.lineTo(bx + 2, 150); g.fill();
+    }
+    // the mast beacon and the fire's glow
+    const pulse = (Math.sin(t * 3) + 1) / 2;
+    disc(ox + 353, 30, 7 + Math.round(pulse * 3), `rgba(255,60,40,${(0.12 + pulse * 0.18).toFixed(2)})`);
+    const fl = 0.5 + 0.5 * Math.sin(t * 13) * Math.sin(t * 7.3);
+    disc(ox + 397, 160, 12 + Math.round(fl * 3), `rgba(255,138,42,${(0.08 + fl * 0.08).toFixed(2)})`);
+    g.restore();
+    // the door lamp buzzes now and then
+    if (Math.sin(t * 1.7) > 0.96 && Math.floor(t * 30) % 2) rect(ox + 60, 100, 70, 60, 'rgba(5,7,12,0.25)');
+    // a helicopter crossing every ~16 s, its own light sweeping the rooftops
+    const cyc = 16, k = (t % cyc) / 7;
+    if (k <= 1) {
+      const dir = Math.floor(t / cyc) % 2 ? -1 : 1;
+      const hx = Math.round(dir > 0 ? ox - 30 + k * 660 : ox + 630 - k * 660), hy = Math.round(46 + Math.sin(k * 6) * 4);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const la = Math.PI / 2 + Math.sin(t * 1.3) * 0.35;
+      g.fillStyle = 'rgba(255,240,200,0.10)';
+      g.beginPath(); g.moveTo(hx, hy + 3); g.lineTo(hx + Math.cos(la) * 200 - 22, hy + Math.sin(la) * 200); g.lineTo(hx + Math.cos(la) * 200 + 22, hy + Math.sin(la) * 200); g.fill();
+      g.restore();
+      // a little pixel silhouette: body, tail, skids, a blurring rotor
+      const c = '#0a0d16', f = dir;
+      rect(hx - 6, hy - 2, 12, 5, c); rect(hx - 4 * f - (f > 0 ? 14 : 0), hy - 1, 14, 2, c); rect(hx - 18 * f - (f > 0 ? 2 : 0), hy - 4, 2, 5, c);
+      rect(hx - 6, hy + 4, 12, 1, c); rect(hx - 4, hy + 3, 1, 1, c); rect(hx + 3, hy + 3, 1, 1, c);
+      const rw = Math.floor(t * 40) % 2 ? 26 : 18; rect(hx - rw / 2, hy - 4, rw, 1, 'rgba(10,13,22,0.8)');
+      if (Math.floor(t * 3) % 2) rect(hx - 18 * f, hy - 5, 1, 1, PAL.red); else rect(hx + 5 * f, hy + 1, 1, 1, PAL.white);
+    }
+    // embers rising off the fire, drifting on the wind
+    this.embers = this.embers || [];
+    if (cr.chance(0.35)) this.embers.push({ x: ox + 392 + cr.range(-6, 6), y: 158, vx: cr.range(4, 16), vy: cr.range(-26, -12), life: cr.range(1.5, 3), max: 3 });
+    const dt = 1 / 60;
+    for (const e of this.embers) { e.x += e.vx * dt + Math.sin(t * 2 + e.y * 0.1) * 0.15; e.y += e.vy * dt; e.life -= dt; }
+    this.embers = this.embers.filter((e) => e.life > 0);
+    for (const e of this.embers) rect(e.x, e.y, 1, 1, e.life > 1.6 ? PAL.yellow : e.life > 0.8 ? PAL.orange : '#a8222c');
+  }
   summaryLine() {
     const s = this.app.tower.lastSummary;
     if (!s) return ['Radio check. Nobody has gone down yet.', 'Pick who goes first and send them.'];
@@ -145,6 +193,7 @@ export class RoofScreen {
   draw() {
     const T = this.app.tower;
     const ox = painting('roof-hub');
+    this.atmosphere(ox);
     // the crew who are left, standing round the radio
     const rd = this.ready;
     rd.forEach((c, i) => {
@@ -161,7 +210,7 @@ export class RoofScreen {
     const [l1, l2] = this.summaryLine();
     let y = 17;
     for (const ln of [...wrap(l1, mw - 12), ...wrap(l2, mw - 12)].slice(0, 3)) { text(ln, 18, y, PAL.green); y += 9; }
-    text(T.deepest ? `Deepest: floor ${T.deepest} of ${T.height}` : `${T.height} floors to the street`, 18, y + 1, '#4a9a5a');
+    text(T.deepest ? `Deepest: floor ${T.deepest} / ${T.height}` : `${T.height} floors to the street`, 18, y + 1, '#4a9a5a');
     const deepest = Math.max(1, T.deepest);
     const top = Math.max(1, Math.min(T.height - 4, deepest - 3));
     for (let i = 0; i < 5 && top + i <= T.height; i++) {
@@ -398,7 +447,7 @@ export class EndScreen {
     }
     const rows = [
       ['Deepest floor', `${T.deepest} / ${T.height}`], ['Zombies killed', T.stats.kills], ['Rescues', T.stats.rescues],
-      ['Supplies banked', T.stats.banked], ['Time', fmt(T.stats.timeMs)], ['Lives', T.lifeNo],
+      ['Supplies banked', T.stats.banked], ['Time', fmt(T.stats.timeMs)], ['Lives used', T.lifeNo],
     ];
     const px = this.won ? 14 : Math.round(view.W / 2 - 100);
     drawPanel(px, 62, 200, 98, 0.95);

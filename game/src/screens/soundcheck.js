@@ -40,7 +40,7 @@ const NAMES = {
   'sting-win': ['The Street', 'Victory sting'], 'sting-fallen': ['Tower Fallen', 'Defeat sting'],
 };
 const LABEL = {
-  'pistol-dual': 'Dual pistols', shotgun: 'Pump shotgun', 'double-barrel': 'Double-barrel', revolver: 'Revolver', flamethrower: 'Flamethrower', 'hand-cannon': 'Hand cannons', 'silenced-shot': 'Silenced pistol', 'smg-silenced': 'Silenced SMG', 'grenade-launch': 'Grenade launcher', 'cluster-pop': 'Cluster launcher',
+  'pistol-dual': 'Dual pistols', shotgun: 'Pump shotgun', 'double-barrel': 'Double-barrel', revolver: 'Revolver', flamethrower: 'Flamethrower', 'hand-cannon': 'Twin hand cannons', 'silenced-shot': 'Silenced pistol', 'smg-silenced': 'Silenced SMG', 'grenade-launch': 'Grenade launcher', 'cluster-pop': 'Cluster launcher',
   'nail-gun': 'Nail gun', 'nail-spray': 'Nail spray', 'lever-rifle': 'Lever rifle', 'arm-laser': 'Arm laser', 'arc-zap': 'Arc zapper', 'claw-swipe': 'Claw swipe', 'bat-swarm': 'Bat swarm',
   'empty-click': 'Empty click', 'rocket-launch': 'Rocket launcher', 'turret-shot': 'Turret shot', 'turret-beep': 'Turret beep', 'zombie-hit': 'Bullet hits',
   explosion: 'Explosion', 'overload-blast': 'Overload blast', 'breach-beep': 'Breach charge', 'scan-pulse': 'Scan pulse', 'overload-whine': 'Overload whine',
@@ -543,7 +543,7 @@ export class SoundCheckScreen {
     if (this.tab === 0) {
       const ps = audio.previewState();
       out.push({ id: 'play', label: ps.playing ? 'Stop' : 'Play', x: 30, y: L.musicY, w: 50, h: rh, act: () => this.playStop() });
-      const sx = 86, sw2 = W - 86 - 66;
+      const sx = 86, sw2 = W - 86 - 76; // room for the time readout clear of the screen edge
       out.push({ id: 'scrub', label: 'Scrub', x: sx, y: L.musicY, w: sw2, h: rh, onSide: (d) => this.seek(audio.previewState().pos + d * 10), onDrag: (px) => this.seekFrac((px - sx) / sw2), act: () => this.playStop(), draw: (r, f) => this.drawScrub(r, f) });
     }
     const a = this.area;
@@ -658,8 +658,11 @@ export class SoundCheckScreen {
     else if (p.hero) { g.save(); g.beginPath(); g.rect(ix, iy - 3, 20, 22); g.clip(); drawFrame(p.hero, lit ? 'shoot' : 'idle', 0, ix + 10, iy + 26, 1, { variant: GUN[p.id]?.[2] === 'alt' ? 'alt' : 'base' }); g.restore(); }
     else if (p.sprite) { g.save(); g.beginPath(); g.rect(ix, iy - 3, 20, 22); g.clip(); drawFrame(p.sprite, lit ? 'attack' : 'idle', 0, ix + 10, iy + (p.sprite === 'brute' ? 34 : 26), 1); g.restore(); }
     else { const ic = scIcon(p.icon); if (ic) g.drawImage(ic, ix + 2, iy); }
-    const lines = wrap(p.label, r.w - 28).slice(0, 2);
-    lines.forEach((l, k) => text(l, r.x + 25, r.y + dy + (lines.length === 1 ? 11 : 6) + k * 9, f ? PAL.yellow : PAL.white, 'left', PAL.ink));
+    // the label: one line centred, or two with room to breathe (kept clear of the take count)
+    let lines = wrap(p.label, r.w - 30).slice(0, 2);
+    if (lines.length === 2 && p.variants > 1) lines = wrap(p.label, r.w - 44).slice(0, 2);
+    const ly = r.y + dy + (lines.length === 1 ? Math.round(r.h / 2) - 4 : Math.round(r.h / 2) - 9);
+    lines.forEach((l, k) => text(l, r.x + 26, ly + k * 10, f ? PAL.yellow : PAL.white, 'left', PAL.ink));
     if (p.variants > 1) { const tk = (this.takes.get(p.id) || 0) + 1; text(`${tk}/${p.variants}`, r.x + r.w - 3, r.y + dy + r.h - 9, PAL.cyan, 'right', null); }
     g.restore();
   }
@@ -672,7 +675,7 @@ export class SoundCheckScreen {
     rect(r.x + 3, r.y + 7, r.w - 6, 2, '#2a3048'); rect(r.x + 3, r.y + 7, Math.round((r.w - 6) * k), 2, PAL.orange);
     rect(r.x + 3 + Math.round((r.w - 6) * k) - 1, r.y + 4, 3, 8, f ? PAL.yellow : PAL.white);
     const tm = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-    text(`${tm(ps.pos)}/${tm(ps.dur || ((this.musicPad || this.padsHere[0])?.dur || 0))}`, view.W - 4, r.y + 5, PAL.grey, 'right', PAL.ink);
+    text(`${tm(ps.pos)}/${tm(ps.dur || ((this.musicPad || this.padsHere[0])?.dur || 0))}`, view.W - 12, r.y + 5, PAL.grey, 'right', PAL.ink);
   }
   drawMusic() {
     // the stage becomes a spectrum display over the zone's cutaway mock

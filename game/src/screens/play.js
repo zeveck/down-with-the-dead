@@ -66,7 +66,7 @@ export class PlayScreen {
   update(dt) {
     const f = this.floor;
     if (this.intro) { this.updateIntro(dt); return; }
-    if (this.outro) { this.updateOutro(dt); return; }
+    if (this.outro && !this.outro.gone) { this.updateOutro(dt); return; }
     if (this.trans) {
       this.trans.t += dt;
       if (!this.trans.done && this.trans.t >= this.trans.mid) { this.trans.done = true; this.trans.go(); }
@@ -112,6 +112,9 @@ export class PlayScreen {
     audio.loop('vent-crawl', h0.state === 'vent' && Math.abs(h0.vx || 0) + (h0.walkT > 0 ? 1 : 0) > 0 && this.ventMoving(h0));
     f.events.length = 0;
     this.ambience(dt);
+    // the siege's last five seconds beep
+    const sl = f.siegeLeft?.();
+    if (sl !== null && sl !== undefined && sl <= 5 && sl > 0) { const n = Math.ceil(sl); if (n !== this.lastBeep) { this.lastBeep = n; audio.sfx('turret-beep', { vary: false, rate: n <= 2 ? 1.5 : 1.2, vol: 1.1 }); } }
     this.fx.update(dt);
     for (const t of this.toasts) t.life -= dt;
     this.toasts = this.toasts.filter((t) => t.life > 0);
@@ -235,7 +238,7 @@ export class PlayScreen {
     const o = this.outro;
     o.t += dt;
     this.fx.update(dt * 0.2);
-    if (o.t >= o.life && !o.gone) { o.gone = true; this.go(() => { this.leaveFloor(); this.app.win(); }, 0.25); this.outro = null; }
+    if (o.t >= o.life && !o.gone) { o.gone = true; this.go(() => { this.leaveFloor(); this.app.win(); }, 0.25); }
   }
   drawOutro() {
     const o = this.outro, t = o.t, W = view.W, g = this.app.g;
@@ -375,6 +378,7 @@ export class PlayScreen {
     if (this.intro) { this.drawIntro(); return; }
     this.drawHud();
     if (this.outro) this.drawOutro();
+    if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {
       const k = this.trans.t < this.trans.mid ? this.trans.t / this.trans.mid : 2 - this.trans.t / this.trans.mid;
       rect(0, 0, view.W, 270, `rgba(5,7,12,${Math.min(1, k).toFixed(3)})`);
@@ -383,7 +387,7 @@ export class PlayScreen {
 
   drawPrompts(cam, oy) {
     const f = this.floor, h = f.hero;
-    if (h.dead) return;
+    if (h.dead || this.outro || this.intro) return;
     const X = Math.round(h.x - cam.x), top = oy + Math.round(h.y - h.h);
     const ut = h.useTarget;
     if (ut && h.state !== 'creak') {

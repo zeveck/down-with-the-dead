@@ -107,8 +107,15 @@ export class Fx {
       case 'heal': for (let k = 0; k < (e.drain ? 4 : 8); k++) this.part((e.fromX ?? e.x) + cr.range(-5, 5), (e.fromY ?? e.y) + cr.range(-4, 4), e.drain ? (e.x - e.fromX) * cr.range(1.5, 2.5) : cr.range(-20, 20), e.drain ? -40 : cr.range(-50, -20), 0.5, e.drain ? '#ff4a6a' : PAL.green, 1, e.drain ? 0 : -20); if (!e.drain) this.texts.push({ x: e.x, y: e.y - 4, s: '+', c: PAL.green, life: 0.8, max: 0.8 }); return true;
       case 'rescue': this.slides.push({ hero: e.hero, name: e.name, line: e.line, t: 0, life: 3.6, secret: e.secret }); this.say(e.line, { x: e.x, y: ROOM_H, face: 1 }); for (let k = 0; k < 16; k++) this.part(e.x, 50, cr.range(-90, 90), cr.range(-130, 0), cr.range(0.3, 0.7), k % 2 ? PAL.yellow : PAL.green, 1, 300); this.word(e.x, 26, e.secret ? 'SECRET!' : 'RESCUED!', PAL.green, 2); return true;
       case 'alarm': this.flash = Math.max(this.flash, 0.5); this.flashColor = '200,20,20'; this.alarmT = 2.5; return true;
-      case 'siegeStart': this.word(e.x, 30, 'LOCKDOWN!', PAL.red, 3); this.shake(4); this.alarmT = 1.5; return true;
-      case 'siegeEnd': this.word(e.x, 30, 'LIFTED!', PAL.green, 2); return true;
+      case 'siegeStart': this.word(e.x, 30, 'LOCKDOWN!', PAL.red, 3); this.shake(4); this.alarmT = 1.5; this.showBanner('LOCKDOWN', 'HOLD OUT 45 SECONDS', PAL.red); return true;
+      case 'siegeWave': if (e.n > 1) { this.showBanner(`WAVE ${e.n}`, e.n === e.of ? 'THE LAST ONE' : `OF ${e.of}`, PAL.orange); this.shake(2); this.alarmT = Math.max(this.alarmT || 0, 1); } return true;
+      case 'siegeEnd':
+        this.word(e.x, 30, 'LIFTED!', PAL.green, 2);
+        this.showBanner('LOCKDOWN LIFTED', e.early ? 'EVERY WAVE DOWN' : 'YOU HELD OUT', PAL.green);
+        this.shake(4); this.white = 2;
+        // the shutters fly up in a shower of sparks
+        for (const dx of e.doors || []) for (let k = 0; k < 14; k++) this.part(dx + cr.range(-4, 4), cr.range(10, 30), cr.range(-90, 90), cr.range(-120, 20), cr.range(0.3, 0.8), k % 3 ? PAL.yellow : PAL.white, 1, 380);
+        return true;
       case 'waveIn': this.dust(e.x, ROOM_H, 5); return true;
       case 'hole': for (let k = 0; k < 18; k++) this.part(e.x + cr.range(-8, 8), ROOM_H - 2, cr.range(-120, 120), cr.range(-220, -60), cr.range(1, 3), cr.pick(['#6a6e78', '#8a8f9c', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1); return true;
       case 'breachRefused': return true;
@@ -151,6 +158,25 @@ export class Fx {
     this.words = this.words.filter((w) => Math.abs(w.x - x) > 90 || w.scale > scale);
     if (this.words.some((w) => Math.abs(w.x - x) <= 90)) return;
     this.words.push({ x, y, s, c, scale, t: 0, life: 0.75, tilt: cr.range(-3, 3) });
+  }
+  // a full-width movie banner across the middle of the screen (set-piece beats)
+  showBanner(s, sub = '', c = PAL.yellow) { this.banner = { s, sub, c, t: 0, life: 1.6 }; }
+  drawBanner() {
+    const b = this.banner;
+    if (!b) return;
+    const t = b.t, out = Math.max(0, (t - (b.life - 0.25)) / 0.25);
+    const open = Math.min(1, t / 0.12) * (1 - out);
+    const cy = 190, hh = Math.round(22 * open); // over the dark floor below, never over the fight
+    if (hh <= 0) return;
+    rect(0, cy - hh, view.W, hh * 2, 'rgba(8,10,16,0.82)');
+    rect(0, cy - hh, view.W, 2, b.c); rect(0, cy + hh - 2, view.W, 2, b.c);
+    // hazard stripes at both ends
+    for (let i = 0; i < 6; i++) { rect(6 + i * 10, cy - hh + 4, 5, hh * 2 - 8, i % 2 ? PAL.ink : b.c); rect(view.W - 11 - i * 10, cy - hh + 4, 5, hh * 2 - 8, i % 2 ? PAL.ink : b.c); }
+    if (open > 0.9) {
+      const slide = t < 0.2 ? Math.round((1 - t / 0.2) * 60) : 0, sc = t < 0.18 ? 4 : 3;
+      text(b.s, view.W / 2 - slide, cy - 13 + (sc === 4 ? -2 : 0), PAL.white, 'center', b.c === PAL.green ? '#1a5a2a' : PAL.red, sc, true);
+      if (b.sub) text(b.sub, view.W / 2 + slide, cy + 9, b.c, 'center', PAL.ink, 1, true);
+    }
   }
   // a hero's one-liner in a speech bubble over their head
   say(s, who) { this.bubbles = [{ s, who, t: 0, life: 2.2 }]; }
@@ -298,6 +324,7 @@ export class Fx {
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter((b) => b.life > 0);
     if (this.chainShow && (this.chainShow.t += dt) > this.chainShow.life) this.chainShow = null;
+    if (this.banner && (this.banner.t += dt) > this.banner.life) this.banner = null;
     for (const w of this.warns) w.life -= dt;
     this.warns = this.warns.filter((w) => w.life > 0);
     for (const sl of this.slides) sl.t += dt;
@@ -455,6 +482,21 @@ export class Fx {
         }
       }
     }
+    // the sealed siege room: two red beacons sweeping the walls, the light pulsing
+    const sg = this.floor?.siege;
+    if (sg && sg.state === 'on') {
+      const r = this.floor.fd.rooms[sg.room], g = ctx2d(), tt = this.floor.t;
+      const x0 = X(r.x0), w = r.w;
+      g.save(); g.beginPath(); g.rect(x0, Y(0), w, ROOM_H); g.clip();
+      g.fillStyle = `rgba(255,30,30,${(0.06 + 0.05 * Math.sin(tt * 7)).toFixed(3)})`; g.fillRect(x0, Y(0), w, ROOM_H);
+      for (const [bx, ph] of [[x0 + 18, 0], [x0 + w - 18, Math.PI]]) {
+        const a = tt * 3.2 + ph, dir = Math.cos(a);
+        g.fillStyle = 'rgba(255,60,40,0.22)';
+        g.beginPath(); g.moveTo(bx, Y(6)); g.lineTo(bx + dir * 150 - 22, Y(ROOM_H)); g.lineTo(bx + dir * 150 + 22, Y(ROOM_H)); g.closePath(); g.fill();
+        rect(bx - 3, Y(2), 6, 4, Math.sin(a * 2) > 0 ? '#ff3a2a' : '#7a1010'); rect(bx - 4, Y(0), 8, 2, '#3a4258');
+      }
+      g.restore();
+    }
     for (const b of this.bubbles) this.drawBubble(b, X, Y);
     // a brute winding up: "!" over it, or a red chevron at the screen edge it's coming from
     for (const w of this.warns) {
@@ -524,6 +566,7 @@ export class Fx {
   drawScreen() {
     this.drawHudRow();
     this.drawChain();
+    this.drawBanner();
     // rescue: a portrait slides in with the line and "+1 crew"
     for (const sl of this.slides) {
       const k = sl.t < 0.3 ? sl.t / 0.3 : sl.t > sl.life - 0.4 ? (sl.life - sl.t) / 0.4 : 1;
@@ -568,10 +611,20 @@ export class Fx {
       x += w + 2;
     }
     if (h.siege) {
-      const s = `HOLD OUT ${Math.ceil(h.siege.left)}`;
-      const w = textWidth(s, 2, true) + 10;
-      rect(view.W / 2 - w / 2, 232, w, 18, 'rgba(40,6,10,0.85)'); frame(view.W / 2 - w / 2, 232, w, 18, PAL.red);
-      text(s, view.W / 2, 235, Math.floor(h.siege.left * 2) % 2 ? PAL.white : PAL.red, 'center', PAL.ink, 2, true);
+      const left = Math.ceil(h.siege.left);
+      if (left <= 5 && left > 0) {
+        // the last five: the number alone, big, punching in each second
+        const fr = h.siege.left - Math.floor(h.siege.left), sc = fr > 0.85 ? 6 : 5;
+        const w = 64;
+        rect(view.W / 2 - w / 2, 214, w, 38, 'rgba(40,6,10,0.88)'); frame(view.W / 2 - w / 2, 214, w, 38, PAL.red);
+        text(String(left), view.W / 2, 220 - (sc - 5) * 3, left <= 2 ? PAL.white : PAL.yellow, 'center', PAL.red, sc, true);
+        text('HOLD OUT', view.W / 2, 255, PAL.red, 'center', PAL.ink, 1, true);
+      } else {
+        const s = `HOLD OUT ${left}`;
+        const w = textWidth(s, 2, true) + 10;
+        rect(view.W / 2 - w / 2, 232, w, 18, 'rgba(40,6,10,0.85)'); frame(view.W / 2 - w / 2, 232, w, 18, PAL.red);
+        text(s, view.W / 2, 235, Math.floor(h.siege.left * 2) % 2 ? PAL.white : PAL.red, 'center', PAL.ink, 2, true);
+      }
     }
   }
 }

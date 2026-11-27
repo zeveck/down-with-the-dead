@@ -10,7 +10,7 @@ import { audio } from '../audio.js';
 import { painting } from './menus.js';
 import { CATALOGUE, TABS, HERO_INFO, owned, visible, blocker, buy } from '../workshop.js';
 import { applyUnlocks, setDeadMans, kitHearts } from '../hooks.js';
-import { HEROES } from '../crew.js';
+import { HEROES, WEAPONS } from '../crew.js';
 import { cosmetic as cr } from '../rng.js';
 
 const backPressed = () => input.pressed('back') || input.pressed('pause');
@@ -27,7 +27,7 @@ export class WorkshopScreen {
   get slot() { return this.app.slot; }
   get infoY() { return touchUI() ? 160 : 146; }
   list() { return CATALOGUE.filter((c) => c.tab === TABS[this.tab]); }
-  setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.sel = null; this.board.focus = null; audio.play('ui'); }
+  setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.sel = null; this.board.focus = `tab${this.tab}`; audio.play('ui'); } // focus follows the tab (it fell back to the first tab, so Weapons looked picked too)
   items() {
     const out = [];
     const W = view.W, tw = Math.floor((W - 16) / TABS.length);
@@ -182,7 +182,31 @@ export class CrewCardScreen {
     if (say) line('Setting out', `"${say}"`, PAL.cyan);
     if (!this.app.slot.unlocks.weapons.includes(c.hero)) { const full = `Alternate: ${info.alt}, in the Workshop`; text(textWidth(full) <= px + 392 - tx ? full : `Alternate: ${info.alt}`, tx, 140, '#8a8f9c'); }
     else text(c.weapon === 'alt' ? info.altText : 'Signature weapon', tx, 140, PAL.green);
+    this.drawLoadout(c, def, tx);
     this.board.draw();
+  }
+  // fun pass: the weapon's loadout bars fill the card's lower right (it sat empty)
+  drawLoadout(c, def, tx) {
+    const w = WEAPONS[c.weapon === 'alt' ? def?.alt : def?.weapon];
+    if (!w) return;
+    const items = this.board.items || [];
+    const below = items.filter((i) => i.id === 'weapon' || i.id === 'dms').reduce((m, i) => Math.max(m, i.y + i.h), 160);
+    const back = items.find((i) => i.id === 'back');
+    const y0 = below + 7, room = (back ? back.y : 234) - y0 - 4;
+    if (room < 26) return;
+    const power = (w.dmg * (w.pellets || 1) * (w.burst || 1) + (w.pierce ? 1 : 0) + (w.lob ? w.lob.r / 12 : 0) + (w.chain ? 2 : 0)) / 8;
+    const stats = [['Power', power], ['Rate', (1 / w.cd) / 8], ['Range', w.range / 300]];
+    const step = Math.min(10, Math.floor(room / 3));
+    stats.forEach(([n, v], i) => {
+      const y = y0 + i * step, bx = tx + 40, bw = 120, k = Math.max(0.08, Math.min(1, v));
+      text(n, tx, y + 1, PAL.grey);
+      rect(bx, y, bw, 6, '#1a1e2a'); frame(bx - 1, y - 1, bw + 2, 8, '#3a4258');
+      // chunky segments, filling in this weapon's colour ramp
+      const seg = Math.round(k * 12);
+      for (let j = 0; j < seg; j++) rect(bx + j * 10, y, 9, 6, j >= 9 ? PAL.yellow : PAL.orange);
+    });
+    const tag = w.silent ? 'Silent' : w.pierce ? 'Pierces' : w.lob ? 'Lobs' : w.pellets > 1 ? 'Spread' : w.chain ? 'Chains' : '';
+    if (tag) text(tag, tx + 168, y0 + 1, w.silent ? PAL.cyan : PAL.yellow);
   }
 }
 function heart(x, y, v) {

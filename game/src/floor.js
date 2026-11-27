@@ -1671,6 +1671,7 @@ export class Floor {
         this.emit({ t: 'waveIn', x: z.x, y: ROOM_H - 10 });
       }
       this.toast(`Wave ${s.wave + 1} of ${s.waves.length}`, 'alarm');
+      this.emit({ t: 'siegeWave', n: s.wave + 1, of: s.waves.length, x: room.x0 + room.w / 2 });
       s.wave++;
     }
     const left = this.zombies.some((z) => z.wave);
@@ -1679,7 +1680,7 @@ export class Floor {
       for (const d of this.doors) if (d.sealed) { d.sealed = false; d.state = 'open'; d.panel.off = true; d.swing = 1; this.d.doors[d.id] = this.d.doors[d.id] === 'kicked' ? 'kicked' : 'open'; }
       this.sfx('lockdown-slam', { rate: 1.3 }); this.sfx('rescue-fanfare', { vol: 0.6 });
       this.toast('Lockdown lifted', 'good');
-      this.emit({ t: 'siegeEnd', x: room.x0 + room.w / 2 });
+      this.emit({ t: 'siegeEnd', x: room.x0 + room.w / 2, doors: this.doors.filter((d) => d.rooms.includes(s.room)).map((d) => d.x), early: s.t < s.liftAt });
     }
   }
   siegeLeft() { const s = this.siege; return s && s.state === 'on' ? Math.max(0, s.liftAt - s.t) : null; }
