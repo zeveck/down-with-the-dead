@@ -1,0 +1,85 @@
+{
+ "template": "turret-hall",
+ "edge": "g1-in-L",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 208,
+   "flip": true,
+   "liveEdge": "g0-in-R",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 22,
+   "room": 0,
+   "start": {
+    "x": 198
+   },
+   "grateX": 38,
+   "chunk": 6,
+   "steps": [
+    [
+     "LJ",
+     6
+    ],
+    [
+     "L",
+     12
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 24,
+   "end": {
+    "x": 170,
+    "y": 15,
+    "state": "vent",
+    "onGround": false,
+    "room": 0
+   },
+   "expansions": 4
+  },
+  {
+   "w": 240,
+   "flip": false,
+   "liveEdge": "g1-in-L",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 29,
+   "room": 2,
+   "start": {
+    "x": 378
+   },
+   "grateX": 570,
+   "chunk": 6,
+   "steps": [
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     12
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 24,
+   "end": {
+    "x": 406,
+    "y": 15,
+    "state": "vent",
+    "onGround": false,
+    "room": 2
+   },
+   "expansions": 4
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

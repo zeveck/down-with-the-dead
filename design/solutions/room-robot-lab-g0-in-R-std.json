@@ -1,0 +1,141 @@
+{
+ "template": "robot-lab",
+ "edge": "g0-in-R",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 208,
+   "flip": true,
+   "liveEdge": "g0-in-L",
+   "seed": 1002,
+   "height": 50,
+   "first": false,
+   "floor": 24,
+   "room": 2,
+   "start": {
+    "x": 250
+   },
+   "grateX": 410,
+   "chunk": 6,
+   "steps": [
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     6
+    ],
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 108,
+   "end": {
+    "x": 410,
+    "y": 15,
+    "state": "vent",
+    "onGround": true,
+    "room": 2
+   },
+   "expansions": 53
+  },
+  {
+   "w": 240,
+   "flip": true,
+   "liveEdge": "g0-in-L",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 24,
+   "room": 2,
+   "start": {
+    "x": 330
+   },
+   "grateX": 522,
+   "chunk": 6,
+   "steps": [
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     6
+    ],
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     12
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 132,
+   "end": {
+    "x": 522,
+    "y": 15,
+    "state": "vent",
+    "onGround": true,
+    "room": 2
+   },
+   "expansions": 69
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

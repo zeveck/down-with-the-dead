@@ -1,0 +1,73 @@
+{
+ "template": "wine-cellar",
+ "edge": "LR",
+ "kind": "u9",
+ "hero": "unit9",
+ "cases": [
+  {
+   "w": 128,
+   "flip": true,
+   "liveEdge": "RL",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 10,
+   "room": 7,
+   "start": {
+    "x": 1430
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     72
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 78,
+   "end": {
+    "x": 1322,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 7
+   },
+   "expansions": 13
+  },
+  {
+   "w": 176,
+   "flip": true,
+   "liveEdge": "RL",
+   "seed": 1002,
+   "height": 50,
+   "first": false,
+   "floor": 1,
+   "room": 1,
+   "start": {
+    "x": 390
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     108
+    ]
+   ],
+   "frames": 108,
+   "end": {
+    "x": 230.17,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 1
+   },
+   "expansions": 18
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

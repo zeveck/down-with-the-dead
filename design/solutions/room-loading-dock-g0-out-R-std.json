@@ -1,0 +1,87 @@
+{
+ "template": "loading-dock",
+ "edge": "g0-out-R",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 160,
+   "flip": false,
+   "liveEdge": "g0-out-R",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 47,
+   "room": 5,
+   "start": {
+    "x": 1142,
+    "vent": true
+   },
+   "grateX": 1142,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "R",
+     12
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 24,
+   "end": {
+    "x": 1159,
+    "y": 54,
+    "state": "normal",
+    "onGround": true,
+    "room": 5
+   },
+   "expansions": 4
+  },
+  {
+   "w": 224,
+   "flip": true,
+   "liveEdge": "g0-out-L",
+   "seed": 1002,
+   "height": 50,
+   "first": false,
+   "floor": 45,
+   "room": 1,
+   "start": {
+    "x": 218,
+    "vent": true
+   },
+   "grateX": 218,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "L",
+     12
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 24,
+   "end": {
+    "x": 201,
+    "y": 54,
+    "state": "normal",
+    "onGround": true,
+    "room": 1
+   },
+   "expansions": 4
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

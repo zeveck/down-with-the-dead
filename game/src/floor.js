@@ -680,6 +680,8 @@ export class Floor {
       if (dist >= 22 || !low) continue;
       const inside = this.roomAt(h.x);
       const label = d.sealed ? 'Sealed' : d.kind === 'lockdown' ? (this.fd.rooms[inside].door === 'lockdown' ? 'Open' : 'Locked down') : d.kind === 'vault' ? (this.fd.rooms[inside].door === 'vault' || c.keys.includes('vaultKey') ? 'Open vault' : 'Vault: needs key') : 'Open';
+      // standing at a trap room's wall switch, the switch wins over the shut door
+      if (label === 'Locked down' && this.traps.some((t) => t.door === d.id && Math.abs(t.x - h.x) < 10)) continue;
       out.push({ k: 'door', door: d, label, d: dist, door1: true });
     }
     for (const q of this.lockdowns) if (!q.panel.off && Math.abs(q.x - h.x) < 20 && low) out.push({ k: 'lockdown', q, label: 'Open lockdown', d: Math.abs(q.x - h.x) });

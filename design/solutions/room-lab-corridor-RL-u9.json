@@ -1,0 +1,73 @@
+{
+ "template": "lab-corridor",
+ "edge": "RL",
+ "kind": "u9",
+ "hero": "unit9",
+ "cases": [
+  {
+   "w": 208,
+   "flip": true,
+   "liveEdge": "LR",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 24,
+   "room": 5,
+   "start": {
+    "x": 1018
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     126
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 132,
+   "end": {
+    "x": 1207,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 5
+   },
+   "expansions": 22
+  },
+  {
+   "w": 240,
+   "flip": true,
+   "liveEdge": "LR",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 22,
+   "room": 6,
+   "start": {
+    "x": 1034
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     150
+    ]
+   ],
+   "frames": 150,
+   "end": {
+    "x": 1256.83,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 6
+   },
+   "expansions": 25
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

@@ -1,0 +1,87 @@
+{
+ "template": "hotel-corridor",
+ "edge": "g0-out-L",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 208,
+   "flip": false,
+   "liveEdge": "g0-out-L",
+   "seed": 1004,
+   "height": 50,
+   "first": false,
+   "floor": 33,
+   "room": 0,
+   "start": {
+    "x": 42,
+    "vent": true
+   },
+   "grateX": 42,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "L",
+     24
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 36,
+   "end": {
+    "x": 6.67,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 6
+  },
+  {
+   "w": 240,
+   "flip": true,
+   "liveEdge": "g0-out-R",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 36,
+   "room": 0,
+   "start": {
+    "x": 198,
+    "vent": true
+   },
+   "grateX": 198,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "R",
+     24
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 36,
+   "end": {
+    "x": 233.33,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 6
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

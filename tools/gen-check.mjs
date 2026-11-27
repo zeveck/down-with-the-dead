@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { generateTower, zoneOf, zoneFirst, isLanding, SET_PIECES, SPINE_REROLLS } from '../game/src/towergen.js';
 import { checkFloor, buildGraph, regionAt } from '../game/src/graph.js';
+import { existsSync, readFileSync as readF } from 'node:fs';
+import { claimedEdges, traversalFile } from './lib/edges.mjs';
 import { FLOOR_W, STAIR_MIN_APART, ROOMS_MIN, ROOMS_MAX, DOOR_SPACING, WALL_W, FEATURE_HALF, ROOM_H } from '../game/src/consts.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'game', 'data');
@@ -38,6 +40,21 @@ for (let z = 1; z <= 5; z++) {
   if (n < 6) fail(`zone ${z} has only ${n} templates`);
 }
 
+// Every edge towergen uses must have a recorded traversal (design/solutions/,
+// found by tools/find-traversals.mjs) with a case at that room's width and facing
+// for split rooms (their climb depends on both), any case for flat ones.
+const solDir = join(root, '..', '..', 'design', 'solutions');
+const solCache = new Map();
+const missing = new Map();
+function needTraversal(rm, fd, where) {
+  for (const e of claimedEdges(rm, fd)) for (const kind of e.kinds) {
+    const fn = traversalFile(rm.tpl, e.edge, kind);
+    if (!solCache.has(fn)) solCache.set(fn, existsSync(join(solDir, fn)) ? JSON.parse(readF(join(solDir, fn), 'utf8')) : null);
+    const sol = solCache.get(fn);
+    const ok = sol && (rm.regions.length === 1 || sol.cases.some((c) => c.w === rm.w && !!c.flip === !!rm.flip));
+    if (!ok) { const k = `${fn}${rm.regions.length > 1 ? ` (w${rm.w}${rm.flip ? ' flipped' : ''})` : ''}`; if (!missing.has(k)) missing.set(k, where); }
+  }
+}
 const report = {};
 const t0 = Date.now();
 for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
@@ -61,6 +78,7 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
       r.floors++;
       const chk = checkFloor(fd);
       if (!chk.ok) fail(`${hname} seed ${s} floor ${f}: ${chk.kind} ${chk.reason}`);
+      for (const rm of fd.rooms) needTraversal(rm, fd, `${hname} seed ${s} floor ${f}`);
       // spine lined up: this floor's arrival is the floor above's stairs down
       if (f > 1 && fd.arrivalX !== F[f - 1].downX) fail(`${hname} seed ${s} floor ${f}: arrival ${fd.arrivalX} != above's stairs ${F[f - 1].downX}`);
       if (Math.abs(fd.downX - fd.arrivalX) < STAIR_MIN_APART) fail(`${hname} seed ${s} floor ${f}: stairs only ${Math.abs(fd.downX - fd.arrivalX)} apart`);
@@ -215,6 +233,7 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
   if (!quiet) console.log(hname.padEnd(6), JSON.stringify(r));
 }
 console.log(`\n${N} seeds per height in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-console.log('Not yet checked (later milestones): recorded traversals for every claimed edge (design/solutions/).');
+console.log(`Traversals: ${solCache.size} edge files used by towergen, ${missing.size} missing`);
+for (const [k, where] of [...missing].slice(0, 30)) fail(`no recorded traversal ${k} (first used: ${where})`);
 if (problems.length) { console.log(`\nFAILED (${problems.length}${problems.length > 40 ? '+' : ''}):`); for (const p of problems) console.log('  ' + p); process.exit(1); }
-console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; hidden rooms at a floor end behind a cracked wall, unreachable with it standing (except by vent), the floor passing with it broken; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries.');
+console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; hidden rooms at a floor end behind a cracked wall, unreachable with it standing (except by vent), the floor passing with it broken; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries; every room edge towergen used has a recorded traversal in design/solutions/.');

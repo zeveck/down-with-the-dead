@@ -1,0 +1,95 @@
+{
+ "template": "uv-lab",
+ "edge": "g0-out-L",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 176,
+   "flip": false,
+   "liveEdge": "g0-out-L",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 22,
+   "room": 7,
+   "start": {
+    "x": 1300,
+    "vent": true
+   },
+   "grateX": 1300,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "LJ",
+     18
+    ],
+    [
+     "J",
+     6
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 36,
+   "end": {
+    "x": 1273,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 7
+   },
+   "expansions": 26
+  },
+  {
+   "w": 240,
+   "flip": true,
+   "liveEdge": "g0-out-R",
+   "seed": 1002,
+   "height": 50,
+   "first": false,
+   "floor": 22,
+   "room": 5,
+   "start": {
+    "x": 1100,
+    "vent": true
+   },
+   "grateX": 1100,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "RJ",
+     18
+    ],
+    [
+     "J",
+     6
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 36,
+   "end": {
+    "x": 1127,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 5
+   },
+   "expansions": 26
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

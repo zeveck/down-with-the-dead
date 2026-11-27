@@ -1,0 +1,73 @@
+{
+ "template": "hotel-corridor",
+ "edge": "RL",
+ "kind": "u9",
+ "hero": "unit9",
+ "cases": [
+  {
+   "w": 208,
+   "flip": false,
+   "liveEdge": "RL",
+   "seed": 1004,
+   "height": 50,
+   "first": false,
+   "floor": 33,
+   "room": 0,
+   "start": {
+    "x": 198
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     126
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 132,
+   "end": {
+    "x": 9,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 22
+  },
+  {
+   "w": 240,
+   "flip": true,
+   "liveEdge": "LR",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 36,
+   "room": 0,
+   "start": {
+    "x": 10
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     150
+    ]
+   ],
+   "frames": 150,
+   "end": {
+    "x": 232.83,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 25
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

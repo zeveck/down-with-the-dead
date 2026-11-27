@@ -1,0 +1,79 @@
+{
+ "template": "luggage-room",
+ "edge": "g0-out-L",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 128,
+   "flip": true,
+   "liveEdge": "g0-out-R",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 35,
+   "room": 0,
+   "start": {
+    "x": 103,
+    "vent": true
+   },
+   "grateX": 103,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "R",
+     12
+    ]
+   ],
+   "frames": 18,
+   "end": {
+    "x": 118.33,
+    "y": 54,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 3
+  },
+  {
+   "w": 176,
+   "flip": true,
+   "liveEdge": "g0-out-R",
+   "seed": 1003,
+   "height": 50,
+   "first": false,
+   "floor": 33,
+   "room": 1,
+   "start": {
+    "x": 343,
+    "vent": true
+   },
+   "grateX": 343,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "R",
+     12
+    ]
+   ],
+   "frames": 18,
+   "end": {
+    "x": 358.33,
+    "y": 54,
+    "state": "normal",
+    "onGround": true,
+    "room": 1
+   },
+   "expansions": 3
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

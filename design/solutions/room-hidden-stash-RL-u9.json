@@ -1,0 +1,69 @@
+{
+ "template": "hidden-stash",
+ "edge": "RL",
+ "kind": "u9",
+ "hero": "unit9",
+ "cases": [
+  {
+   "w": 96,
+   "flip": false,
+   "liveEdge": "RL",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 13,
+   "room": 0,
+   "start": {
+    "x": 86
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     54
+    ]
+   ],
+   "frames": 54,
+   "end": {
+    "x": 7.17,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 9
+  },
+  {
+   "w": 112,
+   "flip": true,
+   "liveEdge": "LR",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 6,
+   "room": 7,
+   "start": {
+    "x": 1338
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     66
+    ]
+   ],
+   "frames": 66,
+   "end": {
+    "x": 1434.83,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 7
+   },
+   "expansions": 11
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

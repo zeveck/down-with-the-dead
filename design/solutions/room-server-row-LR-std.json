@@ -1,0 +1,417 @@
+{
+ "template": "server-row",
+ "edge": "LR",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 192,
+   "flip": false,
+   "liveEdge": "LR",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 12,
+   "room": 2,
+   "start": {
+    "x": 394
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     18
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     6
+    ],
+    [
+     "N",
+     6
+    ],
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     78
+    ]
+   ],
+   "frames": 126,
+   "end": {
+    "x": 572.53,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 2
+   },
+   "expansions": 102
+  },
+  {
+   "w": 176,
+   "flip": false,
+   "liveEdge": "LR",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 16,
+   "room": 0,
+   "start": {
+    "x": 10
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     12
+    ],
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     12
+    ],
+    [
+     "RJ",
+     6
+    ],
+    [
+     "N",
+     6
+    ],
+    [
+     "R",
+     72
+    ]
+   ],
+   "frames": 114,
+   "end": {
+    "x": 169.83,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 91
+  },
+  {
+   "w": 192,
+   "flip": true,
+   "liveEdge": "RL",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 21,
+   "room": 4,
+   "start": {
+    "x": 1030
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     18
+    ],
+    [
+     "LJ",
+     12
+    ],
+    [
+     "L",
+     6
+    ],
+    [
+     "N",
+     6
+    ],
+    [
+     "LJ",
+     6
+    ],
+    [
+     "L",
+     78
+    ]
+   ],
+   "frames": 126,
+   "end": {
+    "x": 851.47,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 4
+   },
+   "expansions": 102
+  },
+  {
+   "w": 208,
+   "flip": false,
+   "liveEdge": "LR",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 24,
+   "room": 1,
+   "start": {
+    "x": 122
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     24
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     6
+    ],
+    [
+     "N",
+     6
+    ],
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     78
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 138,
+   "end": {
+    "x": 311.69,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 1
+   },
+   "expansions": 110
+  },
+  {
+   "w": 208,
+   "flip": true,
+   "liveEdge": "RL",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 25,
+   "room": 1,
+   "start": {
+    "x": 390
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     24
+    ],
+    [
+     "LJ",
+     12
+    ],
+    [
+     "L",
+     6
+    ],
+    [
+     "N",
+     6
+    ],
+    [
+     "LJ",
+     6
+    ],
+    [
+     "L",
+     78
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 138,
+   "end": {
+    "x": 200.31,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 1
+   },
+   "expansions": 111
+  },
+  {
+   "w": 176,
+   "flip": true,
+   "liveEdge": "RL",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 27,
+   "room": 7,
+   "start": {
+    "x": 1430
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     12
+    ],
+    [
+     "LJ",
+     6
+    ],
+    [
+     "L",
+     12
+    ],
+    [
+     "LJ",
+     6
+    ],
+    [
+     "N",
+     6
+    ],
+    [
+     "L",
+     72
+    ]
+   ],
+   "frames": 114,
+   "end": {
+    "x": 1270.17,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 7
+   },
+   "expansions": 91
+  },
+  {
+   "w": 160,
+   "flip": true,
+   "liveEdge": "RL",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 29,
+   "room": 3,
+   "start": {
+    "x": 758
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     6
+    ],
+    [
+     "LJ",
+     6
+    ],
+    [
+     "L",
+     12
+    ],
+    [
+     "LJ",
+     6
+    ],
+    [
+     "N",
+     6
+    ],
+    [
+     "L",
+     66
+    ]
+   ],
+   "frames": 102,
+   "end": {
+    "x": 616.17,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 3
+   },
+   "expansions": 76
+  },
+  {
+   "w": 160,
+   "flip": false,
+   "liveEdge": "LR",
+   "seed": 1002,
+   "height": 50,
+   "first": false,
+   "floor": 18,
+   "room": 0,
+   "start": {
+    "x": 10
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     6
+    ],
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     12
+    ],
+    [
+     "RJ",
+     6
+    ],
+    [
+     "N",
+     6
+    ],
+    [
+     "R",
+     66
+    ]
+   ],
+   "frames": 102,
+   "end": {
+    "x": 151.83,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 75
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

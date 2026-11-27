@@ -1,0 +1,73 @@
+{
+ "template": "breakroom",
+ "edge": "LR",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 128,
+   "flip": true,
+   "liveEdge": "RL",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 15,
+   "room": 2,
+   "start": {
+    "x": 486
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     72
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 78,
+   "end": {
+    "x": 378,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 2
+   },
+   "expansions": 13
+  },
+  {
+   "w": 192,
+   "flip": false,
+   "liveEdge": "LR",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 9,
+   "room": 3,
+   "start": {
+    "x": 506
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     120
+    ]
+   ],
+   "frames": 120,
+   "end": {
+    "x": 683.83,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 3
+   },
+   "expansions": 20
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

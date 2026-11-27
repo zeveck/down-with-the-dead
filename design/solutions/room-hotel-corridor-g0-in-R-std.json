@@ -1,0 +1,133 @@
+{
+ "template": "hotel-corridor",
+ "edge": "g0-in-R",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 208,
+   "flip": false,
+   "liveEdge": "g0-in-R",
+   "seed": 1004,
+   "height": 50,
+   "first": false,
+   "floor": 33,
+   "room": 0,
+   "start": {
+    "x": 198
+   },
+   "grateX": 42,
+   "chunk": 6,
+   "steps": [
+    [
+     "LJ",
+     18
+    ],
+    [
+     "L",
+     12
+    ],
+    [
+     "LJ",
+     12
+    ],
+    [
+     "L",
+     18
+    ],
+    [
+     "LJ",
+     12
+    ],
+    [
+     "L",
+     18
+    ],
+    [
+     "LJ",
+     6
+    ],
+    [
+     "L",
+     6
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 108,
+   "end": {
+    "x": 42,
+    "y": 15,
+    "state": "vent",
+    "onGround": false,
+    "room": 0
+   },
+   "expansions": 48
+  },
+  {
+   "w": 240,
+   "flip": true,
+   "liveEdge": "g0-in-L",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 36,
+   "room": 0,
+   "start": {
+    "x": 10
+   },
+   "grateX": 198,
+   "chunk": 6,
+   "steps": [
+    [
+     "RJ",
+     18
+    ],
+    [
+     "R",
+     12
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "RJ",
+     12
+    ],
+    [
+     "R",
+     18
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 126,
+   "end": {
+    "x": 198,
+    "y": 15,
+    "state": "vent",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 54
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

@@ -1,0 +1,47 @@
+{
+ "template": "hand-teach2-2",
+ "edge": "g0-in-L",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 192,
+   "flip": false,
+   "liveEdge": "g0-in-L",
+   "seed": 2001,
+   "height": 25,
+   "first": true,
+   "floor": 2,
+   "room": 2,
+   "start": {
+    "x": 442
+   },
+   "grateX": 476,
+   "chunk": 6,
+   "steps": [
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     12
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 24,
+   "end": {
+    "x": 476,
+    "y": 15,
+    "state": "vent",
+    "onGround": false,
+    "room": 2
+   },
+   "expansions": 4
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

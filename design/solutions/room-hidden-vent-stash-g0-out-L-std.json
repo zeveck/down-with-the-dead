@@ -1,0 +1,79 @@
+{
+ "template": "hidden-vent-stash",
+ "edge": "g0-out-L",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 96,
+   "flip": false,
+   "liveEdge": "g0-out-L",
+   "seed": 1002,
+   "height": 50,
+   "first": false,
+   "floor": 17,
+   "room": 0,
+   "start": {
+    "x": 23,
+    "vent": true
+   },
+   "grateX": 23,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "L",
+     12
+    ]
+   ],
+   "frames": 18,
+   "end": {
+    "x": 8.75,
+    "y": 70,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 3
+  },
+  {
+   "w": 112,
+   "flip": false,
+   "liveEdge": "g0-out-L",
+   "seed": 1004,
+   "height": 50,
+   "first": false,
+   "floor": 24,
+   "room": 8,
+   "start": {
+    "x": 1351,
+    "vent": true
+   },
+   "grateX": 1351,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "L",
+     12
+    ]
+   ],
+   "frames": 18,
+   "end": {
+    "x": 1337,
+    "y": 70,
+    "state": "normal",
+    "onGround": true,
+    "room": 8
+   },
+   "expansions": 3
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

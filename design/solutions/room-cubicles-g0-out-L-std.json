@@ -1,0 +1,79 @@
+{
+ "template": "cubicles",
+ "edge": "g0-out-L",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 192,
+   "flip": true,
+   "liveEdge": "g0-out-R",
+   "seed": 1003,
+   "height": 50,
+   "first": false,
+   "floor": 11,
+   "room": 0,
+   "start": {
+    "x": 154,
+    "vent": true
+   },
+   "grateX": 154,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "R",
+     24
+    ]
+   ],
+   "frames": 30,
+   "end": {
+    "x": 183,
+    "y": 64,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 5
+  },
+  {
+   "w": 240,
+   "flip": true,
+   "liveEdge": "g0-out-R",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 13,
+   "room": 2,
+   "start": {
+    "x": 522,
+    "vent": true
+   },
+   "grateX": 522,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "R",
+     24
+    ]
+   ],
+   "frames": 30,
+   "end": {
+    "x": 551,
+    "y": 64,
+    "state": "normal",
+    "onGround": true,
+    "room": 2
+   },
+   "expansions": 5
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

@@ -313,6 +313,7 @@ function boot() {
   const frame = (now) => {
     acc += Math.min(0.1, (now - last) / 1000); // clamp big gaps (tab hidden)
     last = now;
+    if (app.replaying) acc = 0; // a traversal replay drives tick() itself
     while (acc >= STEP) { tick(); acc -= STEP; }
     draw();
     requestAnimationFrame(frame);
@@ -342,6 +343,7 @@ function draw() {
 }
 
 // ---------------------------------------------------------------- debug hook
+let lastTraversal = null;
 const need = () => { if (!app.tower) throw new Error('no tower: newTower() first'); };
 window.__game = {
   state() {
@@ -354,7 +356,7 @@ window.__game = {
       hearts: out ? out.hearts / 2 : null, heroId: out?.hero, crew: T ? T.crew.map((c) => ({ id: c.id, name: c.name, status: c.status, hearts: c.hearts / 2 })) : [],
       supplies: { carried: T?.out?.supplies ?? 0, banked: (T?.stats.banked || 0) + app.slot.supplies }, sensor: app.slot.unlocks.sensor, heavy: out?.heavy || null,
       input: input.last, padId: input.padId, lifeNo: T?.lifeNo, deepest: T?.deepest, landingsPowered: T?.landingsPowered,
-      setPiece: f ? f.fd.setPiece : null, traversal: null, towerWon: !!T?.won, towerFallen: !!T?.fallen,
+      setPiece: f ? f.fd.setPiece : null, traversal: lastTraversal, towerWon: !!T?.won, towerFallen: !!T?.fallen,
       zombies: f ? f.zombies.map((z) => ({ id: z.id, type: z.type, x: Math.round(z.x), asleep: z.asleep, aware: z.aware, stun: z.stun > 0, room: f.roomAt(z.x) })) : [],
       doors: f ? f.doors.map((d) => ({ id: d.id, x: d.x, state: d.state })) : [],
       seen: f ? [...f.map.seen] : [], clear: f ? f.isClear() : false, god: app.god,
@@ -398,6 +400,43 @@ window.__game = {
   route() { const f = app.play?.floor; if (!f) return null; return graphRoute(f.fd, f.hero.def.noVents ? 'u9' : 'std', f.roomAt(f.hero.x), f.hero.x); },
   floorGraph(n) { need(); const fd = app.tower.fd(n); const g = buildGraph(fd, 'std'); return { check: checkFloor(fd), entries: [...g.entries], edges: [...g.edges].map(([a, b]) => [a, [...b]]), rooms: fd.rooms.map((r) => ({ i: r.i, tpl: r.tpl, x0: r.x0, x1: r.x1, features: r.features.map((q) => q.t + '@' + q.x) })) }; },
   floorData(n) { need(); return app.tower.fd(n); },
+
+  // ---- proof: recorded room traversals (design/solutions/room-*.json), replayed
+  // through the game's own loop, one fixed step per input step, in a sandbox
+  // like the Node search's (doors open, no enemies): the same movement problem.
+  async replayTraversal(sol, ci = 0, { perFrame = 12 } = {}) {
+    const c = sol.cases[ci];
+    this.newTower({ seed: c.seed, height: c.height, first: c.first });
+    const T = app.tower;
+    const cr = T.sendOut(T.nextUp().id); cr.hero = sol.hero;
+    if (app.play) app.play.leaveFloor();
+    app.play = new PlayScreen(app, { floor: c.floor, entryKind: c.start.vent ? 'vent' : 'stairs', x: c.start.x });
+    app.setScreen(app.play);
+    const f = app.play.floor;
+    for (const d of f.doors) if (d.kind !== 'wall' && d.kind !== 'arch') { d.state = 'open'; d.panel.off = true; d.swing = 1; }
+    for (const k of ['zombies', 'turrets', 'drums', 'lasers', 'survivors', 'tanks']) if (f[k]) f[k].length = 0;
+    f.siege = null; f.horde = null; f.hero.invuln = 0; f.alarmT = 0; f.ctx.god = true;
+    if (c.start.vent) { const v = f.fd.vents.find((q) => q.grates.some((g) => g.x === c.start.x)); f.hero.state = 'vent'; f.hero.ventIdx = v.i; }
+    const seq = []; for (const [k, n] of c.steps) for (let i = 0; i < n; i++) seq.push(k);
+    const ACT = { N: [], L: ['left'], R: ['right'], J: ['jump'], LJ: ['left', 'jump'], RJ: ['right', 'jump'], U: ['use'] };
+    let i = 0;
+    input.script = () => new Set(ACT[seq[i]] || []);
+    app.replaying = true;
+    try {
+      await new Promise((res) => {
+        const go = () => {
+          for (let k = 0; k < perFrame && i < seq.length; k++) { tick(); i++; }
+          draw();
+          if (i >= seq.length) res(); else requestAnimationFrame(go);
+        };
+        requestAnimationFrame(go);
+      });
+    } finally { input.script = null; app.replaying = false; }
+    const h = app.play.floor.hero;
+    const end = { x: +h.x.toFixed(2), y: +h.y.toFixed(2), state: h.state, onGround: h.onGround, room: app.play.floor.roomAt(h.x) };
+    lastTraversal = { template: sol.template, edge: sol.edge, kind: sol.kind, case: ci, frames: seq.length, end, want: c.end, match: JSON.stringify(end) === JSON.stringify(c.end) };
+    return lastTraversal;
+  },
   // logical canvas point -> CSS pixel (for tapping canvas buttons in tests)
   cssOf(x, y) { return { x: (x * view.scale + view.ox) / view.dpr, y: (y * view.scale + view.oy) / view.dpr }; },
   view: () => ({ ...view }),

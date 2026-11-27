@@ -1,0 +1,85 @@
+{
+ "template": "security-desk",
+ "edge": "g0-in-L",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 144,
+   "flip": false,
+   "liveEdge": "g0-in-L",
+   "seed": 1003,
+   "height": 50,
+   "first": false,
+   "floor": 46,
+   "room": 5,
+   "start": {
+    "x": 1114
+   },
+   "grateX": 1142,
+   "chunk": 6,
+   "steps": [
+    [
+     "RJ",
+     6
+    ],
+    [
+     "R",
+     12
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 24,
+   "end": {
+    "x": 1142,
+    "y": 15,
+    "state": "vent",
+    "onGround": false,
+    "room": 5
+   },
+   "expansions": 4
+  },
+  {
+   "w": 192,
+   "flip": true,
+   "liveEdge": "g0-in-R",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 48,
+   "room": 4,
+   "start": {
+    "x": 982
+   },
+   "grateX": 954,
+   "chunk": 6,
+   "steps": [
+    [
+     "LJ",
+     6
+    ],
+    [
+     "L",
+     12
+    ],
+    [
+     "U",
+     6
+    ]
+   ],
+   "frames": 24,
+   "end": {
+    "x": 954,
+    "y": 15,
+    "state": "vent",
+    "onGround": false,
+    "room": 4
+   },
+   "expansions": 4
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

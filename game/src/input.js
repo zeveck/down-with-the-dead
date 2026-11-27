@@ -56,10 +56,14 @@ export const input = {
     return false;
   },
   rumbles: 0,
+  script: null,
 };
 const reportOpen = () => !!window.gameReport?.isOpen?.();
 
-function rawHeld(a) { return !!(src.key[a] || src.touch[a] || src.pad[a]); }
+// input.script (debug, traversal replays): a function returning the Set of
+// actions held this step; while set, it replaces every device.
+let scriptHeld = null;
+function rawHeld(a) { if (scriptHeld) return scriptHeld.has(a); return !!(src.key[a] || src.touch[a] || src.pad[a]); }
 function mark(type) {
   input.last = type;
   input.onAnyInput?.(type);
@@ -177,6 +181,7 @@ function readPad() {
 }
 
 function update(dt) {
+  scriptHeld = input.script ? input.script() : null;
   readPad();
   stick = touchStick.on ? touchStick : padStick;
   const m = Math.hypot(stick.x, stick.y);

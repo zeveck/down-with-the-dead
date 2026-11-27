@@ -1,0 +1,83 @@
+{
+ "template": "decon-hall",
+ "edge": "g0-out-R",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 208,
+   "flip": false,
+   "liveEdge": "g0-out-R",
+   "seed": 1003,
+   "height": 50,
+   "first": false,
+   "floor": 25,
+   "room": 1,
+   "start": {
+    "x": 131,
+    "vent": true
+   },
+   "grateX": 131,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "R",
+     114
+    ]
+   ],
+   "frames": 120,
+   "end": {
+    "x": 298.25,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 1
+   },
+   "expansions": 20
+  },
+  {
+   "w": 240,
+   "flip": false,
+   "liveEdge": "g0-out-R",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "floor": 23,
+   "room": 1,
+   "start": {
+    "x": 227,
+    "vent": true
+   },
+   "grateX": 227,
+   "chunk": 6,
+   "steps": [
+    [
+     "U",
+     6
+    ],
+    [
+     "R",
+     132
+    ],
+    [
+     "N",
+     6
+    ]
+   ],
+   "frames": 144,
+   "end": {
+    "x": 423.42,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 1
+   },
+   "expansions": 24
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}

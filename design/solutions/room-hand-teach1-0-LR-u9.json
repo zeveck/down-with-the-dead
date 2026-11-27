@@ -1,0 +1,39 @@
+{
+ "template": "hand-teach1-0",
+ "edge": "LR",
+ "kind": "u9",
+ "hero": "unit9",
+ "cases": [
+  {
+   "w": 192,
+   "flip": false,
+   "liveEdge": "LR",
+   "seed": 2001,
+   "height": 25,
+   "first": true,
+   "floor": 1,
+   "room": 0,
+   "start": {
+    "x": 10
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "R",
+     120
+    ]
+   ],
+   "frames": 120,
+   "end": {
+    "x": 187.83,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 0
+   },
+   "expansions": 20
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}
