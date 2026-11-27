@@ -123,8 +123,8 @@ export class RoofScreen {
   summaryLine() {
     const s = this.app.tower.lastSummary;
     if (!s) return ['Radio check. Nobody has gone down yet.', 'Pick who goes first and send them.'];
-    if (s.alive) return [`${s.name} is back on the roof.`, `${s.rooms} rooms on the box${s.banked ? `, ${s.banked} supplies banked` : ''}.`];
-    return [`${s.name}'s black box: ${s.rooms} rooms seen.`, `${s.killer} marked on floor ${s.floor}.${s.banked ? ` ${s.banked} supplies banked.` : ''}`];
+    if (s.alive) return [`${s.name} is back on the roof.`, `${s.rooms} ${s.rooms === 1 ? 'room' : 'rooms'} on the box${s.banked ? `, ${s.banked} supplies banked` : ''}.`];
+    return [`${s.name}'s black box: ${s.rooms} ${s.rooms === 1 ? 'room' : 'rooms'} seen.`, `${s.killer} marked on floor ${s.floor}.${s.banked ? ` ${s.banked} supplies banked.` : ''}`];
   }
   draw() {
     const T = this.app.tower;
@@ -140,8 +140,8 @@ export class RoofScreen {
       if (sel) { const by = 178 + Math.round(Math.sin(this.t * 5) * 2); rect(x - 2, by, 5, 1, PAL.yellow); rect(x - 1, by + 1, 3, 1, PAL.yellow); rect(x, by + 2, 1, 1, PAL.yellow); }
     });
     // the radio screen: the death summary, the small map with new rooms flashing
-    const mw = Math.min(300, view.W - 196);
-    crt(12, 12, mw, 122, this.t);
+    const mw = Math.min(280, view.W - 200);
+    crt(12, 12, mw, 104, this.t);
     const [l1, l2] = this.summaryLine();
     let y = 17;
     for (const ln of [...wrap(l1, mw - 12), ...wrap(l2, mw - 12)].slice(0, 3)) { text(ln, 18, y, PAL.green); y += 9; }
@@ -150,8 +150,8 @@ export class RoofScreen {
     const top = Math.max(1, Math.min(T.height - 4, deepest - 3));
     for (let i = 0; i < 5 && top + i <= T.height; i++) {
       const n = top + i;
-      text(String(n), 30, 63 + i * 13, '#4a9a5a', 'right');
-      drawFloorStrip(this.app, n, 34, 62 + i * 13, mw - 28, 9, { flash: this.flash, t: this.t, small: true });
+      text(String(n), 30, 55 + i * 12, '#4a9a5a', 'right');
+      drawFloorStrip(this.app, n, 34, 54 + i * 12, mw - 28, 8, { flash: this.flash, t: this.t, small: true });
     }
     // the crew strip (portraits)
     const rdy = this.ready;
@@ -173,7 +173,7 @@ export class RoofScreen {
       const pi = portrait(c.hero);
       if (pi) { const g = ctx2d(); g.globalAlpha = 0.35; img(pi, x + 2, y + 2, { sx: 12, sy: 4, sw: 46, sh: 32 }); g.globalAlpha = 1; }
       rect(x + 4, y + 18, 42, 1, PAL.red);
-      text(c.name, x + 25, y + 36, '#8a7080', 'center'); text('lost', x + 25, y + 44, PAL.red, 'center');
+      text(c.name, x + 25, y + 30, '#8a7080', 'center'); text('LOST', x + 25, y + 39, PAL.red, 'center');
     });
     const c = rd[this.choice];
     const rx = view.W - 176;
@@ -208,25 +208,26 @@ export class SignalLostScreen {
     staticNoise(0, 0, view.W, 270, 500, 0.35);
     // the radio monitor, close up: its screen shows the last frame under static
     const m = uiArt('radio-monitor');
-    const S = 4, mw = 64 * S, mh = 48 * S;
-    const mx = Math.round(view.W / 2 - mw / 2), my = 270 - mh - 6;
+    const S = 3, mw = 64 * S, mh = 48 * S;
+    const mx = Math.round(view.W / 2 - mw / 2), my = Math.round(270 - mh - 24);
     const sc = m ? m.screen : { x: 8, y: 13, w: 32, h: 25 };
     const sx0 = mx + sc.x * S, sy0 = my + sc.y * S, sw = sc.w * S, sh = sc.h * S;
-    // crop of the frozen frame round where the survivor fell, at 1x
-    const fx = Math.max(0, Math.min(view.W - sw, Math.round((this.s.screenX ?? view.W / 2) - sw / 2)));
-    g.drawImage(this.frozen, fx, 40, sw, sh, sx0, sy0, sw, sh);
-    rect(sx0, sy0, sw, sh, 'rgba(30,60,40,0.25)');
-    staticNoise(sx0, sy0, sw, sh, 260 + Math.round(this.t * 200), 0.55);
-    for (let y = sy0 + ((this.t * 60) | 0) % 4; y < sy0 + sh; y += 4) rect(sx0, y, sw, 1, 'rgba(0,0,0,0.3)');
-    const roll = sy0 + Math.round((this.t * 70) % sh);
-    rect(sx0, roll, sw, 3, 'rgba(220,230,240,0.18)');
     if (m?.img) { g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, mw, mh); g.restore(); }
+    // its screen: a 1x crop of the frozen frame round where the survivor fell, under static
+    const fx = Math.max(0, Math.min(view.W - sw, Math.round((this.s.screenX ?? view.W / 2) - sw / 2)));
+    g.drawImage(this.frozen, fx, 152 - sh, sw, sh, sx0, sy0, sw, sh);
+    rect(sx0, sy0, sw, sh, 'rgba(30,60,40,0.3)');
+    staticNoise(sx0, sy0, sw, sh, 120 + Math.round(this.t * 160), 0.55);
+    for (let y = sy0 + ((this.t * 60) | 0) % 3; y < sy0 + sh; y += 3) rect(sx0, y, sw, 1, 'rgba(0,0,0,0.3)');
+    const roll = sy0 + Math.round((this.t * 50) % sh);
+    rect(sx0, roll, sw, 2, 'rgba(220,230,240,0.2)');
     const blink = Math.floor(this.t * 3) % 2 === 0 || this.t > 1;
-    if (blink) text(this.s.overload ? 'FULL SCAN SENT' : 'SIGNAL LOST', sx0 + sw / 2, sy0 + 10, this.s.overload ? PAL.cyan : PAL.red, 'center', PAL.ink, 2);
+    if (blink) text(this.s.overload ? 'FULL SCAN SENT' : 'SIGNAL LOST', view.W / 2, my - 22, this.s.overload ? PAL.cyan : PAL.red, 'center', PAL.ink, 3);
     const who = this.s.overload ? `${this.s.name} went out swinging` : `${this.s.name}: ${this.s.killer}`;
-    rect(view.W / 2 - textWidth(who) / 2 - 6, 18, textWidth(who) + 12, 24, 'rgba(10,13,22,0.88)');
-    text(who, view.W / 2, 22, PAL.white, 'center');
-    text(`${this.s.rooms} rooms sent home`, view.W / 2, 32, PAL.green, 'center');
+    const ty = my + mh + 2;
+    rect(view.W / 2 - Math.max(textWidth(who), 120) / 2 - 6, ty, Math.max(textWidth(who), 120) + 12, 21, 'rgba(10,13,22,0.9)');
+    text(who, view.W / 2, ty + 3, PAL.white, 'center');
+    text(`${this.s.rooms} ${this.s.rooms === 1 ? 'room' : 'rooms'} sent home`, view.W / 2, ty + 12, PAL.green, 'center');
   }
 
 }
@@ -320,7 +321,7 @@ export class RideScreen {
 export class EndScreen {
   constructor(app, won) {
     this.app = app; this.name = won ? 'street' : 'fallen'; this.won = won; this.t = 0;
-    this.menu = new Menu([{ label: 'New tower', act: () => app.toTitle() }], { x: () => view.W / 2, y: 214, w: 140, h: 16, armAfter: 1 });
+    this.menu = new Menu([{ label: 'New tower', act: () => app.toTitle() }], won ? { x: () => view.W - 90, y: 140, w: 140, h: 16, armAfter: 1 } : { x: () => view.W / 2, y: 214, w: 140, h: 16, armAfter: 1 });
   }
   update(dt) { this.t += dt; this.menu.update(dt); }
   draw() {
@@ -344,7 +345,7 @@ export class EndScreen {
       if (m?.img) {
         const S = 2, mx = Math.round(view.W / 2 + 70), my = 160;
         const g = ctx2d(); g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, 128, 96); g.restore();
-        staticNoise(mx + m.screen.x * S, my + m.screen.y * S, m.screen.w * S, m.screen.h * S, 160, 0.7);
+        staticNoise(mx + m.screen.x * S, my + m.screen.y * S, m.screen.w * S, m.screen.h * S, 420, 0.7);
       }
       text('TOWER FALLEN', view.W / 2, 14, PAL.red, 'center', PAL.ink, 4);
       text('The whole crew is down. The radio hisses.', view.W / 2, 44, PAL.grey, 'center');

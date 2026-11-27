@@ -171,7 +171,7 @@ function drawFeature(f, fd, cam, oy, floor) {
   if (f.t === 'stairsUp' || f.t === 'stairsDown') {
     const down = f.t === 'stairsDown';
     placeTile(tile(z, down ? 'stairs-down' : 'stairs-up'), X, oy);
-    sign(down ? '↓ DOWN' : f.roof ? '↑ ROOF' : '↑ UP', X, oy + ROOM_H - 51, down ? PAL.green : PAL.yellow);
+    sign(down ? '↓ DOWN' : f.roof ? '↑ ROOF' : '↑ UP', X, oy + ROOM_H - 62, down ? PAL.green : PAL.yellow);
   }
   if (f.t === 'exit') {
     const it = item('zone5/revolving-door');
@@ -338,7 +338,8 @@ function drawDoors(floor, fd, cam, oy, vis) {
 }
 
 // Floors above and below: dark slices, with what the map knows dimly.
-export function drawSlice(fd, map, cam, oy) {
+export function drawSlice(fd, map, cam, oy, above = false) {
+  if (!fd && !above) { rect(0, oy, view.W, ROOM_H, '#07090f'); return; }
   if (!fd) {
     // above the top floor: the night sky over the roof
     const far = bg('skyline-far');

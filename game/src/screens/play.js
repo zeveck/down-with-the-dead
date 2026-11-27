@@ -213,7 +213,7 @@ export class PlayScreen {
     rect(0, 0, view.W, 270, '#070910');
     const zn = f.fd.zone;
     // floors above and below, dimly, with what the map knows
-    drawSlice(T.fd(f.n - 1), T.map[f.n - 1], cam, oy - FLOOR_PITCH);
+    drawSlice(T.fd(f.n - 1), T.map[f.n - 1], cam, oy - FLOOR_PITCH, true);
     drawSlab(oy - 6, zn);
     drawSlice(T.fd(f.n + 1), T.map[f.n + 1], cam, oy + FLOOR_PITCH);
     drawSlab(oy + ROOM_H, zn);
@@ -302,7 +302,7 @@ export class PlayScreen {
     rect(cx, 16, 24, 5, '#1a1e2a'); frame(cx - 1, 15, 26, 7, '#3a4258');
     rect(cx, 16, Math.round(24 * cdFrac), 5, cdFrac >= 1 ? PAL.cyan : '#3a6a7a');
     text(def.special.toUpperCase(), cx + 28, 16, cdFrac >= 1 ? PAL.cyan : PAL.grey);
-    text(`${this.app.keyName('special')}`, cx + 28 + textWidth(def.special.toUpperCase()) + 4, 16, '#5a6488');
+    if (!this.app.touch) text(`${this.app.keyName('special')}`, cx + 28 + textWidth(def.special.toUpperCase()) + 4, 16, '#5a6488');
     // top-right: floor, supplies (pause/map buttons are HTML on touch)
     const right = view.W - (this.app.touch ? 96 : 6); // clear of the HTML Map and Pause buttons
     const fl = `Floor ${f.n} / ${T.height}`;

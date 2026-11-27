@@ -3,7 +3,9 @@
 import { text, rect, frame, PAL, view, ZONE_THEME } from '../render.js';
 import { input } from '../input.js';
 import { FLOOR_W } from '../consts.js';
-import { Menu, buttonsShown } from '../ui.js';
+import { Menu, buttonsShown, drawPanel } from '../ui.js';
+import { bg } from '../assets.js';
+import { img } from '../render.js';
 import { zkind } from '../floor.js';
 
 // What the map shows on floor n: rooms seen, the tower's zombies where they
@@ -95,7 +97,11 @@ export class MapScreen {
   }
   draw() {
     const T = this.app.tower;
-    rect(0, 0, view.W, 270, 'rgba(5,7,12,0.94)');
+    const sky = bg('skyline-far');
+    if (sky) img(sky, Math.round((view.W - sky.width) / 2), 0); else rect(0, 0, view.W, 270, PAL.navy);
+    rect(0, 0, view.W, 270, 'rgba(5,7,12,0.78)');
+    // the tower's own shaft behind the floor strips
+    rect(38, 18, view.W - 44, 226, 'rgba(18,26,46,0.85)'); frame(38, 18, view.W - 44, 226, '#2a3250');
     text(`TOWER MAP  ${T.height} floors  (black box records)`, 8, 6, PAL.orange);
     const x = 46, w = view.W - 60, rowH = 22;
     let deathLabels = [];
@@ -123,8 +129,7 @@ export class MapScreen {
       rect(lx, ly + 1, 4, 4, c); lx += 7; lx += text(s, lx, ly, PAL.grey) + 10;
     }
     if (this.tip) {
-      rect(20, 108, view.W - 40, 40, 'rgba(10,13,22,0.94)');
-      frame(20, 108, view.W - 40, 40, PAL.orange);
+      drawPanel(20, 104, view.W - 40, 48);
       text(this.tip[0], view.W / 2, 117, PAL.white, 'center');
       text(this.tip[1], view.W / 2, 131, PAL.yellow, 'center');
     } else this.menu.draw();

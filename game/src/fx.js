@@ -67,7 +67,12 @@ export class Fx {
     this.parts.push({ x, y, vx, vy, life, max: life, color, size, grav, bounce, stay, settled: false });
   }
   // comic-book words that pop in big and settle (80s action style)
-  word(x, y, s, c = PAL.yellow, scale = 2) { this.words.push({ x, y, s, c, scale, t: 0, life: 0.75, tilt: cr.range(-3, 3) }); }
+  word(x, y, s, c = PAL.yellow, scale = 2) {
+    // one word at a time near a spot: a newer, bigger one replaces it
+    this.words = this.words.filter((w) => Math.abs(w.x - x) > 90 || w.scale > scale);
+    if (this.words.some((w) => Math.abs(w.x - x) <= 90)) return;
+    this.words.push({ x, y, s, c, scale, t: 0, life: 0.75, tilt: cr.range(-3, 3) });
+  }
   // a hero's one-liner in a speech bubble over their head
   say(s, who) { this.bubbles = [{ s, who, t: 0, life: 2.2 }]; }
   dust(x, y, n) { for (let k = 0; k < n; k++) this.part(x + cr.range(-4, 4), y - 1, cr.range(-30, 30), cr.range(-30, -5), cr.range(0.25, 0.5), '#b0a898', 1, 60); }
