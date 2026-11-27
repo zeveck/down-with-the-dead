@@ -49,7 +49,8 @@ export class ConfirmScreen {
     this.under?.draw();
     beginFrame(); // only this prompt's buttons are pressable
     rect(0, 0, view.W, 270, 'rgba(5,7,12,0.6)');
-    drawPanel(view.W / 2 - 110, 90, 220, 90);
+    const pw = Math.min(view.W - 12, Math.max(220, ...this.lines.map((l) => textWidth(l) + 24))); // every line inside the frame
+    drawPanel(Math.round(view.W / 2 - pw / 2), 90, pw, 90);
     this.lines.forEach((l, i) => text(l, view.W / 2, 106 + i * 11, i === 0 ? (this.danger ? PAL.yellow : PAL.white) : PAL.grey, 'center'));
     this.board.draw();
   }

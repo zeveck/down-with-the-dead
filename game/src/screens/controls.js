@@ -3,7 +3,7 @@
 // Pause fixed, swaps said out loud, Reset asks first. Choosing a slot listens
 // only once the press that chose it is released; a controller button binds
 // when it's released (holding the back button 1 s cancels, so does Escape).
-import { text, rect, frame, PAL, view } from '../render.js';
+import { text, rect, frame, PAL, view, wrap } from '../render.js';
 import { input, controls, BINDINGS, PRESETS, currentPreset, applyPreset, keyLabel, padName, padFamily } from '../input.js';
 import { Board, pointer, drawPanel, drawButton, psShape, tapH, touchUI, TAP } from '../ui.js';
 import { audio } from '../audio.js';
@@ -17,7 +17,7 @@ const MODIFIERS = ['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight'];
 export class ControlsScreen {
   constructor(app, { back, under }) {
     this.app = app; this.name = 'controls'; this.back = back; this.under = under;
-    this.board = new Board({ armAfter: 0.2 });
+    this.board = new Board({ armAfter: 0.2, focus: `pre:${currentPreset()}` }); // the current preset (Custom: the first)
     this.listen = null; // { a, kind: 'keys'|'pad', slot, armed, down: { i, t } }
     this.msg = ''; this.msgCol = PAL.grey; this.scroll = 0; this.t = 0;
   }
@@ -26,9 +26,9 @@ export class ControlsScreen {
   // ------------------------------------------------------------ layout
   geo() {
     const T = touchUI();
-    const rh = T ? TAP() + 2 : 13, top = T ? 58 + TAP() - 14 : 58;
+    const rh = T ? TAP() + 2 : 13, top = T ? 56 + TAP() - 14 : 56;
     const bottomY = T ? 268 - TAP() : 246;
-    const listH = bottomY - 14 - top;
+    const listH = bottomY - 20 - top; // room under the list for a two-line tip
     const W = Math.min(view.W - 16, T ? 440 : 380);
     const x0 = Math.round(view.W / 2 - W / 2);
     const cw = T ? 82 : 66, gap = 3;
@@ -184,9 +184,11 @@ export class ControlsScreen {
     this.board.draw(its.filter((r) => r.a));
     c.restore();
     // what just happened, or what to press
-    const my = g.top + g.listH + 4;
-    const tip = this.msg || (touchUI() ? 'Touch buttons stay as they are. Pick a slot, then press a key or button.' : 'Pick a slot, then press a key or button. Menus keep Enter, Esc and the arrows.');
-    text(tip, view.W / 2, my, this.msg ? this.msgCol : PAL.grey, 'center', PAL.ink);
+    const my = g.top + g.listH + 3;
+    const tip = this.msg || (touchUI() ? 'Touch buttons stay as they are. Pick a slot, then press a key or button.' : 'Pick a slot, then press a key or button. Menus keep their own keys.');
+    // wrapped inside the panel: one line sits in the middle of the two-line space
+    const tl = wrap(tip, g.W - 8).slice(0, 2);
+    tl.forEach((l, i) => text(l, view.W / 2, my + (tl.length === 1 ? 4 : i * 8), this.msg ? this.msgCol : PAL.grey, 'center', PAL.ink));
     if (input.padConnected && !/standard/i.test(navigator.getGamepads?.()?.[0]?.mapping || 'standard')) text('Controllers work best in Chrome or Edge', view.W / 2, 2, PAL.grey, 'center');
   }
 }

@@ -555,7 +555,7 @@ export class SoundCheckScreen {
     if (this.app.screen?.name === 'title') audio.loop('horde-loop', true, 0.45);
   }
   get padsHere() { return pads().filter((p) => p.tab === TABS[this.tab]); }
-  setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.board.focus = null; audio.sfx('ui-move', { vary: false }); }
+  setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.board.focus = `tab${this.tab}`; audio.sfx('ui-move', { vary: false }); }
   // pad area geometry
   get area() { const L = LY(), y = this.tab === 0 ? L.musicY + L.rowH + 4 : L.padsY; return { x: 30, y, w: view.W - 38, h: 268 - y }; }
   get cols() { return view.W >= 560 ? 5 : 4; }

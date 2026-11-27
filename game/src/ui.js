@@ -78,6 +78,7 @@ export class Menu {
   update(dt) {
     this.age += dt;
     const nav = input.nav();
+    if (nav || input.pressed('confirm')) this.keyUsed = true;
     const it0 = this.items[this.focus];
     if (this.grid && nav && !(it0?.onSide && (nav === 'left' || nav === 'right'))) {
       const rs = this.rects().map((r) => ({ ...r, disabled: r.it.disabled }));
@@ -111,16 +112,17 @@ export class Menu {
   }
   fire(it) { audio.play('select'); it.act(); }
   draw() {
+    const sf = !touchUI() || this.keyUsed || input.last === 'gamepad'; // as Board: no ring on touch until keys or a pad
     for (const r of this.rects()) {
-      const f = r.i === this.focus;
+      const on = r.i === this.focus, f = on && sf;
       const it = r.it;
       const down = this.pointerHeld && this.pressedItem === r.i;
       drawButton(r.x, r.y, r.w, r.h, f, down, it.disabled);
       // a hold fills the whole button, left to right, as it charges
-      if (it.hold && f && this.holdT > 0) { const k = Math.min(1, this.holdT / it.hold); rect(r.x + 2, r.y + 2, Math.round((r.w - 4) * k), r.h - 4, `rgba(224,58,42,${(0.45 + 0.3 * k).toFixed(2)})`); rect(r.x + 2 + Math.round((r.w - 4) * k) - 1, r.y + 2, 1, r.h - 4, PAL.yellow); }
+      if (it.hold && on && this.holdT > 0) { const k = Math.min(1, this.holdT / it.hold); rect(r.x + 2, r.y + 2, Math.round((r.w - 4) * k), r.h - 4, `rgba(224,58,42,${(0.45 + 0.3 * k).toFixed(2)})`); rect(r.x + 2 + Math.round((r.w - 4) * k) - 1, r.y + 2, 1, r.h - 4, PAL.yellow); }
       const label = it.value ? `${it.label}: ${it.value()}` : it.label;
       text(it.onSide ? `< ${label} >` : label, r.x + r.w / 2, r.y + Math.round((r.h - 5) / 2) + (down ? 1 : 0), it.disabled ? '#5a6070' : f ? PAL.yellow : PAL.white, 'center', PAL.ink);
-      shown.push({ label, x: r.x, y: r.y, w: r.w, h: r.h, ...(f ? { focus: true } : {}) });
+      shown.push({ label, x: r.x, y: r.y, w: r.w, h: r.h, ...(on ? { focus: true } : {}), ...(on && !f ? { ring: false } : {}) });
     }
   }
 }
@@ -172,6 +174,7 @@ export class Board {
     if (this.focus == null || !this.focused() || this.focused().disabled) { const f = items.find((i) => !i.disabled && !i.noNav); this.focus = f ? f.id : null; }
     const armed = this.age >= this.armAfter;
     const n = input.nav();
+    if (n || input.pressed('confirm')) this.keyUsed = true; // keys or a pad: show where the focus is
     let it = this.focused();
     if (n) {
       if (it?.onSide && (n === 'left' || n === 'right')) { it.onSide(n === 'left' ? -1 : 1); audio.play('ui'); }
@@ -214,18 +217,21 @@ export class Board {
   }
   press(it) { if (!it.silent) audio.play('select'); it.act?.(it); }
   isDown(it) { return this.down === it.id && pointer.held; }
+  // On touch the focus ring stays hidden until keys or a pad are used (it read as "selected")
+  showFocus() { return !touchUI() || this.keyUsed || input.last === 'gamepad'; }
   draw(items = this.items) {
+    const sf = this.showFocus();
     for (const r of items) {
-      const f = r.id === this.focus, down = this.isDown(r);
+      const on = r.id === this.focus, f = on && sf, down = this.isDown(r);
       if (r.draw) r.draw(r, f, down);
       else {
         drawButton(r.x, r.y, r.w, r.h, f, down, r.disabled);
         const label = r.value ? `${r.label}: ${r.value()}` : r.label;
         text(r.onSide ? `< ${label} >` : label, r.x + r.w / 2, r.y + Math.round((r.h - 5) / 2) + (down ? 1 : 0), r.disabled ? '#5a6070' : f ? PAL.yellow : PAL.white, 'center', PAL.ink);
-        if (r.hold && f && this.holdT > 0) rect(r.x + 1, r.y + r.h - 3, (r.w - 2) * Math.min(1, this.holdT / r.hold), 2, PAL.red);
+        if (r.hold && on && this.holdT > 0) rect(r.x + 1, r.y + r.h - 3, (r.w - 2) * Math.min(1, this.holdT / r.hold), 2, PAL.red);
         if (r.badge) { rect(r.x + r.w - 6, r.y - 2, 7, 7, PAL.ink); rect(r.x + r.w - 5, r.y - 1, 5, 5, PAL.green); }
       }
-      if (r.label != null && !r.noHit) shown.push({ label: r.value ? `${r.label}: ${r.value()}` : r.label, x: r.x, y: r.y, w: r.w, h: r.h, id: r.id, ...(f ? { focus: true } : {}) });
+      if (r.label != null && !r.noHit) shown.push({ label: r.value ? `${r.label}: ${r.value()}` : r.label, x: r.x, y: r.y, w: r.w, h: r.h, id: r.id, ...(on ? { focus: true } : {}), ...(f ? {} : on ? { ring: false } : {}) });
     }
   }
 }
