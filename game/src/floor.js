@@ -1132,7 +1132,7 @@ export class Floor {
     if (!o.soft && h.invuln > 0) return false;
     if (h.shield > 0) { this.emit({ t: 'shieldHit', x: h.x, y: h.y - 14 }); this.sfx('shield-hum', { rate: 1.4, vol: 0.5, max: 1 }); return false; }
     this.ctx.crew.hearts -= halves;
-    if (!o.soft) h.invuln = 1;
+    if (!o.soft) { h.invuln = 1; this.hitStop = Math.max(this.hitStop, 0.05); } // the hit lands with a beat
     const dir = fromX === null ? -h.face : Math.sign(h.x - fromX) || 1;
     if (h.state !== 'vent' && !o.soft) { h.vx = dir * (o.knock || 120); h.vy = Math.min(h.vy, -90); }
     if (h.state === 'creak') { h.state = 'normal'; if (h.creakDoor) this.finishCreak(); }
@@ -1196,6 +1196,16 @@ export class Floor {
       this.sfx('bloater-pop');
     }
     if (z.type === 'brute' && how !== 'finish') { this.slowmo = { t: 0.4, scale: 0.3 }; this.emit({ t: 'bigDeath', x: z.x, y: z.y - 20 }); }
+    // the last zombie in a room after a real fight (2+ fell there): a slow-motion beat
+    if (z.vent === null) {
+      const ri = this.roomAt(z.x);
+      this.roomKills = this.roomKills || {};
+      this.roomKills[ri] = (this.roomKills[ri] || 0) + 1;
+      if (this.roomKills[ri] >= 2 && !this.slowmo && !this.hero.dead && !this.zombies.some((q) => q.vent === null && this.roomAt(q.x) === ri)) {
+        this.slowmo = { t: 0.45, scale: 0.35 };
+        this.emit({ t: 'roomClear', x: z.x, y: z.y - z.h - 8 });
+      }
+    }
     if (z.horde || z.wave) { this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero }); this.kills = (this.kills || 0) + 1; return; }
     if (z.risenOf) {
       z.risenOf.dead = true;

@@ -232,6 +232,7 @@ export class PlayScreen {
     drawSlab(oy + ROOM_H + FLOOR_PITCH, zn);
     drawFloor(f, { x: cam.x }, this.fx, { oy, signText: (s) => this.app.signText(s) });
     drawCeilingHoles(T.floors[f.n - 1]?.breaches, f, cam, oy);
+    this.fx.drawBack(cam, oy, f);
     // zombies (only in lit rooms)
     for (const z of f.zombies) {
       const r = f.rooms[f.roomAt(z.x)];

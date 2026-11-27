@@ -9,6 +9,7 @@ import { ctx2d, rect, frame, text, textWidth, ring, img, PAL, view, FLOOR_Y, sx 
 import { tile, item, bg, im } from './assets.js';
 import { drawFrame, anim, frameAt, charDef, zombieSprite, handPoint } from './sprites.js';
 import { HEAVY } from './crew.js';
+import { settings as fxSettings } from './fx.js';
 import './m3debug.js';
 
 export const DOOR_H = () => ROOM_H - DOOR_TOP;
@@ -124,7 +125,60 @@ function skyline(X, oy, w, camx) {
 const MUL = ['255,170,110', '250,180,120', '190,215,220', '255,160,120', '255,185,120'];
 const LIGHT = ['255,170,80', '255,160,70', '200,230,255', '255,140,90', '255,180,90'];
 function lights(r) { const n = Math.max(1, Math.round(r.w / 110)); return [...Array(n)].map((_, k) => r.x0 + (r.w * (k + 0.5)) / n); }
-function warmTint(fd, r, X, oy, cam, on = 1) {
+
+// ---------------------------------------------------------------- atmosphere
+// Cosmetic only, from the clock and a hash of the room (never gameplay):
+// lights that flicker, a sparking wire, rain on the penthouse glass.
+const lightHash = new Map();
+function lampHash(r, k) { const key = `${r.id}:${k}`; if (!lightHash.has(key)) lightHash.set(key, hashStr(key)); return lightHash.get(key); }
+// 1 = on, else dimmed: a few lamps per zone buzz and drop out now and then
+// (more in the labs and the lobby, where the power's failing).
+export function lampLevel(fd, r, k, t) {
+  const h = lampHash(r, k);
+  if (r.tpl === 'landing' || h % [9, 8, 4, 6, 5][fd.zone] !== 0) return 1;
+  const per = 3.5 + (h % 40) / 10, ph = (t + (h % 97) / 10) % per;
+  if (ph < 0.06 || (ph > 0.12 && ph < 0.17) || (ph > 0.25 && ph < 0.3)) return 0.15;
+  if (h % 3 === 0 && ph > per * 0.6 && ph < per * 0.6 + 0.9) return 0.15; // a longer dropout
+  return 1;
+}
+function sparkingWire(r) { const h = hashStr(`${r.id}:wire`); return !r.glass && r.tpl !== 'landing' && h % 7 === 0 ? { x: r.x0 + 16 + (h >> 4) % Math.max(1, r.w - 32), len: 7 + (h >> 9) % 7, h } : null; }
+function drawWire(r, cam, oy, t) {
+  const w = sparkingWire(r);
+  if (!w) return;
+  const X = sx(w.x, cam), top = oy + (r.vent ? DUCT_H : 0);
+  // a cut cable hanging from a broken ceiling tile, swaying a pixel
+  rect(X - 3, top, 7, 2, '#1a1c22');
+  const sway = Math.round(Math.sin(t * 1.7 + w.h) * 1);
+  for (let i = 0; i < w.len; i++) rect(X + (i > w.len / 2 ? sway : 0), top + 2 + i, 1, 1, '#2a2a30');
+  const tx = X + sway, ty = top + 2 + w.len;
+  rect(tx - 1, ty, 3, 1, '#8a6a3a');
+  const per = 1.6 + (w.h % 20) / 10, ph = (t + (w.h % 13) / 7) % per;
+  if (ph < 0.4) {
+    if (ph < 0.07) { const g = ctx2d(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,230,140,0.25)'; g.fillRect(tx - 8, ty - 6, 17, 14); g.globalCompositeOperation = 'source-over'; rect(tx - 1, ty - 1, 3, 3, PAL.white); }
+    const burst = Math.floor((t + (w.h % 13) / 7) / per);
+    for (let i = 0; i < 5; i++) {
+      const vx = ((burst * 7 + i * 13 + w.h) % 11) - 5, vy = -20 - ((i * 17 + burst) % 30);
+      const px = tx + vx * ph * 6, py = ty + vy * ph + 260 * ph * ph;
+      if (py < oy + ROOM_H) rect(Math.round(px), Math.round(py), 1, 1, i % 2 ? PAL.yellow : PAL.white);
+    }
+  }
+}
+// Rain streaking down the penthouse glass, and now and then lightning over the city.
+function rainOn(X, oy, w, t, zone) {
+  if (zone !== 0) return;
+  const g = ctx2d();
+  const flash = (t % 11.3) < 0.07 || ((t % 11.3) > 0.16 && (t % 11.3) < 0.22);
+  if (flash) { g.fillStyle = `rgba(220,230,255,${fxSettings.shake ? 0.35 : 0.12})`; g.fillRect(X, oy, w, ROOM_H); }
+  g.fillStyle = 'rgba(170,190,230,0.32)';
+  for (let k = 0; k < Math.ceil(w / 9); k++) {
+    const x = X + ((k * 53 + Math.floor(t * 30) * 0) % w), y0 = ((k * 37 + t * (150 + (k % 5) * 18)) % (ROOM_H + 12)) - 6;
+    g.fillRect(Math.round(x + (y0 / 10)), oy + Math.round(y0), 1, 4);
+  }
+  // slow drips running down the panes
+  g.fillStyle = 'rgba(200,215,240,0.45)';
+  for (let k = 0; k < Math.ceil(w / 40); k++) { const x = X + ((k * 97 + 11) % w), y = (k * 23 + t * (8 + k % 4 * 3)) % ROOM_H; g.fillRect(x, oy + Math.round(y), 1, 2); }
+}
+function warmTint(fd, r, X, oy, cam, on = 1, t = 0) {
   const g = ctx2d();
   const lc = LIGHT[fd.zone];
   g.save(); g.beginPath(); g.rect(X, oy, r.w, ROOM_H); g.clip();
@@ -133,11 +187,11 @@ function warmTint(fd, r, X, oy, cam, on = 1) {
   g.fillStyle = `rgba(${MUL[fd.zone]},${(wallId(fd, r).startsWith('window') ? 0.3 : 0.7) * on})`; g.fillRect(X, oy, r.w, ROOM_H);
   g.globalCompositeOperation = 'lighter';
   const ceil = oy + (r.vent ? DUCT_H : 0) + 6;
-  for (const lx of lights(r)) {
-    const L = sx(lx, cam);
+  for (const [k, lx] of lights(r).entries()) {
+    const L = sx(lx, cam), lv = lampLevel(fd, r, k, t);
     for (let s = 0; s < 3; s++) {
       const top = 14 + s * 10, bot = 30 + s * 14;
-      g.fillStyle = `rgba(${lc},${0.06 * on})`;
+      g.fillStyle = `rgba(${lc},${0.06 * on * lv})`;
       g.beginPath(); g.moveTo(L - top, ceil); g.lineTo(L + top, ceil); g.lineTo(L + bot, oy + ROOM_H); g.lineTo(L - bot, oy + ROOM_H); g.fill();
     }
   }
@@ -153,11 +207,15 @@ function drawRoomBack(fd, r, cam, oy, t) {
   const id = wallId(fd, r);
   const g = ctx2d();
   g.save(); g.beginPath(); g.rect(X, oy, r.w, ROOM_H); g.clip();
-  if (id === 'window-frame') skyline(X, oy, r.w, cam.x);
+  if (id === 'window-frame') { skyline(X, oy, r.w, cam.x); rainOn(X, oy, r.w, t, z); }
   tileRow(tile(z, id), X, oy, r.w);
   if (r.vent) tileRow(tile(z, 'vent'), X, oy, r.w);
   const cl = tile(z, 'ceiling-light');
-  if (cl && cl.img) for (const lx of lights(r)) img(cl.img, sx(lx, cam) - cl.anchor[0], oy + (r.vent ? DUCT_H : 0));
+  if (cl && cl.img) for (const [k, lx] of lights(r).entries()) {
+    const lxs = sx(lx, cam) - cl.anchor[0], ly = oy + (r.vent ? DUCT_H : 0);
+    img(cl.img, lxs, ly);
+    if (t && lampLevel(fd, r, k, t) < 1) { g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(70,70,90,1)'; g.fillRect(lxs, ly, cl.img.width, cl.img.height); g.globalCompositeOperation = 'source-over'; }
+  }
   g.restore();
 }
 
@@ -288,7 +346,8 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     for (const gx of r.grateXs) { const it = item('common/vent-grate'); if (it?.img) img(it.img, sx(gx, cam) - it.anchor[0], oy + DUCT_H - 4); }
     for (const p of r.props) drawPropArt(p, z, cam, oy, r.flip);
     const lit = floor.rooms[r.i];
-    warmTint(fd, r, sx(r.x0, cam), oy, cam, lit.fade);
+    warmTint(fd, r, sx(r.x0, cam), oy, cam, lit.fade, t);
+    if (lit.fade > 0.02) drawWire(r, cam, oy, t);
   }
   // scorch marks that stay (dithered soot on the floor and the wall)
   for (const [x, big] of floor.scorch) {

@@ -38,48 +38,56 @@ export const HEROES = {
     id: 'deuce', name: 'Deuce', hearts: 4, weapon: 'pistols', alt: 'cannons', special: 'roll', specialCd: 3, voice: 'm',
     color: '#7a4a2a', accent: '#d9a066', skin: '#e0ac7a', hair: '#2a1a10',
     lines: { out: 'Showtime, baby.', rescued: 'About time. I was getting bored.', overload: "Encore's on me!" },
+    quips: ["Too easy.", "Now that's entertainment.", "Somebody call my agent."], // text-only pop-ins after a big moment (m5)
     bio: 'Cocky ex-stuntman. Brown leather jacket, quiff.',
   },
   mags: {
     id: 'mags', name: 'Mags', hearts: 5, weapon: 'shotgun', alt: 'doubleBarrel', special: 'slam', specialCd: 6, voice: 'f',
     color: '#e07020', accent: '#ffd23f', skin: '#c98b5e', hair: '#5a2a18',
     lines: { out: 'My building. My rules.', rescued: 'Hand me something loud.', overload: "This floor's condemned." },
+    quips: ["Out of my building.", "That's coming out of your deposit.", "Next floor."], // text-only pop-ins after a big moment (m5)
     bio: 'Building maintenance chief. Orange overalls, tool belt.',
   },
   whisper: {
     id: 'whisper', name: 'Whisper', hearts: 4, weapon: 'silenced', alt: 'smg', special: 'smoke', specialCd: 10, voice: 'f',
     color: '#8a8f9c', accent: '#a8222c', skin: '#f0c8a0', hair: '#121a2e',
     lines: { out: 'Quietly, now.', rescued: 'Saw you on camera. Thanks.', overload: "Sorry. This one's loud." },
+    quips: ["...Oops.", "Nobody saw that.", "Silence is golden."], // text-only pop-ins after a big moment (m5)
     bio: 'Quiet security analyst. Grey suit, red tie.',
   },
   kaboom: {
     id: 'kaboom', name: 'Kaboom', hearts: 4, weapon: 'grenade', alt: 'cluster', special: 'breach', specialCd: 1, charges: 2, voice: 'm',
     color: '#e0c020', accent: '#7a5a2a', skin: '#c98b5e', hair: '#2a1a10',
     lines: { out: 'Fire in the hole!', rescued: 'Any more of those drums?', overload: "Now THAT'S a blast!" },
+    quips: ["Beautiful.", "Do it again!", "Smell that? Victory."], // text-only pop-ins after a big moment (m5)
     bio: 'Demolitions expert. Yellow hard hat, bandolier.',
   },
   patch: {
     id: 'patch', name: 'Patch', hearts: 4, weapon: 'nailgun', alt: 'nailSpray', special: 'patch', specialCd: 1, voice: 'f',
     color: '#2a9a9a', accent: '#ffffff', skin: '#8a5a3a', hair: '#1a1010',
     lines: { out: 'Try not to bleed.', rescued: 'Who\'s hurt? Everyone? Great.', overload: 'Do not resuscitate.' },
+    quips: ["Clear. Breathe.", "Doctor's orders.", "Nobody needs stitches. Good."], // text-only pop-ins after a big moment (m5)
     bio: 'Paramedic. Teal scrubs, white cross.',
   },
   nick: {
     id: 'nick', name: 'Nick', fullName: 'Nick "Bare Knuckles" Kowalczyk', hearts: 5, weapon: 'revolver', alt: 'leverRifle', special: 'elbow', specialCd: 6, voice: 'm', barefoot: true,
     color: '#e8e0d0', accent: '#3a2a1a', skin: '#e0ac7a', hair: '#2a1a10',
     lines: { out: 'Giddy-up, deadheads!', rescued: 'Giddy-up, deadheads!', overload: 'Happy trails, deadheads!', yelp: 'Ow! Glass!' },
+    quips: ["Book 'em.", "That's a citation.", "Yee-haw."], // text-only pop-ins after a big moment (m5)
     bio: 'Barefoot off-duty cop, hates heights, talks to himself.',
   },
   unit9: {
     id: 'unit9', name: 'UNIT-9', hearts: 5, weapon: 'armLaser', alt: 'arcZapper', special: 'shield', specialCd: 15, voice: 'r', noVents: true, robot: true, acidProof: true,
     color: '#9ac8e8', accent: '#e03030', skin: '#9ac8e8', hair: '#5a6a7a',
     lines: { out: 'Commencing patrol. Have a nice day.', rescued: 'Power restored. Hello, friend.', overload: 'Warranty void. Goodbye, friend.' },
+    quips: ["Threat resolved.", "Floor tidy.", "Please remain calm."], // text-only pop-ins after a big moment (m5)
     bio: 'Polite old lab security robot, slightly glitchy.',
   },
   vesper: {
     id: 'vesper', name: 'Vesper', fullName: 'Countess Vesper', hearts: 4, weapon: 'claw', alt: 'bats', special: 'mist', specialCd: 6, voice: 'f', uvWeak: true,
     color: '#1a1020', accent: '#a8222c', skin: '#e8dce8', hair: '#120a14',
     lines: { out: 'How tedious. Lead on.', rescued: 'Three centuries, and *this* wakes me?', overload: 'Remember me... dramatically.' },
+    quips: ["Crude, but effective.", "Darling, please.", "Next."], // text-only pop-ins after a big moment (m5)
     bio: '300-year-old vampire, bored and dramatic.',
   },
 };
