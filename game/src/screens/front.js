@@ -362,7 +362,7 @@ export class HowToScreen {
     return rows;
   }
   draw() {
-    backdrop(this.under, 0.88);
+    backdrop(this.under, 0.96); // the HUD's bright words must not ghost through
     text('HOW TO PLAY', 12, 10, PAL.orange, 'left', PAL.ink, 2);
     const fam = input.family();
     text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : fam === 'xbox' ? 'Xbox controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');

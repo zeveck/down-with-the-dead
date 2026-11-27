@@ -55,13 +55,23 @@ while (t < LIMIT) {
     let path = p;
     if (h.state === 'vent' && p) path = [`v${h.ventIdx}`, ...p.slice(p.indexOf(`v${h.ventIdx}`) + 1)];
     const d = globalThis.__routeBrain(f, path, mem, clips);
-    keys = d.keys;
+    keys = d.keys; mem.lastWhy = d.why;
+    (mem.whys ||= []).push(`${Math.round(h.x)}:${d.why}`); if (mem.whys.length > 400) mem.whys.shift();
+    if (t - f.floorT0 > 150) {
+      const c = {}; for (const w of mem.whys) c[w] = (c[w] || 0) + 1;
+      if (process.env.HERO) console.log(JSON.stringify({ ...h, def: h.def.id, useTarget: null, upTarget: null, creakDoor: null, mistDoor: null }), f.hitStop, f.t, JSON.stringify(f.slowmo));
+      console.log(`STUCK on floor ${f.n} (seed ${seed}) hero ${JSON.stringify({ x: h.x, y: h.y, st: h.state, vent: h.ventIdx })} path ${JSON.stringify(path)}`);
+      console.log(Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 8));
+      console.log(f.fd.rooms.map((r) => `${r.i}:${r.tpl}:${r.x0}-${r.x1}${r.flip ? 'F' : ''}`).join(' '));
+      break;
+    }
     if (d.clip) { clip = []; for (const [k, n] of d.clip.steps) for (let i = 0; i < n; i++) clip.push(k); ci = 0; }
     if (log && Math.round(t * 10) % 20 === 0) console.log(t.toFixed(1), f.n, Math.round(h.x), h.state, d.why, process.env.DUMP ? JSON.stringify({ h: { x: h.x, y: h.y, face: h.face, fireCd: h.fireCd, st: h.state, vx: h.vx, crouch: h.crouch }, keys: d.keys, z: f.zombies.filter((z) => Math.abs(z.x - h.x) < 160).map((z) => [z.type, Math.round(z.x), z.y, z.asleep, z.aware, z.hp, z.vent, z.stun]), bullets: f.bullets.length, doors: f.doors.filter((q) => Math.abs(q.x - h.x) < 60).map((q) => [q.x, q.state, q.panel.off, q.kind]) }) : "");
   }
   inp.set(keys);
   if (f.hitStop > 0) { f.hitStop -= STEP; continue; }
   f.update(inp, STEP);
+  if (process.env.HURT) for (const e of f.events) if (e.t === 'hurt') { const h = f.hero; const zs = f.zombies.filter((z) => Math.abs(z.x - h.x) < 40).map((z) => z.type + (z.lunge > 0 ? '(lunge)' : '') + (z.asleep ? '(zzz)' : '') + JSON.stringify({ dx: Math.round(z.x - h.x), dy: Math.round(z.y - h.y), aw: z.aware, cb: f.clearBetween(h.x, z.x), st: +z.stun.toFixed(2), og: h.onGround })); console.log(`  hurt f${f.n} x${Math.round(h.x)} hearts ${f.crew.hearts / 2} near [${zs}] why=${mem.lastWhy}`); }
   f.events.length = 0;
   const r = f.request; f.request = null;
   if (!r) continue;
@@ -82,7 +92,12 @@ while (t < LIMIT) {
     f = null;
     if (fails[n] >= 3 && lastFloor === n) { console.log(`STOP: 3 deaths on floor ${n}`); break; }
     lastFloor = n;
+    // between lives, at the Roof Workshop: an extra heart for everyone, then a medkit each life
+    const wallet = T.stats.banked - (T.spent || 0);
+    if (!T.kitHeart && wallet >= 120) { T.kitHeart = true; T.spent = (T.spent || 0) + 120; for (const m of T.crew) if (m.status !== 'dead') { m.maxHearts = (m.maxHearts || HEROES[m.hero].hearts * 2) + 2; m.hearts = Math.min(m.maxHearts, m.hearts + 2); } console.log(`  Workshop: extra heart (${wallet} supplies)`); }
+    else if (T.kitHeart && !T.kitMed && wallet >= 80) { T.kitMed = true; T.spent += 80; console.log(`  Workshop: medkit (${wallet} supplies)`); }
     if (!sendNext()) { console.log('TOWER FALLEN'); break; }
+    if (T.kitMed) T.crewById(T.out.crewId).medkit = true;
   }
 }
-console.log(JSON.stringify({ seed, height, won, lives, crew: T.crew.length, deepest: T.deepest, minutes: +(t / 60).toFixed(1), fails }));
+console.log(JSON.stringify({ seed, height, won, lives, banked: T.stats.banked, crew: T.crew.length, deepest: T.deepest, minutes: +(t / 60).toFixed(1), fails }));

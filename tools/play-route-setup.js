@@ -1,0 +1,13 @@
+// tools/play-route-setup.js: run once in the page before tools/play-route.js:
+// loads the route brain and the recorded traversal clips (design/solutions).
+// Serve the project root and open /game/ so ../design and ../tools are reachable.
+async (page) => {
+  await page.addScriptTag({ url: '../tools/route-brain.js' });
+  const n = await page.evaluate(async () => {
+    const idx = await fetch('../design/solutions/index.json').then((r) => r.json());
+    window.__clips = {};
+    await Promise.all(idx.map(async (fn) => { const s = await fetch('../design/solutions/' + fn).then((r) => r.json()); window.__clips[`${s.template}-${s.edge}-${s.kind}`] = s; }));
+    return Object.keys(window.__clips).length;
+  });
+  return `brain ${typeof (await page.evaluate(() => typeof window.__routeBrain))}, ${n} clips`;
+}

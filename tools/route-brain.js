@@ -16,6 +16,12 @@
   const regionAt = (room, x) => { for (const g of room.regions) if (x >= g.x0 && x < g.x1) return g.id; return x < room.x0 ? room.regions[0].id : room.regions[room.regions.length - 1].id; };
   const parse = (n) => { const m = /^r(\d+):(\w+)$/.exec(n); return m ? { room: +m[1], reg: m[2] } : n[0] === 'v' ? { vent: +n.slice(1) } : { down: true }; };
 
+  // close in on an exact spot: walk, then creep (a step every other decision)
+  function approach(h, x, mem) {
+    if (Math.abs(x - h.x) > 14) return toward(h, x, 1);
+    mem.creep = !mem.creep;
+    return mem.creep && Math.abs(h.vx) < 30 ? toward(h, x, 1) : [];
+  }
   function toward(h, x, slack = 2) { return x > h.x + slack ? ['right'] : x < h.x - slack ? ['left'] : []; }
   // a fresh press: alternate held / not held between decisions
   function tap(mem, a) { mem.tap = mem.tap || {}; mem.tap[a] = !mem.tap[a]; return mem.tap[a] ? [a] : []; }
@@ -27,7 +33,7 @@
   // a fuel drum near enough to hurt the hero if a shot sets it off
   function drumNear(f, dir) {
     const h = f.hero;
-    return (f.drums || []).find((d) => d.state === 'ok' && Math.abs(d.x - h.x) < 76 && (Math.sign(d.x - h.x) === dir || Math.abs(d.x - h.x) < 12));
+    return (f.drums || []).find((d) => d.state === 'ok' && Math.abs(d.x - h.x) < 80 && (Math.sign(d.x - h.x) === dir || Math.abs(d.x - h.x) < 12) && f.roomAt(d.x) === f.roomAt(h.x));
   }
   function threat(f) {
     const h = f.hero, inVent = h.state === 'vent';
@@ -47,6 +53,13 @@
   function brain(f, path, mem, clips) {
     const h = f.hero;
     if (h.dead) return { keys: [], why: 'dead' };
+    // up on a prop and walking into a lintel or wall: step off the other way
+    if (mem.backoff) {
+      if (h.y < 89 || !h.onGround) mem.backoff.until = f.t + 0.15; // until down on the floor, and a step more
+      if (f.t < mem.backoff.until && h.state === 'normal') return { keys: [mem.backoff.dir > 0 ? 'right' : 'left'], why: 'step off the prop' };
+      mem.backoff = null;
+    }
+    if (h.state === 'normal' && h.onGround && h.y < 89 && h.hitWall) mem.backoff = { dir: -h.hitWall, until: f.t + 0.5 };
     mem.t = f.t;
     // a clip in progress belongs to the caller; nothing to decide
     // ---- fight first
@@ -56,11 +69,21 @@
       const keys = [];
       const dir = Math.sign(dx) || h.face;
       if (dir !== h.face) keys.push(dir > 0 ? 'right' : 'left');
-      if (z.type === 'brute' && z.charge && ad < 70 && Math.sign(-dx) === Math.sign(z.vx || -dx)) return { keys: [...keys, ...tap(mem, 'jump')], why: 'jump the brute' };
-      if (ad < 16 && z.stun <= 0 && h.state !== 'vent') return { keys: [...keys, ...tap(mem, 'kick')], why: 'shove ' + z.type };
+      if (z.type === 'brute') {
+        // jump the charge once it's coming (not during the wind-up); never shove it
+        if (z.charge && z.vx && Math.sign(z.vx) === Math.sign(-dx) && ad < 58) return { keys: h.onGround ? ['jump'] : ['jump'], why: 'jump the brute' };
+        if (!z.charge && ad < 30 && h.onGround) return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off the brute' };
+      }
+      const level = Math.abs(z.y - h.y) < 10;
+      if (!level && h.state !== 'vent' && h.y < 89 && ad < 60) {
+        // up on a desk with it below: off the far edge, then fight on the floor
+        return { keys: [dir > 0 ? 'left' : 'right'], why: 'get down off the prop' };
+      }
+      if ((ad < 22 || z.bite > 0) && level && z.stun <= 0 && h.state !== 'vent' && z.type !== 'brute') return { keys: [...keys, ...tap(mem, 'kick')], why: 'shove ' + z.type };
       if (z.type === 'crawler' && h.state !== 'vent') keys.push('down');
+      if (z.type === 'bloater' && ad < 44 && h.onGround && h.state !== 'vent') return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off the bloater (acid)' };
       const drum = h.state !== 'vent' && drumNear(f, dir);
-      if (drum && Math.abs(drum.x - h.x) < Math.abs(dx) + 8) {
+      if (drum) {
         // a drum in the line of fire, close by: back off before shooting
         return { keys: [dir > 0 ? 'left' : 'right'], why: 'back away from the drum' };
       }
@@ -76,9 +99,30 @@
     // ---- relay landing: flip the fuse on the way past
     if (fd.landing && !f.ctx.landingPowered && h.state === 'normal') {
       const fuse = f.features.find((q) => q.t === 'fuse');
-      if (fuse && f.clearBetween(h.x, fuse.x)) {
+      if (fuse && f.roomAt(fuse.x) === f.roomAt(h.x)) {
         if (Math.abs(fuse.x - h.x) > 4) return { keys: toward(h, fuse.x), why: 'to the fuse box' };
         return { keys: tap(mem, 'use'), why: 'flip the fuse' };
+      }
+    }
+    // ---- a turret in this room with its control box near: kick the box
+    if (h.state === 'normal') for (const t of f.turrets || []) {
+      if (!t.on || t.room !== f.roomAt(h.x) || Math.abs(t.box - h.x) > 90) continue;
+      const tr = fd.rooms[t.room];
+      let side = t.box > h.x ? 1 : -1, stand = t.box - side * 8;
+      if (stand < tr.x0 + 8 || stand > tr.x1 - 8) { side = -side; stand = t.box - side * 8; }
+      if (Math.abs(stand - h.x) > 3) return { keys: toward(h, stand, 1), why: 'to the turret box' };
+      if (h.face !== side) return { keys: [side > 0 ? 'right' : 'left'], why: 'face the turret box' };
+      return { keys: tap(mem, 'kick'), why: 'kick the turret box' };
+    }
+    // ---- snacks and medkits when hurt, supplies crates always (this room only)
+    if (h.state === 'normal') {
+      const maxH = f.crew.maxHearts || h.def.hearts * 2;
+      const ri = f.roomAt(h.x);
+      const want = (f.loot || []).filter((l) => f.roomAt(l.x) === ri && Math.abs(h.y - l.y) < 30 && (l.kind === 'crate' || f.crew.hearts < maxH))
+        .sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
+      if (want) {
+        if (Math.abs(want.x - h.x) > 3) return { keys: toward(h, want.x, 1), why: 'to the ' + want.kind };
+        return { keys: tap(mem, 'use'), why: 'take the ' + want.kind };
       }
     }
     // ---- a trapped survivor in this room: rescue them (one more life for the crew)
@@ -124,18 +168,30 @@
       // a split room: the recorded clip for this edge
       const room = fd.rooms[cur.room];
       const left = room.regions[0].id;
+      // a lockdown door shut across the room (an alarm): open it from this side
+      const q = f.lockdowns.find((l) => !l.panel.off && l.x > room.x0 && l.x < room.x1);
+      if (q) {
+        if (Math.abs(q.x - h.x) > 14) return { keys: toward(h, q.x), why: 'to the shut lockdown' };
+        return { keys: tap(mem, 'use'), why: 'open the lockdown' };
+      }
       let edge = cur.reg === left ? 'LR' : 'RL';
       if (room.flip) edge = edge === 'LR' ? 'RL' : 'LR';
       const kind = h.def.noVents ? 'u9' : 'std';
-      const sol = clips && clips(room.tpl, edge, kind);
+      // only a climb needs the clip; a split by a lockdown door is walked
+      const climb = room.props.some((p) => p.solid);
+      const sol = climb && clips && clips(room.tpl, edge, kind);
       const c = sol && sol.cases.find((q) => q.w === room.w && !!q.flip === !!room.flip);
       if (c) {
-        if (Math.abs(c.start.x - h.x) > 1.5 || !h.onGround || Math.abs(h.vx) > 1) return { keys: Math.abs(c.start.x - h.x) > 1.5 ? toward(h, c.start.x, 1) : [], why: 'to the clip start' };
+        // the clip was recorded in the same template at the same width and facing,
+        // elsewhere: its start, moved to this room
+        const sx = room.x0 + (c.start.x - c.x0);
+        if (Math.abs(sx - h.x) > 4) return { keys: approach(h, sx, mem), why: 'to the clip start' };
+        if (!h.onGround || Math.abs(h.vx) > 1) return { keys: [], why: 'settle at the clip start' };
         return { keys: [], clip: c, why: `clip ${room.tpl} ${edge}` };
       }
       // no clip at this width: walk and jump when blocked
-      const tx = edge === (room.flip ? 'RL' : 'LR') ? room.x1 - 10 : room.x0 + 10;
-      return { keys: [...toward(h, tx), ...(h.hitWall ? tap(mem, 'jump') : [])], why: 'split room (no clip)' };
+      const tx = cur.reg === left ? room.x1 - 10 : room.x0 + 10;
+      return { keys: moveKeys(f, h, tx, laser, mem), why: climb ? 'split room (no clip)' : 'across the split room' };
     }
     // ---- next room: through the door between
     const d = f.doorBetween(cur.room, nxt.room);
@@ -165,6 +221,11 @@
 
   function moveKeys(f, h, x, laser, mem) {
     const keys = toward(h, x);
+    // an acid puddle just ahead: wait for it to fade (4 s); standing in one: go on
+    const dir = x > h.x ? 1 : -1;
+    if (!(f.acid || []).some((a) => Math.abs(a.x - h.x) < 19) && (f.acid || []).some((a) => Math.sign(a.x - h.x) === dir && Math.abs(a.x - h.x) < 30)) return [];
+    // a turret about to fire on a moving hero: stand still a beat and it loses the lock
+    if ((f.turrets || []).some((t) => t.on && t.target === h && t.lock < 0.2)) return [];
     if (laser && laser.beam === 'low' && Math.abs(laser.x - h.x) < 16) keys.push(...tap(mem, 'jump'));
     if (laser && laser.beam === 'high') keys.push('down');
     // stuck against something: hop

@@ -114,7 +114,7 @@ export class MapScreen {
     // the tower's own shaft behind the floor strips
     rect(38, 18, view.W - 44, 226, 'rgba(18,26,46,0.85)'); frame(38, 18, view.W - 44, 226, '#2a3250');
     text(`TOWER MAP  ${T.height} floors  (black box records)`, 8, 6, PAL.orange);
-    const x = 46, w = view.W - 60, rowH = 22;
+    const x = 46, w = view.W - 60, rowH = this.menu.grid ? 21 : 22; // touch: the tall Back stays clear of floor 10
     let deathLabels = [];
     for (let i = 0; i < 10; i++) {
       const n = this.top + i;
@@ -141,11 +141,14 @@ export class MapScreen {
     const lim = view.W - (this.menu.grid ? 100 : 8);
     const items = [[PAL.red, 'awake'], ['#6a8ad8', 'asleep'], ['#c070ff', 'risen'], [PAL.orange, 'drum'], [PAL.green, 'loot, stairs down'], [PAL.white, 'death'], [PAL.cyan, 'listen count']];
     const total = items.reduce((t, [, s]) => t + 17 + textWidth(s), 0);
-    if (total > lim - 8) ly = 246;
-    for (const [c, s] of items) {
-      if (lx + 7 + textWidth(s) > lim) { lx = 8; ly += 10; }
+    const wrap = total > lim - 8;
+    if (wrap) ly = 246;
+    items.forEach(([c, s], k) => {
+      // two balanced rows when it has to wrap (never one word left over)
+      if (wrap && k === 4) { lx = 8; ly += 10; }
+      else if (lx + 7 + textWidth(s) > lim) { lx = 8; ly += 10; }
       rect(lx, ly + 1, 4, 4, c); lx += 7; lx += text(s, lx, ly, PAL.grey) + 10;
-    }
+    });
     if (this.tip) {
       drawPanel(20, 104, view.W - 40, 48);
       text(this.tip[0], view.W / 2, 117, PAL.white, 'center');

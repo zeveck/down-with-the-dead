@@ -25,7 +25,7 @@ export const CATALOGUE = [
   { id: 'sensor-3', tab: 'Sensors', level: 3, cost: 100, icon: 'sensor-mk3', name: 'Sensor Mk III', text: "Records the whole floor's layout once you step on it." },
   { id: 'sensor-4', tab: 'Sensors', level: 4, cost: 160, icon: 'sensor-mk4', name: 'Sensor Mk IV', text: 'Shows hidden rooms and vents on every floor you visit.' },
   { id: 'sensor-5', tab: 'Sensors', level: 5, cost: 240, icon: 'sensor-mk5', name: 'Sensor Mk V', text: 'Sees behind locked doors, and which rooms hold a trapped survivor.' },
-  { id: 'overload-1', tab: 'Overload', level: 1, cost: 60, icon: 'overload-bigger-bang', name: 'Bigger Bang', text: 'Overload blast radius 64 to 96 px.' },
+  { id: 'overload-1', tab: 'Overload', level: 1, cost: 60, icon: 'overload-bigger-bang', name: 'Bigger Bang', text: 'The Overload blast reaches half as far again.' },
   { id: 'overload-2', tab: 'Overload', level: 2, cost: 120, icon: 'overload-deep-pulse', name: 'Deep Pulse', text: 'The final scan also records the floors above and below.' },
   { id: 'overload-3', tab: 'Overload', level: 3, cost: 200, icon: 'overload-dead-mans-switch', name: "Dead Man's Switch", text: 'A survivor who dies in a fight Overloads automatically. Off switch on the crew card.' },
   { id: 'kit-heart', tab: 'Kit', kit: 'heart', cost: 120, icon: 'kit-heart', name: 'Extra heart', text: '+1 heart for every hero.' },

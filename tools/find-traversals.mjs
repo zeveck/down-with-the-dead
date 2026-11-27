@@ -152,7 +152,7 @@ for (const [tpl, e] of [...inst].sort()) {
         const a = replay(c, hero, edge, g, r.steps), b = replay(c, hero, edge, g, r.steps);
         if (!a.done || JSON.stringify(a.end) !== JSON.stringify(b.end)) { failed.push(`${name} w${c.w}: replay did not finish`); continue; }
         if (!per.has(name)) per.set(name, { template: tpl, edge: named, kind, hero, cases: [] });
-        per.get(name).cases.push({ w: c.w, flip: !!room.flip, liveEdge: edge, seed: c.seed, height: c.height, first: c.first, floor: c.floor, room: c.room, start: a.start, grateX: g ? g.x : null, chunk: CHUNK, steps: runs(r.steps), frames: a.frames, end: a.end, expansions: r.exp });
+        per.get(name).cases.push({ w: c.w, x0: room.x0, flip: !!room.flip, liveEdge: edge, seed: c.seed, height: c.height, first: c.first, floor: c.floor, room: c.room, start: a.start, grateX: g ? g.x : null, chunk: CHUNK, steps: runs(r.steps), frames: a.frames, end: a.end, expansions: r.exp });
         found++;
       }
     }

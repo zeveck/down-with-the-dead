@@ -90,7 +90,8 @@ export class TitleScreen {
       if (!this.app.touch && input.padConnected === false) { /* browsers reveal a controller only after a press */ }
       const w = textWidth(s) + 16;
       rect(view.W / 2 - w / 2, 154, w, 13, 'rgba(10,13,22,0.85)');
-      if (Math.floor(T * 2) % 2 === 0) text(s, view.W / 2, 158, PAL.yellow, 'center');
+      // a pulse, not a blink: the plate is never empty
+      text(s, view.W / 2, 158, Math.floor(T * 2) % 2 === 0 ? PAL.yellow : PAL.orange, 'center');
     } else this.menu.draw();
     { const s = 'Game idea by Derek Z  -  made with gamegen and Claude', w = textWidth(s) + 12; rect(view.W / 2 - w / 2, 257, w, 11, 'rgba(10,13,22,0.8)'); text(s, view.W / 2, 260, '#9aa0b8', 'center', null); }
   }
@@ -257,7 +258,8 @@ export class SignalLostScreen {
     if (blink) text(this.s.overload ? 'FULL SCAN SENT' : 'SIGNAL LOST', view.W / 2, my - 22, this.s.overload ? PAL.cyan : PAL.red, 'center', PAL.ink, 3);
     const who = this.s.overload ? `${this.s.name} went out swinging` : `${this.s.name}: ${this.s.killer}`;
     const ty = my + mh + 2;
-    rect(view.W / 2 - Math.max(textWidth(who), 120) / 2 - 6, ty, Math.max(textWidth(who), 120) + 12, 21, 'rgba(10,13,22,0.9)');
+    // a full-width plate: the frozen frame's own bottom rows (a controls strip) never show through
+    rect(0, ty - 1, view.W, 270 - ty + 1, 'rgba(10,13,22,0.94)');
     text(who, view.W / 2, ty + 3, PAL.white, 'center');
     text(`${this.s.rooms} ${this.s.rooms === 1 ? 'room' : 'rooms'} sent home`, view.W / 2, ty + 12, PAL.green, 'center');
   }

@@ -336,7 +336,8 @@ export class PlayScreen {
       g.globalAlpha = 1;
     });
     // the controls strip, first 4 s of the first life
-    if (this.stripT > 0) {
+    // (only on the live screen: never under the pause menu, How to play, or a death's frozen frame)
+    if (this.stripT > 0 && this.app.screen === this && !this.dying) {
       const g = this.app.g;
       g.globalAlpha = Math.min(1, this.stripT);
       let s = this.app.touch
