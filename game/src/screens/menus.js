@@ -275,7 +275,8 @@ export class RoofScreen {
       return ['Radio check. Nobody has gone down yet.', 'Pick who goes first and send them.'];
     }
     if (s.alive) return [`${s.name} is back on the roof.`, `${s.rooms} ${s.rooms === 1 ? 'room' : 'rooms'} on the box${s.banked ? `, ${s.banked} supplies banked` : ''}.`];
-    return [`${s.name}'s black box: ${s.rooms} ${s.rooms === 1 ? 'room' : 'rooms'} seen.`, `${s.killer} marked on floor ${s.floor}.${s.banked ? ` ${s.banked} supplies banked.` : ''}`];
+    const what = s.overload ? `${s.name} blew the box on floor ${s.floor}.` : `${s.killer} marked on floor ${s.floor}.`;
+    return [`${s.name}'s black box: ${s.rooms} ${s.rooms === 1 ? 'room' : 'rooms'} seen.`, `${what}${s.banked ? ` ${s.banked} supplies banked.` : ''}`];
   }
   draw() {
     const T = this.app.tower;
