@@ -49,6 +49,10 @@
 43. (typed) Do we need a wider variety of zombies for the tall tower? Worth keeping in mind to keep the game interesting.
 44. (typed) I like the idea of adding all of those and then another polish pass and another bugcheck/fix round, then publish no-confirm and report.
 45. (typed) the delay before showing the controls for the door is too short so we end up showing them all every time. the idea is okay, but we should wait longer before expanding the list
+46. (typed) Also can we improve the hero's walk graphics a little. what we have is okay, but not great
+47. (typed) the fuzz screen when you did should wait longer or, better probably, require the user to hit a button to proceed back to the roof
+48. (typed) The lockdown trap is pretty awesome but (1) the character saying "Next floor." is confusing, (2) I kept getting hit at the start of the next wave seemingly unavoidably because stuff just appeared on me, and (3) after I shot everyone there was a confusing moment where I didn't know there were waves or what was going on. If anything said Wave 1, I missed it. It made sense once I got the wave idea.
+49. (typed) Supplies don't stand out another
 
 ## Settings
 

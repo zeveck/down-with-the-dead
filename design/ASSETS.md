@@ -108,3 +108,80 @@ Running total (flat rates): $32.07
 ## Running total after takedowns and Overload effects (reconciled)
 
 $30.95 + takedowns $3.05 + Overload effects $1.12 = **$35.12 of $70** (flat rates).
+
+## Arsenal (2026-11-27, requests 41–42)
+
+Art for the 24 found weapons (with the review's swaps: pizza-cutter, tennis-cannon, super-soaker, fire-hose replace riot-shotgun, bouncer, prototype-ray, tesla-gun). Weapons were generated as sheets (side view, pointing right, the anchor + existing weapon sprites + sheet A as references), cut, the source outline peeled, box-downscaled to a fixed width per weapon, flattened with per-weapon k-means then mapped to palette.png (no weapon ramp; per-weapon exclusions keep oranges orange and gold gold), hard alpha, new 1-px shadow outline. Pickup = icon + 1-px tier outline. Files: game/assets/items/weapons/arsenal/ (<id>-icon/-pickup/-held.png, boombox-prop.png, fx/) + manifest.json (names ≤12 chars, sizes, hand, handFront for two-handed, muzzle, tier, melee flag, fx frames/fps). Contact sheet: .gamegen/candidates/arsenal/sheet-4x.png. Scripts: .gamegen/candidates/arsenal/{cutall,proc,fxproc,sawrev,handpix,finalize,sheet}.py.
+
+| ID | File(s) | Tool | Prompt (short) | Tries | Est. cost |
+|---|---|---|---|---|---|
+| sheet A | fire-axe, golf-driver, staple-gun, leaf-blower, extinguisher, cork-cannon | imagegen2 medium 1536×1024 | six found weapons, side view pointing right, chunky pixels, dark outline | 1 | $0.08 |
+| sheet B1 | flare-gun, bowling-launcher, acid-squirter, freeze-ray | imagegen2 medium | toy-like cartoon props (4) | 1 (+4 refused, free) | $0.08 |
+| sheet D | gravity-grenade, chainsaw, saxophone (held), mini-gun, one-liner (+ spare boombox) | imagegen2 medium | six items incl. gold handgun, boombox, sideways sax | 1 | $0.08 |
+| sheet E | pizza-cutter, tennis-cannon, super-soaker, fire-hose, boombox, saxophone (icon) | imagegen2 medium | replacement weapons + J-shaped sax + boombox | 1 | $0.08 |
+| sheet F | sawed-off, big-iron, crossbow, harpoon-gun | nanogen pro 1K, magenta key, sheets A/D/B1 as refs | four weapons imagegen2's safety filter refused ("illicit") | 1 | $0.13 |
+| fx chainsaw | (reference only) chainsaw-rev-1..3 built on chainsaw-held in Pillow: chain shimmer, jolt, exhaust, tip sparks (30×16) | imagegen2 high + Pillow | 3-frame rev; generated frames didn't match the held sprite's proportions so the rev is drawn on it | 1 | $0.08 |
+| fx boombox | (reference only) boombox-prop (20×15) and boombox-blare-1..3 hand-pixelled in Pillow | imagegen2 high + Pillow | speakers pumping; 16-px downscale was mush | 1 | $0.08 |
+| fx ice + bowling | freeze-shatter-1..4 (24×24, generated); bowling-ball-1..4 (10×10, Pillow; generated ball lost its purple) | imagegen2 high | ice block shattering; ball rolling | 1 | $0.08 |
+| sfx arsenal-<id> ×24 | audio/sfx/arsenal-<id>.mp3 (0.3–1.5 s) | audiogen sfx (influence 0.5) | one fire/use sound per weapon | 24 + 2 retries (big-iron, super-soaker too weak) | $3.12 |
+| sfx dropped weapons | riot-shotgun, bouncer, prototype-ray, tesla-gun (not installed) | audiogen sfx | made before the review swap | 4 | $0.48 |
+| sfx extras | arsenal-minigun-spin, arsenal-chainsaw-loop (native 2 s loop), arsenal-pickup-rare, arsenal-pickup-legendary, arsenal-empty-drop | audiogen sfx | spin-up, steady chainsaw, sparkly stingers, click + clatter | 5 + 1 retry (empty-drop clatter too faint) | $0.72 |
+| arsenal-boombox-blare | audio/sfx/arsenal-boombox-blare.mp3 (3.0 s) | audiogen music (8 s take, first 3 s + 0.25 s fade) | original 80s synth-funk groove, instrumental | 2 (3 s take was one hit and a decay) | $0.06 |
+
+Images: 7 imagegen2 × $0.08 + 1 nanogen pro $0.13 = $0.69; 5 imagegen2 refusals cost nothing. Audio: 36 sfx × $0.12 + ~11 s music = $4.38. All 30 sounds normalised like the rest (norm.py: trim, -16 LUFS where peaks allow, -1.5 dBFS cap; the loop -20 LUFS untrimmed) and listed in audio/manifest.json with suggested volumes. **$5.07.**
+
+Running total (flat rates): $35.12 + $5.07 = **$40.19**
+
+## Run cycles (2026-11-27, request: "improve the hero's walk graphics")
+
+The 4-frame run (10 fps) read as a two-pose shuffle at 32 px: both contact frames looked the same, there were no down/up beats, the head height jumped irregularly, and the planted foot travelled ~18 px a frame against the floor's 9 (feet slid). Every hero now has an **8-frame run** (contact, down, passing, up × 2 legs) at **12 fps**: the planted toe moves ~7 px a frame, which matches RUN = 90 px/s. Frames 0/2/4/6 are the old accepted raws (unchanged identity); 1/3/5/7 are new imagegen2 in-between edits (raw 1024 mock first, then the frame before and after as references). Same pipeline as every hero sprite (fixed per-character scale from the mock, feet row 29, brightness match, box downscale, palette.png quantise, rim light, magenta weapon mask). The up frames are lifted 1-3 px off the feet row (new `dy` option in proc.py), so the head bobs low on down, high on passing/up. Files: game/assets/sprites/<hero>/run-0..7.png (+ .mask.png), repacked <hero>.png/.mask.png (only the run row changed); risen-<hero>/run-0..7.png from risen_all.py (risen `attack` lunge now = run frame 4). Manifest: only the heroes' and risen `run` (+ risen `attack`) entries were rewritten. Packages: .anim8gen/runs/dwtd-<hero>-run8 (validation passed). Review: .gamegen/candidates/chars/sheets/run8-<hero>-4x.png, run-before-after-<hero>.gif. Old frames kept in .gamegen/candidates/chars/run4-backup/.
+
+| ID | File | Tool | Prompt (short) | Tries | Est. cost |
+|---|---|---|---|---|---|
+| run deuce | deuce/run-0..7 | imagegen2 medium, edits | down / up in-betweens of the old run | 4 | $0.28 |
+| run mags | mags/run-0..7 | imagegen2 medium, edits | same | 4 | $0.32 |
+| run whisper | whisper/run-0..7 | imagegen2 medium, edits | same; down ×2 and up-left redone (crouch too deep) | 7 | $0.56 |
+| run kaboom | kaboom/run-0..7 | imagegen2 medium, edits | same | 4 | $0.32 |
+| run patch | patch/run-0..7 | imagegen2 medium, edits | same | 4 | $0.32 |
+| run nick | nick/run-0..7 | imagegen2 medium, edits | same; both down frames redone (crouch too deep) | 6 | $0.48 |
+| run unit9 | unit9/run-0..7 | imagegen2 medium, edits | same; down-left redone | 5 | $0.40 |
+| run vesper | vesper/run-0..7 | imagegen2 medium, edits | same | 4 | $0.32 |
+| risen runs | risen-<hero>/run-0..7 | risen_all.py (code) | — | — | $0 |
+
+38 imagegen2 images, about $2.98 of tokens; at the flat $0.08 an image **$3.04**.
+
+Running total (flat rates): $40.19 + $3.04 = **$43.23**
+
+## New zombies (2026-11-27, requests 43–44)
+
+New kinds, swarm crawlers, five bosses, elite overlays, the desk-fortress prop and their sounds. Each kind/boss was mocked first at 1024 (imagegen2 medium, native alpha; anchor-deuce + the brute mock as style references; same prompt shape as the zombie mocks) and checked at game size next to the anchor, a shambler and the brute at 1× and 5× (design/mockups/mock-lineup-mobs-1x.png / -5x.png; mocks design/mockups/mock-zombie-{riot,mascot,exec,janitor}.png, mock-boss-{maitre-d,middle-manager,specimen,mall-santa,doorman}.png, + -1x.png). Frames: anim8gen packages dwtd-<id>-<anim> (raw mock as the canonical reference; all validate), then the character pipeline unchanged (chars/proc.py process(): brightness match to the mock, one fixed factor per mob from its mock, feet row F-3, box downscale, quantise to palette.png, green outline). Sizes: kinds 40×32 (feetRow 29), mascot 40×40 (collapse 48 wide), bosses 56 tall (charge 64 wide, santa attack 64), specimen 64×56 ceiling-anchored (row 0 = ceiling). Files: game/assets/sprites/<id>/ + <id>.png sheets, entries in sprites/manifest.json (bosses flagged, extra anims, notes, doorman charge damageBox ≤24 px tall); elite overlays game/assets/sprites/elite/ + elite.png + manifest "elite"; prop items/zone2/desk-fortress.png (+ env-manifest). Contact sheet: .gamegen/candidates/mobs/sheet-4x.png. Scripts: .gamegen/candidates/mobs/{mobs,mock,lineup,gen_m,proc_m,pkg_m,pack_m,small_crawler,overlays,desk,contact}.py.
+
+| ID | File | Tool | Prompt (short) | Tries | Est. cost |
+|---|---|---|---|---|---|
+| mock riot | mockups/mock-zombie-riot.png | imagegen2 | riot-cop zombie, clear glass-cyan shield | 2 (t1 shield read grey at 1×) | $0.16 |
+| mock mascot | mockups/mock-zombie-mascot.png | imagegen2 | zombie in an original purple foam hippo costume | 2 (t1 teal bear: front-facing, too close to a known brand look) | $0.16 |
+| mock exec | mockups/mock-zombie-exec.png | imagegen2 | zombie exec, burgundy 80s suit, briefcase | 1 | $0.08 |
+| mock janitor | mockups/mock-zombie-janitor.png | imagegen2 | zombie janitor, grey coveralls, mop + yellow bucket | 2 (t1 olive coveralls merged with zombie skin at 1×) | $0.16 |
+| mock maitre-d / middle-manager / mall-santa | mockups/mock-boss-*.png | imagegen2 | huge tux party host; manager with headset + clipboard; giant mall Santa with sack | 1 each | $0.24 |
+| mock specimen | mockups/mock-boss-specimen.png | imagegen2 | fused lab mass on a ceiling plate, 4 glowing sacs | 2 (t1 too tall for the frame) | $0.16 |
+| mock doorman | mockups/mock-boss-doorman.png | imagegen2 | giant brute doorman, long teal coat, gold braid | 2 (t1 front-facing, coat read navy like the brute) | $0.16 |
+| riot | sprites/riot/ idle, walk 4, attack (shield bash) 2, knocked 1 | anim8gen/imagegen2 | shield forward walk; brace, bash; shield knocked up | 7 | $0.56 |
+| mascot | sprites/mascot/ idle, walk 4, wobble 2, collapse 3 | anim8gen/imagegen2 | waddle; wobble; split, sag, empty heap | 9 | $0.72 |
+| exec | sprites/exec/ idle, walk 4, attack (throw) 2 | anim8gen/imagegen2 | briefcase swing; wind-up, release | 6 | $0.48 |
+| janitor | sprites/janitor/ idle, walk 4, slide 2 | anim8gen/imagegen2 | mop + bucket shamble; push-off, glide | 12 (first 6 made from the olive mock, dropped) | $0.96 |
+| crawler-small | sprites/crawler-small/ idle, walk 4, attack 2 (24×16) | code: crawler raw takes at 0.6× | — | — | $0 |
+| maitre-d | sprites/maitre-d/ idle, walk 4, attack (bottle throw) 2, summon 2 | anim8gen/imagegen2 | stomp; bottle wind-up, release; clap, welcome | 8 | $0.64 |
+| middle-manager | sprites/middle-manager/ idle 2, shout 2 | anim8gen/imagegen2 | breathe; point, bellow | 3 | $0.24 |
+| specimen | sprites/specimen/ idle 2 (pulse), burst 2 | anim8gen/imagegen2 | swollen sacs; swell, sac bursts | 3 | $0.24 |
+| mall-santa | sprites/mall-santa/ idle, walk 4, attack (sack throw) 2 | anim8gen/imagegen2 | sack on shoulder; swing back, fling | 6 | $0.48 |
+| doorman | sprites/doorman/ idle, walk 4, charge 2, stun 2 | anim8gen/imagegen2 | stomp; head-down charge; reel, sway | 10 (charge redone lower: back was 37 px high) | $0.80 |
+| desk-fortress | items/zone2/desk-fortress.png (64×32) | imagegen2 (office-desk as ref) | desks, filing cabinet, monitor, binders barricade | 1 | $0.08 |
+| elite flames / gas | sprites/elite/flames-0..2 (16×22), gas-0..1 (24×32) | imagegen2 strips, cut + downscaled | 3 flame frames; 2 green wisp-ring frames | 1 + 1 | $0.16 |
+| elite helmet / vest | sprites/elite/helmet.png (12×7), vest.png (12×10) | Pillow (hand-drawn) | steel helmet with visor; plate vest | — | $0 |
+| shield-clang, armour-ping, ignite, gas-hiss, briefcase-whoosh, mascot-squeak, mascot-rip, janitor-squeak, grate-burst | audio/sfx/*.mp3 (0.5–1.3 s) | audiogen sfx | one-shots per the review list | 1 each | $1.08 |
+| boss-maitre-d, boss-middle-manager, boss-specimen, boss-mall-santa, boss-doorman | audio/sfx/boss-*.mp3 (2.1–2.5 s) | audiogen sfx | 80s action/horror name-card stings (gated drum + synth brass + a motif each) | 1 each | $0.60 |
+| maitre-d-roar, specimen-shriek, santa-roar, doorman-roar | audio/sfx/*.mp3 (1.1–1.5 s) | audiogen sfx | boss roars / shriek / rotten laugh-roar | 1 each | $0.48 |
+
+Images: 81 imagegen2 images (64 animation frames incl. 6 dropped janitor + 2 rejected charge, 14 mocks incl. 5 retries, 3 props/fx), about $4.39 of tokens; at the flat $0.08 an image $6.48. Audio: 18 sfx × $0.12 = $2.16 (Creator plan), normalised with norm.py like the rest and listed in audio/manifest.json (group "mobs", suggested volumes, notes). **$8.64.**
+
+Running total (flat rates): $43.23 + $8.64 = **$51.87**
