@@ -1,0 +1,7 @@
+# Route replay after the final-review fixes: fresh slot, ?seed=555, New Game by click, floors 1-6 by real keys (tools/play-route.js), 2026-11-27. Traversal replay: 736/736 matched twice.
+floor 1 life 1 deuce: cleared at 0.3 min (18 s on the floor)
+floor 2 life 1 deuce: cleared at 0.6 min (16 s on the floor)
+floor 3 life 1 deuce: cleared at 0.8 min (16 s on the floor)
+floor 4 life 1 deuce: cleared at 1.1 min (18 s on the floor)
+floor 5 life 1 deuce: cleared at 1.4 min (19 s on the floor)
+floor 6 life 1 deuce: cleared at 2.3 min (51 s on the floor)
