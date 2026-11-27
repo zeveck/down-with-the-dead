@@ -9,7 +9,7 @@ import { TAP } from '../ui.js';
 import { bg } from '../assets.js';
 import { img } from '../render.js';
 import { zkind } from '../floor.js';
-import { icon, spread, COL, ICON_KINDS } from '../mapicons.js';
+import { icon, spread, COL, ICON_KINDS, iconSize } from '../mapicons.js';
 // the black box's extra map drawing (milestone 3), loaded when it exists
 let bbox = null;
 export const blackboxReady = import('../blackbox.js').then((m) => { bbox = m; }, () => {});
@@ -122,12 +122,12 @@ const KEY = [
   ['Food, medkit', (x, y, s) => icon('food', x, y, s, COL.food)], ['Key', (x, y, s) => icon('key', x, y, s, COL.key)],
   ['Heavy weapon', (x, y, s) => icon('heavy', x, y, s, COL.heavy)], ['Survivor', (x, y, s) => icon('survivor', x, y, s, COL.survivor)],
   ['Turret', (x, y, s) => icon('turret', x, y - 3 * s, s, COL.turret, true)], ['Turret (off)', (x, y, s) => icon('turret', x, y - 3 * s, s, COL.turretOff, true)],
-  ['UV lamp', (x, y, s) => icon('uv', x, y - 2 * s, s, COL.uv, true)], ['Laser', (x, y, s) => { for (let k = 0; k < 3; k++) rect(x, y - 1 - k * 2 * s, s, s, COL.laser); }],
-  ['Stairs down', (x, y, s) => rect(x - s, y - 6 * s, 2 * s + 1, 6 * s, COL.down)], ['Stairs up', (x, y, s) => rect(x - s, y - 6 * s, 2 * s + 1, 6 * s, COL.up)],
-  ['Elevator', (x, y, s) => rect(x - s, y - 6 * s, 2 * s + 1, 6 * s, COL.elevator)], ['Shaft', (x, y, s) => rect(x - s, y - 6 * s, 2 * s, 6 * s, COL.shaft)],
-  ['Vents', (x, y, s) => rect(x - 3 * s, y - 6 * s, 6 * s, s, COL.vent)], ['Relay landing', (x, y, s) => icon('landing', x, y, s, PAL.cyan)],
-  ['Death', (x, y, s) => icon('death', x, y, s, COL.death)], ['You', (x, y, s) => rect(x - s, y - 7 * s, 2 * s + 1, 7 * s, COL.hero)],
-  ['Listen count', (x, y, s) => text('2', x, y - 5 * s, PAL.cyan, 'center', PAL.ink, s, false)], ['Hidden room', (x, y, s) => text('?', x, y - 5 * s, PAL.yellow, 'center', PAL.ink, s, false)],
+  ['UV lamp', (x, y, s) => icon('uv', x, y - 2 * s, s, COL.uv, true)], ['Laser', (x, y, s) => { for (let k = 0; k < 3; k++) rect(x, y - s - k * 2 * s, s, s, COL.laser); }, 5],
+  ['Stairs down', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.down), 5], ['Stairs up', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.up), 5],
+  ['Elevator', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.elevator), 5], ['Shaft', (x, y, s) => rect(x - s, y - 5 * s, 2 * s, 5 * s, COL.shaft), 5],
+  ['Vents', (x, y, s) => rect(x - 3 * s, y - s, 6 * s, s, COL.vent), 1], ['Relay landing', (x, y, s) => icon('landing', x, y, s, PAL.cyan)],
+  ['Death', (x, y, s) => icon('death', x, y, s, COL.death)], ['You', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.hero), 5],
+  ['Listen count', (x, y, s) => text('2', x, y - 5 * s, PAL.cyan, 'center', PAL.ink, s, false), 5], ['Hidden room', (x, y, s) => text('?', x, y - 5 * s, PAL.yellow, 'center', PAL.ink, s, false), 5],
 ];
 
 export class MapScreen {
@@ -146,7 +146,7 @@ export class MapScreen {
   close() { input.block(); this.onClose?.(); }
   update(dt) {
     this.t += dt;
-    if (this.top === null) { this.top = this.cur - Math.floor((this.rows - 1) / 2); this.clampTop(); }
+    if (this.top === null) { this.top = this.cur - (this.tip ? 1 : Math.floor((this.rows - 1) / 2)); this.clampTop(); }
     if (this.duration) { if (this.t >= this.duration || (this.t > 0.5 && (input.pressed('confirm') || input.pressed('back')))) this.close(); return; }
     // the key: Use (E / RB / R1), or the Key button on touch
     const kr = this.keyRect();
@@ -171,7 +171,7 @@ export class MapScreen {
   rowH() { return this.big ? 34 : (this.menu.grid ? 21 : 22); }
   draw() {
     const T = this.app.tower;
-    if (this.top === null) { this.top = this.cur - Math.floor((this.rows - 1) / 2); this.clampTop(); }
+    if (this.top === null) { this.top = this.cur - (this.tip ? 1 : Math.floor((this.rows - 1) / 2)); this.clampTop(); }
     const sky = bg('skyline-far');
     if (sky) img(sky, Math.round((view.W - sky.width) / 2), 0); else rect(0, 0, view.W, 270, PAL.navy);
     rect(0, 0, view.W, 270, 'rgba(5,7,12,0.78)');
@@ -202,14 +202,18 @@ export class MapScreen {
         deathLabels.push({ x: x + d.x * (w / FLOOR_W), y: y + so - (B ? 10 : 7), s: `${d.killer}${still}` });
       }
     }
-    for (const l of deathLabels) { const lw = textWidth(l.s, s), lx = Math.min(view.W - 8 - lw, Math.max(x, l.x - lw / 2)), ly = l.y - (B ? 1 : 0); rect(lx - 2, ly - 2, lw + 4, 5 * s + 4, 'rgba(10,13,22,0.9)'); text(l.s, lx, ly, PAL.white, 'left', null, s, false); }
+    for (const l of deathLabels) { const lw = textWidth(l.s, s), lx = Math.min(x + w - 2 - lw, Math.max(x, l.x - lw / 2)), ly = l.y - (B ? 1 : 0); rect(lx - 2, ly - 2, lw + 4, 5 * s + 4, 'rgba(10,13,22,0.9)'); text(l.s, lx, ly, PAL.white, 'left', null, s, false); }
     // scroll hints when there are floors above or below
     if (this.top > 1) up(12, y0 - 2, s);
     if (this.top + this.rows - 1 < T.height) up(12, y0 + rowH * this.rows - 6 - 3 * s, s, true);
     if (this.tip) {
-      drawPanel(20, 104, view.W - 40, 48);
-      text(this.tip[0], view.W / 2, 117, PAL.white, 'center');
-      text(this.tip[1], view.W / 2, 131, PAL.yellow, 'center');
+      // clear of the death floor: the map scrolls it to the second row, so the
+      // tip sits low (or high, when the floor is near the bottom of the tower)
+      const row = this.cur - this.top, low = row < this.rows / 2;
+      const ty = low ? y0 + rowH * this.rows - 52 : y0 + 2;
+      drawPanel(20, ty, view.W - 40, 48);
+      text(this.tip[0], view.W / 2, ty + 13, PAL.white, 'center');
+      text(this.tip[1], view.W / 2, ty + 27, PAL.yellow, 'center');
       return;
     }
     if (B) {
@@ -226,22 +230,28 @@ export class MapScreen {
     this.menu.draw();
   }
   drawKey(s) {
-    const W = view.W, lh = 13, is = 2; // the icons at 2x in the key
+    const W = view.W, lh = s > 1 ? 14 : 13, is = 2; // the icons at 2x in the key
     const colW = Math.max(...KEY.map(([l]) => textWidth(l, s, s > 1))) + 12 * is + 10;
     const cols = Math.max(2, Math.min(4, Math.floor((W - 24) / colW)));
     const rows = Math.ceil(KEY.length / cols);
-    const pw = cols * colW + 16, ph = rows * lh + (s > 1 ? 28 : 22);
+    const pw = cols * colW + 16, ph = rows * lh + (s > 1 ? 22 : 22);
     const px = Math.round(W / 2 - pw / 2), py = Math.max(2, Math.round((s > 1 ? 236 : 246) / 2 - ph / 2));
     rect(0, 0, W, 270, 'rgba(5,7,12,0.55)');
     drawPanel(px, py, pw, ph);
     text('MAP KEY', W / 2, py + 6, PAL.orange, 'center', PAL.ink, s > 1 ? 2 : 1, true);
     KEY.forEach(([label, d], i) => {
       const c = Math.floor(i / rows), r = i % rows;
-      const ix = px + 10 + c * colW + 5 * is, iy = py + (s > 1 ? 22 : 17) + r * lh;
-      d(ix, iy + 5 * s, is);
-      text(label, ix + 6 * is + 4, iy + (s > 1 ? 0 : 2), PAL.white, 'left', PAL.ink, s, s > 1);
+      const ix = px + 10 + c * colW + 5 * is, iy = py + (s > 1 ? 20 : 17) + r * lh;
+      // every icon centred on its label's middle line (heights in icon pixels)
+      const ty = iy + (s > 1 ? 0 : 2), mid = ty + Math.round(5 * s / 2);
+      const h = KEY[i][2] ?? keyIconH(label);
+      d(ix, mid + Math.round(h * is / 2), is);
+      text(label, ix + 6 * is + 4, ty, PAL.white, 'left', PAL.ink, s, s > 1);
     });
   }
 }
+// an icon's height in its own pixels, from the bitmap it draws
+const KEY_ICON = { Shambler: 'shambler', Runner: 'runner', Screamer: 'screamer', Bloater: 'bloater', Brute: 'brute', Crawler: 'crawler', 'Red: awake': 'shambler', 'Blue: asleep': 'shambler', 'Risen crew': 'risen', 'Sensed, unseen': 'shambler', 'Fuel drum': 'drum', Supplies: 'crate', 'Food, medkit': 'food', Key: 'key', 'Heavy weapon': 'heavy', Survivor: 'survivor', Turret: 'turret', 'Turret (off)': 'turret', 'UV lamp': 'uv', 'Relay landing': 'landing', Death: 'death' };
+const keyIconH = (label) => iconSize(KEY_ICON[label] || 'shambler')[1];
 function up(x, y, s, down = false) { for (let i = 0; i < 3 * s; i++) rect(x - i, down ? y + 3 * s - i : y + i, 2 * i + 1, 1, '#8a8f9c'); }
 const hitBack = (p) => buttonsShown().some((b) => b.label === 'Back' && hit(b, p));
