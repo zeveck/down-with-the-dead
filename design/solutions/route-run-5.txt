@@ -1,0 +1,35 @@
+floor 1 life 1 deuce: cleared at 0.3 min (19 s on the floor)
+floor 2 life 1 deuce: cleared at 0.6 min (15 s on the floor)
+floor 3 life 1 deuce: cleared at 0.8 min (16 s on the floor)
+floor 4 life 1 deuce: cleared at 1.1 min (15 s on the floor)
+floor 5 life 1 deuce: cleared at 1.4 min (18 s on the floor)
+floor 6 life 1 deuce: cleared at 2.2 min (51 s on the floor)
+floor 7 life 1 deuce: cleared at 2.5 min (18 s on the floor)
+floor 8 life 1 deuce: cleared at 2.8 min (17 s on the floor)
+floor 9 life 1 deuce: cleared at 3.1 min (16 s on the floor)
+floor 10 life 1 deuce: cleared at 3.3 min (13 s on the floor)
+floor 11 life 1 deuce: DIED (Turret) at 3.6 min
+floor 10 life 2 mags: cleared at 3.8 min (5 s on the floor)
+floor 11 life 2 mags: cleared at 4.0 min (15 s on the floor)
+floor 12 life 2 mags: cleared at 4.4 min (19 s on the floor)
+floor 13 life 2 mags: cleared at 4.8 min (28 s on the floor)
+floor 14 life 2 mags: cleared at 5.4 min (32 s on the floor)
+floor 15 life 2 mags: cleared at 5.6 min (15 s on the floor)
+floor 16 life 2 mags: DIED (Brute) at 5.7 min
+Workshop: Extra heart bought (159 supplies)
+floor 15 life 3 whisper: cleared at 5.8 min (2 s on the floor)
+floor 16 life 3 whisper: cleared at 6.5 min (43 s on the floor)
+floor 17 life 3 whisper: cleared at 7.2 min (38 s on the floor)
+floor 18 life 3 whisper: cleared at 7.7 min (28 s on the floor)
+floor 19 life 3 whisper: DIED (Brute) at 8.1 min
+floor 15 life 4 mags: cleared at 8.2 min (2 s on the floor)
+floor 16 life 4 mags: cleared at 8.4 min (9 s on the floor)
+floor 17 life 4 mags: cleared at 8.6 min (12 s on the floor)
+floor 18 life 4 mags: cleared at 8.9 min (18 s on the floor)
+floor 19 life 4 mags: cleared at 9.3 min (26 s on the floor)
+floor 20 life 4 mags: cleared at 10.0 min (40 s on the floor)
+floor 21 life 4 mags: DIED (Brute) at 10.4 min
+Workshop: Medkit bought (90 supplies)
+floor 20 life 5 whisper: cleared at 10.6 min (5 s on the floor)
+floor 21 life 5 whisper: DIED (Brute) at 10.9 min
+TOWER FALLEN at floor 21
