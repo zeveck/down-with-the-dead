@@ -384,7 +384,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     const X = sx(u.x, cam);
     if (u.on && lit) {
       const g = ctx2d();
-      g.fillStyle = `rgba(154,106,216,${(0.16 + 0.04 * (Math.floor(t * 6) % 2)).toFixed(2)})`;
+      g.fillStyle = `rgba(170,110,255,${(0.26 + 0.05 * (Math.floor(t * 6) % 2)).toFixed(2)})`;
       g.beginPath(); g.moveTo(X - 6, ceil + 5); g.lineTo(X + 6, ceil + 5); g.lineTo(X + u.cone / 2, oy + F); g.lineTo(X - u.cone / 2, oy + F); g.fill();
       rect(X - u.cone / 2, oy + F - 1, u.cone, 1, 'rgba(200,160,255,0.6)');
     }
@@ -459,7 +459,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
         const es = item('zone4/escalator');
         if (es?.img) { const g = ctx2d(); g.save(); g.beginPath(); g.rect(sx(r.x0, cam), oy, r.w, F); g.clip(); img(es.img, sx(f.x, cam) - es.size[0] + 18, oy + F - 26, { flip: !!r.flip }); g.restore(); }
       }
-      sign(top ? '↓ ESCALATOR' : '↑ ESCALATOR', sx(f.x, cam), oy + F - (top ? 40 : 70), PAL.yellow);
+      sign(top ? '↓ ESCALATOR' : '↑ ESCALATOR', sx(f.x + (r.flip ? 30 : -30), cam), oy + F - (top ? 40 : 70), PAL.yellow);
     }
   }
   // the siege room glows red while it's sealed

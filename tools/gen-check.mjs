@@ -171,7 +171,7 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         if (!up || !dn || up.x0 !== dn.x0 || !lo.atrium || lo.atrium.part !== 'lower') { fail(`${hname} seed ${s} floor ${f}: atrium pair misaligned`); continue; }
         const ft = (rm, t) => rm.features.find((q) => q.t === t);
         const top = ft(up, 'escTop'), bot = ft(dn, 'escBottom'), bal = ft(up, 'balcony'), land = ft(dn, 'atrLanding');
-        if (!top || !bot || top.x !== bot.x) fail(`${hname} seed ${s} floor ${f}: escalator ends don't meet`);
+        if (!top || !bot || top.x !== bot.to || bot.x !== top.to) fail(`${hname} seed ${s} floor ${f}: escalator ends don't meet`);
         if (!bal || !land || bal.x0 !== land.x0 || bal.x1 !== land.x1) fail(`${hname} seed ${s} floor ${f}: balcony doesn't drop onto the landing span`);
         for (const kind of ['std', 'u9']) {
           if (top && !reachable(fd, top.x, kind)) fail(`${hname} seed ${s} floor ${f}: escalator top unreachable (${kind})`);

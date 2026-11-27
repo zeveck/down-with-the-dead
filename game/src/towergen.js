@@ -104,7 +104,7 @@ export function layoutRoom(tpl, x0, w, flip) {
       part: tpl.atrium.part,
       balcony: tpl.atrium.balcony ? span(tpl.atrium.balcony) : null,
       landing: tpl.atrium.landing ? span(tpl.atrium.landing) : null,
-      esc: tpl.atrium.escalator ? { x: P(tpl.atrium.escalator), end: tpl.atrium.escalator.end } : null,
+      esc: tpl.atrium.escalator ? { x: P(tpl.atrium.escalator), end: tpl.atrium.escalator.end, to: P(tpl.atrium.escalator.other || tpl.atrium.escalator) } : null,
     } : null,
   };
   return { props, grates, spawns, loot, drums, regions, free, edges, pins, extra };
@@ -514,7 +514,7 @@ function assemble(ctx, fl, z, rooms, doorKinds = {}) {
     if (!at || at.part === 'concourse') continue;
     if (at.balcony) r.features.push({ t: 'balcony', x: (at.balcony.x0 + at.balcony.x1) / 2, x0: at.balcony.x0, x1: at.balcony.x1 });
     if (at.landing) r.features.push({ t: 'atrLanding', x: (at.landing.x0 + at.landing.x1) / 2, x0: at.landing.x0, x1: at.landing.x1 });
-    if (at.esc) r.features.push({ t: at.esc.end === 'top' ? 'escTop' : 'escBottom', x: at.esc.x });
+    if (at.esc) r.features.push({ t: at.esc.end === 'top' ? 'escTop' : 'escBottom', x: at.esc.x, to: at.esc.to });
   }
   // Vents: runs of adjacent vent rooms share one duct.
   let run = null;

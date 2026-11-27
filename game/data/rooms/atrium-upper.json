@@ -44,8 +44,12 @@
   },
   "escalator": {
    "a": "r",
-   "x": 20,
-   "end": "top"
+   "x": 34,
+   "end": "top",
+   "other": {
+    "a": "r",
+    "x": 104
+   }
   }
  },
  "spawns": [

@@ -376,7 +376,7 @@ export class Floor {
 
     // Actions
     if (!busy) {
-      if (H('fire') && h.fireCd <= 0) this.fire(P('fire'));
+      if ((H('fire') || P('fire')) && h.fireCd <= 0) this.fire(P('fire'));
       else if (P('fire') && this.crew.heavy && this.crew.heavy.ammo <= 0) this.fire(true);
       if (h.burst > 0) this.burstStep(dt);
       if (P('kick')) this.startKick();
@@ -758,8 +758,8 @@ export class Floor {
       case 'exit': this.request = { t: 'win' }; break;
       case 'shaft': this.request = { t: 'shaft' }; break;
       case 'balcony': this.sfx('jump'); this.request = { t: 'drop', entry: 'balcony', x: Math.round(h.x) }; break;
-      case 'escDown': this.request = { t: 'drop', entry: 'escalator', x: t.f.x }; break;
-      case 'escUp': this.request = { t: 'up', entry: 'escalator', x: t.f.x }; break;
+      case 'escDown': this.request = { t: 'drop', entry: 'escalator', x: t.f.to ?? t.f.x }; break;
+      case 'escUp': this.request = { t: 'up', entry: 'escalator', x: t.f.to ?? t.f.x }; break;
       case 'hole': this.request = { t: 'drop', entry: 'breach', x: t.hole.x }; break;
       case 'fuse':
         if (!this.ctx.landingPowered) {
@@ -944,7 +944,7 @@ export class Floor {
     h.walkT += mv ? dt : 0;
     if (mv && Math.floor(h.walkT * 4) !== Math.floor((h.walkT - dt) * 4)) this.emit({ t: 'ventStep', x: h.x });
     // a crawler in the duct: shoot along it, or kick
-    if (inp.held('fire') && h.fireCd <= 0 && !this.crew.heavy) this.fire();
+    if ((inp.held('fire') || inp.pressed('fire')) && h.fireCd <= 0 && !this.crew.heavy) this.fire();
     if (h.burst > 0) this.burstStep(dt);
     if (inp.pressed('kick')) {
       const z = this.zombies.find((q) => q.vent === h.ventIdx && Math.abs(q.x - (h.x + h.face * 10)) < 14);
