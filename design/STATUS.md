@@ -28,6 +28,13 @@
 22. (typed) It doesn't need "Sound Check" on the top main menu. It's already in Settings, which is fine.
 23. (typed) Fix those and re-publish no-confirm.
 24. (typed) On game start the hero runs in too quickly. I should get to pick the survivor each time I hit the roof, including on start, and THEN they should head in.
+25. (typed) It's weird for "kick" to take out a zombie? / But "kick" is also a mechanic when the zombie is attacking you? Would that go right to take down?
+26. (typed) But I just kicked a zombie that was jumping me and it took him down in one hit. Intentional? Zomebies shouldn't just be waiting at the door for you when the next survivor goes down. It's reasonable they want back to wandering the floor?
+27. (typed) Should all Takedown "stomp" or should it be per character? It's okay to keep it one, but it might be more fun to have variety, just not sure what they'd be.
+28. (typed) Yes, give each their own takedown. You can generate new images rather than draw in code if it helps quality. Yes, we should do 6 and /gamegen:gamegen --controls to let the user choose between the canned options or remap.
+29. (typed) Once you land all this, do a --bugcheck pass, the --fix all or otherwise fix them all, then publish no-confirm and report.
+30. (typed) The overload explosion should be much cooler.
+31. (typed) It looks like it makes a bubble, which is weird.
 
 ## Settings
 
@@ -42,6 +49,7 @@
 - Share design: page
 - Art sheet: yes (made once the art is ready, i.e. during --continue)
 - Gamepad: yes
+- Controls: changeable (request 28: two canned keyboard layouts + a Controls screen to remap)
 - Saves: 3
 - Feedback: on
 - Making-of: on (from .env)

@@ -52,13 +52,31 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 | Up shortcut: hold to take an *upward* way (stairs up, ceiling grate, elevator) | W or ↑, held 0.3 s | Stick pushed up, held 0.3 s | Stick / d-pad up, held 0.3 s |
 | Jump | Space | **Jump** button | Bottom (✕ / A) |
 | Fire (hold for auto) | J or X | **Fire** button (largest) | Left (□ / X), or R2 |
-| Kick: kick a door in (stuns, loud), shove an enemy, or a silent finish on a sleeping or facing-away zombie | K or C | **Kick** button | Right (○ / B) |
+| Kick: kick a door in (stuns, loud) or shove an enemy (never kills one that's after you); near a sleeping or unaware back-turned zombie it's a **Takedown**, the hero's own silent finisher | K or C | **Kick** button | Right (○ / B) |
 | Special (grenade, mist dash, etc.) | L or V | **Special** button (shows cooldown) | Top (△ / Y), or L2 |
 | **Overload** the black box: a full scan, then it blows (see Win, lose and progress) | B, held 1.5 s | In the pause menu: Overload, then hold the button 1.5 s | L1, held 1.5 s |
 | Tower map (pauses) | Tab or N | Map button, top right | Create / View (8) |
 | Pause | Esc or P | Pause button, top right | Options / Menu (9) |
 | Mute | M | In the pause menu | In the pause menu |
 | Report a bug | Ctrl+Shift+F | In the pause menu and settings | In the pause menu and settings |
+
+**Two keyboard layouts, both always on** (request 28): each one works entirely on its own, so one hand moves and the other acts without stretching.
+
+| Action | WASD layout | Arrows layout |
+|---|---|---|
+| Move | A / D | ← / → |
+| Use (doors, stairs, switches, pick up), and hold to take an upward way | W | ↑ |
+| Crouch / listen | S | ↓ |
+| Jump | Space | Z |
+| Fire | J | X |
+| Kick / Takedown | K | C |
+| Special | L | V |
+| Overload (hold 1.5 s) | B | B |
+| Map / Pause / Mute | Tab / Esc / M | Tab / Esc / M |
+
+E (Use) and Space (Jump) also keep working. W/↑ counts as Use only on a fresh press (and, held 0.3 s, takes an upward way as before), so running never triggers it. How to play shows the two layouts side by side.
+
+**Controls screen** (Settings → Controls; `--controls`): pick a preset ("WASD", "Arrows", or both on, the default) or remap any action's keys (up to two) and controller button, with gamegen's controls.js. Pause (Esc / P / Options) is fixed so the menus are always reachable; menus keep their own keys. Every prompt, sign, key cap and How to play reads its labels from the bindings. Touch controls aren't remapped. Reset to defaults asks first.
 
 **One rule for moving between places:** Use takes any way (up or down) at once. Holding Up for 0.3 s also takes an upward way, with a ring filling round the prompt. Down only ever crouches: it never drops you a floor. Up counts only on a fresh push: the stick must come back near the centre (below 0.3) between pushes, and it must point within 30° of straight up with more than 0.6 tilt, so a drifting thumb never pulls a hero into a vent.
 
@@ -184,6 +202,23 @@ All heroes share the same run speed (90 px/s) and jump (40 px), so one set of re
 - **Breach charge rules:** it works only where the room below has a way out (a red X shows where it's refused: over landings, the street floor, atriums, vaults, trap rooms and set pieces, so no one drops into a sealed pocket). The hole stays.
 - **Mist dash rules:** only through ordinary doors (never lockdown, locked or vault doors), landing in the next room.
 
+### Signature takedowns (request 28)
+
+Same rule for everyone (asleep, or unaware with its back to you; instant and silent; brutes only stunned 2 s), but each hero finishes in their own style, about 0.3 to 0.5 s, from generated animation frames on the anchor style plus a sound:
+
+| Hero | Takedown |
+|---|---|
+| Deuce | Flip into a heel-drop |
+| Mags | Pipe-wrench clonk |
+| Whisper | Quiet pistol-whip from behind |
+| Kaboom | Hard-hat headbutt |
+| Patch | Defibrillator paddles: "Clear!" and a zap |
+| Nick | One bare-knuckle haymaker |
+| UNIT-9 | Clamp-and-crush grip with sparks |
+| Vesper | A quick bite (her usual ½-heart heal on kills) |
+
+The hero card names it ("Signature takedown: Defib"). Risen versions don't take down.
+
 ### Voice lines (original, short)
 
 | Hero | Setting out | Rescued | Overload |
@@ -294,6 +329,7 @@ Must-haves:
 - Fuel drum explosions: screen shake, a flash, flying debris, zombie bits, a scorch mark that stays.
 - The black box: static, "SIGNAL LOST", then the Roof summary with new rooms flashing.
 - Overload: the box's whine rising and a countdown ring, the hero's Overload line, the scan ring sweeping the floor and lighting every room it crosses, a white flash, the Overload blast (the biggest in the game), a long screen shake, and "FULL SCAN SENT" over the static.
+- **Overload, made much cooler (request 30):** a three-beat movie moment instead of a big drum blast. (1) **Charge:** during the 1.5 s hold the black box glows hotter (blue-white core, crackling arcs to nearby metal, the hero braced, the room lights flickering and the music ducking to a rising whine). (2) **Scan:** time freezes for a beat as the scan ring sweeps the whole floor in a bright cyan wave, every room it crosses flashing its outline and enemies lighting up as silhouettes. (3) **Blast:** a generated multi-frame pixel explosion sprite (core flash, a fireball that blooms and rolls, a shock ring that tears through walls' paint and blows the doors in its radius off), white frame, 0.6 s slow-mo, chunks of ceiling and glass, a column of smoke and embers that lingers, scorched floor, and the floors above and below shaking (dust raining in the slices) with a long camera kick. **No bubble** (request 31): nothing round or dome-shaped; the fireball bursts up and out, hits the ceiling and rolls sideways, and a flat blast wave tears left and right along the floor. Still predictable: the damage radius (64 / 96 px with Bigger Bang) is shown during the charge by hazard brackets on the floor at its two edges (not a circle) and never changes; only the look varies on the cosmetic stream. The scan is a vertical sweep line moving across the floor, not a ring.
 - Rescue: the survivor's voice line, a portrait slide-in, "+1 crew".
 - The elevator ride with floors ticking past.
 - Sound on every action (see Audio).
