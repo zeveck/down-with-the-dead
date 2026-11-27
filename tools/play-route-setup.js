@@ -3,6 +3,7 @@
 // Serve the project root and open /game/ so ../design and ../tools are reachable.
 async (page) => {
   await page.addScriptTag({ url: '../tools/route-brain.js' });
+  await page.addScriptTag({ url: '../tools/boss-brain.js' }); // boss floors: the fight inside the arena
   const n = await page.evaluate(async () => {
     const idx = await fetch('../design/solutions/index.json').then((r) => r.json());
     window.__clips = {};

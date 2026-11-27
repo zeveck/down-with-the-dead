@@ -41,7 +41,8 @@
     let best = null;
     for (const z of f.zombies) {
       if (inVent ? z.vent !== h.ventIdx : z.vent !== null) continue;
-      if (z.asleep) continue;
+      if (z.asleep || z.add && f.arena && f.arena.state === 'on') continue;
+      if (z.boss) continue; // a boss is fought in its arena (above)
       const dx = z.x - h.x, ad = Math.abs(dx);
       if (ad > 150) continue;
       if (!inVent && !f.clearBetween(h.x, z.x)) continue;
@@ -51,6 +52,8 @@
     return best;
   }
 
+  // an awake zombie close enough to deal with before walking on
+  function th0(f) { const t = threat(f); return t && t.ad < 90 && !t.z.boss; }
   function brain(f, path, mem, clips) {
     const out = decide(f, path, mem, clips);
     mem.jumpHeld = out.keys.includes('jump');
@@ -88,6 +91,25 @@
       }
       if (!z.vx && ad < 75 && h.onGround) return { keys: [dx > 0 ? 'left' : 'right'], why: 'make room: brute winding up' };
     }
+    // ---- a boss floor: into the arena and fight it (tools/boss-brain.js) before going on
+    const B = f.bossZ && f.zombies.includes(f.bossZ) ? f.bossZ : null, ar = f.arena;
+    if (B && ar && ar.state !== 'done' && h.state === 'normal' && G.__bossBrain) {
+      if (ar.state === 'on' || (h.x > ar.x0 + 4 && h.x < ar.x1 - 4)) {
+        if (ar.state === 'idle') return { keys: toward(h, (ar.x0 + ar.x1) / 2, 4), why: 'into the arena' };
+        const o = G.__bossBrain(f, mem.boss ||= {});
+        return { keys: o.keys, why: `boss: ${o.why}` };
+      }
+      if (ar.state === 'idle' && !th0(f)) {
+        // walk to the arena: through the doors between, kicking them in
+        const mid = (ar.x0 + ar.x1) / 2, dir = Math.sign(mid - h.x) || 1, ri = f.roomAt(h.x);
+        const d = f.doorBetween(ri, ri + dir);
+        if (d && d.state === 'closed' && Math.abs(d.x - h.x) < 15) {
+          if (h.face !== dir) return { keys: [dir > 0 ? 'right' : 'left'], why: 'face the door' };
+          return { keys: tap(mem, 'kick'), why: 'kick the door (to the arena)' };
+        }
+        return { keys: moveKeys(f, h, mid, null, mem), why: 'to the arena' };
+      }
+    }
     // ---- fight first
     const th = threat(f);
     if (th && h.state !== 'creak' && (h.onGround || h.state === 'vent' || th.ad < 40)) {
@@ -111,8 +133,13 @@
         // up on a desk with it below: off the far edge, then fight on the floor
         return { keys: [dir > 0 ? 'left' : 'right'], why: 'get down off the prop' };
       }
-      if ((ad < 22 || z.bite > 0) && level && z.stun <= 0 && h.state !== 'vent' && z.type !== 'brute') return { keys: [...keys, ...tap(mem, 'kick')], why: 'shove ' + z.type };
-      if (z.type === 'crawler' && h.state !== 'vent') keys.push('down');
+      // a riot zombie facing us with its shield down: flank it or kick it (front shots clang off)
+      if (z.type === 'riot' && !z.asleep && z.face === -dir && !(z.shieldUp > 0) && level && h.state !== 'vent') {
+        if (ad < 20) return { keys: [...keys, ...tap(mem, 'kick')], why: 'kick the riot shield up' };
+        return { keys: [...keys, dir > 0 ? 'right' : 'left'].filter((k, i, a) => a.indexOf(k) === i), why: 'close in on the riot zombie' };
+      }
+      if ((ad < 22 || z.bite > 0) && level && z.stun <= 0 && h.state !== 'vent' && z.type !== 'brute' && !z.boss && z.type !== 'mascot') return { keys: [...keys, ...tap(mem, 'kick')], why: 'shove ' + z.type };
+      if ((z.type === 'crawler' || z.type === 'swarm') && h.state !== 'vent') keys.push('down');
       if (z.type === 'bloater' && ad < 44 && h.onGround && h.state !== 'vent') return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off the bloater (acid)' };
       const drum = h.state !== 'vent' && drumNear(f, dir);
       if (drum) {
@@ -121,8 +148,10 @@
         if (Math.abs(drum.x - h.x) < 70) return { keys: [drum.x > h.x ? 'left' : 'right'], why: 'back away from the drum' };
         if (Math.abs(drum.x - z.x) > 70) return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off: drum in the line of fire' };
       }
+      // a claw has to be close: walk in (an exec keeps its distance)
+      if (f.weapon().melee && !f.found() && ad > 18 && level && h.state !== 'vent') keys.push(dir > 0 ? 'right' : 'left');
       keys.push('fire');
-      return { keys, why: 'fire at ' + z.type };
+      return { keys: [...new Set(keys)], why: 'fire at ' + z.type };
     }
     if (!path || path.length < 2) {
       // no route from here (in the air, mid-creak): keep still, or nudge
