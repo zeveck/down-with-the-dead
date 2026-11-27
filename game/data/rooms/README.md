@@ -174,25 +174,39 @@ it is. "Point" means an anchored position `{a, x}` like a spawn.
     escalator (`end: "top"`/`"bottom"`) joins them both ways. Both are
     `noFeatures`; breach charges are refused over them.
 
-## What m3 must implement (checklist)
+## Milestone 3: done (where each field lives)
 
-1. Pinning by `pinFor` (trap-room on rescue/nick floors, robot-lab, vampire-vault,
-   records-room on the vaultKey floor, lab-office on the keycard floor), with
-   `floorEnd` and `noSpawns`; door kinds `lockdown` (passable) and `vault`
-   (like `locked`) in assemble()/graph.js; gen-check: keycard before the robot
-   bay, vault key before the vault.
-2. `loot[].always`, `loot[].heal`, `medkit`, `keySpot`, `heavy`, `gunLocker`,
-   `survivor`, `spawns[].k`.
-3. `lasers`, `lockdowns`, `turrets` (from templates), `uvLamps` (+ item
-   `zones`), `cameras`, `blueprints`, `glassShards`.
-4. `trap`, `chargingBay`, `vault`, `coffin`.
-5. Set pieces: `siege`, `tanks`, `horde`; the atrium pair (`atrium`,
-   `atriumPair` on the spine, cross-floor balcony/escalator edges in the graph).
-6. Art: `props[].art`, `y`, `spansAbove` (the m2/art builder may take this).
+All the fields above are read now. `towergen.layoutRoom` maps every item to
+floor x (`room.x.*`), `populate` turns them into `fd.lasers`, `fd.lockdowns`,
+`fd.turrets`, `fd.uvLamps`, `fd.cameras`, `fd.blueprints`, `fd.glass`,
+`fd.lockers`, `fd.items` (keys, heavy weapons), `fd.survivors`, `fd.traps`
+(outside switches), `fd.bays`, `fd.coffins`, `fd.tanks`, `fd.siege`, and the
+atrium features (`balcony`, `escTop`, `escBottom` with `to` = the other end's x,
+`atrLanding`). floor.js gives them behaviour.
+
+- Pinning: `placeSpecials` runs on a skeleton before any spine, so the
+  `pinFor` rooms are pinned in `fillFloor` with `floorEnd` (ends first) and
+  `noFeatures`; a floor whose trap switch, key, bay or atrium end isn't
+  reachable for both movement kinds is re-rolled (`secretsReachable`).
+- Doors: `door: "lockdown"` makes the trap room's doors `lockdown` (passable
+  in the graph: a switch outside each door, Use inside); `door: "vault"` makes
+  the vault door `vault` (never counts, like `locked`).
+- The Mall Atrium set piece is the two-floor pair (upper on the zone's first
+  floor, lower with the concourse horde below it); `set-atrium` is the
+  fallback when no x fits both floors (gen-check counts `atriumFallbacks`).
+  Tall and Skyscraper towers get one more quiet pair in zone 4.
+- Escalator: `{a, x, end, other}`: `other` is the far end in the other room
+  (the foot is at r 104 below, the top at r 34 above). The remade escalator
+  art (114x88) fits the room, so `atrium-lower` no longer needs `spansAbove`
+  (drawPropArt still lets a prop taller than the room draw up into the slab).
+- Glass: template `glassShards` in zones 1-2, plus a 30% patch in glass-walled
+  zone 1-2 rooms.
+- Crawlers in vents: zone 4-5 vent runs (35%) get one crawler in the duct.
 
 ## Checking
 
 - `node tools/gen-check.mjs 2000` must PASS with no more re-rolls than before.
+- `node tools/save-roundtrip.mjs` must PASS (every floor delta field survives save, restore, save).
 - Pinned (`special` + `pinFor`) templates aren't in the ordinary pool, so the
   normal run never uses them; they were checked by dropping each into its zone
   pool at a high weight over 150 Skyscraper towers (every floor passed
