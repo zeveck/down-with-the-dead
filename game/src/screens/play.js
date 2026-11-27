@@ -472,7 +472,7 @@ export class PlayScreen {
     parts.forEach(([a, icon, word, col], i) => {
       if (i) { text('·', cx + 3, y + 5, PAL.grey, 'left', null); cx += dot; }
       cx += keycap(a, cx, y + 2) + 1;
-      tinyIcon(icon, cx + 1, y + 4, col); cx += 8;
+      tinyIcon(icon, cx + 1, y + 4, col); cx += 9;
       text(word, cx, y + 5, PAL.white, 'left', PAL.ink); cx += textWidth(word) + 1;
     });
   }
