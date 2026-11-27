@@ -89,7 +89,7 @@ export class Fx {
       case 'tankBurst':
         for (let k = 0; k < 16; k++) this.part(e.x + cr.range(-8, 8), e.y + cr.range(-14, 10), cr.range(-140, 140), cr.range(-160, -20), cr.range(0.6, 2.5), k % 3 ? '#c8f0f8' : '#7bd84a', 1, 500, true, 1);
         this.word(e.x, e.y - 30, 'KSSHH!', PAL.cyan, 2); this.shake(3); return true;
-      case 'shriekWind': this.texts.push({ x: e.x, y: e.y - 6, s: '!!', c: PAL.red, life: 0.5, max: 0.5 }); return true;
+      case 'shriekWind': this.texts.push({ x: e.x, y: e.y - 6, s: '!!', c: PAL.red, life: 0.75, max: 0.75 }); for (let k = 0; k < 2; k++) this.waves.push({ x: e.x, y: e.y + 4, r0: 18 - k * 6, r1: 3, t: -k * 0.25, life: 0.45 }); return true;
       case 'shriek': for (let k = 0; k < 3; k++) this.waves.push({ x: e.x, y: e.y + 6, r0: 4 + k * 8, r1: 90 + k * 20, t: -k * 0.08, life: 0.5 }); this.word(e.x, e.y - 18, 'SKREEEE!', '#e8d0ff', 2); this.shake(2); return true;
       case 'bruteWind': this.texts.push({ x: e.x, y: e.y - 8, s: 'GRRR', c: PAL.red, life: 0.6, max: 0.6 }); return true;
       case 'bruteHit': this.word(e.x, e.y - 20, cr.pick(['WHAM!', 'POW!', 'CRUNCH!']), PAL.white, 2); this.shake(6, e.dir > 0 ? 0 : Math.PI); this.flash = Math.max(this.flash, 0.3); this.flashColor = '168,34,44'; return true;

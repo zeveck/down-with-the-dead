@@ -139,7 +139,7 @@ So: kick when the map or a listen says the room is awake, or you want the stun; 
 | **Runner** | 1 (rare), 2 | Fast sprint once it sees you, lunges. 2 hits. |
 | **Screamer** | 2 | Shrieks when it sees you, waking the rooms next door. Kill it first. 2 hits. |
 | **Bloater** | 3 | Slow; bursts into an acid puddle when killed (hurts ½ a second; fades in 4 s). Kill from range. 5 hits. |
-| **Brute** (a huge security guard) | 4 | Charges in a line, knocks you back; can smash a door. 12 hits; stunned by a kick to the back. |
+| **Brute** (a huge security guard) | 4 | Charges in a line, head down (jump it), knocks you back; can smash a door. 16 hits; stunned by a kick to the back. |
 | **Crawler** | 4 | Low on the floor and in vents; only crouched shots hit it. 2 hits. |
 | **Risen crew** | any | A fallen survivor of yours, in their own look gone grey-green and hunched; a little faster than a shambler. Drops their keys and found weapon. 4 hits. |
 

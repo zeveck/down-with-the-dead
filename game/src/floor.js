@@ -23,7 +23,7 @@ const ZT = {
   runner: { hp: 2, w: 9, h: 23, speed: 112, wander: 14 },
   screamer: { hp: 2, w: 9, h: 24, speed: 42, wander: 10 },
   bloater: { hp: 5, w: 14, h: 26, speed: 14, wander: 6 },
-  brute: { hp: 12, w: 16, h: 36, speed: 24, wander: 8 },
+  brute: { hp: 16, w: 16, h: 36, speed: 26, wander: 8 }, // m5 play-test: 12 fell in under 2 s to dual pistols
   crawler: { hp: 2, w: 16, h: 10, speed: 50, wander: 12 },
   risen: { hp: 4, w: 10, h: 24, speed: 30, wander: 10 },
 };
@@ -31,6 +31,10 @@ export const zkind = (t) => (ZT[t] ? t : 'shambler');
 export const ZOMBIE_NAMES = { shambler: 'Shambler', runner: 'Runner', screamer: 'Screamer', bloater: 'Bloater', brute: 'Brute', crawler: 'Crawler', risen: 'Risen crew' };
 
 const DRUM_R = 64;
+// Tuned in the m5 play-test: the brute's tell is a beat shorter and its charge a
+// little faster (still jumpable from a standstill); a screamer's wind-up gives a
+// quick shooter time to stop it, as the design's "kill it first" asks.
+const BRUTE_WIND = 0.5, BRUTE_CHARGE = 190, SCREAM_WIND = 0.75;
 const KICK_STUN_R = 48;
 const LOCKDOWN_S = 20;
 const LASER_Y = { low: 82, high: 68 };
@@ -1291,7 +1295,7 @@ export class Floor {
       if (h.dead || h.state === 'vent') { z.lost = 2; z.charge = null; continue; }
       const dx = h.x - z.x;
       const adx = Math.abs(dx);
-      if (z.type === 'screamer' && !z.shrieked && this.canSee(z, h)) { z.shriek = 0.55; z.vx = 0; this.emit({ t: 'shriekWind', x: z.x, y: z.y - z.h, id: z.id }); continue; }
+      if (z.type === 'screamer' && !z.shrieked && this.canSee(z, h)) { z.shriek = SCREAM_WIND; z.vx = 0; this.emit({ t: 'shriekWind', x: z.x, y: z.y - z.h, id: z.id }); continue; }
       if (z.type === 'brute' && this.bruteStep(z, h, dt)) continue;
       z.face = Math.sign(dx) || z.face;
       // Bite: wind up, then bite if the hero is still in the mouth.
@@ -1327,23 +1331,24 @@ export class Floor {
     if (z.charge) {
       const c = z.charge;
       c.t += dt;
-      if (c.t < 0.6) { z.vx = 0; stepBody(z, this.world, dt); return true; } // the wind-up
-      z.vx = c.dir * 175; z.face = c.dir;
+      if (c.t < BRUTE_WIND) { z.vx = 0; stepBody(z, this.world, dt); return true; } // the wind-up
+      z.vx = c.dir * BRUTE_CHARGE; z.face = c.dir;
       // a closed ordinary door in the way: smashed flat
       const door = this.doors.find((d) => d.state === 'closed' && d.kind === 'door' && !d.sealed && (d.x - z.x) * c.dir > 0 && (d.x - z.x) * c.dir < z.w / 2 + 6);
       if (door) { this.kickDoor(door, c.dir, 'brute'); this.sfx('door-smash'); this.emit({ t: 'shake', mag: 4 }); }
       stepBody(z, this.world, dt);
       const hb = aabb(h), zb = aabb(z);
-      if (!h.dead && h.state !== 'vent' && overlap(hb, { ...zb, x0: zb.x0 - 2, x1: zb.x1 + 2 })) {
+      // it charges head down: a well-timed jump clears it
+      if (!h.dead && h.state !== 'vent' && overlap(hb, { ...zb, x0: zb.x0 - 2, x1: zb.x1 + 2, y0: zb.y0 + 6 })) {
         if (this.hurtHero(3, 'Brute', z.x, { knock: 260 })) { h.vy = -160; this.emit({ t: 'bruteHit', x: h.x, y: h.y - 14, dir: c.dir }); this.sfx('door-kick-shove', { rate: 0.7 }); }
         z.charge = null; z.chargeCd = 2.2; z.vx = 0;
         return true;
       }
       if (z.hitWall) { z.charge = null; z.chargeCd = 2.5; z.stun = 1; this.emit({ t: 'stun', x: z.x, y: z.y - z.h, id: z.id }); this.emit({ t: 'shake', mag: 3 }); this.sfx('door-kick-shove', { rate: 0.6 }); return true; }
-      if (c.t > 0.6 + 1.3) { z.charge = null; z.chargeCd = 1.6; }
+      if (c.t > BRUTE_WIND + 1.3) { z.charge = null; z.chargeCd = 1.6; }
       return true;
     }
-    if (z.chargeCd <= 0 && adx > 28 && adx < 170 && Math.abs(h.y - z.y) < 24 && Math.abs(this.roomAt(h.x) - this.roomAt(z.x)) <= 1 && this.lineToHero(z, h)) {
+    if (z.chargeCd <= 0 && adx > 28 && adx < 200 && Math.abs(h.y - z.y) < 24 && Math.abs(this.roomAt(h.x) - this.roomAt(z.x)) <= 1 && this.lineToHero(z, h)) {
       z.charge = { t: 0, dir: Math.sign(dx) || z.face };
       z.face = z.charge.dir;
       this.emit({ t: 'bruteWind', x: z.x, y: z.y - z.h, id: z.id });
