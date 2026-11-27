@@ -73,6 +73,7 @@ const app = {
     if (n === 'title') audio.loop('horde-loop', true, 0.45);
     else if (n !== 'play' && n !== 'pause' && n !== 'map') { audio.loop('horde-loop', false); audio.loop('vent-crawl', false); }
     else if (prev === 'title') audio.loop('horde-loop', false);
+    if (n !== 'play') audio.loop('vent-crawl', false); // play turns it back on while crawling
     document.body.classList.toggle('playing', s.name === 'play');
     document.body.classList.toggle('on-title', s.name === 'title');
     if (s.name !== 'play') input.setUse(null);
@@ -349,6 +350,12 @@ function draw() {
   beginFrame();
   app.screen.draw();
   if (app.saveFailed) saveBanner();
+  // a controller press can't start sound in a browser: ask for a key, click or tap
+  if (input.last === 'gamepad' && audio.waiting && !document.hidden && (app.screen.name === 'title' || app.screen.name === 'pause')) {
+    const s = 'Press a key or click for sound', w = textWidth(s) + 12, x = Math.round(view.W / 2 - w / 2), y = 270 - 30;
+    rect(x, y, w, 11, 'rgba(10,13,22,0.9)'); box(x, y, w, 11, PAL.yellow);
+    text(s, view.W / 2, y + 3, PAL.yellow, 'center', null);
+  }
   present();
   logFrame(app.screenName());
 }

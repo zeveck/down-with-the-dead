@@ -70,7 +70,7 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 
 **Touch layout:** the stick sits in the bottom-left safe area (a 120-pixel ring, appearing where the thumb lands in the left third). Fire (88 px), Jump, Kick and Special (64 px each) sit in an arc at bottom-right. The **Use** button (64 px) pops up above the arc only when there's something to use, with its label. Pause and Map sit at top-right, 48 px, inside the notch inset. Every button is 60% opaque. The camera keeps the hero in the upper-middle of the screen so the controls never cover the action. A fullscreen button shows on the title screen on phones.
 
-**Controller extras:** a short rumble on a hit and on a kick, with a Vibration toggle in settings. "Press any button" on the title screen. Pausing on unplug ("Controller disconnected").
+**Controller extras:** a short rumble on a hit and on a kick, with a "Controller vibration" toggle in Settings (shown while a controller is plugged in). "Press any button" on the title screen. Pausing on unplug ("Controller disconnected").
 
 ## Structure and difficulty
 

@@ -154,6 +154,14 @@ function previewStop() {
   preview.src = null; preview.id = null;
 }
 
+// a hidden tab goes quiet (music and loops too) and picks up where it was
+document.addEventListener('visibilitychange', () => {
+  if (!ac) return;
+  if (document.hidden) { if (ac.state === 'running') { ac.suspend(); hiddenPaused = true; } }
+  else if (hiddenPaused) { hiddenPaused = false; ac.resume(); }
+});
+let hiddenPaused = false;
+
 export const audio = {
   start() {
     if (!ac) {
@@ -175,8 +183,11 @@ export const audio = {
       if (music.want) musicStart(music.want, 2);
       setTimeout(() => audio.onUnlock?.(), 50);
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state === 'suspended' && !document.hidden) ac.resume();
   },
+  // true when sound is wanted but the browser hasn't let it start (a controller
+  // press isn't a user gesture: a key, click or tap is needed)
+  get waiting() { return !ac || ac.state !== 'running'; },
   toggleMute() { this.setMuted(!prefs.muted); return prefs.muted; },
   setMuted(m) { prefs.muted = !!m; save(); if (master) master.gain.setTargetAtTime(prefs.muted ? 0 : 1, ac.currentTime, 0.02); },
   get muted() { return prefs.muted; },

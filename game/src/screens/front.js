@@ -225,7 +225,8 @@ export class SettingsScreen {
     vol('music', 'Music volume', () => audio.musicVol, (v) => audio.setMusicVol(v));
     vol('sfx', 'Effects volume', () => audio.sfxVol, (v) => { audio.setSfxVol(v); audio.sfx('ui-select'); });
     row({ id: 'mute', label: 'Sound', value: () => (audio.muted ? 'off (muted)' : 'on'), act: () => audio.toggleMute() });
-    row({ id: 'vib', label: 'Vibration', value: () => (prefs.vibration ? 'on' : 'off'), act: () => { prefs.vibration = !prefs.vibration; saveSettings(); if (prefs.vibration) input.rumble(0.5, 0.3, 120); } });
+    // rumble is a controller's: the toggle shows while one is plugged in
+    if (input.padConnected) row({ id: 'vib', label: T ? 'Pad rumble' : 'Controller vibration', value: () => (prefs.vibration ? 'on' : 'off'), act: () => { prefs.vibration = !prefs.vibration; saveSettings(); if (prefs.vibration) input.rumble(0.5, 0.3, 120); } });
     row({ id: 'shake', label: 'Screen shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
     row({ id: 'howto', label: 'How to play', act: () => this.app.open('howto') });
     row({ id: 'sound', label: 'Sound Check', act: () => this.app.open('soundCheck') });

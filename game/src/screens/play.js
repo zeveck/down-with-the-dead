@@ -109,6 +109,7 @@ export class PlayScreen {
     if (h0.overloadT > 0 && !this.whining) { this.whining = true; audio.sfx('overload-whine', { vary: false, max: 1 }); }
     if (h0.overloadT <= 0) this.whining = false;
     if (h0.walkT > 0 && Math.floor(h0.walkT * 3.4) !== Math.floor((h0.walkT - dt * Math.abs(h0.vx) / 90) * 3.4) && h0.onGround) audio.sfx(h0.def.id === 'nick' ? 'steps-bare' : 'steps-shoes', { max: 1, vol: h0.sprint ? 1.2 : 1 });
+    if (f.horde?.started && !h0.dead) audio.loop('horde-loop', true, 1.2); // back on after Settings / How to play
     audio.loop('vent-crawl', h0.state === 'vent' && Math.abs(h0.vx || 0) + (h0.walkT > 0 ? 1 : 0) > 0 && this.ventMoving(h0));
     f.events.length = 0;
     this.ambience(dt);
