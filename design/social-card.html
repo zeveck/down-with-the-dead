@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Down With the Dead: social card</title>
+<!-- The link-preview card (1200x630) and, with ?w=1280&h=640, the GitHub
+     preview image. Made from the game's own art: the title painting, the
+     crew's sprites, the bundled font. Screenshot at exactly the page size. -->
+<style>
+  @font-face { font-family: 'Silkscreen'; font-weight: bold; src: url('../game/fonts/Silkscreen-Bold.ttf') format('truetype'); }
+  html, body { margin: 0; background: #121a2e; overflow: hidden; }
+  canvas { display: block; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const W = Number(q.get('w')) || 1200, H = Number(q.get('h')) || 630;
+const PAL = { navy: '#121a2e', orange: '#ff8a2a', yellow: '#ffd23f', red: '#a8222c', ink: '#05070c', white: '#f4efe6', cyan: '#6fd3e0', green: '#7bd84a' };
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+const g = cv.getContext('2d');
+g.imageSmoothingEnabled = false;
+
+const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const A = '../game/assets/';
+const [bg, manifest] = await Promise.all([load(A + 'bg/title.png'), fetch(A + 'sprites/manifest.json').then((r) => r.json())]);
+await document.fonts.load('bold 112px Silkscreen');
+const sheets = {};
+for (const id of ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper', 'shambler', 'brute', 'runner', 'screamer', 'bloater'])
+  sheets[id] = await load(A + 'sprites/' + manifest.characters[id].sheet);
+
+// 1. The title painting, filling the card's height (the horde stays in).
+const bs = H / 270, bw = 600 * bs;
+g.drawImage(bg, Math.round((W - bw) / 2), 0, Math.round(bw), H);
+// darken the top a touch for the logo, and the foot for the crew
+let gr = g.createLinearGradient(0, 0, 0, H);
+gr.addColorStop(0, 'rgba(5,7,12,0.55)'); gr.addColorStop(0.32, 'rgba(5,7,12,0.0)');
+gr.addColorStop(0.62, 'rgba(5,7,12,0.0)'); gr.addColorStop(1, 'rgba(5,7,12,0.55)');
+g.fillStyle = gr; g.fillRect(0, 0, W, H);
+
+// 2. A pixel explosion bursting from the lobby doors behind the crew,
+// drawn chunky on a quarter-size layer (seeded, so it's the same every time).
+const S = 4, lw = Math.ceil(W / S), lh = Math.ceil(H / S);
+const lay = document.createElement('canvas'); lay.width = lw; lay.height = lh;
+const l = lay.getContext('2d'); l.imageSmoothingEnabled = false;
+let seed = 1234567; const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+const ex = Math.round(lw / 2), ey = lh - 46;
+const rings = [[52, 'rgba(38,36,44,0.8)'], [44, 'rgba(168,34,44,0.9)'], [36, PAL.orange], [26, PAL.yellow], [15, PAL.white]];
+for (const [r, c] of rings) {
+  l.fillStyle = c;
+  for (let y = -r; y <= r; y++) for (let x = -r * 1.5; x <= r * 1.5; x++) {
+    const d = Math.hypot(x / 1.5, y) + (rnd() - 0.5) * 7;
+    if (d < r && ey + y < lh - 8) l.fillRect(ex + x, ey + y, 1, 1);
+  }
+}
+// sparks and debris flung out
+for (let i = 0; i < 70; i++) {
+  const a = -Math.PI * rnd(), d = 40 + rnd() * 60;
+  l.fillStyle = [PAL.yellow, PAL.orange, PAL.white, PAL.ink][i % 4];
+  const s = i % 4 === 3 ? 2 : 1;
+  l.fillRect(Math.round(ex + Math.cos(a) * d * 1.6), Math.round(ey + Math.sin(a) * d * 0.8), s, s);
+}
+
+// 3. The crew, mid-fight, in a line in front of the blast; zombies closing in at the sides.
+function sprite(id, anim, frame, x, feetY, flip = false) {
+  const ch = manifest.characters[id], a = ch.animations[anim], [sx, sy, sw, sh] = a.frames[frame];
+  const ax = a.anchorX ?? sw / 2, fr = ch.feetRow ?? sh - 3;
+  l.save();
+  l.translate(x, feetY - fr);
+  if (flip) l.scale(-1, 1);
+  l.drawImage(sheets[id], sx, sy, sw, sh, -ax, 0, sw, sh);
+  l.restore();
+}
+const floor = lh - 8;
+// ground shadow strip
+l.fillStyle = 'rgba(5,7,12,0.7)'; l.fillRect(0, floor + 1, lw, lh - floor);
+const crew = [['nick', 'shoot', 1, true], ['whisper', 'shoot', 0, true], ['mags', 'shoot', 1, true], ['deuce', 'shoot', 0, true],
+              ['kaboom', 'shoot', 1, false], ['patch', 'shoot', 0, false], ['unit9', 'shoot', 1, false], ['vesper', 'shoot', 0, false]];
+const gap = Math.min(27, Math.floor((lw - 120) / 8));
+crew.forEach(([id, an, f, left], i) => {
+  const x = Math.round(lw / 2 + (i - 3.5) * gap + (i < 4 ? -4 : 4));
+  sprite(id, an, f, x, floor, left);
+});
+// zombies at both edges, facing in
+const zx = Math.round(lw / 2 - 4 * gap - 22), zx2 = Math.round(lw / 2 + 4 * gap + 22);
+sprite('brute', 'walk', 1, zx, floor, false);
+sprite('shambler', 'walk', 0, zx - 22, floor, false);
+sprite('runner', 'walk', 2, zx2, floor, true);
+sprite('bloater', 'walk', 1, zx2 + 24, floor, true);
+g.drawImage(lay, 0, 0, lw * S, lh * S);
+
+// 4. The logo, as the game draws it: white "DOWN WITH", then "THE DEAD" in
+// orange with a yellow top, an ink outline and a hard red drop shadow.
+function txt(s, x, y, px, color) { g.font = `bold ${px}px Silkscreen`; g.fillStyle = color; g.fillText(s, x, y); }
+g.textAlign = 'center'; g.textBaseline = 'top';
+const cx = W / 2, top = Math.round(H * 0.075);
+const big = W >= 1280 ? 120 : 112, small = big / 2, u = big / 32;
+for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, 2], [-2, 2], [2, -2]]) txt('DOWN WITH', cx + dx * u, top + dy * u, small, PAL.ink);
+txt('DOWN WITH', cx + 3 * u, top + 3 * u, small, PAL.ink);
+txt('DOWN WITH', cx, top, small, PAL.white);
+const y2 = top + small + 6 * u;
+for (const [dx, dy, c] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, 2], [-2, 2], [2, -2], [6, 6, PAL.red], [8, 8, PAL.red], [10, 10, PAL.ink]].reverse()) txt('THE DEAD', cx + dx * u, y2 + dy * u, big, c || PAL.ink);
+txt('THE DEAD', cx, y2, big, PAL.orange);
+g.save(); g.beginPath(); g.rect(0, 0, W, y2 + big * 0.42); g.clip(); txt('THE DEAD', cx, y2, big, PAL.yellow); g.restore();
+// tagline
+const tag = 'EVERY DEATH IS A MAP.', tp = 32, ty = y2 + big + 14 * u;
+g.font = `bold ${tp}px Silkscreen`;
+const tw = g.measureText(tag).width;
+g.fillStyle = 'rgba(5,7,12,0.75)'; g.fillRect(Math.round(cx - tw / 2 - 16), ty - 10, Math.round(tw + 32), tp + 18);
+txt(tag, cx, ty, tp, PAL.cyan);
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
