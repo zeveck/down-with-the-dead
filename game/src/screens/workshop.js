@@ -94,7 +94,7 @@ export class WorkshopScreen {
     if (ic) img(vis ? lit(ic) : shade(ic), r.x + 6, r.y + 7);
     // long single words break at a hyphen ("Double-" / "barrel") instead of touching the frame
     const room = r.w - (own ? 50 : 40);
-    const nameLines = wrap((vis ? c.name : '???').split('-').join(textWidth(vis ? c.name : '') > room ? '- ' : '-'), room).map((l) => l.replace(/- /g, '-')).slice(0, 2); // clear of the owned check
+    const nameLines = wrap((vis ? c.name : '???').split('-').join(textWidth(vis ? c.name : '') > room - 6 ? '- ' : '-'), room).map((l) => l.replace(/- /g, '-')).slice(0, 2); // clear of the owned check
     nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
     const coin = scIcon('coins');
     if (own) text('OWNED', r.x + 34, r.y + 31, PAL.green);

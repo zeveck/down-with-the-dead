@@ -543,7 +543,7 @@ export class Fx {
       const cover = (x, y) => boxes.reduce((t, a) => t + Math.max(0, Math.min(a.x1, x + w + 1) - Math.max(a.x0, x - 1)) * Math.max(0, Math.min(a.y1, y + hgt + 4) - Math.max(a.y0, y - 1)), 0);
       if (cover(bx, by) > 0) {
         let best = null, bs = Infinity;
-        for (const dy of [0, -8, -14, 6]) for (const dx of [0, -24, 24, -48, 48, -72, 72, -100, 100]) {
+        for (const dy of [0, -8, -14, -20, -26, 6]) for (const dx of [0, -24, 24, -48, 48, -72, 72, -100, 100]) {
           const x = Math.max(4, Math.min(view.W - w - 4, bx + dx)), y = Math.max(30, by + dy);
           if (x > X(h.x) - 4 || x + w < X(h.x) + 4) continue; // the tail must still reach the speaker
           const c = cover(x, y) * 40 + Math.abs(dx) + Math.abs(dy) * 2;
