@@ -6,11 +6,14 @@ import { emptyDelta, hooks, riseSpot } from './floor.js';
 import { STARTING_CREW, newCrewMember, HEROES, SECRET, liveTowers } from './crew.js';
 import { mapClear, ensure, toBits, bits } from './blackbox.js';
 import { Rng, hash } from './rng.js';
+import { newKindsFor } from './mobs.js';
 
 export class Tower {
-  constructor({ seed, height, firstTower, templates, handFloors, crew = null }) {
+  // mobs: 1 = the new zombies (every new tower); a save without it is mobs 0 and keeps the old mix
+  constructor({ seed, height, firstTower, templates, handFloors, crew = null, mobs = 1 }) {
     this.seed = seed >>> 0; this.height = height; this.firstTower = !!firstTower;
-    this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower });
+    this.mobs = mobs ? 1 : 0;
+    this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower, mobs: this.mobs });
     this.lifeNo = 0;
     this.deepest = 0;
     this.landingsPowered = [];
@@ -109,13 +112,20 @@ export class Tower {
     for (let f = start; f <= this.deepest && n < 3; f++) {
       const fd = this.fd(f);
       if (!fd || fd.landing || fd.hand || !mapClear(this, f)) continue;
-      const rooms = fd.rooms.filter((r) => !r.safe && !r.door && !r.setPiece && !r.features.some((q) => q.t === 'stairsUp'));
+      const rooms = fd.rooms.filter((r) => !r.safe && !r.door && !r.setPiece && r.tpl !== 'boss-arena' && !r.features.some((q) => q.t === 'stairsUp'));
       if (!rooms.length) continue;
       const r = rng.pick(rooms);
       const kinds = KIND_TABLE[fd.zone].filter((e) => e[0] !== 'crawler');
       const type = rng.weighted(kinds, (e) => e[1])[0];
       const d = this.delta(f);
-      d.drift.push({ id: `drift-${this.lifeNo}-${f}`, type, roomId: r.i, x: Math.round(rng.range(r.x0 + 20, r.x1 - 20)), dead: false, seen: false, src: 'drift', face: rng.chance(0.5) ? 1 : -1 });
+      const q = { id: `drift-${this.lifeNo}-${f}`, type, roomId: r.i, x: Math.round(rng.range(r.x0 + 20, r.x1 - 20)), dead: false, seen: false, src: 'drift', face: rng.chance(0.5) ? 1 : -1 };
+      // the new kinds drift in too (Tall and up), on their own stream so the rolls above never shift
+      if (this.mobs && this.height >= 50) {
+        const r2 = new Rng(hash(this.seed, 'drift2', this.lifeNo, f));
+        const nk = newKindsFor(fd.zone).filter((e) => e[0] !== 'mascot' || r.w >= 128);
+        if (nk.length && r2.chance(0.3)) q.type = r2.weighted(nk, (e) => e[1])[0];
+      }
+      d.drift.push(q);
       n++;
     }
     return n;
@@ -142,7 +152,17 @@ export class Tower {
     const drops = [...c.keys.map((k) => ({ kind: 'key', type: k })), ...(c.heavy && c.heavy.ammo > 0 ? [{ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }] : [])];
     const wreck = overload || HEROES[c.hero].robot;
     // the body rises clear of the stairs, lifts and grates (never on the next one's way in)
-    const rise = riseSpot(this.fd(floor), roomId, x);
+    let rise = riseSpot(this.fd(floor), roomId, x);
+    // a body that falls in a boss arena rises outside its nearest door
+    const fdx = this.fd(floor), ar = fdx.boss && fdx.boss.room;
+    if (fdx.boss && rise.roomId === ar) {
+      const R = fdx.rooms[ar], side = x - R.x0 < R.x1 - x ? -1 : 1;
+      for (const nb of side < 0 ? [ar - 1, ar + 1] : [ar + 1, ar - 1]) {
+        if (!fdx.rooms[nb]) continue;
+        const sp = riseSpot(fdx, nb, nb < ar ? R.x0 - 20 : R.x1 + 20);
+        if (sp.roomId !== ar) { rise = sp; break; }
+      }
+    }
     if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, roomId: rise.roomId, x: Math.round(rise.x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, dead: false, seen: false });
     else drops.forEach((q, k) => d.items.push({ id: `${floor}-drop-${c.id}-${k}`, ...q, roomId, x: Math.round(x) + k * 10 }));
     c.keys = []; c.heavy = null;
@@ -186,7 +206,7 @@ export class Tower {
       };
     }
     return {
-      seed: this.seed, height: this.height, firstTower: this.firstTower, lifeNo: this.lifeNo, deepest: this.deepest,
+      seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, lifeNo: this.lifeNo, deepest: this.deepest,
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
       crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null })), out: this.out ? { ...this.out } : null,
       floors, streetAttempts: this.streetAttempts, found: { ...this.found },
@@ -194,7 +214,7 @@ export class Tower {
     };
   }
   static restore(s, templates, handFloors) {
-    const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors });
+    const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors, mobs: s.mobs ? 1 : 0 });
     Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0, found: { ...t.found, ...(s.found || {}) }, lastSummary: s.lastSummary || null });
     for (const c of t.crew) { c.keys ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; }
     // a save written mid-death by an older build: the survivor out goes on with half a heart, not none

@@ -15,10 +15,13 @@ import { ROOM_H, DOOR_TOP, DUCT_H } from './consts.js';
 import { stepBody, aabb } from './physics.js';
 import { ARSENAL, TIER_COLOUR, isMelee, sfxOf } from './arsenal.js';
 import { HEROES, maxHeartsOf } from './crew.js';
+import { immovable, bigOne } from './mobsfloor.js';
 
 const ACID_W = 28;
 const BOOM_R = 96, BOOM_CAP = 8, BOOM_T = 4;
-const brute = (z) => z.type === 'brute';
+// brute rules (never moved; stuns and pins capped at 2 s) cover the new zombies' bosses
+// and the mascot too; only brutes and bosses shrug off a one-hit axe and freeze (bigOne)
+const brute = (z) => immovable(z);
 const fix = (v) => Math.max(0, +v.toFixed(2));
 
 function segBox(xa, ya, xb, yb, s) {
@@ -206,7 +209,8 @@ export const arsenalMethods = {
       if (!z) return;
       const k0 = this.kills || 0;
       if (s.type === 'fire-axe') {
-        if (brute(z)) this.damageZombie(z, 3, h.face, false);
+        if (z.mob && this.mobBlocks(z, h.face)) { this._blocked = false; this.hitStop = Math.max(this.hitStop, 0.05); return; }
+        if (bigOne(z) || z.type === 'mascot') this.damageZombie(z, 3, h.face, false);
         else { this.emit({ t: 'hit', x: z.x, y: z.y - z.h / 2, dir: h.face, type: z.type }); z.hp = 0; this.killZombie(z, 'chop', h.face); }
         this.hitStop = Math.max(this.hitStop, 0.05);
       } else { // golf driver: a long drive down the hall
@@ -335,7 +339,7 @@ export const arsenalMethods = {
     this.emit({ t: 'beam', kind: 'freeze', x0: x, x1: ex, y });
     if (z) {
       if (z.frozen > 0) this.damageZombie(z, 1, h.face, false);
-      else if (brute(z)) { z.slow = 3; this.emit({ t: 'frost', x: z.x, y: z.y - z.h / 2, brute: true }); }
+      else if (bigOne(z)) { z.slow = 3; this.emit({ t: 'frost', x: z.x, y: z.y - z.h / 2, brute: true }); }
       else { z.frozen = 3; z.vx = 0; z.bite = 0; z.lunge = 0; z.charge = null; z.asleep = false; z.aware = true; this.emit({ t: 'frost', x: z.x, y: z.y - z.h / 2 }); }
     }
     this.useAmmo(1);
@@ -360,7 +364,8 @@ export const arsenalMethods = {
     const end = this.lineEnd(x, y, 420);
     const hit = this.lineZombies(x, y, end.x);
     this.beams.push({ kind: 'gold', x0: x, x1: end.x, y, t: 0.5, max: 0.5 });
-    for (const z of hit) { this.emit({ t: 'hit', x: z.x, y: z.y - z.h / 2, dir: h.face, type: z.type }); z.hp = 0; this.killZombie(z, 'shot', h.face); }
+    // a boss takes a big chunk, not an instant kill
+    for (const z of hit) { if (z.boss) { this.damageZombie(z, Math.ceil(z.maxHp * 0.4), h.face, true); continue; } this.emit({ t: 'hit', x: z.x, y: z.y - z.h / 2, dir: h.face, type: z.type }); z.hp = 0; this.killZombie(z, 'shot', h.face); }
     for (const d of this.drums) if (d.state === 'ok' && Math.abs(d.x - h.x) < Math.abs(end.x - h.x) && (d.x - h.x) * h.face > 0 && Math.abs(d.y - 8 - y) < 10) this.lightDrum(d, 0.1, 0);
     const q = HEROES[h.def.id]?.quips || ['Next.'];
     this.emit({ t: 'oneLiner', x0: x, x1: end.x, y, n: hit.length, line: q[Math.floor(this.rng.next() * q.length)] });
@@ -536,6 +541,7 @@ export const arsenalMethods = {
       if (!dead) for (const { z } of zHits) {
         b.hitSet.add(z);
         this.shotHit(b, z);
+        if (this._blocked) { this._blocked = false; dead = true; break; } // a riot shield stops it (pierce too)
         if (b.harpoon || b.flare) { dead = true; break; }
         if (b.hitSet.size > b.pierce) { dead = true; break; }
       }
@@ -568,7 +574,7 @@ export const arsenalMethods = {
     if (b.kind === 'water') { this.emit({ t: 'steam', x: z.x, y: z.y - z.h / 2 }); z.burn = 0; }
     if (b.kind === 'cork') this.emit({ t: 'fizz', x: z.x, y: z.y - z.h / 2 });
     this.damageZombie(z, b.dmg, dir, false);
-    if (!this.zombies.includes(z)) return;
+    if (this._blocked || !this.zombies.includes(z)) return;
     if (b.stun) this.stunZ(z, b.stun);
     if (b.pin) { z.pin = brute(z) ? Math.min(2, b.pin) : b.pin; z.vx = 0; z.bite = 0; z.lunge = 0; z.charge = null; this.emit({ t: 'pin', x: z.x, y: z.y - z.h / 2, face: dir }); }
     if (b.burn) { z.burn = Math.max(z.burn || 0, b.burn); this.emit({ t: 'ignite', x: z.x, y: z.y - z.h / 2 }); }

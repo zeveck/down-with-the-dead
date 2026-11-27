@@ -15,6 +15,8 @@ import { blackbox, onSeen, onVisit, ensure, revealAll, revealPlans } from './bla
 import { reachesExit } from './graph.js';
 import { ARSENAL } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
+import { mobsMethods, immovable } from './mobsfloor.js';
+import { MOB_ZT, MOB_NAMES } from './mobs.js';
 
 // The live tower and floor, for the parts of a floor that reach past it
 // (rescues join the crew, cameras light other floors). Tower sets `tower`.
@@ -28,9 +30,10 @@ const ZT = {
   brute: { hp: 16, w: 16, h: 36, speed: 26, wander: 8 }, // m5 play-test: 12 fell in under 2 s to dual pistols
   crawler: { hp: 2, w: 16, h: 10, speed: 50, wander: 12 },
   risen: { hp: 4, w: 10, h: 24, speed: 30, wander: 10 },
+  ...MOB_ZT, // the new kinds and bosses (mobs.js)
 };
 export const zkind = (t) => (ZT[t] ? t : 'shambler');
-export const ZOMBIE_NAMES = { shambler: 'Shambler', runner: 'Runner', screamer: 'Screamer', bloater: 'Bloater', brute: 'Brute', crawler: 'Crawler', risen: 'Risen crew' };
+export const ZOMBIE_NAMES = { shambler: 'Shambler', runner: 'Runner', screamer: 'Screamer', bloater: 'Bloater', brute: 'Brute', crawler: 'Crawler', risen: 'Risen crew', ...MOB_NAMES };
 
 const DRUM_R = 64;
 // Tuned in the m5 play-test: the brute's tell is a beat shorter and its charge a
@@ -217,6 +220,7 @@ export class Floor {
     this.holes = (d.breaches || []).map((b) => ({ x: typeof b === 'string' ? Number(b.split('@')[1]) : b }));
     this.charges = [];
     this.siege = fd.siege ? { ...fd.siege, state: d.setPiece === 'done' ? 'done' : 'idle', t: 0, wave: 0 } : null;
+    this.initMobs(); // the new zombies: boss and arena, swarm grate, hazards (mobsfloor.js)
     this.alarmT = 0;
     this.breachX = null;
     // A new survivor, or back after time away: the awake ones that were
@@ -289,6 +293,7 @@ export class Floor {
       wave: !!z.wave, vent: z.vent ?? null, shriek: 0, shrieked: false, charge: null, chargeCd: 1, seen: false,
     };
     if (out.vent !== null) out.y = DUCT_H - 1;
+    this.mobInit(out, z);
     return out;
   }
 
@@ -366,6 +371,7 @@ export class Floor {
     if (!h.dead) this.updateHero(inp, dt);
     if (this.bruteRest > 0) this.bruteRest -= dt;
     this.updateZombies(dt);
+    this.updateMobs(dt);
     this.updateDrums(dt);
     this.updateTurrets(dt);
     this.updateBullets(dt);
@@ -433,7 +439,8 @@ export class Floor {
       if (mv) h.face = mv;
       // crouched: a slow shuffle (under high laser beams)
       const target = mv * (h.crouch ? RUN * 0.4 : RUN * sprint);
-      const acc = h.onGround ? 1400 : 900;
+      // a janitor's wet floor only lowers the deceleration (top speed and jump unchanged)
+      const acc = h.onGround ? (this.wet.length && Math.abs(target) < Math.abs(h.vx) + 0.01 && this.onWet(h) ? 220 : 1400) : 900;
       if (h.vx < target) h.vx = Math.min(target, h.vx + acc * dt);
       else if (h.vx > target) h.vx = Math.max(target, h.vx - acc * dt);
     }
@@ -674,7 +681,7 @@ export class Floor {
   // dazed or looking for you counts as aware and only gets shoved.
   canTakedown(z) {
     const h = this.hero;
-    if (z.horde || z.wave) return false;
+    if (z.horde || z.wave || z.boss) return false;
     if (z.asleep) return true;
     if (z.aware || z.alert > 0 || z.bite > 0 || z.lunge > 0 || z.charge || z.lost > 0 || z.shriek > 0 || z.stun > 0 || z.knock > 0 || z.notice > 0.2) return false;
     if (z.vent !== null) return false;
@@ -751,6 +758,7 @@ export class Floor {
     if (!z) return;
     // (one that turned its back mid-swing still goes down quietly)
     if (this.canTakedown(z)) { this.startTakedown(z); h.stateT = 0.1; return; }
+    if (z.mob || z.elite) { if (this.mobKick(z)) return; }
     if (z.type === 'brute' && z.face === h.face) {
       // a kick to a brute's back stuns it 2 s
       this.hitStop = 0.06;
@@ -1333,7 +1341,8 @@ export class Floor {
   // spare: a shove, which never takes the last hit point
   damageZombie(z, dmg, dir, noisy = true, silentKill = false, heal = 0, spare = false) {
     // a frozen zombie shatters on any hit (never a brute: freeze only slows one)
-    if (z.frozen > 0 && z.type !== 'brute' && !spare) { z.hp = 0; this.emit({ t: 'shatter', x: z.x, y: z.y }); this.killZombie(z, 'shatter', dir); return; }
+    if (z.mob || z.elite) { const m = this.mobHit(z, dmg, dir, spare); if (m === null) return; dmg = m; }
+    if (z.frozen > 0 && z.type !== 'brute' && !z.boss && !spare) { z.hp = 0; this.emit({ t: 'shatter', x: z.x, y: z.y }); this.killZombie(z, 'shatter', dir); return; }
     if (z.stun > 0) dmg *= 2;
     const hp0 = z.hp;
     z.hp -= dmg;
@@ -1342,6 +1351,7 @@ export class Floor {
     if (!z.aware && !z.asleep) { z.aware = true; z.alert = 0.25; this.emit({ t: 'notice', x: z.x, y: z.y - z.h, id: z.id }); }
     if (z.asleep) { z.asleep = false; z.aware = true; z.alert = 0.3; this.emit({ t: 'wake', x: z.x, y: z.y - z.h, id: z.id }); }
     this.emit({ t: 'hit', x: z.x, y: z.y - z.h / 2, dir, type: z.type });
+    if (z.boss) this.afterHit(z);
     if (z.hp <= 0) {
       this.killZombie(z, silentKill ? 'finish' : 'shot', dir);
       if (heal && this.crew.hearts > 0 && this.crew.hearts < maxHeartsOf(this.crew)) { this.crew.hearts = Math.min(maxHeartsOf(this.crew), this.crew.hearts + heal); this.emit({ t: 'heal', x: this.hero.x, y: this.hero.y - 20, halves: heal, drain: true, fromX: z.x, fromY: z.y - 12 }); }
@@ -1359,6 +1369,11 @@ export class Floor {
       this.sfx('bloater-pop');
     }
     if (z.type === 'brute' && how !== 'finish') { this.slowmo = { t: 0.4, scale: 0.3 }; this.emit({ t: 'bigDeath', x: z.x, y: z.y - 20 }); }
+    // the new zombies: elites' bursts and clouds, the mascot's shambler, variant drops, bosses and their adds
+    if ((z.mob || z.elite || z.variant || z.add) && this.mobDie(z, how, dir) === 'stop') {
+      if (z.add) { this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, variant: z.variant }); this.kills = (this.kills || 0) + 1; }
+      return;
+    }
     // the last zombie in a room after a real fight (2+ fell there): a slow-motion beat
     if (z.vent === null) {
       const ri = this.roomAt(z.x);
@@ -1380,7 +1395,7 @@ export class Floor {
       r.keys = []; r.heavy = null;
     } else if (z.driftOf) z.driftOf.dead = true;
     else this.d.dead.push(z.id);
-    this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero, id: z.id });
+    this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero, id: z.id, variant: z.variant, elite: z.elite });
     this.kills = (this.kills || 0) + 1;
     if (this.zombies.length === 0 && this.rooms.every((r) => r.lit)) this.emit({ t: 'floorClear' });
   }
@@ -1412,7 +1427,9 @@ export class Floor {
       // held still for the beat of a takedown
       if (z.held) { if (h.state === 'takedown' && h.tdZ === z) { z.vx = 0; stepBody(z, this.world, dt); continue; } z.held = false; }
       // frozen, pinned, pulled, dancing to a boombox, burning (arsenalfloor.js)
+      if (z.ceiling) { this.bossStep(z, h, dt); continue; } // the Specimen hangs from the ceiling: nothing moves it
       if (this.arsenalZ(z, dt)) continue;
+      if (z.boss) { this.bossStep(z, h, dt); continue; } // bosses in their arena (mobsfloor.js)
       const T = ZT[z.type];
       const zr = this.roomAt(z.x);
       if (z.stun > 0) {
@@ -1475,13 +1492,14 @@ export class Floor {
       const adx = Math.abs(dx);
       if (z.type === 'screamer' && !z.shrieked && this.canSee(z, h)) { z.shriek = SCREAM_WIND; z.vx = 0; this.emit({ t: 'shriekWind', x: z.x, y: z.y - z.h, id: z.id }); continue; }
       if (z.type === 'brute' && this.bruteStep(z, h, dt)) continue;
+      if (z.mob && this.mobStep(z, h, dt)) continue;
       z.face = Math.sign(dx) || z.face;
       // Bite: wind up, then bite if the hero is still in the mouth.
       if (z.bite > 0) {
         z.bite -= dt;
         z.vx = 0;
         if (z.bite <= 0) {
-          if (this.inMouth(z, h)) { if (this.hurtHero(2, ZOMBIE_NAMES[z.shownType] || cap(z.shownType), z.x)) this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); }
+          if (this.inMouth(z, h)) { if (this.hurtHero(2, ZOMBIE_NAMES[z.shownType] || cap(z.shownType), z.x)) { this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); if (z.elite) this.biteFx(z); } }
           z.biteCd = 0.9;
         }
         stepBody(z, this.world, dt);
@@ -1491,13 +1509,14 @@ export class Floor {
       if (z.type === 'runner') {
         if (z.lunge > 0) {
           z.lunge -= dt;
-          if (this.inMouth(z, h, 2)) { if (this.hurtHero(2, 'Runner', z.x)) this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); z.lunge = 0; z.biteCd = 0.9; }
+          if (this.inMouth(z, h, 2)) { if (this.hurtHero(2, 'Runner', z.x)) { this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); if (z.elite) this.biteFx(z); } z.lunge = 0; z.biteCd = 0.9; }
         } else if (adx > 24 && adx < 60 && z.onGround && z.lungeCd <= 0 && Math.abs(h.y - z.y) < 30) {
           z.lunge = 0.45; z.lungeCd = 1.4; z.vy = -150; z.vx = z.face * 190;
           this.emit({ t: 'lunge', x: z.x, y: z.y, id: z.id });
         }
       }
-      if (z.lunge <= 0) z.vx = adx > 6 ? z.face * T.speed * (z.slow > 0 ? 0.5 : 1) : 0;
+      // a rager runs 1.3x, never faster than the hero's 90
+      if (z.lunge <= 0) z.vx = adx > 6 ? z.face * (z.elite === 'rager' ? Math.min(90, T.speed * 1.3) : T.speed) * (z.slow > 0 ? 0.5 : 1) : 0;
       stepBody(z, this.world, dt);
     }
   }
@@ -1576,7 +1595,7 @@ export class Floor {
     const top = z.y - z.h;
     let y0 = top + 1, y1 = top + 13;
     if (z.type === 'brute') { y0 = top + 8; y1 = top + 30; }
-    if (z.type === 'crawler') { y0 = top - 2; y1 = top + 10; }
+    if (z.type === 'crawler' || z.type === 'swarm') { y0 = top - 2; y1 = top + 10; }
     const reach = z.type === 'brute' ? 16 : 13;
     const mouth = { x0: z.face > 0 ? z.x : z.x - reach - slack, x1: z.face > 0 ? z.x + reach + slack : z.x, y0, y1 };
     return overlap(mouth, aabb(h));
@@ -1618,9 +1637,11 @@ export class Floor {
           if (b.rocket) { b.x = ox + (b.x - ox) * t; b.y = oy + (b.y - oy) * t; this.rocketBoom(b); dead = true; break; }
           const unaware = z.asleep || !z.aware;
           const dmg = b.dmg * (b.unawareX2 && unaware ? 2 : 1);
-          const kb = z.type === 'brute' ? 0.2 : 1;
-          z.vx += Math.sign(b.vx) * b.knock * kb; z.knock = Math.max(z.knock, z.type === 'brute' ? 0 : 0.08);
+          if (z.mob && this.mobBlocks(z, Math.sign(b.vx))) { this._blocked = false; dead = true; break; } // a riot shield stops it (pierce too)
+          const kb = z.type === 'brute' ? 0.2 : immovable(z) ? 0 : 1;
+          z.vx += Math.sign(b.vx) * b.knock * kb; z.knock = Math.max(z.knock, immovable(z) ? 0 : 0.08);
           this.damageZombie(z, dmg, Math.sign(b.vx), !b.silent, b.silent && unaware, b.heal);
+          if (this._blocked) { this._blocked = false; dead = true; break; }
           if (b.hitSet && b.hitSet.size < b.pierce) { b.hitSet.add(z); this.emit({ t: 'pierce', x: b.x, y: b.y }); continue; }
           dead = true; break;
         }
@@ -1727,14 +1748,20 @@ export class Floor {
     this.scorch.push([Math.round(x), big]);
     (this.d.scorch = this.d.scorch || []).push([Math.round(x), big]);
     if (chain >= 2 && cause === 'drum') this.slowmo = { t: 0.4, scale: 0.3 };
+    this._blast = true;
     for (const z of this.zombies.slice()) {
-      const zy = z.vent !== null ? DUCT_H - 5 : z.y - 12;
+      const zy = z.vent !== null ? DUCT_H - 5 : z.ceiling ? z.y - z.h / 2 : z.y - 12;
       if (Math.hypot(z.x - x, zy - y) > r) continue;
+      // a boss is never knocked about or killed outright: a blast takes a chunk
+      if (z.boss) { this.damageZombie(z, cause === 'overload' ? Math.ceil(z.maxHp * 0.3) : o.bruteDmg || o.dmg || 10, Math.sign(z.x - x) || 1, true); continue; }
+      if (z.type === 'mascot' && o.dmg && z.hp > o.dmg) { this.damageZombie(z, o.dmg, Math.sign(z.x - x) || 1, true); continue; }
       // (a brute is never knocked about; a rocket hurts one badly but only the One-Liner kills it outright)
       if (o.dmg && z.hp > o.dmg) { if (z.type !== 'brute') { z.vx += Math.sign(z.x - x) * 120; z.knock = 0.2; } this.damageZombie(z, o.dmg, Math.sign(z.x - x) || 1, true); continue; }
       if (o.bruteDmg && z.type === 'brute' && z.hp > o.bruteDmg) { this.damageZombie(z, o.bruteDmg, Math.sign(z.x - x) || 1, true); continue; }
       z.hp = 0; this.killZombie(z, 'blast', Math.sign(z.x - x) || 1);
     }
+    this._blast = false;
+    this.blastDesk(x, y, r, o);
     const h = this.hero;
     if (cause !== 'overload' && !o.heroSafe && Math.hypot(h.x - x, h.y - 13 - y) <= r) this.hurtHero(o.heroDmg ?? 4, 'Explosion', x);
     for (const d of this.drums) {
@@ -1930,7 +1957,7 @@ export class Floor {
       heavy: this.foundInfo(),
       keys: c.keys.slice(), charges: this.hero.def.special === 'breach' ? c.charges || 0 : null,
       patchUsed: this.hero.def.special === 'patch' ? c.patchFloor === this.n : null,
-      siege: this.siegeInfo(), shield: this.hero.shield, medkit: !!c.medkit,
+      siege: this.siegeInfo(), shield: this.hero.shield, medkit: !!c.medkit, boss: this.bossInfo(), burning: this.burnHero > 0,
       weapon: this.weapon().name,
     };
   }
@@ -1942,7 +1969,7 @@ export class Floor {
     d.moved = {};
     const calm = [];
     for (const z of this.zombies) {
-      if (z.horde || z.wave) continue;
+      if (z.horde || z.wave || z.add || z.boss) continue;
       if (z.risenOf) { z.risenOf.x = Math.round(z.x); z.risenOf.roomId = this.roomAt(z.x); continue; }
       if (z.driftOf) { z.driftOf.x = Math.round(z.x); z.driftOf.roomId = this.roomAt(z.x); continue; }
       const orig = this.fd.zombies.find((q) => q.id === z.id);
@@ -1958,7 +1985,8 @@ export class Floor {
   captureDelta() {
     const d = this.d;
     this.captureZombies();
-    // a siege in progress isn't saved: its doors go back as they were
+    this.saveBoss();
+    // a siege (or a boss arena's seal) in progress isn't saved: its doors go back as they were
     for (const dr of this.doors) if (dr.sealed && dr.wasState && dr.wasState !== 'closed') d.doors[dr.id] = dr.wasState === 'kicked' ? 'kicked' : 'open';
     d.known = [...this.map.known];
     d.peek = [...this.map.peek];
@@ -1998,13 +2026,15 @@ export function riseSpot(fd, roomId, x, extra = []) {
   return nb || own || { x: Math.round(x), roomId };
 }
 
-Object.assign(Floor.prototype, arsenalMethods);
+Object.assign(Floor.prototype, arsenalMethods, mobsMethods);
+Floor.prototype.ZT = ZT;
 
 export function emptyDelta() {
   return {
     seen: [], known: [], peek: [], intel: null, heard: {}, doors: {}, dead: [], woken: [], moved: {}, drift: [], loot: [],
     turretsOff: [], uvOff: [], lockdownsOpen: [], switches: [], breaches: [], rescued: [], deaths: [],
     risen: [], items: [], setPiece: null, burst: [], drums: [], scorch: [], siegeAttempt: 0, wander: null,
+    boss: null, swarmDone: false, mobLoot: [],
   };
 }
 

@@ -18,6 +18,7 @@ import {
 } from './consts.js';
 import { checkFloor, buildGraph, regionAt } from './graph.js';
 import { placeArsenal } from './arsenal.js';
+import { bossFloors, mobsPass } from './mobs.js';
 
 export const FLOOR_REROLLS = 20;
 export const SPINE_REROLLS = 12;
@@ -128,7 +129,7 @@ function makeRoom(i, tpl, x0, w, flip, floorN) {
     safe: !!tpl.safe, noSpawns: !!tpl.safe || !!tpl.noSpawns, signs: [], theme: tpl.theme || null,
     rare: !!tpl.rare, door: tpl.door || null, x: lay.extra, hidden: !!tpl.hidden,
     // a breach charge is refused over (and in) these rooms
-    noBreach: !!(tpl.safe || tpl.door || tpl.atrium || tpl.setPiece),
+    noBreach: !!(tpl.safe || tpl.door || tpl.atrium || tpl.setPiece || tpl.kind === 'arena'),
   };
 }
 
@@ -212,8 +213,9 @@ function handFeature(def, mirror, key) { return mirror ? FLOOR_W - def[key] : de
 
 // The floors' kinds come from the height alone (no random draw), so the
 // tower-level placements can be made before any spine or floor is built.
-export function skeleton(H, firstTower) {
+export function skeleton(H, firstTower, mobs = 0) {
   const out = [null];
+  const bosses = mobs ? bossFloors(H) : {};
   for (let f = 1; f <= H; f++) {
     const z = zoneOf(f, H), f0 = zoneFirst(z, H);
     let kind = 'gen', setPiece = null;
@@ -224,7 +226,10 @@ export function skeleton(H, firstTower) {
       const spFloor = firstTower && z === 0 ? 3 : f0;
       if (f === spFloor) setPiece = SET_PIECES[z];
     }
-    out.push({ n: f, kind, setPiece, landing: isLanding(f, H), specials: [], atrium: null });
+    const fl = { n: f, kind, setPiece, landing: isLanding(f, H), specials: [], atrium: null };
+    // a boss floor (towers with the new zombies): its arena is pinned like a set piece
+    if (bosses[f] && kind === 'gen' && !setPiece && !fl.landing) fl.bossFloor = bosses[f];
+    out.push(fl);
   }
   return out;
 }
@@ -236,7 +241,7 @@ function buildSpine(ctx, z, reroll, prevDown) {
   const floors = [];
   for (let f = f0; f <= f1; f++) {
     const k = skel[f];
-    floors.push({ n: f, kind: k.kind, setPiece: k.setPiece, landing: k.landing, arrivalX: null, downX: null, mirror: false, shaft: null, specials: k.specials.slice(), atrium: null, wantAtrium: k.atrium });
+    floors.push({ n: f, kind: k.kind, setPiece: k.setPiece, landing: k.landing, arrivalX: null, downX: null, mirror: false, shaft: null, specials: k.specials.slice(), atrium: null, wantAtrium: k.atrium, ...(k.bossFloor ? { bossFloor: k.bossFloor } : {}) });
   }
   const at = (f) => floors[f - f0];
   // Elevator shaft: one column through part of the zone.
@@ -325,7 +330,7 @@ function placeSpecials(ctx, skel) {
   const rng = streams.tower(seed, 7);
   const all = skel.slice(1);
   const byN = (n) => skel[n];
-  const plain = (fl) => fl.kind === 'gen' && !fl.landing && !fl.setPiece;
+  const plain = (fl) => fl.kind === 'gen' && !fl.landing && !fl.setPiece && !fl.bossFloor;
   const placements = { rescues: [], landingRescues: [], nick: null, robotLab: null, keycard: null, vault: null, vaultKey: null, atriums: [] };
   for (let b = 1; b <= H; b += 4) {
     const elig = [];
@@ -434,6 +439,12 @@ export function fillFloor(ctx, fl, reroll) {
     groups.push(optsFor(byId(fl.atrium.part === 'upper' ? 'atrium-upper' : 'atrium-lower'), fl.atrium.x0));
   }
   if (fl.atrium && fl.atrium.part === 'lower' && fl.setPiece) groups.push(optsFor(byId('atrium-lower'), fl.atrium.x0));
+  // a boss floor's arena: between the arrival stairs and the stairs down when it fits
+  if (fl.bossFloor && byId('boss-arena')) {
+    const all = optsFor(byId('boss-arena')), lo = Math.min(fl.arrivalX, fl.downX), hi = Math.max(fl.arrivalX, fl.downX);
+    const mid = all.filter((o) => o.x0 > lo && o.x0 + o.w < hi);
+    groups.push(mid.length ? mid : all);
+  }
   const PIN = { rescue: 'trap-room', nick: 'trap-room', robotLab: 'robot-lab', keycard: 'lab-office', vault: 'vampire-vault', vaultKey: 'records-room' };
   const pinned = [];
   for (const sp of fl.specials) {
@@ -446,7 +457,7 @@ export function fillFloor(ctx, fl, reroll) {
   // and blueprints show it). Optional: if it doesn't fit, the floor has none.
   // Its own stream, so the decision doesn't shift with rerolls.
   let hiddenGroup = null;
-  if (!fl.setPiece && !fl.landing && !fl.atrium && reroll < 2) { // a floor that won't fill with one gets none
+  if (!fl.setPiece && !fl.landing && !fl.atrium && !fl.bossFloor && reroll < 2) { // a floor that won't fill with one gets none
     const hr = new Rng(hash(seed, 'hidden', fl.n, reroll));
     const hp = templates.filter((t) => t.hidden && (t.zones || []).includes(z + 1));
     if (hp.length && hr.chance(HIDDEN_CHANCE)) { const o = optsFor(hr.pick(hp)); if (o.length) { hiddenGroup = o; groups.push(o); } }
@@ -520,6 +531,7 @@ function assemble(ctx, fl, z, rooms, doorKinds = {}) {
     survivors: [], traps: [], bays: [], coffins: [], tanks: [], siege: null,
   };
   fd.atrium = fl.atrium || null;
+  if (fl.bossFloor) fd.bossFloor = fl.bossFloor;
   for (let i = 0; i + 1 < rooms.length; i++) {
     // a trap room's door is a lockdown door; the vault's is the vault door
     const special = rooms[i].door || rooms[i + 1].door;
@@ -729,12 +741,12 @@ function buildHandFloor(ctx, fl, def, z, rng) {
 }
 
 // ---------------------------------------------------------------- tower
-export function generateTower({ seed, height, templates, handFloors, firstTower = false }) {
+export function generateTower({ seed, height, templates, handFloors, firstTower = false, mobs = 0 }) {
   const H = height;
   const trng = streams.tower(seed, 0);
   const elevatorX = onGrid(trng.range(320, 1120)) ;
-  const skel = skeleton(H, firstTower);
-  const ctx = { seed, height: H, templates, handFloors, firstTower, elevatorX, skel };
+  const skel = skeleton(H, firstTower, mobs);
+  const ctx = { seed, height: H, templates, handFloors, firstTower, elevatorX, skel, mobs };
   const placements = placeSpecials(ctx, skel);
   const spines = [];
   const floors = [null];
@@ -780,7 +792,10 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
   // the Arsenal: found weapons on their own seeded streams, after every floor
   // is built (so nothing above draws differently; arsenal.js)
   const arsenal = placeArsenal(seed, H, floors, zoneOf);
-  return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats, arsenal };
+  // the new zombies (tower.mobs = 1): kind swaps, elites, swarms, bosses, on
+  // their own streams after everything else (Short: nothing; mobs.js)
+  const mob = mobs ? mobsPass(seed, H, floors) : null;
+  return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats, arsenal, mobs: mobs ? 1 : 0, mob };
 }
 
 export { hash };
