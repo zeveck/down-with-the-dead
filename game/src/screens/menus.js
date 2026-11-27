@@ -3,7 +3,8 @@
 // backgrounds made of shapes (milestone 2 brings the paintings).
 import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap } from '../render.js';
 import { input } from '../input.js';
-import { Menu, button, pointer, hit, drawPanel } from '../ui.js';
+import { Menu, button, pointer, hit, drawPanel, promptLine, buttonsShownPush } from '../ui.js';
+import { affordable } from '../workshop.js';
 import { bg, ui as uiArt, tile } from '../assets.js';
 import { drawFrame, portrait, anim, frameAt } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
@@ -49,12 +50,15 @@ const ACTIONS_ANY = () => ['confirm', 'jump', 'fire', 'kick', 'use', 'left', 'ri
 export class TitleScreen {
   constructor(app) {
     this.app = app; this.name = 'title'; this.t = 0; this.started = false;
-    const H = app.slot.firstGameDone ? ['short', 'tall', 'sky'] : ['short'];
-    this.h = 0;
-    const items = [{ label: 'New Game', act: () => app.newGame(H[this.h]) }];
-    if (app.slot.firstGameDone) items.push({ label: 'Tower', value: () => HEIGHT_NAMES[{ short: 25, tall: 50, sky: 100 }[H[this.h]]], onSide: (d) => { this.h = (this.h + d + 3) % 3; }, act: () => { this.h = (this.h + 1) % 3; } });
-    if (app.tower && !app.tower.fallen && !app.tower.won) items.unshift({ label: 'Continue', act: () => app.toRoof() });
-    this.menu = new Menu(items, { x: () => view.W / 2, y: 150, w: 150, h: 16, armAfter: 0.3 });
+    const last = app.saves.last();
+    const sm = last ? app.saves.list().find((r) => r.id === last)?.summary : null;
+    const items = [];
+    if (last) items.push({ label: sm?.inTower ? `Continue: ${sm.height}, floor ${Math.max(1, sm.deepest)}` : 'Continue', act: () => app.resumeSlot(last) });
+    items.push({ label: 'Load', act: () => app.open('load') });
+    items.push({ label: 'New Game', act: () => app.newGame() });
+    items.push({ label: 'Sound Check', act: () => app.open('soundCheck') });
+    items.push({ label: 'Settings', act: () => app.open('settings') });
+    this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3 });
   }
   update(dt) {
     this.t += dt;
@@ -83,10 +87,12 @@ export class TitleScreen {
     text('Every death is a map.', view.W / 2, 66, PAL.cyan, 'center');
     if (!this.started) {
       const s = this.app.touch ? 'Tap to start' : 'Press any key or button';
+      if (!this.app.touch && input.padConnected === false) { /* browsers reveal a controller only after a press */ }
       const w = textWidth(s) + 16;
       rect(view.W / 2 - w / 2, 154, w, 13, 'rgba(10,13,22,0.85)');
       if (Math.floor(T * 2) % 2 === 0) text(s, view.W / 2, 158, PAL.yellow, 'center');
     } else this.menu.draw();
+    { const s = 'Game idea by Derek Z  -  made with gamegen and Claude', w = textWidth(s) + 12; rect(view.W / 2 - w / 2, 257, w, 11, 'rgba(10,13,22,0.8)'); text(s, view.W / 2, 260, '#9aa0b8', 'center', null); }
   }
 
 }
@@ -100,11 +106,16 @@ export class RoofScreen {
     this.menu = new Menu([
       { label: 'Send next', act: () => this.send() },
       { label: 'Start', value: () => (this.landings[this.land] ? `Elevator to ${this.landings[this.land]}` : 'Roof door'), onSide: (d) => { this.land = (this.land + d + this.landings.length) % this.landings.length; }, act: () => { this.land = (this.land + 1) % this.landings.length; }, disabled: this.landings.length < 2 },
+      { label: 'Crew card', act: () => this.card() },
+      { label: 'Workshop', act: () => app.open('workshop') },
       { label: 'Map', act: () => app.openMap() },
-    ], { x: () => view.W - 92, y: 150, w: 160, h: 16, armAfter: 0.3 });
+      { label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
+      { label: 'Save and quit', act: () => app.saveAndQuit() },
+    ], { x: () => view.W - 90, y: 128, w: 160, h: 14, gap: 3, armAfter: 0.3 });
     this.flash = new Set(T.lastSummary ? T.lastSummary.newRooms : []);
   }
   get ready() { return this.app.tower.ready(); }
+  card() { const c = this.ready[this.choice]; if (c) this.app.open('crewCard', { crewId: c.id }); }
   send() {
     const c = this.ready[this.choice];
     if (!c) return;
@@ -112,10 +123,12 @@ export class RoofScreen {
   }
   update(dt) {
     this.t += dt;
+    if (this.stats) { if (['confirm', 'back', 'pause', 'jump', 'kick'].some((a) => input.pressed(a)) || pointer.up) { this.stats = false; input.block(); pointer.up = null; } return; }
     const nav = input.nav();
     if (this.menu.focus === 0 && (nav === 'left' || nav === 'right')) { const n = this.ready.length; this.choice = (this.choice + (nav === 'left' ? -1 : 1) + n) % n; audio.play('ui'); }
     // tap a crew card to pick them
-    if (pointer.up) this.cards().forEach((r, i) => { if (hit(r, pointer.up)) this.choice = i; });
+    if (pointer.up) this.cards().forEach((r, i) => { if (hit(r, pointer.up)) { if (this.choice === i) { this.card(); pointer.up = null; } else { this.choice = i; audio.play('ui'); } } });
+    if (!pointer.up && pointer.down) this.cards().forEach((r) => { if (hit(r, pointer.down)) pointer.down = null; });
     this.menu.update(dt);
     if (input.pressed('map')) this.app.openMap();
   }
@@ -178,18 +191,34 @@ export class RoofScreen {
     const c = rd[this.choice];
     const rx = view.W - 176;
     if (c) {
-      const lines = wrap(`"${HEROES[c.hero].lines.out}"`, 168);
-      rect(rx - 4, 114, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
-      text(`Next: ${c.name}`, rx, 118, PAL.yellow, 'left');
-      lines.forEach((ln, i) => text(ln, rx, 128 + i * 9, PAL.white, 'left'));
+      const out = HEROES[c.hero]?.lines?.out || '';
+      const lines = wrap(`"${out}"`, 168).slice(0, 2);
+      rect(rx - 4, 90, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
+      text(`Next: ${c.name}${c.weapon === 'alt' ? ' (alt weapon)' : ''}`, rx, 94, PAL.yellow, 'left');
+      lines.forEach((ln, i) => text(ln, rx, 104 + i * 9, PAL.white, 'left'));
     }
     this.menu.draw();
-    const sup = `${this.app.slot.supplies + T.stats.banked} supplies banked`;
+    // a badge on Workshop when something's affordable
+    if (affordable(this.app.slot)) { const r = this.menu.rects()[3]; rect(r.x + r.w - 7, r.y - 2, 8, 8, PAL.ink); rect(r.x + r.w - 6, r.y - 1, 6, 6, PAL.green); rect(r.x + r.w - 4, r.y, 2, 4, PAL.ink); rect(r.x + r.w - 5, r.y + 1, 4, 2, PAL.ink); }
+    if (this.stats) this.drawStats();
+    const sup = `${this.app.wallet()} supplies banked`;
     rect(view.W - textWidth(sup) - 18, 4, textWidth(sup) + 12, 12, 'rgba(10,13,22,0.8)');
     text(sup, view.W - 12, 7, PAL.green, 'right');
   }
 
 }
+
+RoofScreen.prototype.drawStats = function () {
+  const T = this.app.tower;
+  rect(0, 0, view.W, 270, 'rgba(5,7,12,0.6)');
+  const w = 220, x = Math.round(view.W / 2 - w / 2), y = 50;
+  drawPanel(x, y, w, 150);
+  text('TOWER STATS', view.W / 2, y + 10, PAL.orange, 'center', PAL.ink, 2);
+  const rows = [['Tower', `${HEIGHT_NAMES[T.height] || T.height} (${T.height} floors)`], ['Deepest floor', `${T.deepest} / ${T.height}`], ['Landings powered', `${T.landingsPowered.length}`], ['Lives used', `${T.lifeNo}`], ['Crew left', `${T.alive().length} of ${T.crew.length}`], ['Zombies killed', `${T.stats.kills}`], ['Supplies banked', `${T.stats.banked}`], ['Time', fmt(T.stats.timeMs)]];
+  rows.forEach(([a, b], i) => { text(a, x + 14, y + 32 + i * 12, PAL.grey); text(b, x + w - 14, y + 32 + i * 12, PAL.white, 'right'); });
+  promptLine('{back} or tap to close', view.W / 2, y + 136, PAL.grey, 'center');
+  buttonsShownPush('Close', x, y, w, 150);
+};
 
 // Signal Lost: the last frame frozen under static, the killer named.
 export class SignalLostScreen {
@@ -208,9 +237,10 @@ export class SignalLostScreen {
     staticNoise(0, 0, view.W, 270, 500, 0.35);
     // the radio monitor, close up: its screen shows the last frame under static
     const m = uiArt('radio-monitor');
-    const S = 3, mw = 64 * S, mh = 48 * S;
+    const [m0w, m0h] = m?.size || [128, 96];
+    const S = Math.max(1, Math.floor(200 / m0w * 2) / 2), mw = m0w * S, mh = m0h * S;
     const mx = Math.round(view.W / 2 - mw / 2), my = Math.round(270 - mh - 24);
-    const sc = m ? m.screen : { x: 8, y: 13, w: 32, h: 25 };
+    const sc = m ? m.screen : { x: 14, y: 30, w: 66, h: 48 };
     const sx0 = mx + sc.x * S, sy0 = my + sc.y * S, sw = sc.w * S, sh = sc.h * S;
     if (m?.img) { g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, mw, mh); g.restore(); }
     // its screen: a 1x crop of the frozen frame round where the survivor fell, under static
@@ -236,17 +266,19 @@ export class PauseScreen {
   constructor(app) {
     this.app = app; this.name = 'pause'; this.under = app.play;
     const canOverload = !app.play.floor.inLanding(app.play.floor.hero.x) && !app.play.floor.hero.dead;
-    this.menu = new Menu([
+    const items = [
       { label: 'Resume', act: () => app.resume() },
       { label: 'Map', act: () => app.openMap(true) },
-      { label: 'Sound', value: () => (audio.muted ? 'off' : 'on'), act: () => audio.toggleMute() },
-      { label: 'Music', value: () => `${Math.round(audio.musicVol * 10)}`, onSide: (d) => audio.setMusicVol(Math.round(audio.musicVol * 10 + d) / 10), act: () => audio.setMusicVol(audio.musicVol >= 1 ? 0 : Math.round(audio.musicVol * 10 + 1) / 10) },
-      { label: 'Effects', value: () => `${Math.round(audio.sfxVol * 10)}`, onSide: (d) => { audio.setSfxVol(Math.round(audio.sfxVol * 10 + d) / 10); audio.sfx('ui-select'); }, act: () => audio.setSfxVol(audio.sfxVol >= 1 ? 0 : Math.round(audio.sfxVol * 10 + 1) / 10) },
-      { label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.overload(); } },
-      { label: 'Quit to title', act: () => app.toTitle() },
-    ], { x: () => view.W / 2, y: 72, w: 160, h: 16, armAfter: 0.15 });
+      { label: 'How to play', act: () => app.open('howto') },
+      { label: 'Settings', act: () => app.open('settings') },
+    ];
+    if (window.gameReport?.shown?.()) items.push({ label: 'Report a bug', act: () => window.gameReport.open() });
+    items.push({ label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.overload(); } });
+    items.push({ label: 'Save and quit', act: () => app.saveAndQuit() });
+    this.menu = new Menu(items, { x: () => view.W / 2, y: 72, w: 160, h: 16, armAfter: 0.15 });
   }
   update(dt) {
+    if (window.gameReport?.isOpen?.()) return;
     if (input.pressed('pause') || input.pressed('back')) { this.app.resume(); return; }
     this.menu.update(dt);
   }
@@ -257,10 +289,12 @@ export class PauseScreen {
     drawPanel(view.W / 2 - 100, 40, 200, 40 + n * 20);
     text('PAUSED', view.W / 2, 50, PAL.orange, 'center', PAL.ink, 2);
     if (this.app.padLost) text('Controller disconnected', view.W / 2, 66, PAL.red, 'center');
+    else text(`Floor ${this.under.floor.n} of ${this.app.tower.height}`, view.W / 2, 66, PAL.grey, 'center');
     this.menu.draw();
-    const tip = 'Overload: hold to blow the black box (a full scan, then a blast)';
-    rect(view.W / 2 - textWidth(tip) / 2 - 6, 246, textWidth(tip) + 12, 13, 'rgba(10,13,22,0.85)');
-    text(tip, view.W / 2, 250, PAL.grey, 'center');
+    const tip = this.app.touch ? 'Overload: hold to blow the black box (a full scan, then a blast)' : 'Overload: hold to blow the black box  ({overload} in play)';
+    const tw = promptLine(tip, 0, 0, PAL.grey, 'left', true);
+    rect(view.W / 2 - tw / 2 - 6, 246, tw + 12, 14, 'rgba(10,13,22,0.85)');
+    promptLine(tip, view.W / 2, 251, PAL.grey, 'center');
   }
 
 }
@@ -322,7 +356,7 @@ export class RideScreen {
 export class EndScreen {
   constructor(app, won) {
     this.app = app; this.name = won ? 'street' : 'fallen'; this.won = won; this.t = 0;
-    this.menu = new Menu([{ label: 'New tower', act: () => app.toTitle() }], won ? { x: () => view.W - 90, y: 140, w: 140, h: 16, armAfter: 1 } : { x: () => view.W / 2, y: 214, w: 140, h: 16, armAfter: 1 });
+    this.menu = new Menu([{ label: 'New tower', act: () => app.towerSelect() }, { label: 'Title', act: () => app.toTitle() }], won ? { x: () => view.W - 90, y: 140, w: 140, h: 16, armAfter: 1 } : { x: () => view.W / 2, y: 214, w: 140, h: 16, armAfter: 1 });
   }
   update(dt) { this.t += dt; this.menu.update(dt); }
   draw() {
@@ -344,8 +378,9 @@ export class EndScreen {
       painting('roof-hub', 0.55);
       const m = uiArt('radio-monitor');
       if (m?.img) {
-        const S = 2, mx = Math.round(view.W / 2 + 70), my = 160;
-        const g = ctx2d(); g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, 128, 96); g.restore();
+        const [mw0, mh0] = m.size || [128, 96];
+        const S = mw0 >= 128 ? 1 : 2, mx = Math.round(view.W / 2 + 70), my = 160;
+        const g = ctx2d(); g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, mw0 * S, mh0 * S); g.restore();
         staticNoise(mx + m.screen.x * S, my + m.screen.y * S, m.screen.w * S, m.screen.h * S, 420, 0.7);
       }
       text('TOWER FALLEN', view.W / 2, 14, PAL.red, 'center', PAL.ink, 4);

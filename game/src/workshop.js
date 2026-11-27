@@ -1,0 +1,69 @@
+// workshop.js: the Roof Workshop's catalogue and prices (20 purchases), and
+// what the menus say about each hero. DOM-free.
+// Prices: a beaten Short tower (~250-300 supplies) buys 5 or 6; everything
+// costs ~2,100, about a beaten Tall tower plus a few Skyscraper tries.
+export const HERO_INFO = {
+  deuce: { name: 'Deuce', hearts: 4, sig: 'Dual pistols', alt: 'Twin hand cannons', altText: 'Slow, heavy, pierces one', special: 'Roll', specialText: 'Dodge through enemies, untouchable (3 s)', bio: 'Cocky ex-stuntman. Brown leather jacket, quiff.', voice: 'm' },
+  mags: { name: 'Mags', hearts: 5, sig: 'Pump shotgun', alt: 'Double-barrel', altText: 'Two-shot burst, wider spread', special: 'Slam', specialText: 'Shoulder charge that breaks doors (6 s)', bio: 'Building maintenance chief. Orange overalls, tool belt.', voice: 'f' },
+  whisper: { name: 'Whisper', hearts: 4, sig: 'Silenced pistol', alt: 'Silenced SMG', altText: 'Silent, automatic, lighter', special: 'Smoke', specialText: 'Zombies lose track of her for 3 s (10 s)', bio: 'Quiet security analyst. Grey suit, red tie.', voice: 'f' },
+  kaboom: { name: 'Kaboom', hearts: 4, sig: 'Grenade launcher', alt: 'Cluster launcher', altText: 'Splits into 3 small blasts', special: 'Breach charge', specialText: 'Blow a hole and drop a floor (2 a life)', bio: 'Demolitions expert. Yellow hard hat, bandolier.', voice: 'm' },
+  patch: { name: 'Patch', hearts: 4, sig: 'Nail gun', alt: 'Nail spray', altText: 'A short cone of nails', special: 'Patch up', specialText: 'Heals 2 hearts (once a floor)', bio: 'Paramedic. Teal scrubs, white cross.', voice: 'f' },
+  nick: { name: 'Nick', hearts: 5, sig: 'Revolver + machine pistol', alt: 'Lever-action rifle', altText: 'Slow, pierces a row', special: 'Elbow drop', specialText: 'A jumping slam that stuns a group (6 s)', bio: 'Barefoot off-duty cop who hates heights and talks to himself. Hurt by broken glass.', voice: 'm' },
+  unit9: { name: 'UNIT-9', hearts: 5, sig: 'Arm laser', alt: 'Arc zapper', altText: 'Chains to 3 enemies', special: 'Overcharge', specialText: 'A shield that blocks all damage for 3 s (15 s). No vents.', bio: 'Polite old lab security robot, slightly glitchy. Immune to acid.', voice: 'r' },
+  vesper: { name: 'Countess Vesper', hearts: 4, sig: 'Claw swipe', alt: 'Bat swarm', altText: 'Short-range homing bats; kills heal', special: 'Mist dash', specialText: 'Pass through one ordinary door, untouchable (6 s)', bio: '300-year-old vampire, bored and dramatic. Hurt by UV lamps.', voice: 'f' },
+};
+export const HERO_ORDER = ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'];
+
+export const TABS = ['Weapons', 'Crew', 'Sensors', 'Overload', 'Kit'];
+const W = (hero, cost) => ({ id: `weapon-${hero}`, tab: 'Weapons', hero, cost, icon: `weapon-${hero}`, name: HERO_INFO[hero].alt, text: `${HERO_INFO[hero].name}'s alternate: ${HERO_INFO[hero].altText.toLowerCase()}.` });
+export const CATALOGUE = [
+  W('deuce', 60), W('mags', 60), W('whisper', 60), W('kaboom', 80), W('patch', 80), W('nick', 90),
+  { ...W('unit9', 120), needs: 'unit9' }, { ...W('vesper', 120), needs: 'vesper' },
+  { id: 'crew-kaboom', tab: 'Crew', hero: 'kaboom', cost: 70, icon: 'crew-kaboom', name: 'Kaboom', text: 'Demolitions expert joins the crew: grenade launcher, breach charges.' },
+  { id: 'crew-patch', tab: 'Crew', hero: 'patch', cost: 90, icon: 'crew-patch', name: 'Patch', text: 'Paramedic joins the crew: nail gun, heals 2 hearts once a floor.' },
+  { id: 'sensor-2', tab: 'Sensors', level: 2, cost: 50, icon: 'sensor-mk2', name: 'Sensor Mk II', text: 'Also records the rooms next to what they saw, through the walls.' },
+  { id: 'sensor-3', tab: 'Sensors', level: 3, cost: 100, icon: 'sensor-mk3', name: 'Sensor Mk III', text: "Records the whole floor's layout once you step on it." },
+  { id: 'sensor-4', tab: 'Sensors', level: 4, cost: 160, icon: 'sensor-mk4', name: 'Sensor Mk IV', text: 'Shows hidden rooms and vents on every floor you visit.' },
+  { id: 'sensor-5', tab: 'Sensors', level: 5, cost: 240, icon: 'sensor-mk5', name: 'Sensor Mk V', text: 'Sees behind locked doors, and which rooms hold a trapped survivor.' },
+  { id: 'overload-1', tab: 'Overload', level: 1, cost: 60, icon: 'overload-bigger-bang', name: 'Bigger Bang', text: 'Overload blast radius 64 to 96 px.' },
+  { id: 'overload-2', tab: 'Overload', level: 2, cost: 120, icon: 'overload-deep-pulse', name: 'Deep Pulse', text: 'The final scan also records the floors above and below.' },
+  { id: 'overload-3', tab: 'Overload', level: 3, cost: 200, icon: 'overload-dead-mans-switch', name: "Dead Man's Switch", text: 'A survivor who dies in a fight Overloads automatically. Off switch on the crew card.' },
+  { id: 'kit-heart', tab: 'Kit', kit: 'heart', cost: 120, icon: 'kit-heart', name: 'Extra heart', text: '+1 heart for every hero.' },
+  { id: 'kit-medkit', tab: 'Kit', kit: 'medkit', cost: 80, icon: 'kit-medkit', name: 'Medkit', text: 'Every life starts with a medkit.' },
+  { id: 'kit-fourth', tab: 'Kit', kit: 'fourth', cost: 150, icon: 'kit-fourth', name: 'Fourth survivor', text: 'Towers start with 4 survivors, not 3.' },
+];
+
+export function owned(slot, it) {
+  const u = slot.unlocks;
+  if (it.tab === 'Weapons') return u.weapons.includes(it.hero);
+  if (it.tab === 'Crew') return u.crew.includes(it.hero);
+  if (it.tab === 'Sensors') return u.sensor >= it.level;
+  if (it.tab === 'Overload') return u.overload >= it.level;
+  if (it.tab === 'Kit') return !!u.kit[it.kit];
+  return false;
+}
+// shown at all (secret heroes' weapons once found)
+export function visible(slot, it) { return !it.needs || !!slot.found[it.needs]; }
+// why it can't be bought yet (null when it can)
+export function blocker(slot, it, wallet) {
+  if (owned(slot, it)) return 'Owned';
+  if ((it.tab === 'Sensors' || it.tab === 'Overload') && it.level > (it.tab === 'Sensors' ? slot.unlocks.sensor : slot.unlocks.overload) + 1) return 'Buy the one before first';
+  if (wallet < it.cost) return `Need ${it.cost - wallet} more`;
+  return null;
+}
+export function buy(slot, it) {
+  const u = slot.unlocks;
+  if (it.tab === 'Weapons') u.weapons.push(it.hero);
+  else if (it.tab === 'Crew') u.crew.push(it.hero);
+  else if (it.tab === 'Sensors') u.sensor = it.level;
+  else if (it.tab === 'Overload') u.overload = it.level;
+  else if (it.tab === 'Kit') u.kit[it.kit] = true;
+  slot.supplies -= it.cost;
+}
+export const affordable = (slot) => CATALOGUE.some((it) => visible(slot, it) && !blocker(slot, it, slot.supplies));
+// heroes this slot can start with
+export function unlockedHeroes(slot) {
+  const out = ['deuce', 'mags', 'whisper', ...slot.unlocks.crew];
+  for (const k of ['nick', 'unit9', 'vesper']) if (slot.found[k]) out.push(k);
+  return out;
+}

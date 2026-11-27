@@ -5,6 +5,7 @@ import { Floor } from '../floor.js';
 import { Fx } from '../fx.js';
 import { soundEvents, audio } from '../audio.js';
 import { input } from '../input.js';
+import { promptLine } from '../ui.js';
 import { HEROES } from '../crew.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine } from '../render.js';
 import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie } from '../world.js';
@@ -37,6 +38,7 @@ export class PlayScreen {
     this.floor = new Floor(fd, T.delta(n), {
       seed: T.seed, lifeNo: T.lifeNo, visit: T.visits[n], crew, heroDef: def, map: T.mapOf(n), entryX: x, entryKind,
       god: this.app.god, landingPowered: T.landingsPowered.includes(n), streetAttempt: T.streetAttempts,
+      unlocks: this.app.slot.unlocks, sensor: this.app.slot.unlocks.sensor, overload: this.app.slot.unlocks.overload, kit: this.app.slot.unlocks.kit, found: this.app.slot.found,
     });
     this.fx.reset();
     this.cam.x = Math.max(-20, Math.min(FLOOR_W - view.W + 20, x - view.W / 2));
@@ -96,6 +98,11 @@ export class PlayScreen {
     this.decorate(f);
     this.fx.consume(f.events, f);
     soundEvents(f.events, f);
+    for (const e of f.events) {
+      if (e.t === 'hurt') input.rumble(0.7, 0.4, 140);
+      else if (e.t === 'doorKick' || e.t === 'shove') input.rumble(0.45, 0.25, 90);
+      else if (e.t === 'boom') input.rumble(0.9, 0.6, 220);
+    }
     const h0 = f.hero;
     if (h0.overloadT > 0 && !this.whining) { this.whining = true; audio.sfx('overload-whine', { vary: false, max: 1 }); }
     if (h0.overloadT <= 0) this.whining = false;
@@ -155,9 +162,13 @@ export class PlayScreen {
     const n = f.n;
     switch (req.t) {
       case 'supplies': T.out.supplies += req.amount; this.toast(`+${req.amount} supplies`, 'good'); break;
-      case 'heal': { const max = HEROES[crew.hero].hearts * 2; crew.hearts = Math.min(max, crew.hearts + req.amount); this.toast('+1 heart', 'good'); break; }
+      case 'heal': { const max = crew.maxHearts ?? (HEROES[crew.hero]?.hearts ?? 4) * 2; crew.hearts = Math.min(max, crew.hearts + req.amount); const hv = req.amount / 2; this.toast(`+${hv} ${hv === 1 ? 'heart' : 'hearts'}`, 'good'); break; }
+      case 'drop': // breach hole, atrium balcony, escalator down
+        if (req.dmg) crew.hearts = Math.max(0, crew.hearts - req.dmg);
+        this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, req.entry || 'drop', req.x ?? f.hero.x); }, 0.25);
+        break;
       case 'down': this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'stairs', null); }); break;
-      case 'up': this.go(() => { this.leaveFloor(); this.enterFloor(n - 1, 'up', null); }); break;
+      case 'up': this.go(() => { this.leaveFloor(); this.enterFloor(n - 1, req.entry || 'up', req.x ?? null); }); break;
       case 'roof': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.toRoof(); }); break;
       case 'ride': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.elevator(n, 0, () => this.app.toRoof()); }, 0.3); break;
       case 'shaft':
@@ -256,12 +267,11 @@ export class PlayScreen {
     const X = Math.round(h.x - cam.x), top = oy + Math.round(h.y - h.h);
     const ut = h.useTarget;
     if (ut && h.state !== 'creak') {
-      const key = this.app.keyName('use');
-      const s = `${key}: ${ut.label}`;
-      const w = textWidth(s) + 8;
-      rect(X - w / 2, top - 20, w, 11, 'rgba(10,13,22,0.85)');
-      frame(X - w / 2, top - 20, w, 11, ut.label.includes('fatal') ? PAL.red : PAL.orange);
-      text(s, X, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center', null);
+      const s = this.app.touch ? ut.label : `{use} ${ut.label}`;
+      const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8;
+      rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
+      frame(X - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : PAL.orange);
+      promptLine(s, X, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
       if (h.upHoldT > 0 && ut.upward) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
     }
     if (h.listenT > 0 && h.listenDoor && !h.listenDone) {
@@ -285,7 +295,7 @@ export class PlayScreen {
     const crew = T.crewById(T.out?.crewId) || {};
     const def = f.hero.def;
     // top-left: portrait block, name, hearts, special
-    const max = def.hearts * 2;
+    const max = crew.maxHearts ?? def.hearts * 2;
     const hw = 34 + Math.max(textWidth(crew.name || def.name) + 6, (max / 2) * 9 + 4) + 60;
     rect(2, 2, hw, 30, 'rgba(10,13,22,0.72)');
     const pi = portrait(def.id);
@@ -302,7 +312,7 @@ export class PlayScreen {
     rect(cx, 16, 24, 5, '#1a1e2a'); frame(cx - 1, 15, 26, 7, '#3a4258');
     rect(cx, 16, Math.round(24 * cdFrac), 5, cdFrac >= 1 ? PAL.cyan : '#3a6a7a');
     text(def.special.toUpperCase(), cx + 28, 16, cdFrac >= 1 ? PAL.cyan : PAL.grey);
-    if (!this.app.touch) text(`${this.app.keyName('special')}`, cx + 28 + textWidth(def.special.toUpperCase()) + 4, 16, '#5a6488');
+    if (!this.app.touch) promptLine('{special}', cx + 28 + textWidth(def.special.toUpperCase()) + 4, 16);
     // top-right: floor, supplies (pause/map buttons are HTML on touch)
     const right = view.W - (this.app.touch ? 96 : 6); // clear of the HTML Map and Pause buttons
     const fl = `Floor ${f.n} / ${T.height}`;
@@ -327,13 +337,12 @@ export class PlayScreen {
     if (this.stripT > 0) {
       const g = this.app.g;
       g.globalAlpha = Math.min(1, this.stripT);
-      const k = (n) => this.app.keyName(n);
       let s = this.app.touch
         ? 'Stick: move   Jump   Fire   Kick   Use pops up at doors'
-        : `${k('move')}: move  ${k('jump')}: jump  ${k('fire')}: fire  ${k('kick')}: kick  ${k('use')}: use  ${k('down')}: crouch/listen`;
-      if (textWidth(s) > view.W - 8) s = `${k('jump')}: jump  ${k('fire')}: fire  ${k('kick')}: kick  ${k('use')}: use  ${k('down')}: listen`;
-      rect(0, 255, view.W, 15, 'rgba(10,13,22,0.88)');
-      text(s, view.W / 2, 260, PAL.white, 'center', null);
+        : `{move} move  {jump} jump  {fire} fire  {kick} kick  {use} use  {down} crouch/listen`;
+      if (promptLine(s, 0, 0, PAL.white, 'left', true) > view.W - 8) s = `{jump} jump  {fire} fire  {kick} kick  {use} use  {down} listen`;
+      rect(0, 253, view.W, 17, 'rgba(10,13,22,0.88)');
+      promptLine(s, view.W / 2, 259, PAL.white, 'center');
       g.globalAlpha = 1;
     }
   }

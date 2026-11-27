@@ -1,0 +1,16 @@
+{
+  "name": "Down With the Dead",
+  "short_name": "Down With the Dead",
+  "description": "A zombie tower roguelike: every death is a map. Get your crew down a hundred floors.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#121a2e",
+  "theme_color": "#121a2e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

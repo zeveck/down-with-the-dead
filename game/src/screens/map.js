@@ -7,6 +7,9 @@ import { Menu, buttonsShown, drawPanel } from '../ui.js';
 import { bg } from '../assets.js';
 import { img } from '../render.js';
 import { zkind } from '../floor.js';
+// the black box's extra map drawing (milestone 3), loaded when it exists
+let bbox = null;
+export const blackboxReady = import('../blackbox.js').then((m) => { bbox = m; }, () => {});
 
 // What the map shows on floor n: rooms seen, the tower's zombies where they
 // are now (live on the current floor), drums, loot, listens, death crosses.
@@ -56,6 +59,7 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
     if (f.t === 'elevator') rect(fx - 1, y + 1, 3, h - 2, PAL.cyan);
     if (f.t === 'shaft') rect(fx - 1, y + 1, 2, h - 2, '#8a8f9c');
   }
+  if (bbox?.drawMapExtras) { try { bbox.drawMapExtras(app.tower, n, x, y, w, h, opts); } catch (e) { if (!drawFloorStrip.warned) { drawFloorStrip.warned = true; console.warn('drawMapExtras', e); } } }
   const big = opts.small ? 0 : 1;
   for (const dx of v.drums) rect(x + dx * k - 1, Y(1 + big), 2 + big, 2 + big, PAL.orange);
   for (const l of v.loot) rect(x + l.x * k - 1, Y(1 + big), 2 + big, 2 + big, l.k === 'crate' ? PAL.green : '#ff7aa0');

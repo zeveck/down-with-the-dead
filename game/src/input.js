@@ -5,19 +5,19 @@
 //   released (a button held through a death or a screen change does nothing).
 // - Up (stick): counts only within 30 degrees of straight up with more than
 //   0.6 tilt, and only after the stick came back below 0.3 since last time.
-export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'overload', 'map', 'pause', 'mute', 'confirm', 'back'];
+export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'overload', 'map', 'pause', 'mute', 'confirm', 'back', 'tabL', 'tabR'];
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'],
   ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
   Space: ['jump', 'confirm'], Enter: ['confirm'], NumpadEnter: ['confirm'],
   KeyJ: ['fire'], KeyX: ['fire'], KeyK: ['kick'], KeyC: ['kick'], KeyL: ['special'], KeyV: ['special'],
-  KeyE: ['use'], KeyB: ['overload'], Tab: ['map'], KeyN: ['map'],
+  KeyE: ['use', 'tabR'], KeyQ: ['tabL'], BracketLeft: ['tabL'], BracketRight: ['tabR'], PageUp: ['tabL'], PageDown: ['tabR'], KeyB: ['overload'], Tab: ['map'], KeyN: ['map'],
   Escape: ['pause', 'back'], KeyP: ['pause'], KeyM: ['mute'], Backspace: ['back'],
 };
 // Standard-mapping gamepad buttons.
 const PAD = {
-  0: ['jump', 'confirm'], 1: ['kick', 'back'], 2: ['fire'], 3: ['special'], 4: ['overload'], 5: ['use'],
+  0: ['jump', 'confirm'], 1: ['kick', 'back'], 2: ['fire'], 3: ['special'], 4: ['overload', 'tabL'], 5: ['use', 'tabR'],
   6: ['special'], 7: ['fire'], 8: ['map'], 9: ['pause'], 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'],
 };
 
@@ -41,7 +41,22 @@ export const input = {
   update,
   setUse,
   label,
+  family: () => (input.last === 'gamepad' ? padFamily(input.padId) : input.last),
+  // let go of everything (the bug-report form opening)
+  releaseAll() { src.key = {}; src.touch = {}; queue.clear(); for (const a of ACTIONS) { held[a] = pressed[a] = false; blocked[a] = true; } },
+  // a short rumble on the controller in use (hits, kicks), if Vibration is on
+  vibration: true,
+  rumble(strong = 0.6, weak = 0.3, ms = 120) {
+    if (!input.vibration || input.last !== 'gamepad') return false;
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const p of pads) if (p && p.connected) { p.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); input.rumbles++; return true; }
+    } catch {}
+    return false;
+  },
+  rumbles: 0,
 };
+const reportOpen = () => !!window.gameReport?.isOpen?.();
 
 function rawHeld(a) { return !!(src.key[a] || src.touch[a] || src.pad[a]); }
 function mark(type) {
@@ -51,6 +66,7 @@ function mark(type) {
 
 function init({ touchRoot }) {
   addEventListener('keydown', (e) => {
+    if (reportOpen()) return; // the player is typing a bug report
     if (e.ctrlKey && e.shiftKey) return; // Ctrl+Shift+F is the bug report
     const acts = KEYS[e.code];
     mark('keyboard');
@@ -60,6 +76,7 @@ function init({ touchRoot }) {
     for (const a of acts) { src.key[a] = true; queue.add(a); }
   });
   addEventListener('keyup', (e) => {
+    if (reportOpen()) return;
     const acts = KEYS[e.code];
     if (!acts) return;
     e.preventDefault();
@@ -75,13 +92,14 @@ function init({ touchRoot }) {
 function initTouch(root) {
   const show = () => { if (!input.touchSeen) { input.touchSeen = true; document.body.classList.add('touch'); } };
   if (matchMedia('(pointer: coarse)').matches) show();
-  addEventListener('touchstart', () => { show(); mark('touch'); }, { passive: true });
+  addEventListener('touchstart', () => { if (reportOpen()) return; show(); mark('touch'); }, { passive: true });
   const zone = root.querySelector('#stick-zone');
   const ring = root.querySelector('#stick-ring');
   const knob = root.querySelector('#stick-knob');
   let sid = null, ox = 0, oy = 0;
   const R = 50;
   zone.addEventListener('pointerdown', (e) => {
+    if (reportOpen()) return;
     e.preventDefault(); mark('touch'); show();
     sid = e.pointerId; zone.setPointerCapture(sid);
     const r = zone.getBoundingClientRect();
@@ -107,7 +125,7 @@ function initTouch(root) {
   zone.addEventListener('pointercancel', end);
   for (const btn of root.querySelectorAll('[data-act]')) {
     const acts = btn.dataset.act.split(',');
-    const down = (e) => { e.preventDefault(); mark('touch'); show(); btn.setPointerCapture?.(e.pointerId); btn.classList.add('down'); for (const a of acts) { src.touch[a] = true; queue.add(a); } };
+    const down = (e) => { if (reportOpen()) return; e.preventDefault(); mark('touch'); show(); btn.setPointerCapture?.(e.pointerId); btn.classList.add('down'); for (const a of acts) { src.touch[a] = true; queue.add(a); } };
     const up = (e) => { btn.classList.remove('down'); for (const a of acts) src.touch[a] = false; };
     btn.addEventListener('pointerdown', down);
     btn.addEventListener('pointerup', up);
@@ -135,6 +153,15 @@ function readPad() {
   padStick = { x: 0, y: 0 };
   if (!pad) return;
   input.padConnected = true; input.padId = pad.id;
+  if (reportOpen()) {
+    const b1 = !!(pad.buttons[1] && pad.buttons[1].pressed);
+    if (b1 && !readPad.b1) window.gameReport.close();
+    readPad.b1 = b1;
+    // keep the states (so the closing press does nothing else) but act on none
+    pad.buttons.forEach((b, i) => { if ((b.pressed || b.value > 0.5) && PAD[i]) for (const a of PAD[i]) blocked[a] = true; });
+    return;
+  }
+  readPad.b1 = !!(pad.buttons[1] && pad.buttons[1].pressed);
   let any = false;
   pad.buttons.forEach((b, i) => {
     const on = b.pressed || b.value > 0.5;
@@ -189,17 +216,18 @@ function update(dt) {
 
 // The right name for a control on the device in use.
 const NAMES = {
-  keyboard: { use: 'E', kick: 'K', fire: 'J', jump: 'Space', down: 'S', up: 'W', special: 'L', overload: 'hold B', map: 'Tab', pause: 'Esc', move: 'A/D' },
-  touch: { use: 'Use', kick: 'Kick', fire: 'Fire', jump: 'Jump', down: 'stick down', up: 'stick up', special: 'Special', overload: 'Pause > Overload', map: 'Map', pause: 'Pause', move: 'stick' },
-  ps: { use: 'R1', kick: 'Circle', fire: 'Square', jump: 'Cross', down: 'Down', up: 'Up', special: 'Triangle', overload: 'hold L1', map: 'Create', pause: 'Options', move: 'stick' },
-  xbox: { use: 'RB', kick: 'B', fire: 'X', jump: 'A', down: 'Down', up: 'Up', special: 'Y', overload: 'hold LB', map: 'View', pause: 'Menu', move: 'stick' },
+  keyboard: { use: 'E', kick: 'K', fire: 'J', jump: 'Space', down: 'S', up: 'W', special: 'L', overload: 'hold B', map: 'Tab', pause: 'Esc', move: 'A/D', confirm: 'Enter', back: 'Esc', tabL: 'Q', tabR: 'E' },
+  touch: { use: 'Use', kick: 'Kick', fire: 'Fire', jump: 'Jump', down: 'stick down', up: 'stick up', special: 'Special', overload: 'Pause > Overload', map: 'Map', pause: 'Pause', move: 'stick', confirm: 'Tap', back: 'Back', tabL: '<', tabR: '>' },
+  ps: { use: 'R1', kick: '\u25cb', fire: '\u25a1', jump: '\u2715', down: 'Down', up: 'Up', special: '\u25b3', overload: 'hold L1', map: 'Create', pause: 'Options', move: 'stick', confirm: '\u2715', back: '\u25cb', tabL: 'L1', tabR: 'R1' },
+  xbox: { use: 'RB', kick: 'B', fire: 'X', jump: 'A', down: 'Down', up: 'Up', special: 'Y', overload: 'hold LB', map: 'View', pause: 'Menu', move: 'stick', confirm: 'A', back: 'B', tabL: 'LB', tabR: 'RB' },
 };
 export function padFamily(id) {
   if (/054c|dualsense|dualshock|playstation|wireless controller/i.test(id)) return 'ps';
-  if (/057e|pro controller|joy-con/i.test(id)) return 'xbox';
+  if (/057e|pro controller|joy-con/i.test(id)) return 'nintendo';
   return 'xbox';
 }
 function label(name) {
   const fam = input.last === 'gamepad' ? padFamily(input.padId) : input.last;
-  return (NAMES[fam] || NAMES.keyboard)[name] || name;
+  return (NAMES[fam] || (fam === 'nintendo' ? NINTENDO : NAMES.keyboard))[name] || name;
 }
+const NINTENDO = { ...NAMES.xbox, kick: 'A', fire: 'Y', jump: 'B', special: 'X', confirm: 'B', back: 'A', use: 'R', overload: 'hold L', tabL: 'L', tabR: 'R', map: '-', pause: '+' };

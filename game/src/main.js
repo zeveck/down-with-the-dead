@@ -8,8 +8,15 @@ import { Tower } from './tower.js';
 import { PlayScreen } from './screens/play.js';
 import { MapScreen } from './screens/map.js';
 import { TitleScreen, RoofScreen, SignalLostScreen, PauseScreen, RideScreen, EndScreen } from './screens/menus.js';
+import { LoadScreen, TowerSelectScreen, SettingsScreen, CreditsScreen, HowToScreen, ConfirmScreen } from './screens/front.js';
+import { WorkshopScreen, CrewCardScreen } from './screens/workshop.js';
+import { SoundCheckScreen, soundCheckHook } from './screens/soundcheck.js';
 import { pointer, beginFrame, buttonsShown } from './ui.js';
 import { HEROES } from './crew.js';
+import { prefs as settingsPrefs, noteDeepest, noteWin, HKEY } from './settings.js';
+import { applyUnlocks, kitHearts, hooksReport, setDeadMans } from './hooks.js';
+import { unlockedHeroes } from './workshop.js';
+import { HERO_INFO } from './workshop.js';
 import { route as graphRoute, buildGraph, checkFloor } from './graph.js';
 import { emptyDelta } from './floor.js';
 
@@ -27,6 +34,21 @@ const newSlot = () => ({
   firstGameDone: false, firstDeathShown: false, tower: null,
 });
 
+// the three save slots (gamegen's saves.js, loaded before this module)
+const saves = window.gameSaves.setup({ key: 'dwtd', slots: 3, version: 1 });
+const HEIGHT_LABEL = { 25: 'Short', 50: 'Tall', 100: 'Skyscraper' };
+// What a slot shows on the Load screen.
+function summaryOf(slot, T) {
+  const beaten = slot.towersBeaten.short + slot.towersBeaten.tall + slot.towersBeaten.sky;
+  if (T && !T.fallen && !T.won) return { height: HEIGHT_LABEL[T.height] || `${T.height} floors`, floors: T.height, deepest: T.deepest, crewLeft: T.alive().length, beaten, supplies: slot.supplies, inTower: true };
+  return { height: null, deepest: 0, crewLeft: 0, beaten, supplies: slot.supplies, inTower: false };
+}
+export function slotLine(sm) {
+  if (!sm) return '';
+  if (sm.inTower) return `${sm.height}, floor ${Math.max(1, sm.deepest)}`;
+  return sm.beaten ? 'Between towers' : 'New crew, no tower yet';
+}
+
 const frameLog = [];
 function logFrame(name) {
   const last = frameLog[frameLog.length - 1];
@@ -35,7 +57,7 @@ function logFrame(name) {
 }
 
 const app = {
-  g: null, data: null, tower: null, slot: newSlot(), screen: null, play: null, god: false, padLost: false,
+  g: null, data: null, tower: null, slot: newSlot(), slotId: null, bankSynced: 0, screen: null, play: null, god: false, padLost: false, saves, saveFailed: false,
   get touch() { return input.touchSeen; },
   setScreen(s) {
     const prev = this.screen?.name;
@@ -52,6 +74,7 @@ const app = {
     else if (n !== 'play' && n !== 'pause' && n !== 'map') { audio.loop('horde-loop', false); audio.loop('vent-crawl', false); }
     else if (prev === 'title') audio.loop('horde-loop', false);
     document.body.classList.toggle('playing', s.name === 'play');
+    document.body.classList.toggle('on-title', s.name === 'title');
     if (s.name !== 'play') input.setUse(null);
   },
   screenName() {
@@ -64,38 +87,138 @@ const app = {
   keyName: (n) => input.label(n),
   signText(s) { return s.replace(/\{(\w+)\}/g, (_, k) => `[${input.label(k)}]`); },
 
-  newGame(h = 'short', seed = null) {
-    const height = HEIGHTS[h] || 25;
+  // ------------------------------------------------------------ slots
+  // the slot's supplies: what's banked in the tower moves into the slot
+  syncBank() {
+    const T = this.tower; if (!T) return;
+    const d = T.stats.banked - this.bankSynced;
+    if (d > 0) { this.slot.supplies += d; this.bankSynced = T.stats.banked; }
+  },
+  wallet() { this.syncBank(); return this.slot.supplies; },
+  // secret heroes found in this tower stay found on the slot
+  mergeFound() { const f = this.tower?.found; if (f) for (const k of ['nick', 'unit9', 'vesper']) if (f[k]) this.slot.found[k] = true; },
+  found(k) { this.slot.found[k] = true; this.save(); },
+  save() {
+    if (!this.slotId) return false;
+    const T = this.tower;
+    this.syncBank(); this.mergeFound();
+    let tower = null;
+    if (T) noteDeepest(T.height, T.deepest);
+    if (T && !T.fallen && !T.won) {
+      const live = this.play?.floor;
+      if (live && T.out) live.captureDelta();
+      T.syncSeen();
+      tower = T.serialise();
+      if (live && T.out) tower.stats.kills += live.kills || 0;
+      tower.bankSynced = this.bankSynced;
+    }
+    const ok = saves.save(this.slotId, { ...this.slot, tower }, summaryOf(this.slot, T));
+    this.saveFailed = !ok;
+    if (!ok) this.play?.toast?.("Can't save: the browser's storage is full", 'bad');
+    return ok;
+  },
+  // open a slot: its unlocks, and its tower if one is in progress
+  openSlot(id) {
+    const data = saves.load(id);
+    if (!data) return false;
+    const fresh = newSlot();
+    const slot = { ...fresh, ...data, unlocks: { ...fresh.unlocks, ...data.unlocks, kit: { ...fresh.unlocks.kit, ...(data.unlocks?.kit || {}) } }, found: { ...fresh.found, ...data.found }, towersBeaten: { ...fresh.towersBeaten, ...data.towersBeaten } };
+    let tower = null;
+    if (data.tower) {
+      try { tower = Tower.restore(data.tower, this.data.templates, this.data.handFloors); }
+      catch (e) { console.warn('tower restore', e); tower = null; }
+    }
+    delete slot.tower;
+    this.slot = slot; this.slotId = Number(id); this.tower = tower; this.play = null;
+    this.bankSynced = tower ? (data.tower.bankSynced ?? tower.stats.banked) : 0;
+    applyUnlocks(this.slot);
+    return true;
+  },
+  // Continue / Load: back where the slot was
+  resumeSlot(id) {
+    if (!this.openSlot(id)) return false;
+    const T = this.tower;
+    if (T && T.out) {
+      // the survivor who was out goes on from the arrival stairs of their floor
+      const n = Math.max(1, T.out.floor || 1);
+      this.play = new PlayScreen(this, { floor: n, entryKind: 'stairs', x: null });
+      this.setScreen(this.play);
+    } else if (T) this.toRoof();
+    else if (!this.slot.firstGameDone) this.startTower('short');
+    else this.towerSelect();
+    return true;
+  },
+  // New Game: an empty slot (asks which to replace when all three are full)
+  newGame() {
+    const id = saves.create();
+    if (id == null) { this.setScreen(new LoadScreen(this, { replace: true })); return; }
+    this.freshSlot(id);
+  },
+  freshSlot(id) {
+    saves.remove(id);
+    this.slot = newSlot(); this.slotId = Number(id); this.tower = null; this.bankSynced = 0;
+    applyUnlocks(this.slot);
+    this.startTower('short');
+  },
+  towerSelect() { this.play = null; this.setScreen(new TowerSelectScreen(this)); },
+  // A new tower in this slot. The slot's first game skips Tower Select and
+  // the Roof: Deuce walks straight out of the roof door.
+  startTower(h = 'short', crewIds = null, seed = null) {
     const first = !this.slot.firstGameDone;
+    const height = first ? 25 : (HEIGHTS[h] || 25);
     seed = seed ?? (Number(new URLSearchParams(location.search).get('seed')) || ((Date.now() * 2654435761) >>> 0));
-    this.tower = new Tower({ seed, height: first ? 25 : height, firstTower: first, ...this.data });
+    const kit = this.slot.unlocks.kit;
+    crewIds = crewIds || this.defaultCrew();
+    this.tower = new Tower({ seed, height, firstTower: first, crew: crewIds, ...this.data });
+    // the Tower may predate the crew list: make sure the crew is what was picked
+    const T = this.tower;
+    if (T.crew.length < crewIds.length) {
+      for (let i = T.crew.length; i < crewIds.length; i++) T.crew.push({ ...T.crew[0], id: `c${i + 1}`, hero: crewIds[i], name: HERO_INFO[crewIds[i]]?.name || crewIds[i], status: 'ready', keys: [], heavy: null });
+    }
+    for (const c of T.crew) { c.maxHearts = kitHearts(c, kit); c.hearts = c.maxHearts; }
+    this.bankSynced = 0;
     this.play = null;
+    this.save();
+    if (first) { this.sendOut(T.nextUp().id, 0); return; }
     this.toRoof();
+  },
+  defaultCrew() {
+    const ids = ['deuce', 'mags', 'whisper'];
+    if (this.slot.unlocks.kit.fourth) { const extra = unlockedHeroes(this.slot).filter((h) => !ids.includes(h)); ids.push(extra[0] || 'deuce'); }
+    return ids;
   },
   toRoof() { this.play = null; this.setScreen(new RoofScreen(this)); },
   toTitle() { this.play = null; this.setScreen(new TitleScreen(this)); this.screen.started = true; },
+  saveAndQuit() { this.save(); this.toTitle(); },
   sendOut(crewId, landing = 0) {
+    const pre = this.tower.crewById(crewId);
+    const freshLife = pre && !pre.aliveOnRoof;
     const c = this.tower.sendOut(crewId);
-    const line = HEROES[c.hero].lines.out;
+    if (freshLife && this.slot.unlocks.kit.medkit) c.medkit = true;
+    c.deadMans = this.slot.unlocks.overload >= 3 && !c.deadMansOff; setDeadMans(c.deadMans);
+    const line = HEROES[c.hero]?.lines?.out;
     const start = () => {
       const fl = landing || 1;
       const x = landing ? this.tower.gen.elevatorX : null;
       this.play = new PlayScreen(this, { floor: fl, entryKind: landing ? 'elevator' : 'stairs', x });
       this.setScreen(this.play);
-      this.play.fx.say(line, this.play.floor.hero);
+      if (line) this.play.fx.say(line, this.play.floor.hero);
       audio.voice(c.hero, 'setout');
     };
     this.setScreen(new RideScreen(this, 0, landing, start));
   },
+  onFloorChange() { this.save(); },
   elevator(from, to, then) { this.setScreen(new RideScreen(this, from, to, then)); },
   signalLost(sum) {
     this.setScreen(new SignalLostScreen(this, sum, snapshot()));
   },
   afterSignalLost(sum) {
     const T = this.tower;
-    if (T.fallen) { this.slot.firstGameDone = true; this.play = null; this.setScreen(new EndScreen(this, false)); return; }
-    if (!this.slot.firstDeathShown) {
-      this.slot.firstDeathShown = true;
+    if (T.fallen) { this.slot.firstGameDone = true; this.play = null; this.save(); this.setScreen(new EndScreen(this, false)); return; }
+    const showTip = !this.slot.firstDeathShown;
+    this.slot.firstDeathShown = true;
+    this.save();
+    if (showTip) {
       const next = T.nextUp();
       this.setScreen(new MapScreen(this, {
         tip: [`Everything ${sum.name} saw is on the map now.`, next ? `${next.name} goes in knowing.` : ''],
@@ -107,18 +230,27 @@ const app = {
   },
   win() {
     const T = this.tower;
-    T.won = true; this.slot.firstGameDone = true; this.slot.towersBeaten[{ 25: 'short', 50: 'tall', 100: 'sky' }[T.height]]++;
+    T.won = true; this.slot.firstGameDone = true; this.slot.towersBeaten[HKEY[T.height] || 'short']++;
     T.bank(); T.stats.banked += 50;
+    noteWin(T.height, T.stats.timeMs);
     this.play = null;
+    this.save();
     this.setScreen(new EndScreen(this, true));
   },
-  pause() { if (this.play) this.setScreen(new PauseScreen(this)); },
-  resume() { if (this.play) { this.padLost = false; this.setScreen(this.play); } },
+  pause() { if (this.play && this.screen === this.play) { window.gameReport?.snapshot?.(); this.setScreen(new PauseScreen(this)); } },
+  resume() { if (this.play) { this.padLost = false; this.setScreen(this.play); window.gameReport?.resumed?.(); } },
   openMap(fromPause = false) {
     const back = this.screen;
     const m = new MapScreen(this, { onClose: () => (fromPause ? this.setScreen(new PauseScreen(this)) : this.setScreen(back)) });
     m.fromPlay = !!this.play;
     this.setScreen(m);
+  },
+  // overlays that return to whatever opened them
+  open(kind, opts = {}) {
+    const back = this.screen;
+    const ret = () => this.setScreen(back);
+    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen }[kind];
+    this.setScreen(new S(this, { back: ret, under: back, ...opts }));
   },
 };
 window.__app = app;
@@ -130,10 +262,32 @@ function boot() {
   audio.onUnlock = () => { if (app.screen?.name === 'title') audio.loop('horde-loop', true, 0.45); };
   input.onDisconnect = () => { if (app.screen && app.screen.name === 'play') { app.padLost = true; app.pause(); } };
   const cv = document.getElementById('screen');
-  cv.addEventListener('pointerdown', (e) => { audio.start(); pointer.down = toLogical(e.clientX, e.clientY); });
-  cv.addEventListener('pointerup', (e) => { audio.start(); pointer.up = toLogical(e.clientX, e.clientY); });
+  cv.addEventListener('pointerdown', (e) => { if (window.gameReport?.isOpen?.()) return; audio.start(); pointer.down = toLogical(e.clientX, e.clientY); pointer.x = pointer.down.x; pointer.y = pointer.down.y; pointer.held = true; input.last = e.pointerType === 'touch' ? 'touch' : (input.last === 'gamepad' ? 'keyboard' : input.last); });
+  cv.addEventListener('pointerup', (e) => { if (window.gameReport?.isOpen?.()) return; audio.start(); pointer.up = toLogical(e.clientX, e.clientY); pointer.held = false; });
   addEventListener('touchend', () => audio.start());
-  addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat) audio.toggleMute(); });
+  addEventListener('keydown', (e) => { if (window.gameReport?.isOpen?.()) return; if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey) audio.toggleMute(); });
+  cv.addEventListener('pointermove', (e) => { const p = toLogical(e.clientX, e.clientY); pointer.x = p.x; pointer.y = p.y; });
+  cv.addEventListener('wheel', (e) => { pointer.wheel += e.deltaY; e.preventDefault(); }, { passive: false });
+  addEventListener('pointerup', () => { pointer.held = false; });
+  addEventListener('pointercancel', () => { pointer.held = false; });
+  window.gameReport?.setup({
+    game: 'Down With the Dead', key: 'dwtd', visibility: 'on',
+    state: () => { const s = window.__game.state(); return { screen: s.screen, seed: s.seed, height: s.height, floor: s.floor, room: s.room, hero: s.heroId, hearts: s.hearts, lifeNo: s.lifeNo, input: s.input }; },
+    pause: () => app.pause(),
+    grab: () => new Promise((r) => document.getElementById('screen').toBlob(r, 'image/png')),
+    releaseAll: () => input.releaseAll(),
+  });
+  // the fullscreen button (title screen, phones)
+  const fs = document.getElementById('btn-fs');
+  if (fs) {
+    const can = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    if (!can) fs.remove();
+    else fs.addEventListener('click', () => {
+      const d = document;
+      if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen)?.call(d);
+      else { const el = d.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' })?.catch?.(() => {}); try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch {} }
+    });
+  }
   document.addEventListener('visibilitychange', () => { if (document.hidden && app.screen?.name === 'play') app.pause(); });
   addEventListener('blur', () => { if (app.screen?.name === 'play') app.pause(); });
   // the loading bar: art, effects, voices and the title music, then the title
@@ -173,7 +327,7 @@ function tick() {
   input.update(STEP);
   app.screen.update(STEP);
   if (app.play && app.screen === app.play && app.tower) app.tower.stats.timeMs += STEP * 1000;
-  pointer.down = null; pointer.up = null;
+  pointer.down = null; pointer.up = null; pointer.wheel = 0;
 }
 function draw() {
   beginFrame();
@@ -199,15 +353,22 @@ window.__game = {
       zombies: f ? f.zombies.map((z) => ({ id: z.id, type: z.type, x: Math.round(z.x), asleep: z.asleep, aware: z.aware, stun: z.stun > 0, room: f.roomAt(z.x) })) : [],
       doors: f ? f.doors.map((d) => ({ id: d.id, x: d.x, state: d.state })) : [],
       seen: f ? [...f.map.seen] : [], clear: f ? f.isClear() : false, god: app.god,
+      slot: app.slotId, wallet: app.slot.supplies, unlocks: app.slot.unlocks, found: app.slot.found, hooks: hooksReport(), saveFailed: app.saveFailed,
+      settings: { vibration: settingsPrefs.vibration, shake: settingsPrefs.shake }, rumbles: input.rumbles, padLost: app.padLost,
     };
   },
   saveData() { app.tower?.syncSeen(); return { ...app.slot, tower: app.tower ? app.tower.serialise() : null }; },
+  slots: () => saves.list(),
+  save: () => app.save(),
   frames: () => frameLog,
   buttons: () => buttonsShown(),
   audioState: () => audio.state(),
   newTower({ seed = 1234, height = 25, first = false } = {}) {
     app.slot.firstGameDone = !first;
+    if (!app.slotId) { const id = saves.create() ?? 1; app.slotId = id; }
     app.tower = new Tower({ seed, height, firstTower: first, ...app.data });
+    for (const c of app.tower.crew) { c.maxHearts = kitHearts(c, app.slot.unlocks.kit); c.hearts = c.maxHearts; }
+    app.bankSynced = 0;
     app.toRoof();
     return { seed, height, floors: height, elevatorX: app.tower.gen.elevatorX, stats: app.tower.gen.stats };
   },
@@ -225,7 +386,7 @@ window.__game = {
   god(on = true) { app.god = !!on; if (app.play) app.play.floor.ctx.god = app.god; return app.god; },
   kill() { const f = app.play?.floor; if (!f) return false; const g0 = f.ctx.god; f.ctx.god = false; f.hero.invuln = 0; f.hurtHero(99, 'Debug'); f.ctx.god = g0; return true; },
   reveal(floor) { need(); const T = app.tower; const n = floor ?? app.play?.floor?.n; const m = T.mapOf(n); T.fd(n).rooms.forEach((r) => m.seen.add(r.i)); if (app.play?.floor?.n === n) app.play.floor.rooms.forEach((r) => { r.lit = true; r.fade = 1; }); return [...m.seen]; },
-  give(n = 50) { app.slot.supplies += n; return app.slot.supplies; },
+  give(n = 50) { app.slot.supplies += n; app.save(); return app.slot.supplies; },
   spawn(type = 'shambler', dx = 40) { const f = app.play?.floor; if (!f) return null;
     if (type === 'drum') { const d = { id: `dbg-d${f.drums.length}-${f.t.toFixed(2)}`, x: f.hero.x + dx * f.hero.face, room: f.roomAt(f.hero.x), y: 90, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 }; f.drums.push(d); return d.id; } const z = f.makeZombie({ id: `dbg-${f.t.toFixed(2)}`, type, x: f.hero.x + dx * f.hero.face, room: f.roomAt(f.hero.x), asleep: false, awake: true, face: -f.hero.face, horde: true }); f.zombies.push(z); return z.id; },
   step(n = 1) { for (let i = 0; i < n; i++) tick(); draw(); return this.state(); },
@@ -236,5 +397,6 @@ window.__game = {
   cssOf(x, y) { return { x: (x * view.scale + view.ox) / view.dpr, y: (y * view.scale + view.oy) / view.dpr }; },
   view: () => ({ ...view }),
 };
+window.soundCheck = soundCheckHook(app);
 
 boot();

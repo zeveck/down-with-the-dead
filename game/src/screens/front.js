@@ -1,0 +1,367 @@
+// screens/front.js: Load (3 slots), Tower Select, Settings, Credits, How to
+// play, and a yes/no prompt. Every one works by mouse, touch, keys and pad.
+import { text, rect, frame, PAL, view, ctx2d, textWidth, img, wrap, ring } from '../render.js';
+import { input } from '../input.js';
+import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap } from '../ui.js';
+import { bg, ui as uiArt, item, tile } from '../assets.js';
+import { drawFrame, portrait } from '../sprites.js';
+import { drawHeroPose } from '../world.js';
+import { audio } from '../audio.js';
+import { prefs, saveSettings, HKEY } from '../settings.js';
+import { painting, logo } from './menus.js';
+import { HERO_INFO, unlockedHeroes } from '../workshop.js';
+import { slotLine } from '../main.js';
+
+const backPressed = () => input.pressed('back') || (input.pressed('pause') && !input.pressed('back'));
+// what an overlay draws behind itself: the frozen game (from pause) or title-art
+export function backdrop(under, dim = 0.62) {
+  if (under && under.name === 'pause') { under.under.draw(); rect(0, 0, view.W, 270, `rgba(5,7,12,${dim})`); return; }
+  if (under && (under.name === 'roof' || under.name === 'workshop')) { painting('roof-hub', dim); return; }
+  painting('title', dim);
+}
+function heading(s, y = 12) { text(s, view.W / 2, y, PAL.orange, 'center', PAL.ink, 2); }
+const ago = (t) => {
+  if (!t) return '';
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  const d = new Date(t);
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+};
+
+// ------------------------------------------------------------ yes / no
+export class ConfirmScreen {
+  constructor(app, { under, back, lines, yes = 'Yes', no = 'Cancel', onYes, danger = true }) {
+    this.app = app; this.name = 'confirm'; this.under = under; this.back = back; this.lines = lines; this.yesL = yes; this.noL = no; this.onYes = onYes; this.danger = danger;
+    this.board = new Board({ armAfter: 0.2, focus: 'no' });
+  }
+  items() {
+    const cx = view.W / 2;
+    return [
+      { id: 'yes', label: this.yesL, x: cx - 84, y: 150, w: 80, h: 18, act: () => this.onYes() },
+      { id: 'no', label: this.noL, x: cx + 4, y: 150, w: 80, h: 18, act: () => this.back() },
+    ];
+  }
+  update(dt) { if (backPressed()) { this.back(); return; } this.board.update(dt, this.items()); }
+  draw() {
+    this.under?.draw();
+    rect(0, 0, view.W, 270, 'rgba(5,7,12,0.6)');
+    drawPanel(view.W / 2 - 110, 90, 220, 90);
+    this.lines.forEach((l, i) => text(l, view.W / 2, 106 + i * 11, i === 0 ? (this.danger ? PAL.yellow : PAL.white) : PAL.grey, 'center'));
+    this.board.draw();
+  }
+}
+
+// ------------------------------------------------------------ Load
+export class LoadScreen {
+  constructor(app, { back, under, replace = false } = {}) {
+    this.app = app; this.name = 'load'; this.back = back || (() => app.toTitle()); this.replace = replace; this.t = 0;
+    this.board = new Board({ armAfter: 0.2 });
+    this.refresh();
+  }
+  refresh() { this.rows = this.app.saves.list(); }
+  rowRect(i) { const w = Math.min(380, view.W - 40); return { x: Math.round(view.W / 2 - w / 2), y: 34 + i * 62, w, h: 56 }; }
+  items() {
+    const out = [];
+    this.rows.forEach((r, i) => {
+      const R = this.rowRect(i);
+      const bx = R.x + R.w - 86;
+      const id = r.id;
+      if (r.broken) out.push({ id: `del${id}`, label: 'Delete', x: bx, y: R.y + 30, w: 78, h: 18, act: () => this.askDelete(r) });
+      else if (r.empty) out.push({ id: `play${id}`, label: 'New game', x: bx, y: R.y + 19, w: 78, h: 18, act: () => this.app.freshSlot(id) });
+      else {
+        out.push({ id: `play${id}`, label: this.replace ? 'Replace' : 'Play', x: bx, y: R.y + 7, w: 78, h: 18, act: () => (this.replace ? this.askReplace(r) : this.app.resumeSlot(id)) });
+        out.push({ id: `del${id}`, label: 'Delete', x: bx, y: R.y + 31, w: 78, h: 18, act: () => this.askDelete(r) });
+      }
+    });
+    out.push({ id: 'back', label: 'Back', x: view.W / 2 - 50, y: 226, w: 100, h: 16, act: () => this.back() });
+    return out;
+  }
+  askDelete(r) {
+    const me = this;
+    const what = r.broken ? "This save can't be read." : r.summary ? `${slotLine(r.summary)}` : '';
+    this.app.setScreen(new ConfirmScreen(this.app, { under: this, back: () => this.app.setScreen(me), lines: [`Delete slot ${r.id}?`, what, 'It is gone for good.'], yes: 'Delete', no: 'Keep',
+      onYes: () => { this.app.saves.remove(r.id); this.refresh(); this.app.setScreen(me); } }));
+  }
+  askReplace(r) {
+    const me = this;
+    this.app.setScreen(new ConfirmScreen(this.app, { under: this, back: () => this.app.setScreen(me), lines: [`Replace ${slotLine(r.summary)}?`, `Slot ${r.id}: its unlocks and tower are lost.`], yes: 'Replace', no: 'Cancel',
+      onYes: () => this.app.freshSlot(r.id) }));
+  }
+  update(dt) { this.t += dt; if (backPressed()) { this.back(); return; } this.board.update(dt, this.items()); }
+  draw() {
+    painting('title', 0.7);
+    heading(this.replace ? 'ALL SLOTS FULL' : 'LOAD');
+    if (this.replace) text('Pick a slot to replace for the new game', view.W / 2, 25, PAL.grey, 'center');
+    this.rows.forEach((r, i) => {
+      const R = this.rowRect(i);
+      drawPanel(R.x, R.y, R.w, R.h, 0.95);
+      text(`SLOT ${r.id}`, R.x + 12, R.y + 9, PAL.yellow, 'left', PAL.ink);
+      if (r.broken) { text("This save can't be read", R.x + 12, R.y + 22, PAL.red); text('Delete it to use this slot again.', R.x + 12, R.y + 33, PAL.grey); }
+      else if (r.empty) text('Empty', R.x + 12, R.y + 24, '#7a8098');
+      else {
+        const sm = r.summary || {};
+        text(slotLine(sm), R.x + 12, R.y + 20, PAL.white);
+        const bits = [];
+        if (sm.inTower) bits.push(`Crew left ${sm.crewLeft}`);
+        bits.push(`Towers beaten ${sm.beaten || 0}`);
+        text(bits.join('   '), R.x + 12, R.y + 31, PAL.green);
+        text(`Last played ${ago(r.savedAt)}`, R.x + 12, R.y + 42, '#8a8f9c');
+      }
+    });
+    this.board.draw();
+  }
+}
+
+// ------------------------------------------------------------ Tower Select
+const TOWERS = [{ k: 'short', n: 25, name: 'Short', h: 64 }, { k: 'tall', n: 50, name: 'Tall', h: 104 }, { k: 'sky', n: 100, name: 'Skyscraper', h: 150 }];
+export class TowerSelectScreen {
+  constructor(app) {
+    this.app = app; this.name = 'towerSelect'; this.t = 0;
+    const s = app.slot;
+    this.rec = (TOWERS.find((T) => !s.towersBeaten[T.k]) || TOWERS[2]).k;
+    this.board = new Board({ armAfter: 0.3, focus: `t-${this.rec}` });
+    this.crew = app.defaultCrew();
+    this.pool = unlockedHeroes(s);
+  }
+  items() {
+    const W = view.W, cx = W / 2, gap = Math.min(150, (W - 60) / 3);
+    const out = TOWERS.map((T, i) => {
+      const x = Math.round(cx + (i - 1) * gap);
+      return { id: `t-${T.k}`, label: `${T.name}: ${T.n} floors`, x: x - 40, y: 190 - T.h - 16, w: 80, h: T.h + 30, tower: T, act: () => this.app.startTower(T.k, this.crew), draw: (r, f, d) => this.drawTower(r, f, d) };
+    });
+    const n = this.crew.length, cw = 58;
+    this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(cx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 226, w: cw, h: 28, act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
+    out.push({ id: 'back', label: 'Back', x: 8, y: 6, w: 60, h: 16, act: () => this.app.toTitle() });
+    return out;
+  }
+  cycle(i) {
+    const p = this.pool;
+    this.crew[i] = p[(p.indexOf(this.crew[i]) + 1) % p.length];
+    audio.play('ui');
+  }
+  update(dt) { this.t += dt; if (backPressed()) { this.app.toTitle(); return; } this.board.update(dt, this.items()); }
+  drawTower(r, f, d) {
+    const T = r.tower, x = r.x + 40, base = 190;
+    const w = T.k === 'sky' ? 34 : T.k === 'tall' ? 38 : 44;
+    const top = base - T.h;
+    // the building: a dark silhouette, lit windows, a mast
+    rect(x - w / 2 - 1, top - 1, w + 2, T.h + 1, f ? PAL.yellow : '#0a0d16');
+    rect(x - w / 2, top, w, T.h, f ? '#2a3350' : '#1a2036');
+    const rows = Math.floor(T.h / 6);
+    for (let j = 0; j < rows; j++) for (let k = 0; k < Math.floor(w / 6); k++) {
+      const lit = ((j * 7 + k * 13 + T.n) % 5 === 0) || (f && ((j + k + Math.floor(this.t * 2)) % 9 === 0));
+      rect(x - w / 2 + 3 + k * 6, top + 3 + j * 6, 3, 3, lit ? '#ff9a3a' : '#283048');
+    }
+    rect(x, top - 12, 1, 12, '#5a606e');
+    if (Math.floor(this.t * 1.5 + T.n) % 2) rect(x - 1, top - 13, 3, 2, '#ff3a2a');
+    // a horde at its foot
+    for (let k = 0; k < 6; k++) rect(x - w / 2 - 6 + k * (w + 12) / 6 + Math.round(Math.sin(this.t * 2 + k) * 1), base - 3, 2, 3, '#4a8a2a');
+    text(T.name.toUpperCase(), x, base + 6, f ? PAL.yellow : PAL.white, 'center', PAL.ink, f ? 1 : 1);
+    text(`${T.n} floors`, x, base + 15, PAL.grey, 'center');
+    const s = this.app.slot, best = prefs.records.deepest[T.k];
+    const beat = s.towersBeaten[T.k];
+    text(beat ? `Beaten ${beat}x` : best ? `Best: floor ${best}` : 'Not tried', x, base + 24, beat ? PAL.green : '#7a8098', 'center');
+    if (T.k === this.rec) {
+      const by = top - 30 + Math.round(Math.sin(this.t * 4));
+      const s2 = 'RECOMMENDED', bw = textWidth(s2) + 8;
+      rect(x - bw / 2, by, bw, 11, PAL.green); text(s2, x, by + 3, PAL.ink, 'center', null);
+      rect(x - 1, by + 11, 3, 2, PAL.green);
+    }
+  }
+  drawCrew(r, f, d, h) {
+    drawPanel(r.x, r.y, r.w, r.h, f ? 1 : 0.85);
+    if (f) frame(r.x, r.y, r.w, r.h, PAL.yellow);
+    const pi = portrait(h);
+    if (pi) img(pi, r.x + 3, r.y + 3, { sx: 18, sy: 6, sw: 22, sh: 22 });
+    text(HERO_INFO[h].name.split(' ').pop(), r.x + 27, r.y + 8, f ? PAL.yellow : PAL.white);
+    text(`${HERO_INFO[h].hearts} hp`, r.x + 27, r.y + 17, PAL.grey);
+  }
+  draw() {
+    // the skyline at night (two parallax layers)
+    const far = bg('skyline-far'), near = bg('skyline-near');
+    const off = Math.round(this.t * 3) % 960;
+    if (far) { img(far, -off, 0); img(far, 960 - off, 0); } else rect(0, 0, view.W, 270, PAL.navy);
+    if (near) { const o2 = Math.round(this.t * 8) % 960; img(near, -o2, 20); img(near, 960 - o2, 20); }
+    rect(0, 0, view.W, 270, 'rgba(5,7,12,0.35)');
+    rect(0, 190, view.W, 80, 'rgba(5,7,12,0.75)');
+    heading('PICK A TOWER');
+    text('Taller towers take longer and pay more. All three are open.', view.W / 2, 26, PAL.grey, 'center');
+    const s = this.app.slot;
+    const tip = this.pool.length > 3 ? 'Crew: tap or press a card to change who comes' : 'Crew';
+    text(tip, view.W / 2, 216, '#9aa0b8', 'center');
+    this.board.draw();
+    text(`Supplies ${this.app.wallet()}`, view.W - 8, 10, PAL.green, 'right');
+  }
+}
+
+// ------------------------------------------------------------ Settings
+export class SettingsScreen {
+  constructor(app, { back, under }) {
+    this.app = app; this.name = 'settings'; this.back = back; this.under = under;
+    this.board = new Board({ armAfter: 0.2 });
+  }
+  items() {
+    const w = 200, x = Math.round(view.W / 2 - w / 2);
+    let y = 34;
+    const out = [];
+    const row = (o, h = 15) => { out.push({ x, y, w, h, ...o }); y += h + 3; };
+    const vol = (id, label, get, set) => row({ id, label, onSide: (d) => set(Math.round(get() * 10 + d) / 10), onDrag: (px) => set(Math.round(Math.max(0, Math.min(1, (px - x - 4) / (w - 8))) * 10) / 10), act: () => set(get() >= 1 ? 0 : Math.round(get() * 10 + 1) / 10), draw: (r, f) => drawSlider(r, get(), f, label) }, 18);
+    vol('music', 'Music volume', () => audio.musicVol, (v) => audio.setMusicVol(v));
+    vol('sfx', 'Effects volume', () => audio.sfxVol, (v) => { audio.setSfxVol(v); audio.sfx('ui-select'); });
+    row({ id: 'mute', label: 'Sound', value: () => (audio.muted ? 'off (muted)' : 'on'), act: () => audio.toggleMute() });
+    row({ id: 'vib', label: 'Vibration', value: () => (prefs.vibration ? 'on' : 'off'), act: () => { prefs.vibration = !prefs.vibration; saveSettings(); if (prefs.vibration) input.rumble(0.5, 0.3, 120); } });
+    row({ id: 'shake', label: 'Screen shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
+    row({ id: 'howto', label: 'How to play', act: () => this.app.open('howto') });
+    row({ id: 'sound', label: 'Sound Check', act: () => this.app.open('soundCheck') });
+    if (window.gameReport?.shown?.()) row({ id: 'report', label: 'Report a bug', act: () => window.gameReport.open() });
+    row({ id: 'credits', label: 'Credits', act: () => this.app.open('credits') });
+    row({ id: 'back', label: 'Back', act: () => this.back() });
+    this.bottom = y;
+    return out;
+  }
+  update(dt) {
+    if (window.gameReport?.isOpen?.()) return;
+    if (backPressed()) { this.back(); return; }
+    this.board.update(dt, this.items());
+  }
+  draw() {
+    backdrop(this.under);
+    const its = this.board.items.length ? this.board.items : this.items();
+    drawPanel(view.W / 2 - 112, 6, 224, (this.bottom || 230) - 6 + 6);
+    heading('SETTINGS', 14);
+    this.board.draw(its);
+    if (input.padConnected && !/standard/i.test(navigator.getGamepads?.()?.[0]?.mapping || 'standard')) text('Controllers work best in Chrome or Edge', view.W / 2, 262, PAL.grey, 'center');
+  }
+}
+
+// ------------------------------------------------------------ Credits
+export class CreditsScreen {
+  constructor(app, { back, under }) { this.app = app; this.name = 'credits'; this.back = back; this.under = under; this.t = 0; this.board = new Board({ armAfter: 0.2 }); }
+  update(dt) { this.t += dt; if (backPressed()) { this.back(); return; } this.board.update(dt, [{ id: 'back', label: 'Back', x: view.W / 2 - 50, y: 238, w: 100, h: 16, act: () => this.back() }]); }
+  draw() {
+    painting('title', 0.75);
+    logo(10, this.t);
+    const L = [
+      ['Game idea by', 'Derek Z, with contributions from Dennis C, Sera G and Rich C'],
+      ['Made with', 'gamegen and Claude'],
+      ['Font', 'Silkscreen, by Jason Kottke and the Silkscreen Project Authors'],
+      ['', 'SIL Open Font License 1.1 (fonts/OFL.txt in the game folder)'],
+      ['Art', 'Generated with imagegen2 (OpenAI) and nanogen (Google Gemini), cleaned up in code'],
+      ['Music, sound, voices', 'Generated with ElevenLabs'],
+      ['Thanks', 'Every survivor who went down so the next one knew more'],
+    ];
+    let y = 82;
+    drawPanel(view.W / 2 - 220 < 6 ? 6 : view.W / 2 - 220, 72, Math.min(440, view.W - 12), 158, 0.92);
+    for (const [a, b] of L) {
+      if (a) text(a.toUpperCase(), view.W / 2, y, PAL.yellow, 'center');
+      for (const ln of wrap(b, Math.min(420, view.W - 30))) { y += a ? 9 : 0; text(ln, view.W / 2, y, PAL.white, 'center'); if (!a) y += 0; }
+      y += 12;
+    }
+    this.board.draw();
+  }
+}
+
+// ------------------------------------------------------------ How to play
+export class HowToScreen {
+  constructor(app, { back, under }) { this.app = app; this.name = 'howto'; this.back = back; this.under = under; this.t = 0; this.board = new Board({ armAfter: 0.2 }); }
+  update(dt) { this.t += dt; if (backPressed() || input.pressed('pause')) { this.back(); return; } this.board.update(dt, [{ id: 'back', label: 'Got it', x: view.W - 78, y: 250, w: 70, h: 15, act: () => this.back() }]); }
+  vignette(i, x, y, w, h) {
+    const t = this.t, g = ctx2d();
+    drawPanel(x, y, w, h, 0.95);
+    const fy = y + h - 22; // floor line
+    rect(x + 4, y + 4, w - 8, fy - y - 4, '#3a2a22');
+    rect(x + 4, fy, w - 8, 3, '#1a1210');
+    const door = item('common/door')?.img, ajar = item('common/door-ajar')?.img;
+    const dx = x + w / 2 + 6;
+    const cap = [
+      ['LISTEN', 'Hold {down} at a door: count the groans'],
+      ['EASE IT OPEN', '{use}: a quiet open, a peek'],
+      ['KICK IT IN', '{kick}: stuns all behind it. Loud.'],
+      ['SILENT FINISH', '{kick} a sleeper or a back'],
+      ['BLACK BOX', 'Every death lights up the map'],
+      ['RELAY LANDINGS', 'Flip the fuse: ride down later'],
+    ][i];
+    if (i === 0) { // crouched by a door, a ring filling, muffled groans
+      if (door) img(door, dx - 11, fy - 36);
+      drawFrame('deuce', 'crouch-shoot', 0, dx - 16, fy, 1);
+      const k = (t % 2) / 1.2;
+      ring(dx - 1, fy - 26, 6, PAL.cyan, Math.min(1, k), 2);
+      if (k >= 1) text('Groans: 2', dx + 6, y + 9, PAL.cyan, 'left');
+    } else if (i === 1) { // the door creaks ajar, a cone of light
+      const k = (t % 2.4) / 2.4;
+      if (k < 0.4) { if (door) img(door, dx - 11, fy - 36); } else if (ajar) img(ajar, dx - 11, fy - 39);
+      if (k >= 0.4) { g.fillStyle = 'rgba(255,226,160,0.25)'; g.beginPath(); g.moveTo(dx, fy - 36); g.lineTo(dx + 40, fy); g.lineTo(dx, fy); g.fill(); drawFrame('shambler', 'idle', 0, dx + 26, fy, -1, { breathe: Math.floor(t * 1.2) % 2 }); }
+      drawFrame('whisper', 'idle', 0, dx - 16, fy, 1, { breathe: Math.floor(t * 1.6) % 2 });
+    } else if (i === 2) { // kick, the door flies
+      const k = (t % 1.6) / 1.6;
+      drawFrame('mags', 'kick', k < 0.15 ? 0 : k < 0.3 ? 1 : 2, dx - 16, fy, 1);
+      if (k < 0.2) { if (door) img(door, dx - 11, fy - 36); }
+      else if (door) { g.save(); g.translate(dx + (k - 0.2) * 60, fy - 18 - Math.sin((k - 0.2) * 4) * 10); g.rotate((k - 0.2) * 8); g.drawImage(door, -11, -18); g.restore(); }
+      if (k > 0.2 && k < 0.6) text('WHAM!', dx + 14, y + 10, PAL.white, 'center', PAL.red, 1);
+      drawFrame('shambler', 'idle', 0, dx + 34, fy, -1, { rot: k > 0.25 ? Math.sin(t * 14) * 0.12 : 0 });
+    } else if (i === 3) { // a sleeper, Zzz, the finish
+      const k = (t % 2.2) / 2.2;
+      if (k < 0.6) { drawFrame('shambler', 'idle', 0, dx + 6, fy, -1, { sy: 0.8, rot: 0.22, sx: 1.05 }); text('z', dx + 10 + k * 6, y + 14 - k * 6, '#c8d8ff'); text('Z', dx + 15, y + 9, '#c8d8ff'); }
+      drawFrame('whisper', k > 0.45 && k < 0.65 ? 'kick' : 'idle', k > 0.5 ? 2 : 0, dx - 12 + Math.min(k, 0.45) * 20, fy, 1);
+      if (k >= 0.6) text('crunch', dx + 10, y + 10, '#7a8a6a', 'center');
+    } else if (i === 4) { // the radio monitor with a map strip
+      const m = uiArt('radio-monitor');
+      if (m?.img) { const S = m.size[0] >= 128 ? 0.5 : 1; g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, x + w / 2 - m.size[0] * S / 2, y + 6, m.size[0] * S, m.size[1] * S); g.restore();
+        const sc = m.screen, sx0 = x + w / 2 - m.size[0] * S / 2 + sc.x * S, sy0 = y + 6 + sc.y * S;
+        rect(sx0, sy0, sc.w * S, sc.h * S, '#06120c');
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) rect(sx0 + 2 + c * 8, sy0 + 3 + r * 6, 7, 4, (r * 4 + c) <= Math.floor(t * 3) % 16 ? '#4a9a5a' : '#12301a');
+        rect(sx0 + 2 + 3 * 8 + 2, sy0 + 3 + 1, 3, 2, PAL.white);
+      }
+    } else if (i === 5) { // fuse box flips, elevator
+      const on = Math.floor(t / 1.2) % 2;
+      const fb = item(on ? 'common/fuse-box-on' : 'common/fuse-box');
+      if (fb?.img) img(fb.img, dx - 30, fy - 46 + (on ? -2 : 0));
+      const ed = tile(0, 'elevator-door');
+      if (ed?.img) img(ed.img, dx + 4, fy - ed.img.height);
+      if (on) text('POWER!', dx - 24, y + 9, PAL.green, 'center');
+      drawHeroPose('deuce', on ? 'victory' : 'idle', dx - 12, fy, 1, t);
+    }
+    text(cap[0], x + w / 2, fy + 6, PAL.yellow, 'center', PAL.ink);
+    const ln = cap[1];
+    if (promptLine(ln, 0, 0, PAL.white, 'left', true) <= w - 6) promptLine(ln, x + w / 2, fy + 15, PAL.white, 'center');
+    else text(ln.replace(/\{(\w+)\}/g, (_, a) => input.label(a)), x + w / 2, fy + 15, PAL.white, 'center');
+  }
+  controls() {
+    const fam = input.family();
+    if (fam === 'touch') return [
+      ['Move', 'Left thumb: the stick'], ['Jump / Fire', 'The two big buttons'], ['Kick / Special', 'The arc above them'],
+      ['Use', 'Pops up with a label'], ['Up shortcut', 'Hold the stick up'], ['Crouch, listen', 'Stick down'],
+      ['Overload', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
+    ];
+    const rows = [
+      ['Move', '{left}{right}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
+      ['Crouch, listen', 'hold {down}'], ['Take a way up', 'hold {up}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
+    ];
+    if (fam === 'keyboard') rows.push(['Mute', 'M'], ['Report a bug', 'Ctrl+Shift+F']);
+    return rows;
+  }
+  draw() {
+    backdrop(this.under, 0.75);
+    text('HOW TO PLAY', 12, 10, PAL.orange, 'left', PAL.ink, 2);
+    const fam = input.family();
+    text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');
+    const cw = 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
+    for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 3), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
+    const cx = view.W - cw - 8;
+    drawPanel(cx, gy, cw, 214, 0.95);
+    text('CONTROLS', cx + cw / 2, gy + 8, PAL.yellow, 'center');
+    let y = gy + 20;
+    for (const [a, b] of this.controls()) {
+      text(a, cx + 8, y, PAL.grey);
+      if (b.includes('{') || /^[A-Z]$|Ctrl/.test(b)) {
+        if (b.includes('{')) promptLine(b, cx + cw - 8, y, PAL.white, 'right');
+        else { text(b, cx + cw - 8, y, PAL.white, 'right'); }
+      } else { const ls = wrap(b, 80); ls.forEach((l, k) => text(l, cx + cw - 8, y + k * 8, PAL.white, 'right')); y += (ls.length - 1) * 8; }
+      y += 13;
+    }
+    if (fam === 'touch') text('Tip: dying is how you scout', cx + cw / 2, gy + 196, PAL.cyan, 'center');
+    this.board.draw();
+  }
+}

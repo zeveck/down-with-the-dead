@@ -5,7 +5,7 @@
 // volumes and cycle their variants; UNIT-9's lines go through a robot filter.
 // The code synth stays only as a fallback for a file that fails to load.
 const KEY = 'dwtd-audio';
-let ac = null, master = null, sfxBus = null, musicBus = null, voiceBus = null, muffle = null, muffleBus = null, noiseBuf = null;
+let ac = null, anMusic = null, anSfx = null, master = null, sfxBus = null, musicBus = null, voiceBus = null, muffle = null, muffleBus = null, noiseBuf = null;
 const prefs = (() => { try { return { muted: false, sfx: 0.8, music: 0.6, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { muted: false, sfx: 0.8, music: 0.6 }; } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
 
@@ -18,6 +18,8 @@ const voices = new Map();    // id -> count playing
 const loops = new Map();     // id -> { src, gain }
 const recent = [];           // last ids played (debug)
 let offline = null;
+let spectrumBuf = null;
+function level() {}
 const decodeCtx = () => (offline ||= new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 44100, 44100));
 
 function decode(path) {
@@ -120,8 +122,9 @@ function robotChain(dest) {
 }
 
 function playFile(id, o = {}) {
-  const { e, buf, failed: bad } = bufferOf(id, o.variant);
+  const { e, buf, failed: bad, path, i: vi, n: vn } = bufferOf(id, o.variant);
   if (!e) return false;
+  lastPlay = { id, path, variant: vi, of: vn, ok: !!buf };
   if (!buf) { if (bad || failed.has(e.files[0])) return 'fallback'; return true; } // still decoding: stay quiet
   const n = voices.get(id) || 0;
   if (n >= (o.max ?? 4)) return true;
@@ -137,7 +140,17 @@ function playFile(id, o = {}) {
   voices.set(id, n + 1);
   s.onended = () => { voices.set(id, Math.max(0, (voices.get(id) || 1) - 1)); robot?.stop(ac.currentTime); };
   recent.push(id); if (recent.length > 40) recent.shift();
+  recentPaths.push(path); if (recentPaths.length > 40) recentPaths.shift();
   return true;
+}
+let lastPlay = null;
+const recentPaths = [];
+// The Sound Check's music player: one track at a time from an offset, with
+// the game's music stopped while it plays.
+const preview = { id: null, src: null, gain: null, t0: 0, off: 0, dur: 0 };
+function previewStop() {
+  if (preview.src) { const t = ac.currentTime; preview.gain.gain.setTargetAtTime(0.0001, t, 0.03); preview.src.stop(t + 0.15); }
+  preview.src = null; preview.id = null;
 }
 
 export const audio = {
@@ -150,6 +163,9 @@ export const audio = {
       sfxBus = ac.createGain(); sfxBus.gain.value = prefs.sfx; sfxBus.connect(master);
       voiceBus = ac.createGain(); voiceBus.gain.value = 1; voiceBus.connect(sfxBus);
       musicBus = ac.createGain(); musicBus.gain.value = prefs.music; musicBus.connect(master);
+      // level taps before the mute (the Sound Check's meters move even when muted)
+      anMusic = ac.createAnalyser(); anMusic.fftSize = 1024; anMusic.smoothingTimeConstant = 0.7; musicBus.connect(anMusic);
+      anSfx = ac.createAnalyser(); anSfx.fftSize = 1024; anSfx.smoothingTimeConstant = 0.6; sfxBus.connect(anSfx);
       muffle = ac.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 380; muffle.Q.value = 0.8;
       muffleBus = ac.createGain(); muffleBus.gain.value = 1.4; muffleBus.connect(muffle); muffle.connect(sfxBus);
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
@@ -207,11 +223,70 @@ export const audio = {
   },
   play(name, o = {}) { this.sfx(LEGACY[name] || name, o); },
   has: (id) => entries.has(id),
+  entry: (id) => entries.get(id) || null,
+  // Sound Check: play one entry's file (variant cycles unless given); returns what played.
+  pad(id, o = {}) {
+    if (!ac) this.start();
+    const e = entries.get(id);
+    if (!e || !ac) return null;
+    if (e.kind === 'music' || e.kind === 'sting') return this.preview(id, 0);
+    const r = playFile(id, { vary: false, max: 6, robot: e.hero === 'unit9', ...o });
+    if (r === 'fallback') synth(SYNTH_OF[id] || id, o);
+    return lastPlay && lastPlay.id === id ? { ...lastPlay } : { id, ok: false };
+  },
+  preview(id, offset = 0) {
+    if (!ac) this.start();
+    const e = entries.get(id);
+    if (!e || !ac) return null;
+    music.want = null; clearTimeout(music.timer); musicStop(0.3);
+    previewStop();
+    const path = e.files[0];
+    const buf = buffers.get(path);
+    preview.id = id; preview.dur = buf ? buf.duration : (e.dur || 0);
+    if (!buf) { // a zone track still loading: fetch it now, then start
+      fetchFile(path).then(() => { if (preview.id === id && !preview.src) this.preview(id, offset); });
+      lastPlay = { id, path, variant: 0, of: 1, ok: false, loading: true };
+      return { ...lastPlay };
+    }
+    const g = ac.createGain(); g.gain.value = e.volume;
+    const s2 = ac.createBufferSource(); s2.buffer = buf; s2.connect(g); g.connect(musicBus);
+    offset = Math.max(0, Math.min(buf.duration - 0.05, offset));
+    s2.start(ac.currentTime, offset);
+    s2.onended = () => { if (preview.src === s2) { preview.src = null; preview.id = null; } };
+    Object.assign(preview, { src: s2, gain: g, t0: ac.currentTime, off: offset });
+    recent.push(id); recentPaths.push(path);
+    lastPlay = { id, path, variant: 0, of: 1, ok: true };
+    return { ...lastPlay };
+  },
+  previewStop() { if (ac) previewStop(); },
+  previewState() { return { id: preview.id, playing: !!preview.src, pos: preview.src ? preview.off + (ac.currentTime - preview.t0) : 0, dur: preview.dur }; },
+  // 0..1 levels and spectrum for the meters (before the mute)
+  level(which = 'sfx') {
+    const an = which === 'music' ? anMusic : anSfx;
+    if (!an) return 0;
+    const d = (level.buf ||= new Float32Array(1024)); an.getFloatTimeDomainData(d);
+    let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
+    return Math.min(1, Math.sqrt(sum / d.length) * 3.2);
+  },
+  spectrum(n = 24, which = 'music') {
+    const an = which === 'music' ? anMusic : anSfx;
+    const out = new Array(n).fill(0);
+    if (!an) return out;
+    const d = (spectrumBuf ||= new Uint8Array(an.frequencyBinCount)); an.getByteFrequencyData(d);
+    // log-spaced bands
+    for (let b = 0; b < n; b++) {
+      const lo = Math.floor(Math.pow(d.length, b / n)), hi = Math.max(lo + 1, Math.floor(Math.pow(d.length, (b + 1) / n)));
+      let m = 0; for (let i = lo; i < hi && i < d.length; i++) m = Math.max(m, d[i]);
+      out[b] = m / 255;
+    }
+    return out;
+  },
+  lastPlay: () => lastPlay,
   list: () => [...entries.values()].map((e) => ({ id: e.id, kind: e.kind, variants: e.files.length, loaded: e.files.every((f) => buffers.has(f)), failed: e.files.some((f) => failed.has(f)), line: e.line, hero: e.hero })),
   state: () => ({
     context: ac ? ac.state : 'none', unlocked: !!ac && ac.state === 'running', muted: prefs.muted, musicMuted: prefs.muted, sfxMuted: prefs.muted,
     musicVol: prefs.music, sfxVol: prefs.sfx, music: music.cur, musicWanted: music.want, ducked: music.duck < 1,
-    files: entries.size, decoded: buffers.size, failed: [...failed], loops: [...loops.keys()], recent: recent.slice(-12), synth: failed.size > 0,
+    files: entries.size, decoded: buffers.size, failed: [...failed], loops: [...loops.keys()], recent: recent.slice(-12), recentPaths: recentPaths.slice(-12), lastPlay, preview: preview.id, synth: failed.size > 0,
   }),
 };
 
@@ -289,7 +364,9 @@ export function soundEvents(events, floor) {
   const A = audio;
   for (const e of events) {
     switch (e.t) {
-      case 'shot': A.sfx(SHOT[e.weapon] || 'pistol-dual'); break;
+      case 'shot': A.sfx(e.sfx || SHOT[e.weapon] || 'pistol-dual'); break;
+      case 'sfx': A.sfx(e.id, e.opts || {}); break;
+      case 'voice': A.voice(e.hero, e.kind); break;
       case 'hit': A.sfx('zombie-hit', { max: 3 }); break;
       case 'zdie':
         if (e.how === 'finish') A.sfx('silent-crunch');
