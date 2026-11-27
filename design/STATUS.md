@@ -24,6 +24,9 @@
 18. (typed) "Every day is a map." just isn't very compelling and " a zombie tower roguelike where every death is a map" in the tab title just seems oddly wordy like an AI jammed it in
 19. (typed) ""Send a crew of 80s action heroes down a zombie-filled skyscraper, one survivor at a time." is also a little overly descriptive. "Send your crew down a zombie-filled skyscraper, one survivor at a time, each sending back info to help the rest." or something, though that's a little flat too.
 20. (typed, about the description) I like " Every fallen hero lights the way for the next." but I dunno about "hero" being in there. / 2 ("Each one who falls lights the way for the next.")
+21. (typed) DWtD should NOT be showing the credits on the title screen like that. That's weird.
+22. (typed) It doesn't need "Sound Check" on the top main menu. It's already in Settings, which is fine.
+23. (typed) Fix those and re-publish no-confirm.
 
 ## Settings
 
