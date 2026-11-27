@@ -37,6 +37,7 @@
 31. (typed) It looks like it makes a bubble, which is weird.
 32. (typed) It should probably have a special effect explosion that looks awesome.
 33. (typed) It should also be easy to toggle showing key controls on the screen perhaps. It showed them when I first started then they vanished and I couldn't remember what did what, but I can see not wanting them all the time, and it may partly be due to the awkward layout.
+34. (typed) Sounds good. Proceed and report when ready.
 
 ## Settings
 
