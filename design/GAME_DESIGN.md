@@ -257,15 +257,15 @@ A pool of **24 found weapons** (replacing and including the old two heavy weapon
 | 7 | Sawed-off double | common | 8 | Huge short spread, big knockback | loud |
 | 8 | Crossbow | uncommon | 6 | Silent bolts that pierce one and pin it to the wall | silent |
 | 9 | Flare gun | uncommon | 4 | Lights a dark room for 6 s (reveals it) and sets zombies burning | loud |
-| 10 | Riot shotgun | uncommon | 10 | Spread that knocks zombies down for 1 s | loud |
-| 11 | Bouncer | uncommon | 12 | Rubber slugs that ricochet off walls up to 3 times | loud |
+| 10 | Pizza-cutter disc launcher | uncommon | 8 | Spinning blades that slice through two and bounce off one wall | quiet |
+| 11 | Tennis-ball cannon | uncommon (zones 3–4: hotel courts) | 15 | Rapid balls that bonk and stun 0.5 s, bounce everywhere; silly | quiet |
 | 12 | Bowling ball launcher | uncommon | 3 | A heavy ball that rolls along the floor through a whole row | loud |
 | 13 | Big iron revolver | uncommon | 6 | Slow, hits hard, pierces three | loud |
 | 14 | Acid squirter | uncommon (zone 3+) | 5 s | Bloater juice stream; leaves acid puddles | quiet |
 | 15 | Harpoon gun | rare | 3 | Pierces, pins, and drags the zombie back to you | loud |
-| 16 | Prototype ray | rare (labs) | 8 | A piercing beam across the room | quiet |
+| 16 | Holy-water super-soaker | rare | 6 s | A stream that burns zombies fast (and hurts Vesper, who won't use it) | quiet |
 | 17 | Freeze ray | rare (labs) | 6 | Freezes for 3 s; frozen zombies shatter on any hit | quiet |
-| 18 | Tesla coil gun | rare | 6 | Lightning that chains to five | loud |
+| 18 | Fire hose | rare | 6 s | A hard jet that shoves a crowd back and puts out burning things; huge splash | loud |
 | 19 | Gravity grenade | rare | 2 | Pulls a crowd to one point, then pops | loud |
 | 20 | Chainsaw | rare | 8 s | Revs, shreds anything in front, splatter; slows you a little | loud |
 | 21 | Saxophone blaster | legendary | 5 | A smooth sonic blast that knocks a room back and stuns 2 s (80s wink) | loud |
@@ -275,6 +275,19 @@ A pool of **24 found weapons** (replacing and including the old two heavy weapon
 | — | Flamethrower, Rocket launcher | rare | as before | Kept from before, now part of the pool | loud |
 
 (26 in all with the two kept heavies.)
+
+**Rules settled in review (2026-11-27):**
+- **Swap weapon** action toggles between the found weapon and the hero's own gun (fresh press): Q (WASD) and / (Arrows), pad R3 or a tap of L1 (L1 held stays Overload), touch: tap the found-weapon icon in the HUD (≥44 CSS px). Fire uses whichever is in hand, so legendaries can be saved and Whisper can stay silent. Shown in the HUD, hint strip, Controls screen and How to play.
+- **Seeded streams of their own:** the tower's pool from hash(seed,'arsenal'), each floor's placements from hash(seed,'arsenal',floor,reroll); existing floor draws are untouched (old saves rebuild the same). Hand-over weapons are decided at generation (fd.survivors[i].weapon). At least 2 rare spots pinned in zone 3+. gen-check asserts: ≥2 rares, tiers per zone, cork cannon zone 1 only, every weapon spot reachable, rebuild = same weapons.
+- **Against brutes:** never moved (no pull, drag, launch or knockback); freeze slows a brute to half speed 3 s and never shatters it; pins and stuns capped at 2 s; chainsaw does normal damage; only the One-Liner kills a brute outright.
+- **Exact rules:** Fire axe: ordinary doors only, door comes off silently, no stun, 1 charge; never lockdown, trap, vault, locked or siege doors. Flare gun: sticks to a closed ordinary door (or wall) and lights the room behind for 6 s; the black box records it as seen and its sleepers wake (loud). "Quiet" = wakes only its own room. Crossbow pin 2 s. Harpoon pulls without pinning. A hand-over goes to the rescuer with the usual swap prompt.
+- **Forced movement** (blower, hose, sax, driver, gravity grenade, boombox, harpoon) uses the normal body physics: stops at closed or sealed doors and at drops, never crosses a balcony or shaft, never moves a siege-wave zombie out of the copy room. Mini-gun recoil is look-only; the chainsaw doesn't slow the hero (0.3 s rev-up instead). Heroes' movement is unchanged, so recorded traversals still hold.
+- **Melee look:** a code-drawn 3-angle swing of the held sprite around the hand point with a 1-px smear arc; the hit lands on the middle frame. Two-handed weapons use the second anchor (handFront) at a fixed 20–28 px. The boombox has a world prop.
+- **Saves:** slot gets rack: [weaponId] and rackNew (default empty/false for old slots). Placed/thrown weapons and freeze/pin states are transient (cleared on Save and quit). HUD: "×8" for kills, a bar for seconds. Each weapon has a short name (≤12 chars) for the Use label.
+- **Vesper** heals only from claw and bat kills. The hero's own acid puddles don't hurt the hero.
+- **Crowd-control caps:** boombox pull/stun affects at most 8 zombies within 96 px; the Atrium reward is never a legendary. The One-Liner stays as is.
+- **Gun Rack lines:** every weapon has a one-line description with an original 80s-action wink (e.g. Chainsaw: "Groovy. Some assembly required."; One-Liner: "Make it count. Then say something cool.").
+- **Proof:** an Arsenal soak via the debug hook (give each of the 26 on a fixed seed, fire at a shambler, a brute, a drum, a closed door and the siege room; no errors, ammo to 0 and drop, noise as the table); save-roundtrip covers melee charges, a risen body carrying a legendary, the Gun Rack and a ride up; the route bot never picks up weapons (or swaps back). Added to the Definition of done.
 
 **Art and sound:** each weapon gets a 16–24 px icon and a held sprite (drawn at the hero's hand point, the hero's own gun hidden by its mask), generated in the anchor style and palette; projectiles/effects mostly code-drawn (staples, corks, bolts, beams, lightning, notes from the saxophone, frost) with a few generated frames where they help (chainsaw, boombox, freeze shatter). One sound per weapon (fire), plus a few extras (mini-gun spin-up, chainsaw rev loop, boombox music sting). Budget about $8.
 
@@ -658,6 +671,7 @@ A forecast, not a promise; only the $50 budget is a limit.
 - [ ] Overload works by keyboard, touch (pause menu) and controller: releasing early cancels, it plays the hero's line, it never fires during the replay of every recorded solution, it records the whole floor, its blast kills stay dead, keys drop at the spot (or the nearest grate in a vent), and it's refused in landings and on the roof. Each Overload upgrade does what it says.
 - [ ] Dying works: Signal Lost, the death mark with its killer, the Roof summary line, the map updates, supplies bank once, the body rises in its own look (UNIT-9 leaves a wreck) with keys and weapon and gives them back; a button held at death does nothing until pressed again; death to the next survivor takes about 5 s with skips; the slot's first death shows the map tip once; losing the whole crew shows Tower Fallen.
 - [ ] Nick, UNIT-9 and Countess Vesper can each be found and played; Nick's line plays when rescued and on setting out; glass hurts only Nick and UV only Vesper, exactly inside what's drawn; Nick doesn't read as a real actor.
+- [ ] The Arsenal: every one of the 26 found weapons fires, runs dry and drops; swap works on every device; the Gun Rack saves; the Arsenal soak and gen-check's weapon assertions pass.
 - [ ] Every Workshop unlock can be bought and does what it says (each alternate weapon fires and shows its colour, sensor levels record what they say); a heavy weapon is drawn in the hero's hand with the gun under it hidden.
 - [ ] The game can always go on, even when played wrong ("No soft-locks" in review-roles.md): vents climbed in and out both ways, a 1-heart shaft drop warned as fatal (a death, not a stuck state), breach refused where marked, mist dash only through ordinary doors, lockdown and vault doors open from inside, the siege always lifting by 45 s, trap-room switches reachable, alarms ending, stairs back up to the roof, Save and quit resuming at the arrival stairs.
 - [ ] Holding Down by stairs or a grate never takes them; a drifting stick never enters a vent; the Use label always names what it will do.

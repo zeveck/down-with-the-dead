@@ -158,3 +158,7 @@ New cost total: about $39 of $50 (was about $37): +$0.40 props, +$1.55 sounds, +
 - Overload upgrades added (Bigger Bang, Deep Pulse, Dead Man's Switch).
 
 Converged after round 2: no must-fix or should-fix left open (judged by the lead, not the refiner).
+
+## Arsenal change review (2026-11-27, one round, Player + Builder)
+
+10 findings (should-fix: no swap to own gun, seeded streams + gen-check guarantees, brute rules, vague rules, forced movement vs doors/atriums/traversals, list variety + Gun Rack lines, proof coverage, melee/two-handed art, save/HUD details; nice: crowd-control caps). All folded into the design's "Rules settled in review" and the list (Riot shotgun → Pizza-cutter, Bouncer → Tennis-ball cannon, Prototype ray → Holy-water super-soaker, Tesla gun → Fire hose).
