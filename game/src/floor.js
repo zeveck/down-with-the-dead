@@ -849,15 +849,15 @@ export class Floor {
       if (h.y < ROOM_H - 2) continue;
       if (f.t === 'balcony') { if (h.x > f.x0 && h.x < f.x1) out.push({ k: 'balcony', f, label: 'Drop to the concourse', d: 20 }); continue; }
       if (dist > 14) continue;
-      if (f.t === 'stairsUp') out.push({ k: 'up', f, label: f.roof ? 'Roof' : 'Stairs up', d: dist, upward: true });
+      if (f.t === 'stairsUp') out.push({ k: 'up', f, label: f.roof ? 'Roof' : 'Stairs up', d: dist, upward: true, hold: true });
       if (f.t === 'stairsDown') out.push({ k: 'down', f, label: 'Stairs down', d: dist });
       if (f.t === 'exit') out.push({ k: 'exit', f, label: 'Revolving doors', d: dist });
       if (f.t === 'shaft' && f.drop) out.push({ k: 'shaft', f, label: c.hearts <= 2 ? 'Drop (fatal)' : 'Drop', d: dist });
       if (f.t === 'fuse' && !this.ctx.landingPowered) out.push({ k: 'fuse', f, label: 'Flip fuse', d: dist }); // once on, nothing to do
-      if (f.t === 'elevator' && this.ctx.landingPowered) out.push({ k: 'ride', f, label: 'Ride up', d: dist, upward: true });
+      if (f.t === 'elevator' && this.ctx.landingPowered) out.push({ k: 'ride', f, label: 'Ride up', d: dist, upward: true, hold: true });
       if (f.t === 'elevator' && !this.ctx.landingPowered) out.push({ k: 'dead-elevator', f, label: 'No power', d: dist });
       if (f.t === 'escTop') out.push({ k: 'escDown', f, label: 'Escalator down', d: dist });
-      if (f.t === 'escBottom') out.push({ k: 'escUp', f, label: 'Escalator up', d: dist, upward: true });
+      if (f.t === 'escBottom') out.push({ k: 'escUp', f, label: 'Escalator up', d: dist, upward: true, hold: true });
     }
     for (const v of this.fd.vents) for (const g of v.grates) {
       const dist = Math.abs(g.x - h.x);
@@ -891,8 +891,14 @@ export class Floor {
     const h = this.hero;
     if (h.state !== 'normal' && h.state !== 'vent') { h.useTarget = null; h.upHoldT = 0; return; }
     const ts = this.useTargets();
-    h.useTarget = ts[0] || null;
-    if (inp.pressed('use') && h.useTarget) { this.doUse(h.useTarget); return; }
+    // A tap of Use takes the nearest thing that isn't a way back up (stairs
+    // down, doors, switches, pick-ups, a ceiling grate you've climbed or jumped
+    // up to); the stairs up, the Roof, a lift or escalator up need Use / Up held
+    // 0.3 s, so a tap on arrival never sends a survivor back up. The prompt
+    // names what a tap does.
+    const tap = ts.find((t) => !t.hold) || null;
+    h.useTarget = tap || ts[0] || null;
+    if (inp.pressed('use') && tap) { h.upHoldT = 0; this.doUse(tap); return; }
     // Hold Up 0.3 s: take an upward way.
     const up = ts.find((t) => t.upward);
     if (up && inp.held('up')) {

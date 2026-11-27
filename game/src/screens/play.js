@@ -146,7 +146,7 @@ export class PlayScreen {
     this.cam.x = Math.max(-20, Math.min(FLOOR_W - vw + 20, this.cam.x));
     // touch Use button label
     const ut = h.useTarget;
-    input.setUse(ut && !h.dead ? ut.label : null);
+    input.setUse(ut && !h.dead ? (ut.hold ? `Hold: ${ut.label}` : ut.label) : null);
     // standing still at a closed door ~0.4 s opens up its three choices (look only)
     if (ut && ut.k === 'door' && ut.label === 'Open' && Math.abs(h.vx) < 5 && h.state === 'normal') { if (this.doorAt !== ut.door) { this.doorAt = ut.door; this.doorStand = 0; } this.doorStand += dt; }
     else { this.doorAt = null; this.doorStand = 0; }
@@ -448,12 +448,12 @@ export class PlayScreen {
     if (ut && h.state !== 'creak' && ut.k === 'door' && ut.label === 'Open' && !this.app.touch && this.doorStand >= 0.4 && h.listenT <= 0) {
       this.drawDoorChoices(X, top - 21);
     } else if (ut && h.state !== 'creak') {
-      const s = this.app.touch ? ut.label : `{use} ${ut.label}`;
+      const s = this.app.touch ? (ut.hold ? `Hold: ${ut.label}` : ut.label) : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
       const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8;
       rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
       frame(X - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : PAL.orange);
       promptLine(s, X, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
-      if (h.upHoldT > 0 && ut.upward) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
+      if (h.upHoldT > 0) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
     }
     this.drawClimbHint(cam, oy);
     if (h.listenT > 0 && h.listenDoor && !h.listenDone) {

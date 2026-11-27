@@ -83,7 +83,7 @@ function keyActs(code) {
 function padActs(i) {
   const out = [];
   const a = controls ? controls.padAction(i) : null;
-  if (a) out.push(a);
+  if (a) { out.push(a); if (a === 'use') out.push('up'); } // Use, held 0.3 s, takes a way up
   else if (PAD_EXTRA[i]) out.push(PAD_EXTRA[i]);
   for (const m of MENU_PAD[i] || []) out.push(m);
   return out;

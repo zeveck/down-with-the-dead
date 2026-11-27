@@ -49,7 +49,7 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 | Move | A / D or ← / → | Left thumb stick (bottom-left) | Left stick or d-pad |
 | Crouch (shoot low, dodge high beams; held at a closed door: listen) | S or ↓ (hold) | Stick down | Stick / d-pad down |
 | Use: open a door quietly, a takedown, pick up, rescue, flip a switch, take stairs (up or down), enter or leave a vent, call the elevator, drop down a shaft | W or ↑ (a fresh press), or E | **Use** button (pops up with a label: "Open", "Stairs down", "Vent") | R1 |
-| Up shortcut: hold to take an *upward* way (stairs up, ceiling grate, elevator) | W or ↑, held 0.3 s | Stick pushed up, held 0.3 s | Stick / d-pad up, held 0.3 s |
+| Up: hold to take an *upward* way (stairs up, the Roof, elevator up, escalator up; also a ceiling grate) | W or ↑ (or E), held 0.3 s | Stick pushed up, or the Use button, held 0.3 s | Use button, stick or d-pad up, held 0.3 s |
 | Jump | Space | **Jump** button | Bottom (✕ / A) |
 | Fire (hold for auto) | J or X | **Fire** button (largest) | Left (□ / X), or R2 |
 | Kick: kick a door in (stuns, loud) or shove an enemy (never kills one that's after you); near a sleeping or unaware back-turned zombie it's a **Takedown**, the hero's own silent finisher | K or C | **Kick** button | Right (○ / B) |
@@ -66,7 +66,7 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 | Action | WASD layout | Arrows layout |
 |---|---|---|
 | Move | A / D | ← / → |
-| Use (doors, stairs, switches, pick up), and hold to take an upward way | W | ↑ |
+| Use (doors, stairs down, grates, switches, pick up); held 0.3 s, takes an upward way | W | ↑ |
 | Crouch / listen | S | ↓ |
 | Jump | Space | Z |
 | Fire | J | X |
@@ -75,7 +75,7 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 | Overload (hold 1.5 s) | B | B |
 | Map / Pause / Mute | Tab / Esc / M | Tab / Esc / M |
 
-E (Use) and Space (Jump) also keep working. W/↑ is Use, so a tap at the stairs down takes them (as at any door, switch or upward way); it counts only on a fresh press (and, held 0.3 s, takes an upward way as before), so running never triggers it. How to play shows the two layouts side by side.
+E (Use) and Space (Jump) also keep working. W/↑ is Use, so a tap at the stairs down takes them (as at any door, switch or grate); it counts only on a fresh press, so running never triggers it. A way back up (stairs up, the Roof, a lift or escalator up) takes W/↑ held 0.3 s, never a tap, so a tap on arrival can't send a survivor straight back to the Roof. How to play shows the two layouts side by side.
 
 *As built:* controls.js keeps two keys per action, so the defaults are the WASD key in slot 1 and the Arrows key in slot 2 (B, M, H, Tab/N have one each). E (Use) and Space (Jump) are always-on extras unless the player gives that key to another action; on a controller R2 (Fire), L2 (Special) and d-pad up (the held way up) are the same kind of extra. The prompts follow the layout in the player's hands: whichever movement keys were pressed last (A/D/W/S or the arrows) decide which key a prompt names.
 
@@ -89,7 +89,7 @@ E (Use) and Space (Jump) also keep working. W/↑ is Use, so a tap at the stairs
 
 *As built:* rows for Move left, Move right, Use, Crouch / listen, Jump, Fire, Kick / Takedown, Special, Overload, Map, Show controls, Mute and Pause (fixed), each with two key slots and one controller button; the list scrolls on phones. Choosing a slot listens only once the press that chose it is let go; Delete clears a second key; a controller button binds when released, and holding ○/B 1 s (or Escape) cancels. Swaps are said ("Z was Jump's; Jump now has Space and J"), and a fixed or only key is refused with the reason. Picking a preset keeps the controller buttons. The map's key list toggles with E / R1 (a menu key) rather than Use, since W and ↑ now scroll the map.
 
-**One rule for moving between places:** Use takes any way (up or down) at once. Holding Up for 0.3 s also takes an upward way, with a ring filling round the prompt. Down only ever crouches: it never drops you a floor. Up counts only on a fresh push: the stick must come back near the centre (below 0.3) between pushes, and it must point within 30° of straight up with more than 0.6 tilt, so a drifting thumb never pulls a hero into a vent.
+**One rule for moving between places:** a tap of Use takes any way down or level at once (stairs down, a shaft, a hole, a door, and a ceiling grate you've climbed or jumped up to, since reaching one is never an accident). A way back up (stairs up, the Roof, a powered lift, an escalator up) takes Use or Up held 0.3 s, with a ring filling round the prompt, which says "hold [W] Roof" (on touch the Use button reads "Hold: Roof" and holding it works). Down only ever crouches: it never drops you a floor. Up counts only on a fresh push: the stick must come back near the centre (below 0.3) between pushes, and it must point within 30° of straight up with more than 0.6 tilt, so a drifting thumb never pulls a hero into a vent.
 
 **Spacing rule (generator):** no stairs, grate or shaft door sits within 16 px of a door. Where two things could be used, the nearer wins, and a door beats anything else; the Use label always names the one it will do.
 
@@ -139,7 +139,7 @@ The tower is split into **five zones**, each a fixed share of its height (5 floo
 - A row of **6 to 10 rooms**, joined by doors. Arrival stairs at one spot, stairs down at least half the floor away. Floors are seeded: the same tower is always the same.
 - **Never sealed:** from every place a survivor can end up there's a way onward to the stairs down (a door, a vent, an inside switch) that needs nothing you have to find (no key, no ability), however deadly it is. Floors are as dangerous as generation makes them; dying is expected. Locked doors, vents and hidden rooms are shortcuts and treasure, never the only way out.
 - **Room kinds** (weighted by zone): empty office, break room (snacks heal 1), storage (supplies crates), conference room (crowds), hallway (long, sometimes a turret), restroom (crawlers), server room (laser tripwires), **security office** (cameras light up the next 3 floors' layouts and contents on your map; a gun locker), **records room** (blueprints reveal the zone's vents, hidden rooms and locked rooms' contents), lab (zone 3), atrium (zone 4, two floors), trap room (a survivor behind a lockdown door; its switch is always outside, on the side you can reach), plus each zone's rare room (above, about 1 in 6 floors).
-- **Stairs:** Use (or hold Up) at the stairs to go down or back up. Going up returns you to the floor above at its stairs down, as you left it. Stairs up from floor 1 lead to the roof: the survivor is back on the roof, alive, with their hearts, keys, heavy weapon and charges (not a new life).
+- **Stairs:** Use at the stairs down to go down; hold Use (or Up) 0.3 s at the stairs up to go back up. Going up returns you to the floor above at its stairs down, as you left it. Stairs up from floor 1 lead to the roof: the survivor is back on the roof, alive, with their hearts, keys, heavy weapon and charges (not a new life).
 - **Vents:** a duct along the top 16 px of some rooms. Every ceiling grate has a desk, shelf or crate under it to jump from. Use at a grate to climb in; crawl at half speed; Use at another grate to drop out. Every vent grate works both ways. Vent exits never drop into a sealed room (a locked or lockdown room with no other way out). Crawlers live in some vents. UNIT-9 is too big for vents ("Too big to fit").
 - **Elevator shafts:** Use at a broken elevator door to drop one floor (lose 1 heart), landing in the elevator lobby of the floor below (it always has a way onward). At 1 heart the drop kills you, and the Use label warns first: "Drop (fatal)".
 - **Fuel drums:** two to four on most floors. Shoot one and it blows up everything within 64 px (you too: 2 hearts).
