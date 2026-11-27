@@ -21,6 +21,9 @@
 15. (typed) Then --publish --no-confirm
 16. (typed) "Every death is a map." isn't great on the social image. Where else does that appear?
 17. (typed) "One way out: down." is better, though on the social card it shouldn't have a period. But I'm leaning more towards just dropping it and republishing. That'll mean twaking layout since you left space ro it.
+18. (typed) "Every day is a map." just isn't very compelling and " a zombie tower roguelike where every death is a map" in the tab title just seems oddly wordy like an AI jammed it in
+19. (typed) ""Send a crew of 80s action heroes down a zombie-filled skyscraper, one survivor at a time." is also a little overly descriptive. "Send your crew down a zombie-filled skyscraper, one survivor at a time, each sending back info to help the rest." or something, though that's a little flat too.
+20. (typed, about the description) I like " Every fallen hero lights the way for the next." but I dunno about "hero" being in there. / 2 ("Each one who falls lights the way for the next.")
 
 ## Settings
 
