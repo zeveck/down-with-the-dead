@@ -380,6 +380,38 @@
    "duration": 1.515
   },
   {
+   "id": "overload-blast-big",
+   "loop": false,
+   "volume": 1.0,
+   "file": "assets/audio/sfx/overload-blast-big.mp3",
+   "note": "request 30 blast beat: colossal boom with a deep sub drop, debris rain and a long rumble (take 2 of 2). Layer with overload-blast at ~0.6 for extra low end.",
+   "duration": 3.2
+  },
+  {
+   "id": "overload-scan",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/overload-scan.mp3",
+   "note": "request 30 scan beat: bright sweeping sonar/radar pulse, fast decay; play once as the cyan scan wave leaves the box",
+   "duration": 1.0
+  },
+  {
+   "id": "overload-charge-loop",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/overload-charge-loop.mp3",
+   "note": "steady unstable overcharge hum (native seamless loop), -20 LUFS like the other loops",
+   "duration": 2.0
+  },
+  {
+   "id": "overload-charge",
+   "loop": false,
+   "volume": 0.8,
+   "file": "assets/audio/sfx/overload-charge.mp3",
+   "note": "request 30 charge beat: rising electric whine, a crescendo that is loudest at the very end (~1.6 s, fits the 1.5 s hold). Play overload-charge-loop after it if the hold runs on; cancel both on release.",
+   "duration": 1.6
+  },
+  {
    "id": "pickup-medkit",
    "loop": false,
    "volume": 0.5,
@@ -729,6 +761,78 @@
    "volume": 0.5,
    "file": "assets/audio/sfx/chain-sting.mp3",
    "duration": 0.6
+  },
+  {
+   "id": "takedown-deuce",
+   "hero": "deuce",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/takedown-deuce.mp3",
+   "duration": 0.44,
+   "note": "signature takedown: flip whoosh + heavy heel thud"
+  },
+  {
+   "id": "takedown-mags",
+   "hero": "mags",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/takedown-mags.mp3",
+   "duration": 0.47,
+   "note": "signature takedown: pipe-wrench clonk"
+  },
+  {
+   "id": "takedown-whisper",
+   "hero": "whisper",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/takedown-whisper.mp3",
+   "duration": 0.32,
+   "note": "signature takedown: soft gun-butt thock"
+  },
+  {
+   "id": "takedown-kaboom",
+   "hero": "kaboom",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/takedown-kaboom.mp3",
+   "duration": 0.38,
+   "note": "signature takedown: hard-hat clunk"
+  },
+  {
+   "id": "takedown-patch",
+   "hero": "patch",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/takedown-patch.mp3",
+   "duration": 0.8,
+   "note": "signature takedown: defib whine + zap"
+  },
+  {
+   "id": "takedown-nick",
+   "hero": "nick",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/takedown-nick.mp3",
+   "duration": 0.38,
+   "note": "signature takedown: haymaker punch"
+  },
+  {
+   "id": "takedown-unit9",
+   "hero": "unit9",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/takedown-unit9.mp3",
+   "duration": 0.61,
+   "note": "signature takedown: servo crunch + spark"
+  },
+  {
+   "id": "takedown-vesper",
+   "hero": "vesper",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/takedown-vesper.mp3",
+   "duration": 0.54,
+   "note": "signature takedown: quick bite + hiss"
   }
  ],
  "vo": [
@@ -862,6 +966,17 @@
    "volume": 0.9,
    "file": "assets/audio/vo/nick-yelp.mp3",
    "duration": 1.802
+  },
+  {
+   "id": "patch-clear",
+   "hero": "patch",
+   "line": "Clear!",
+   "voice": "Laura - Enthusiast, Quirky Attitude",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/patch-clear.mp3",
+   "duration": 0.84,
+   "note": "signature takedown (defib) line"
   },
   {
    "id": "patch-overload",
