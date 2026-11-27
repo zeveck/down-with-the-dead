@@ -12,7 +12,7 @@ The dead chased you up a skyscraper, and the only way out is down. Send your cre
 - Target: web (plain HTML and JavaScript ES modules, no build step)
 - Scope: large. Judged from the request: a procedural tower of up to 100 floors, roguelike runs, a crew of eight distinct heroes (two secret), and permanent between-run unlocks. A 25-floor tower is about 25 to 40 minutes; a 100-floor tower is a multi-session haul.
 - Kinds: action, platformer, roguelike (shooter)
-- Budget: $60 for generated art and audio ($10 added for the Sound Check, request 12). Up to $20 of it may go on design mockups; what the mockups don't spend returns to the asset pool.
+- Budget: $70 for generated art and audio ($10 added for the Sound Check, request 12; $10 for a second fun and polish pass, request 14). Up to $20 of it may go on design mockups; what the mockups don't spend returns to the asset pool.
 - Tools available: imagegen2 and anim8gen (OpenAI), nanogen (Gemini), audiogen (ElevenLabs, Creator plan), Pillow, playwright-cli for play-testing
 - Controller: yes (PS5 and others). Save slots: 3. "Report a bug" button: on.
 - Credit: game idea by Derek Z, with contributions from Dennis C, Sera G and Rich C

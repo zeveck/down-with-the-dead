@@ -17,6 +17,7 @@
 11. (typed) /gamegen --continue --publish --no-confirm --art-sheet --feedback Make sure we have cool pixel effects and fun animations. We want quality, sometimes flashy fun. Like an 80s action movie. Make the explosions fun would be great, especially if they felt a little non-deterministic but predictable.
 12. (typed) /gamegen --change The game should offer easy access to some kind of sound check interface that let's them play all the sounds from the game in a fun way, ideally showing accompanying graphics where sensible. This could deserve some spend of its own to make it fun. Add $10 to budget.
 13. (typed) The credits should attribute game idea to Derek Z, with contributions from Dennis C, Sera G, and Rich C.
+14. (typed) We should also play-test a full tower and there should be another fun and polish pass. Add $10 to budget.
 
 ## Settings
 
@@ -24,7 +25,7 @@
 - Target: web
 - 3D: no
 - Scope: large (judged from the request: procedural tower up to 100 floors, roguelike runs, a crew of distinct characters, secret characters, between-run unlocks)
-- Budget: $60 ($50, plus $10 added by request 12 for the Sound Check)
+- Budget: $70 ($50, +$10 by request 12 for the Sound Check, +$10 by request 14 for another fun and polish pass)
 - Design review rounds: 2
 - Plan only: was yes; now building (--continue, 2026-11-27)
 - Publish: yes, at the end, no confirmation (--no-confirm); safety stops still apply
@@ -56,6 +57,7 @@
 - [x] 4 Art, animation and audio: characters $10.10, scenery/UI $2.61, audio $15.56 (flat rate; ≈$4.20 real credits); total with mockups $30.19 of $50. Art sheet: https://synapticnoise.com/plans/down-with-the-dead/art/ (copies; rebuild with links once published: .gamegen/art-sheet/stage.py + art-sheet-patched.py, which fixes a phone-layout bug in gamegen's art-sheet.py). Sound Check art $0.33 (budget now $60).
 - [x] 5 Build (milestones: core, art+sound, content, whole game, polish): milestone 1 done (plays start to finish with shapes; gen-check passes 5,000 seeds × 3 heights; handoff .gamegen/handoff/m1.md). Milestone 2 (art + sound in) done (handoff .gamegen/handoff/m2.md); 44 ordinary room templates + pinned/set-piece rooms (b0d8282). Milestone 3 (all content; gen-check proves keys before doors, atriums, trap switches; save round-trip test) and 4 (all screens, Sound Check with 115 pads, 3 slots, Workshop, controller, feedback, PWA) done; handoffs m3.md, m4.md. Milestone 5 (polish + juice: 44 px phone taps, hidden rooms, breach ceiling holes, rain/flicker/room-clear slow-mo, brute/screamer tuned) done; handoff m5.md. Game folder is a git repo (local only).
 - [ ] 6 Play-test: in progress (proof tooling, full Short tower by real input, every screen at 3 sizes)
+- [ ] 6b Fun and polish pass (request 14): after the play-test, a fresh-eyes pass on what would make it more fun and more polished, with new art/sound where it helps (budget room ~$39)
 - [ ] 7 Final review
 - [ ] 8 Polish pass
 - [ ] 9 Wrap up + publish + plans card (Built, then Published) + share design (page, $20 mockups) + plans card
