@@ -1,41 +1,50 @@
 // screens/menus.js: title, roof, signal lost, pause, elevator/roof-door
 // transitions, Tower Fallen and The Street. All drawn in code over
 // backgrounds made of shapes (milestone 2 brings the paintings).
-import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth } from '../render.js';
+import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap } from '../render.js';
 import { input } from '../input.js';
-import { Menu, button, pointer, hit } from '../ui.js';
+import { Menu, button, pointer, hit, drawPanel } from '../ui.js';
+import { bg, ui as uiArt, tile } from '../assets.js';
+import { drawFrame, portrait, anim, frameAt } from '../sprites.js';
+import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
 import { HEROES } from '../crew.js';
 import { HEIGHT_NAMES } from '../consts.js';
 import { drawFloorStrip } from './map.js';
 import { cosmetic as cr } from '../rng.js';
 
-// A skyline and the tower, drawn in code.
-function skyline(t, { tower = true, dawn = false } = {}) {
+// Paintings are 600x270 with the important part in the centre 480.
+export function painting(id, dim = 0) {
+  const i = bg(id);
+  const ox = Math.round((view.W - 600) / 2);
+  if (i) img(i, ox, 0); else rect(0, 0, view.W, 270, PAL.navy);
+  if (dim) rect(0, 0, view.W, 270, `rgba(5,7,12,${dim})`);
+  return ox;
+}
+// The logo, drawn in code with the bundled font: a hard 80s drop shadow.
+export function logo(y, t = 0) {
+  const cx = view.W / 2;
+  text('DOWN WITH', cx, y, PAL.white, 'center', PAL.ink, 2);
+  const s = 'THE DEAD';
+  // thick outline, then a red drop, then the orange face with a yellow top
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [3, 3], [4, 4]]) text(s, cx + dx, y + 16 + dy, dx > 2 ? PAL.red : PAL.ink, 'center', null, 4);
+  text(s, cx, y + 16, PAL.orange, 'center', null, 4);
   const g = ctx2d();
-  const grd = g.createLinearGradient(0, 0, 0, 270);
-  grd.addColorStop(0, dawn ? '#3a3a6a' : '#0a0f22'); grd.addColorStop(1, dawn ? '#e08a5a' : '#1a2240');
-  g.fillStyle = grd; g.fillRect(0, 0, view.W, 270);
-  for (let i = 0; i < 40; i++) rect((i * 97 + 13) % view.W, (i * 53) % 120, 1, 1, dawn ? '#ffd8b0' : '#8a96c0');
-  const W = view.W;
-  for (let k = 0; k < 18; k++) {
-    const bw = 20 + ((k * 37) % 30), bh = 40 + ((k * 71) % 90), bx = ((k * 61) % (W + 40)) - 20;
-    rect(bx, 270 - bh, bw, bh, dawn ? '#3a2a40' : '#0e1428');
-    for (let j = 0; j < 6; j++) rect(bx + 3 + ((j * 7) % (bw - 6)), 270 - bh + 6 + ((j * 13) % (bh - 10)), 2, 2, (j + k) % 3 ? '#ffd23f' : '#30406a');
-  }
-  if (tower) {
-    const tx = W / 2 - 40;
-    rect(tx, 30, 80, 240, '#141a30');
-    for (let y = 40; y < 262; y += 8) for (let x = tx + 6; x < tx + 74; x += 10) rect(x, y, 5, 4, (x + y) % 7 === 0 ? '#ff8a2a' : (x * y) % 11 === 0 ? '#7bd84a' : '#1e2644');
-    rect(tx + 36, 10, 2, 20, '#3a4060'); rect(tx + 35, 8, 4, 3, Math.floor(t * 2) % 2 ? PAL.red : '#401010');
-    // the horde at its foot
-    for (let i = 0; i < 46; i++) { const hx = (i * 23 + Math.sin(t + i) * 3) % W, hh = 6 + (i % 4); rect(hx, 270 - hh, 4, hh, i % 5 ? '#2e5a2a' : '#4a8a2a'); rect(hx + 1, 270 - hh - 1, 1, 1, '#ff3a2a'); }
-  }
+  g.save(); g.beginPath(); g.rect(0, y + 16, view.W, 8); g.clip(); text(s, cx, y + 16, PAL.yellow, 'center', null, 4); g.restore();
+  // a glint that sweeps across now and then
+  const k = (t % 4) / 0.6;
+  if (k < 1) { const w = textWidth(s, 4, true); const gx = cx - w / 2 + k * w; g.save(); g.beginPath(); g.rect(gx, y + 14, 3, 24); g.clip(); text(s, cx, y + 16, PAL.white, 'center', null, 4); g.restore(); }
 }
-function logo(y) {
-  text('DOWN WITH', view.W / 2, y, PAL.white, 'center', PAL.ink, 2);
-  text('THE DEAD', view.W / 2, y + 20, PAL.orange, 'center', PAL.red, 3);
+// CRT text box (radio screen)
+function crt(x, y, w, h, t) {
+  drawPanel(x - 6, y - 6, w + 12, h + 12);
+  rect(x, y, w, h, '#06120c');
+  for (let yy = y + ((t * 20) | 0) % 3; yy < y + h; yy += 3) rect(x, yy, w, 1, 'rgba(0,0,0,0.35)');
 }
+function staticNoise(x, y, w, h, n, a = 0.5) {
+  for (let i = 0; i < n; i++) rect(x + cr.int(0, w - 1), y + cr.int(0, h - 1), cr.int(1, 3), 1, cr.chance(0.5) ? `rgba(200,210,230,${a})` : `rgba(20,26,46,${a + 0.1})`);
+}
+const ACTIONS_ANY = () => ['confirm', 'jump', 'fire', 'kick', 'use', 'left', 'right', 'up', 'down', 'special', 'back', 'pause'].some((a) => input.pressed(a));
 
 export class TitleScreen {
   constructor(app) {
@@ -56,18 +65,31 @@ export class TitleScreen {
     this.menu.update(dt);
   }
   draw() {
-    skyline(this.t);
-    rect(0, 0, view.W, 270, 'rgba(5,7,12,0.35)');
-    logo(54);
+    const ox = painting('title');
+    // the horde at the tower's foot shuffles (sprites over the painting)
+    const T = this.t;
+    for (let i = 0; i < 14; i++) {
+      const kind = i % 7 === 3 ? 'runner' : i % 9 === 5 ? 'bloater' : 'shambler';
+      const dir = i % 2 ? 1 : -1;
+      const x = ox + ((i * 47 + T * (6 + (i % 4) * 2) * dir) % 640 + 640) % 640 - 20;
+      drawFrame(kind, 'walk', frameAt(anim(kind, 'walk'), T * 0.8 + i * 0.37), x, 272 + (i % 3), dir, { variant: i % 5 === 0 ? 'party1' : 'base' });
+    }
+    // the mast light on the tower blinks
+    if (Math.floor(T * 1.5) % 2) rect(ox + 340, 6, 3, 3, '#ff3a2a');
+    const g = ctx2d();
+    g.fillStyle = 'rgba(5,7,12,0.55)'; g.fillRect(0, 0, view.W, 70);
+    g.fillStyle = 'rgba(5,7,12,0.3)'; g.fillRect(0, 70, view.W, 10);
+    logo(14, T);
+    text('Every death is a map.', view.W / 2, 66, PAL.cyan, 'center');
     if (!this.started) {
-      if (Math.floor(this.t * 2) % 2 === 0) text(this.app.touch ? 'Tap to start' : 'Press any key or button', view.W / 2, 160, PAL.yellow, 'center');
+      const s = this.app.touch ? 'Tap to start' : 'Press any key or button';
+      const w = textWidth(s) + 16;
+      rect(view.W / 2 - w / 2, 154, w, 13, 'rgba(10,13,22,0.85)');
+      if (Math.floor(T * 2) % 2 === 0) text(s, view.W / 2, 158, PAL.yellow, 'center');
     } else this.menu.draw();
-    text('Every death is a map.', view.W / 2, 118, PAL.cyan, 'center');
-    text('milestone 1: shapes stand in for the art', view.W / 2, 258, '#5a6488', 'center', null);
   }
-}
-const ACTIONS_ANY = () => ['confirm', 'jump', 'fire', 'kick', 'use', 'left', 'right', 'up', 'down', 'special', 'back', 'pause'].some((a) => input.pressed(a));
 
+}
 export class RoofScreen {
   constructor(app) {
     this.app = app; this.name = 'roof'; this.t = 0;
@@ -97,7 +119,7 @@ export class RoofScreen {
     this.menu.update(dt);
     if (input.pressed('map')) this.app.openMap();
   }
-  cards() { return this.ready.map((c, i) => ({ x: 12 + i * 54, y: 210, w: 50, h: 50 })); }
+  cards() { return this.ready.map((c, i) => ({ x: 12 + i * 56, y: 212, w: 50, h: 48 })); }
   summaryLine() {
     const s = this.app.tower.lastSummary;
     if (!s) return ['Radio check. Nobody has gone down yet.', 'Pick who goes first and send them.'];
@@ -106,50 +128,74 @@ export class RoofScreen {
   }
   draw() {
     const T = this.app.tower;
-    skyline(this.t, { tower: false });
-    // the roof deck, the radio mast, the elevator hut
-    rect(0, 196, view.W, 74, '#1a1e2a'); rect(0, 196, view.W, 2, '#3a4052');
-    rect(view.W - 70, 120, 50, 76, '#22283a'); rect(view.W - 60, 140, 30, 56, '#3a4052'); text('LIFT', view.W - 45, 128, PAL.grey, 'center');
-    rect(40, 40, 3, 156, '#3a4052'); for (let k = 0; k < 6; k++) rect(30 + k, 60 + k * 18, 23 - k * 2, 1, '#3a4052'); rect(39, 36, 5, 4, Math.floor(this.t * 2) % 2 ? PAL.red : '#401010');
-    // the radio monitor: the death summary, the small map with new rooms flashing
-    rect(64, 22, view.W - 190, 118, '#2a2e38'); frame(64, 22, view.W - 190, 118, '#5a606e');
-    rect(70, 28, view.W - 202, 106, '#08140e');
+    const ox = painting('roof-hub');
+    // the crew who are left, standing round the radio
+    const rd = this.ready;
+    rd.forEach((c, i) => {
+      const n = rd.length;
+      const x = ox + 300 + (i - (n - 1) / 2) * 26 + (i % 2 ? 4 : -4);
+      const sel = i === this.choice;
+      const face = x < ox + 300 ? 1 : -1;
+      drawHeroPose(c.hero, sel ? 'victory' : 'idle', x, 214 + (i % 2), sel ? -1 : face, this.t + i * 0.4);
+      if (sel) { const by = 178 + Math.round(Math.sin(this.t * 5) * 2); rect(x - 2, by, 5, 1, PAL.yellow); rect(x - 1, by + 1, 3, 1, PAL.yellow); rect(x, by + 2, 1, 1, PAL.yellow); }
+    });
+    // the radio screen: the death summary, the small map with new rooms flashing
+    const mw = Math.min(300, view.W - 196);
+    crt(12, 12, mw, 122, this.t);
     const [l1, l2] = this.summaryLine();
-    text(l1, 76, 33, PAL.green); text(l2, 76, 44, PAL.green);
-    text(T.deepest ? `Deepest: floor ${T.deepest} of ${T.height}` : `${T.height} floors to the street`, 76, 56, '#4a9a5a');
+    let y = 17;
+    for (const ln of [...wrap(l1, mw - 12), ...wrap(l2, mw - 12)].slice(0, 3)) { text(ln, 18, y, PAL.green); y += 9; }
+    text(T.deepest ? `Deepest: floor ${T.deepest} of ${T.height}` : `${T.height} floors to the street`, 18, y + 1, '#4a9a5a');
     const deepest = Math.max(1, T.deepest);
     const top = Math.max(1, Math.min(T.height - 4, deepest - 3));
     for (let i = 0; i < 5 && top + i <= T.height; i++) {
       const n = top + i;
-      text(String(n), 84, 70 + i * 13, '#4a9a5a', 'right');
-      drawFloorStrip(this.app, n, 88, 70 + i * 13, view.W - 226, 9, { flash: this.flash, t: this.t, small: true });
+      text(String(n), 30, 63 + i * 13, '#4a9a5a', 'right');
+      drawFloorStrip(this.app, n, 34, 62 + i * 13, mw - 28, 9, { flash: this.flash, t: this.t, small: true });
     }
-    // the crew strip
-    text('CREW', 12, 202, PAL.grey);
-    const rd = this.ready;
+    // the crew strip (portraits)
+    const rdy = this.ready;
     this.cards().forEach((r, i) => {
-      const c = rd[i];
-      const d = HEROES[c.hero];
+      const c = rdy[i];
       const sel = i === this.choice;
-      rect(r.x, r.y, r.w, r.h, sel ? 'rgba(255,138,42,0.3)' : 'rgba(18,26,46,0.9)'); frame(r.x, r.y, r.w, r.h, sel ? PAL.yellow : '#3a4258');
-      rect(r.x + 19, r.y + 6, 12, 20, d.color); rect(r.x + 21, r.y + 2, 8, 7, d.skin); rect(r.x + 21, r.y + 2, 8, 2, d.hair);
-      text(c.name, r.x + r.w / 2, r.y + 29, PAL.white, 'center');
-      text(`${c.hearts / 2} hearts`, r.x + r.w / 2, r.y + 37, PAL.red, 'center');
+      drawPanel(r.x - 2, r.y - 2, r.w + 4, r.h + 4, sel ? 1 : 0.85);
+      if (sel) frame(r.x - 2, r.y - 2, r.w + 4, r.h + 4, PAL.yellow);
+      const pi = portrait(c.hero);
+      if (pi) img(pi, r.x + 2, r.y + 2, { sx: 12, sy: 4, sw: 46, sh: 32 });
+      rect(r.x + 1, r.y + 33, r.w - 2, 18, 'rgba(10,13,22,0.85)');
+      text(c.name, r.x + r.w / 2, r.y + 36, sel ? PAL.yellow : PAL.white, 'center');
+      for (let k = 0; k < Math.ceil(c.hearts / 2); k++) heartIcon(r.x + r.w / 2 - Math.ceil(c.hearts / 2) * 4 + k * 8, r.y + 44, c.hearts - k * 2 >= 2 ? 2 : 1);
     });
     const dead = T.crew.filter((c) => c.status === 'dead');
-    dead.forEach((c, i) => { const x = 12 + (rd.length + i) * 54; rect(x, 212, 50, 46, 'rgba(10,10,14,0.8)'); frame(x, 212, 50, 46, '#2a2030'); text(c.name, x + 25, 228, '#5a5060', 'center'); text('lost', x + 25, 238, '#5a5060', 'center'); });
+    dead.forEach((c, i) => {
+      const x = 12 + (rdy.length + i) * 56, y = 212;
+      drawPanel(x - 2, y - 2, 54, 52, 0.6);
+      const pi = portrait(c.hero);
+      if (pi) { const g = ctx2d(); g.globalAlpha = 0.35; img(pi, x + 2, y + 2, { sx: 12, sy: 4, sw: 46, sh: 32 }); g.globalAlpha = 1; }
+      rect(x + 4, y + 18, 42, 1, PAL.red);
+      text(c.name, x + 25, y + 36, '#8a7080', 'center'); text('lost', x + 25, y + 44, PAL.red, 'center');
+    });
     const c = rd[this.choice];
-    if (c) { text(`Next: ${c.name}`, view.W - 172, 126, PAL.yellow, 'left'); text(`"${HEROES[c.hero].lines.out}"`, view.W - 172, 137, PAL.white, 'left'); }
+    const rx = view.W - 176;
+    if (c) {
+      const lines = wrap(`"${HEROES[c.hero].lines.out}"`, 168);
+      rect(rx - 4, 114, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
+      text(`Next: ${c.name}`, rx, 118, PAL.yellow, 'left');
+      lines.forEach((ln, i) => text(ln, rx, 128 + i * 9, PAL.white, 'left'));
+    }
     this.menu.draw();
-    text(`${this.app.slot.supplies + T.stats.banked} supplies banked`, view.W - 12, 8, PAL.green, 'right');
+    const sup = `${this.app.slot.supplies + T.stats.banked} supplies banked`;
+    rect(view.W - textWidth(sup) - 18, 4, textWidth(sup) + 12, 12, 'rgba(10,13,22,0.8)');
+    text(sup, view.W - 12, 7, PAL.green, 'right');
   }
+
 }
 
 // Signal Lost: the last frame frozen under static, the killer named.
 export class SignalLostScreen {
   constructor(app, summary, frozen) {
     this.app = app; this.name = 'signalLost'; this.t = 0; this.s = summary; this.frozen = frozen;
-    audio.play('static', { dur: 2 });
+    audio.sfx('radio-static', { vary: false });
   }
   update(dt) {
     this.t += dt;
@@ -158,14 +204,31 @@ export class SignalLostScreen {
   draw() {
     const g = ctx2d();
     g.drawImage(this.frozen, 0, 0);
-    rect(0, 0, view.W, 270, 'rgba(10,13,22,0.45)');
-    for (let i = 0; i < 900; i++) rect(cr.int(0, view.W), cr.int(0, 270), cr.int(1, 3), 1, cr.chance(0.5) ? 'rgba(200,210,230,0.5)' : 'rgba(20,26,46,0.6)');
-    for (let y = (this.t * 60) % 4; y < 270; y += 4) rect(0, y, view.W, 1, 'rgba(0,0,0,0.25)');
-    rect(view.W / 2 - 110, 100, 220, 56, 'rgba(10,13,22,0.88)'); frame(view.W / 2 - 110, 100, 220, 56, PAL.red);
-    text(this.s.overload ? 'FULL SCAN SENT' : 'SIGNAL LOST', view.W / 2, 108, this.s.overload ? PAL.cyan : PAL.red, 'center', PAL.ink, 2);
-    text(this.s.overload ? `${this.s.name} went out swinging` : `${this.s.name}: ${this.s.killer}`, view.W / 2, 132, PAL.white, 'center');
-    text(`${this.s.rooms} rooms sent home`, view.W / 2, 143, PAL.green, 'center');
+    rect(0, 0, view.W, 270, 'rgba(10,13,22,0.6)');
+    staticNoise(0, 0, view.W, 270, 500, 0.35);
+    // the radio monitor, close up: its screen shows the last frame under static
+    const m = uiArt('radio-monitor');
+    const S = 4, mw = 64 * S, mh = 48 * S;
+    const mx = Math.round(view.W / 2 - mw / 2), my = 270 - mh - 6;
+    const sc = m ? m.screen : { x: 8, y: 13, w: 32, h: 25 };
+    const sx0 = mx + sc.x * S, sy0 = my + sc.y * S, sw = sc.w * S, sh = sc.h * S;
+    // crop of the frozen frame round where the survivor fell, at 1x
+    const fx = Math.max(0, Math.min(view.W - sw, Math.round((this.s.screenX ?? view.W / 2) - sw / 2)));
+    g.drawImage(this.frozen, fx, 40, sw, sh, sx0, sy0, sw, sh);
+    rect(sx0, sy0, sw, sh, 'rgba(30,60,40,0.25)');
+    staticNoise(sx0, sy0, sw, sh, 260 + Math.round(this.t * 200), 0.55);
+    for (let y = sy0 + ((this.t * 60) | 0) % 4; y < sy0 + sh; y += 4) rect(sx0, y, sw, 1, 'rgba(0,0,0,0.3)');
+    const roll = sy0 + Math.round((this.t * 70) % sh);
+    rect(sx0, roll, sw, 3, 'rgba(220,230,240,0.18)');
+    if (m?.img) { g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, mw, mh); g.restore(); }
+    const blink = Math.floor(this.t * 3) % 2 === 0 || this.t > 1;
+    if (blink) text(this.s.overload ? 'FULL SCAN SENT' : 'SIGNAL LOST', sx0 + sw / 2, sy0 + 10, this.s.overload ? PAL.cyan : PAL.red, 'center', PAL.ink, 2);
+    const who = this.s.overload ? `${this.s.name} went out swinging` : `${this.s.name}: ${this.s.killer}`;
+    rect(view.W / 2 - textWidth(who) / 2 - 6, 18, textWidth(who) + 12, 24, 'rgba(10,13,22,0.88)');
+    text(who, view.W / 2, 22, PAL.white, 'center');
+    text(`${this.s.rooms} rooms sent home`, view.W / 2, 32, PAL.green, 'center');
   }
+
 }
 
 export class PauseScreen {
@@ -175,10 +238,12 @@ export class PauseScreen {
     this.menu = new Menu([
       { label: 'Resume', act: () => app.resume() },
       { label: 'Map', act: () => app.openMap(true) },
-      { label: `Mute: ${audio.muted ? 'on' : 'off'}`, act: () => { audio.toggleMute(); this.menu.items[2].label = `Mute: ${audio.muted ? 'on' : 'off'}`; } },
+      { label: 'Sound', value: () => (audio.muted ? 'off' : 'on'), act: () => audio.toggleMute() },
+      { label: 'Music', value: () => `${Math.round(audio.musicVol * 10)}`, onSide: (d) => audio.setMusicVol(Math.round(audio.musicVol * 10 + d) / 10), act: () => audio.setMusicVol(audio.musicVol >= 1 ? 0 : Math.round(audio.musicVol * 10 + 1) / 10) },
+      { label: 'Effects', value: () => `${Math.round(audio.sfxVol * 10)}`, onSide: (d) => { audio.setSfxVol(Math.round(audio.sfxVol * 10 + d) / 10); audio.sfx('ui-select'); }, act: () => audio.setSfxVol(audio.sfxVol >= 1 ? 0 : Math.round(audio.sfxVol * 10 + 1) / 10) },
       { label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.overload(); } },
       { label: 'Quit to title', act: () => app.toTitle() },
-    ], { x: () => view.W / 2, y: 92, w: 160, h: 16, armAfter: 0.15 });
+    ], { x: () => view.W / 2, y: 72, w: 160, h: 16, armAfter: 0.15 });
   }
   update(dt) {
     if (input.pressed('pause') || input.pressed('back')) { this.app.resume(); return; }
@@ -186,40 +251,70 @@ export class PauseScreen {
   }
   draw() {
     this.under.draw();
-    rect(0, 0, view.W, 270, 'rgba(5,7,12,0.7)');
-    text('PAUSED', view.W / 2, 56, PAL.orange, 'center', PAL.ink, 2);
-    if (this.app.padLost) text('Controller disconnected', view.W / 2, 76, PAL.red, 'center');
+    rect(0, 0, view.W, 270, 'rgba(5,7,12,0.62)');
+    const n = this.menu.items.length;
+    drawPanel(view.W / 2 - 100, 40, 200, 64 + n * 20);
+    text('PAUSED', view.W / 2, 50, PAL.orange, 'center', PAL.ink, 2);
+    if (this.app.padLost) text('Controller disconnected', view.W / 2, 66, PAL.red, 'center');
     this.menu.draw();
-    text('Overload: hold to blow the black box (a full scan, then a blast)', view.W / 2, 200, PAL.grey, 'center');
+    const tip = 'Overload: hold to blow the black box (a full scan, then a blast)';
+    rect(view.W / 2 - textWidth(tip) / 2 - 6, 246, textWidth(tip) + 12, 13, 'rgba(10,13,22,0.85)');
+    text(tip, view.W / 2, 250, PAL.grey, 'center');
   }
+
 }
 
 // The elevator ride (1.5 s, floors ticking) or the walk out of the roof door.
 export class RideScreen {
   constructor(app, from, to, then) {
-    this.app = app; this.name = 'elevator'; this.t = 0; this.from = from; this.to = to; this.then = then; this.dur = to || from ? 1.5 : 0.9;
-    audio.play(to || from ? 'ding' : 'step');
+    this.app = app; this.name = 'elevator'; this.t = 0; this.from = from; this.to = to; this.then = then; this.dur = to || from ? 1.5 : 1.1;
+    if (to || from) audio.loop('elevator-hum', true); else audio.sfx('door-creak', { vol: 0.7 });
   }
   update(dt) {
     this.t += dt;
-    if (this.t >= this.dur || (this.t > 0.2 && (['confirm', 'jump', 'use'].some((a) => input.pressed(a)) || pointer.up))) { input.block(); this.then(); }
-  }
-  draw() {
-    rect(0, 0, view.W, 270, '#0a0d16');
-    const k = Math.min(1, this.t / this.dur);
-    if (this.to || this.from) {
-      // shaft walls scrolling past
-      const dir = this.to > this.from ? 1 : -1;
-      for (let y = -40; y < 300; y += 40) { const yy = (y + this.t * 400 * dir) % 320; rect(view.W / 2 - 90, yy, 180, 3, '#2a2e38'); }
-      rect(view.W / 2 - 60, 60, 120, 150, '#5a606a'); rect(view.W / 2 - 56, 64, 112, 142, '#3a3e46'); frame(view.W / 2 - 60, 60, 120, 150, '#8a8f9c');
-      const fl = Math.round(this.from + (this.to - this.from) * k);
-      rect(view.W / 2 - 20, 70, 40, 16, '#08140e'); text(fl === 0 ? 'ROOF' : String(fl), view.W / 2, 74, PAL.orange, 'center');
-    } else {
-      rect(0, 160, view.W, 110, '#1a1a22');
-      rect(view.W / 2 - 20, 100, 40, 60, '#2a2228'); rect(view.W / 2 - 18, 102, 36 * (1 - k * 0.7), 58, '#6a4428');
-      text('Roof door: stairs down to floor 1', view.W / 2, 180, PAL.grey, 'center');
+    if (this.t >= this.dur || (this.t > 0.2 && (['confirm', 'jump', 'use'].some((a) => input.pressed(a)) || pointer.up))) {
+      if (this.to || this.from) { audio.loop('elevator-hum', false); audio.sfx('elevator-ding'); }
+      input.block(); this.then();
     }
   }
+  draw() {
+    const k = Math.min(1, this.t / this.dur);
+    const hero = this.app.tower?.out ? this.app.tower.crewById(this.app.tower.out.crewId)?.hero : (this.app.tower?.nextUp()?.hero || 'deuce');
+    if (this.to || this.from) {
+      // the car, built from the zone-1 elevator tiles, with the shaft scrolling past
+      rect(0, 0, view.W, 270, '#06080e');
+      const sh = tile(0, 'shaft');
+      const dir = this.to > this.from ? 1 : -1;
+      const scroll = Math.round(this.t * 420 * dir);
+      if (sh?.img) for (let x = view.W / 2 - 160; x < view.W / 2 + 160; x += 64) for (let y = -64; y < 334; y += 64) img(sh.img, x, ((y - scroll) % 320 + 320) % 320 - 64);
+      rect(0, 0, view.W, 270, 'rgba(5,7,12,0.45)');
+      const cx = view.W / 2, cw = 110, chh = 120, top = 70;
+      rect(cx - cw / 2 - 4, top - 4, cw + 8, chh + 8, '#2a2e38'); rect(cx - cw / 2, top, cw, chh, '#4a3428');
+      for (let x = cx - cw / 2 + 6; x < cx + cw / 2; x += 14) rect(x, top + 6, 1, chh - 20, '#5e4434');
+      rect(cx - cw / 2, top + chh - 10, cw, 10, '#2a2228'); rect(cx - cw / 2, top, cw, 4, '#ffd8a0');
+      const g = ctx2d(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,170,80,0.12)'; g.fillRect(cx - cw / 2, top, cw, chh); g.globalCompositeOperation = 'source-over';
+      if (hero) drawHeroPose(hero, 'idle', cx, top + chh - 10, 1, this.t);
+      const door = tile(0, 'elevator-door');
+      if (door?.img) { const open = Math.max(0, (k - 0.75) / 0.25); g.save(); g.globalAlpha = 1 - open; g.imageSmoothingEnabled = false; g.drawImage(door.img, cx - 35, top + chh - 88, 70, 88); g.restore(); }
+      const fl = Math.round(this.from + (this.to - this.from) * k);
+      rect(cx - 22, top - 22, 44, 14, '#08140e'); frame(cx - 22, top - 22, 44, 14, '#5a606e');
+      text(fl === 0 ? 'ROOF' : `${fl}`, cx, top - 18, PAL.orange, 'center');
+      rect(cx + 14, top - 19, 2, 2, Math.floor(this.t * 8) % 2 ? PAL.green : '#103010');
+    } else {
+      // out through the roof door
+      const ox = painting('roof-hub');
+      const x = ox + 330 - k * 215, y = 214 - k * 20;
+      const g = ctx2d();
+      g.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
+      if (hero) drawFrame(hero, 'run', frameAt(anim(hero, 'run'), this.t), x, y, -1);
+      g.globalAlpha = 1;
+      if (k > 0.75) rect(0, 0, view.W, 270, `rgba(5,7,12,${((k - 0.75) / 0.25).toFixed(2)})`);
+      const s = 'Roof door: stairs down to floor 1';
+      rect(view.W / 2 - textWidth(s) / 2 - 6, 244, textWidth(s) + 12, 13, 'rgba(10,13,22,0.85)');
+      text(s, view.W / 2, 248, PAL.grey, 'center');
+    }
+  }
+
 }
 
 export class EndScreen {
@@ -231,22 +326,42 @@ export class EndScreen {
   draw() {
     const T = this.app.tower;
     if (this.won) {
-      skyline(this.t, { tower: false, dawn: true });
-      rect(0, 200, view.W, 70, '#3a3036');
-      T.alive().forEach((c, i) => { const d = HEROES[c.hero]; const x = view.W / 2 - 60 + i * 30 + this.t * 8; rect(x, 178, 10, 22, d.color); rect(x + 2, 172, 7, 7, d.skin); rect(x + 2, 172, 7, 2, d.hair); });
-      text('THE STREET', view.W / 2, 40, PAL.yellow, 'center', PAL.red, 3);
+      const ox = painting('street-dawn');
+      // the survivors walk out of the doors into the dawn
+      T.alive().forEach((c, i) => {
+        const k = Math.min(1, Math.max(0, (this.t - i * 0.5) / 4));
+        const x = ox + 300 + (i - 1) * 22 + k * 40 * (i % 2 ? 1 : -1);
+        const y = 236 + k * 18;
+        if (k >= 1) drawHeroPose(c.hero, 'victory', x, y, i % 2 ? 1 : -1, this.t + i * 0.3);
+        else drawFrame(c.hero, 'run', frameAt(anim(c.hero, 'run'), this.t * 0.7), x, y, i % 2 ? 1 : -1);
+      });
+      rect(0, 0, view.W, 58, 'rgba(10,13,22,0.35)');
+      text('THE STREET', view.W / 2, 14, PAL.yellow, 'center', PAL.red, 4);
+      text('You beat the tower. Dawn.', view.W / 2, 44, PAL.white, 'center');
     } else {
-      skyline(this.t, { tower: false });
-      rect(0, 0, view.W, 270, 'rgba(5,7,12,0.6)');
-      for (let i = 0; i < 300; i++) rect(cr.int(0, view.W), cr.int(0, 270), 2, 1, 'rgba(200,210,230,0.25)');
-      text('TOWER FALLEN', view.W / 2, 40, PAL.red, 'center', PAL.ink, 3);
+      painting('roof-hub', 0.55);
+      const m = uiArt('radio-monitor');
+      if (m?.img) {
+        const S = 2, mx = Math.round(view.W / 2 + 70), my = 160;
+        const g = ctx2d(); g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, 128, 96); g.restore();
+        staticNoise(mx + m.screen.x * S, my + m.screen.y * S, m.screen.w * S, m.screen.h * S, 160, 0.7);
+      }
+      text('TOWER FALLEN', view.W / 2, 14, PAL.red, 'center', PAL.ink, 4);
+      text('The whole crew is down. The radio hisses.', view.W / 2, 44, PAL.grey, 'center');
     }
     const rows = [
       ['Deepest floor', `${T.deepest} / ${T.height}`], ['Zombies killed', T.stats.kills], ['Rescues', T.stats.rescues],
       ['Supplies banked', T.stats.banked + (this.won ? 50 : 0)], ['Time', fmt(T.stats.timeMs)], ['Lives', T.lifeNo],
     ];
-    rows.forEach(([a, b], i) => { text(a, view.W / 2 - 80, 76 + i * 13, PAL.grey); text(String(b), view.W / 2 + 80, 76 + i * 13, PAL.white, 'right'); });
+    const px = this.won ? 14 : Math.round(view.W / 2 - 100);
+    drawPanel(px, 62, 200, 98, 0.95);
+    rows.forEach(([a, b], i) => { text(a, px + 12, 72 + i * 13, PAL.grey); text(String(b), px + 188, 72 + i * 13, PAL.white, 'right'); });
     this.menu.draw();
   }
+
+}
+function heartIcon(x, y, v) {
+  const shape = ['##.##', '#####', '.###.', '..#..'];
+  shape.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') rect(x + i, y + j, 1, 1, v === 2 || i < 3 ? PAL.red : '#3a2030'); });
 }
 const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

@@ -1,7 +1,8 @@
 // main.js: boot, the 60 Hz fixed-step loop, the screen manager, the debug hook.
-import { initCanvas, present, snapshot, view, toLogical, text, PAL, rect } from './render.js';
+import { initCanvas, present, snapshot, view, toLogical, text, PAL, rect, frame as box } from './render.js';
 import { input } from './input.js';
-import { audio } from './audio.js';
+import { audio, preloadAudio, loadRestOfAudio } from './audio.js';
+import { loadAssets, ui as uiArt } from './assets.js';
 import { STEP, HEIGHTS, FLOOR_W } from './consts.js';
 import { Tower } from './tower.js';
 import { PlayScreen } from './screens/play.js';
@@ -37,7 +38,19 @@ const app = {
   g: null, data: null, tower: null, slot: newSlot(), screen: null, play: null, god: false, padLost: false,
   get touch() { return input.touchSeen; },
   setScreen(s) {
+    const prev = this.screen?.name;
     this.screen = s; input.block(); pointer.down = pointer.up = null;
+    // music per screen (play sets its zone's track on each floor)
+    const n = s.name;
+    audio.duck(n === 'pause' || (n === 'map' && !!this.play));
+    if (n === 'title' || n === 'roof' || (n === 'map' && !this.play)) audio.music('music-title');
+    if (n === 'signalLost') audio.music(null);
+    if (n === 'fallen') audio.sting('sting-fallen');
+    if (n === 'street') audio.sting('sting-win');
+    if (n === 'play' && prev !== 'pause' && prev !== 'map' && this.play?.floor) audio.music(`music-z${this.play.floor.fd.zone + 1}`);
+    if (n === 'title') audio.loop('horde-loop', true, 0.45);
+    else if (n !== 'play' && n !== 'pause' && n !== 'map') { audio.loop('horde-loop', false); audio.loop('vent-crawl', false); }
+    else if (prev === 'title') audio.loop('horde-loop', false);
     document.body.classList.toggle('playing', s.name === 'play');
     if (s.name !== 'play') input.setUse(null);
   },
@@ -68,8 +81,9 @@ const app = {
       const fl = landing || 1;
       const x = landing ? this.tower.gen.elevatorX : null;
       this.play = new PlayScreen(this, { floor: fl, entryKind: landing ? 'elevator' : 'stairs', x });
-      this.play.toast(`"${line}"`, 'line');
       this.setScreen(this.play);
+      this.play.fx.say(line, this.play.floor.hero);
+      audio.voice(c.hero, 'setout');
     };
     this.setScreen(new RideScreen(this, 0, landing, start));
   },
@@ -113,6 +127,7 @@ function boot() {
   app.g = initCanvas(document.getElementById('screen'));
   input.init({ touchRoot: document.getElementById('touch') });
   input.onAnyInput = () => audio.start();
+  audio.onUnlock = () => { if (app.screen?.name === 'title') audio.loop('horde-loop', true, 0.45); };
   input.onDisconnect = () => { if (app.screen && app.screen.name === 'play') { app.padLost = true; app.pause(); } };
   const cv = document.getElementById('screen');
   cv.addEventListener('pointerdown', (e) => { audio.start(); pointer.down = toLogical(e.clientX, e.clientY); });
@@ -121,8 +136,20 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat) audio.toggleMute(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && app.screen?.name === 'play') app.pause(); });
   addEventListener('blur', () => { if (app.screen?.name === 'play') app.pause(); });
-  app.setScreen({ name: 'boot', update() {}, draw() { rect(0, 0, view.W, 270, PAL.navy); text('Loading...', view.W / 2, 130, PAL.grey, 'center'); } });
-  loadData().then((d) => { app.data = d; app.setScreen(new TitleScreen(app)); }).catch((e) => { console.error(e); });
+  // the loading bar: art, effects, voices and the title music, then the title
+  const boot = { name: 'boot', p: 0, t: 0, update(dt) { this.t += dt; }, draw() {
+    rect(0, 0, view.W, 270, PAL.navy);
+    const w = 200, x = Math.round(view.W / 2 - w / 2), y = 150;
+    text('DOWN WITH THE DEAD', view.W / 2, 112, PAL.orange, 'center', PAL.ink, 2);
+    rect(x - 2, y - 2, w + 4, 10, PAL.ink); box(x - 2, y - 2, w + 4, 10, '#3a4258');
+    const fill = Math.round(w * this.p);
+    rect(x, y, fill, 6, PAL.orange); rect(x, y, fill, 2, PAL.yellow);
+    text(`Loading ${Math.round(this.p * 100)}%`, view.W / 2, y + 16, PAL.grey, 'center');
+  } };
+  app.setScreen(boot);
+  Promise.all([loadData(), loadAssets((p) => { boot.p = p; }, preloadAudio)])
+    .then(([d]) => { app.data = d; setFavicon(); app.setScreen(new TitleScreen(app)); loadRestOfAudio(); })
+    .catch((e) => { console.error(e); });
   let last = performance.now(), acc = 0;
   const frame = (now) => {
     acc += Math.min(0.1, (now - last) / 1000); // clamp big gaps (tab hidden)
@@ -132,6 +159,14 @@ function boot() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+function setFavicon() {
+  const i = uiArt('app-icon-512')?.img;
+  if (!i) return;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0, 64, 64);
+  const l = document.querySelector('link[rel="icon"]'); if (l) l.href = c.toDataURL('image/png');
 }
 
 function tick() {

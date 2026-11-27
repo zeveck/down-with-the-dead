@@ -1,0 +1,487 @@
+// world.js: drawing a floor with the real art (tiles per zone, props and
+// two-state props, doors behind frames, windows with a parallax skyline,
+// the warm room light as a code tint) and the people on it (sprites from the
+// manifest, posed in code: idle bob, squash, hurt flash, death fall, sleep
+// slump, stun stars). Cosmetic wobble reads only the clock, never gameplay
+// random streams.
+import { ROOM_H, SLAB, DOOR_TOP, DUCT_H, FLOOR_W, WALL_W } from './consts.js';
+import { ctx2d, rect, frame, text, textWidth, ring, img, PAL, view, FLOOR_Y, sx } from './render.js';
+import { tile, item, bg, im } from './assets.js';
+import { drawFrame, anim, frameAt, charDef, zombieSprite, handPoint } from './sprites.js';
+
+export const DOOR_H = () => ROOM_H - DOOR_TOP;
+const hashStr = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+// ---------------------------------------------------------------- props
+// Template prop types -> art, zone-specific first. The closest fit by size wins.
+const PROP_ART = {
+  desk: ['zone1/executive-desk', 'zone2/office-desk', 'zone3/lab-desk', 'zone4/shop-counter', 'zone5/lobby-desk', 'common/blueprint-table'],
+  planter: ['zone5/planter', 'zone1/potted-palm', 'zone4/fountain'],
+  plant: ['zone1/potted-palm', 'zone5/planter'], palm: ['zone1/potted-palm', 'zone5/planter'],
+  bench: ['zone3/lab-bench', 'zone5/lobby-sofa', 'zone1/party-sofa', 'zone4/balcony-rail', 'zone2/conference-table', 'common/workbench'],
+  sofa: ['zone1/party-sofa', 'zone5/lobby-sofa', 'zone4/hotel-bed'],
+  shelf: ['common/shelves', 'zone3/chemical-shelf', 'zone1/wine-rack', 'zone2/mail-sorter'],
+  cabinet: ['zone2/filing-cabinet', 'zone3/specimen-fridge', 'zone1/bookshelf', 'zone4/vending-machine', 'common/gun-locker'],
+  table: ['zone2/conference-table', 'zone1/snack-table', 'zone3/lab-bench', 'zone4/shop-counter', 'zone5/lobby-desk'],
+  cubicle: ['zone2/cubicle-wall'], crates: ['common/crate'], crate: ['common/crate'],
+  bar: ['zone1/ballroom-bar', 'zone4/shop-counter', 'zone5/lobby-desk'], piano: ['zone1/grand-piano'],
+  cooler: ['zone2/water-cooler'], sink: ['zone2/water-cooler', 'zone3/decon-shower'], tank: ['zone3/lab-tank'],
+  statue: ['zone4/mannequin', 'zone1/coat-rack'], stalls: ['common/restroom-stalls'], screen: ['common/monitor-bank'],
+  rack: ['zone2/server-rack', 'zone3/server-rack-lab'], monitors: ['zone5/monitor-wall', 'common/monitor-bank'],
+  mannequin: ['zone4/mannequin'], luggage: ['zone4/luggage-cart'], cart: ['zone4/luggage-cart'],
+  dresser: ['zone2/filing-cabinet', 'common/shelves'], counter: ['zone4/shop-counter', 'zone5/lobby-desk', 'zone1/ballroom-bar'],
+  copier: ['zone2/copy-machine'], clothes: ['zone4/clothes-rack'], bed: ['zone4/hotel-bed'], bookshelf: ['zone1/bookshelf'],
+};
+const artCache = new Map();
+function propArt(zone, p) {
+  const key = `${zone}|${p.t}|${p.x1 - p.x0}|${p.h}`;
+  if (artCache.has(key)) return artCache.get(key);
+  const ids = PROP_ART[p.t] || [];
+  const w = p.x1 - p.x0;
+  const inZone = ids.filter((id) => id.startsWith(`zone${zone + 1}/`));
+  const pool = inZone.length ? inZone.concat(ids.filter((id) => id.startsWith('common/'))) : ids;
+  let best = null, bs = 1e9;
+  for (const id of pool) {
+    const it = item(id);
+    if (!it || !it.img) continue;
+    const [iw, ih] = it.size;
+    const n = Math.max(1, Math.round(w / iw));
+    const score = Math.abs(ih - p.h) * 2 + Math.abs(n * iw - w) * 0.5 + (id.startsWith('common/') && inZone.length ? 6 : 0);
+    if (score < bs) { bs = score; best = { id, it, n }; }
+  }
+  artCache.set(key, best);
+  return best;
+}
+// A white copy of an image (hit flashes, the drum's fuse blink).
+const whiteCache = new Map();
+export function whiteOf(i) {
+  if (!i) return null;
+  if (whiteCache.has(i)) return whiteCache.get(i);
+  const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+  const g = c.getContext('2d'); g.drawImage(i, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fffcf0'; g.fillRect(0, 0, c.width, c.height);
+  whiteCache.set(i, c); return c;
+}
+
+function drawPropArt(p, zone, cam, oy, flip) {
+  const a = propArt(zone, p);
+  const X0 = sx(p.x0, cam), w = p.x1 - p.x0;
+  if (!a) return drawPropCode(p, X0, oy);
+  const [iw, ih] = a.it.size;
+  const step = w / a.n;
+  for (let k = 0; k < a.n; k++) {
+    const cx = X0 + step * (k + 0.5);
+    let top = oy + ROOM_H - ih;
+    // a platform you stand on: its top sits where the feet do
+    if (!p.solid && !p.decor && Math.abs(ih - p.h) > 3) {
+      top = oy + ROOM_H - p.h;
+      if (ih < p.h) rect(cx - iw / 2 + 2, top + ih, iw - 4, p.h - ih, '#241a1e'); // a plinth under a short prop
+    }
+    const ch = Math.min(ih, oy + ROOM_H - top);
+    img(a.it.img, Math.round(cx - iw / 2), top, { sh: ch, flip: flip && k % 2 === 0 });
+  }
+}
+function drawPropCode(p, x, oy) {
+  const w = p.x1 - p.x0, y = oy + ROOM_H - p.h;
+  if (p.t === 'chandelier') {
+    rect(x + w / 2, oy, 1, 3, '#c0a050');
+    rect(x + 2, oy + 3, w - 4, 2, '#c0a050'); rect(x + 5, oy + 5, w - 10, 2, '#8a6a2a');
+    for (let k = 3; k < w - 2; k += 4) { rect(x + k, oy + 1, 1, 2, '#fff6c8'); rect(x + k, oy + 7, 1, 2, '#ffd23f'); }
+    return;
+  }
+  if (p.t === 'pipes') { rect(x, y, w, 3, '#5a6068'); rect(x, y + 6, w, 3, '#4a5056'); rect(x, y, w, 1, '#8a9098'); for (let k = 4; k < w; k += 12) rect(x + k, y - 1, 2, 11, '#3a3e44'); return; }
+  rect(x, y, w, p.h, '#4a3a30'); rect(x, y, w, 2, '#6a5040'); frame(x, y, w, p.h, '#1e1618');
+}
+
+// ---------------------------------------------------------------- rooms
+function wallId(fd, r) {
+  if (r.tpl === 'landing') return 'landing';
+  if (r.glass || r.kind === 'lobby') return tile(fd.zone, 'window-frame') ? 'window-frame' : 'window';
+  return ['wall-a', 'wall-b', 'wall-c'][hashStr(r.tpl) % 3];
+}
+function tileRow(t, X, y, w, h = null) {
+  if (!t || !t.img) return;
+  const iw = t.img.width, ih = h ?? t.img.height;
+  for (let k = 0; k < w; k += iw) img(t.img, X + k, y, { sw: Math.min(iw, w - k), sh: ih });
+}
+// The skyline through clear glass: two layers at different speeds.
+function skyline(X, oy, w, camx) {
+  const far = bg('skyline-far'), near = bg('skyline-near');
+  const g = ctx2d();
+  const lay = (i, k, yoff) => {
+    if (!i) return;
+    const off = ((camx * k) % i.width + i.width) % i.width;
+    for (let x = -off; x < view.W; x += i.width) g.drawImage(i, Math.round(x), Math.round(oy + yoff));
+  };
+  g.save(); g.beginPath(); g.rect(X, oy, w, ROOM_H); g.clip();
+  lay(far, 0.12, -150);
+  lay(near, 0.28, -150);
+  g.restore();
+}
+// Light pools under each ceiling fitting, in palette steps (no smooth blur).
+const MUL = ['255,170,110', '250,180,120', '190,215,220', '255,160,120', '255,185,120'];
+const LIGHT = ['255,170,80', '255,160,70', '200,230,255', '255,140,90', '255,180,90'];
+function lights(r) { const n = Math.max(1, Math.round(r.w / 110)); return [...Array(n)].map((_, k) => r.x0 + (r.w * (k + 0.5)) / n); }
+function warmTint(fd, r, X, oy, cam, on = 1) {
+  const g = ctx2d();
+  const lc = LIGHT[fd.zone];
+  g.save(); g.beginPath(); g.rect(X, oy, r.w, ROOM_H); g.clip();
+  // pull every wall to a mid-value warm tone, then light pools on top
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = `rgba(${MUL[fd.zone]},${(wallId(fd, r).startsWith('window') ? 0.3 : 0.7) * on})`; g.fillRect(X, oy, r.w, ROOM_H);
+  g.globalCompositeOperation = 'lighter';
+  const ceil = oy + (r.vent ? DUCT_H : 0) + 6;
+  for (const lx of lights(r)) {
+    const L = sx(lx, cam);
+    for (let s = 0; s < 3; s++) {
+      const top = 14 + s * 10, bot = 30 + s * 14;
+      g.fillStyle = `rgba(${lc},${0.06 * on})`;
+      g.beginPath(); g.moveTo(L - top, ceil); g.lineTo(L + top, ceil); g.lineTo(L + bot, oy + ROOM_H); g.lineTo(L - bot, oy + ROOM_H); g.fill();
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+  // shade the corners a little so the middle reads warm and bright
+  g.fillStyle = 'rgba(20,10,30,0.18)';
+  g.fillRect(X, oy, 6, ROOM_H); g.fillRect(X + r.w - 6, oy, 6, ROOM_H);
+  g.restore();
+}
+
+function drawRoomBack(fd, r, cam, oy, t) {
+  const X = sx(r.x0, cam), z = fd.zone;
+  const id = wallId(fd, r);
+  const g = ctx2d();
+  g.save(); g.beginPath(); g.rect(X, oy, r.w, ROOM_H); g.clip();
+  if (id === 'window-frame') skyline(X, oy, r.w, cam.x);
+  tileRow(tile(z, id), X, oy, r.w);
+  if (r.vent) tileRow(tile(z, 'vent'), X, oy, r.w);
+  const cl = tile(z, 'ceiling-light');
+  if (cl && cl.img) for (const lx of lights(r)) img(cl.img, sx(lx, cam) - cl.anchor[0], oy + (r.vent ? DUCT_H : 0));
+  g.restore();
+}
+
+// ---------------------------------------------------------------- features
+function placeTile(t, x, oy, flip = false) { if (t && t.img) img(t.img, x - t.anchor[0], oy + ROOM_H - t.anchor[1], { flip }); }
+function placeItemWall(it, x, cy) { if (it && it.img) img(it.img, x - it.anchor[0] + (it.offset ? 0 : 0), cy - it.anchor[1]); }
+function sign(s, X, y, col = PAL.yellow, bgc = 'rgba(10,13,22,0.85)') {
+  const w = textWidth(s) + 6;
+  rect(X - w / 2, y - 2, w, 9, bgc); frame(X - w / 2, y - 2, w, 9, col);
+  text(s, X, y, col, 'center', null);
+}
+function drawFeature(f, fd, cam, oy, floor) {
+  const X = sx(f.x, cam), z = fd.zone;
+  if (f.t === 'stairsUp' || f.t === 'stairsDown') {
+    const down = f.t === 'stairsDown';
+    placeTile(tile(z, down ? 'stairs-down' : 'stairs-up'), X, oy);
+    sign(down ? '↓ DOWN' : f.roof ? '↑ ROOF' : '↑ UP', X, oy + ROOM_H - 51, down ? PAL.green : PAL.yellow);
+  }
+  if (f.t === 'exit') {
+    const it = item('zone5/revolving-door');
+    if (it?.img) img(it.img, X - it.anchor[0], oy + ROOM_H - it.anchor[1]);
+    if (Math.floor(floor.t * 2) % 2 === 0 || true) sign('EXIT', X, oy + ROOM_H - 64, PAL.green);
+  }
+  if (f.t === 'shaft') {
+    placeTile(tile(z, f.drop ? 'elevator-door-open' : 'elevator-door'), X, oy);
+    if (f.drop) sign('SHAFT', X, oy + ROOM_H - 53, PAL.orange);
+  }
+  if (f.t === 'elevator') {
+    const on = floor.ctx.landingPowered;
+    placeTile(tile(z, 'elevator-door'), X, oy);
+    rect(X - 3, oy + ROOM_H - 51, 6, 4, '#0a0d16'); rect(X - 2, oy + ROOM_H - 50, 4, 2, on ? PAL.green : (Math.floor(floor.t * 2) % 2 ? PAL.red : '#401010'));
+  }
+  if (f.t === 'fuse') {
+    const on = floor.ctx.landingPowered;
+    const it = item(on ? 'common/fuse-box-on' : 'common/fuse-box');
+    placeItemWall(it, X, oy + ROOM_H - 36);
+    if (!on && Math.floor(floor.t * 2) % 2) { rect(X - 1, oy + ROOM_H - 52, 2, 4, PAL.yellow); rect(X - 1, oy + ROOM_H - 47, 2, 1, PAL.yellow); }
+  }
+}
+
+// ---------------------------------------------------------------- the floor
+export function drawFloor(floor, cam, fx, opts = {}) {
+  const fd = floor.fd, z = fd.zone;
+  const oy = opts.oy ?? FLOOR_Y;
+  const W = view.W;
+  const t = floor.t;
+  const vis = (x0, x1) => x1 >= cam.x - 4 && x0 <= cam.x + W + 4;
+  // the building structure around the floor
+  const st = tile(z, 'structure');
+  if (st?.img) {
+    const g = ctx2d();
+    if (cam.x < 0) { g.save(); g.beginPath(); g.rect(0, oy, -cam.x, ROOM_H); g.clip(); for (let y = oy; y < oy + ROOM_H; y += 64) tileRow(st, -64, y, 128); g.restore(); }
+    const ex = sx(FLOOR_W, cam);
+    if (ex < W) { g.save(); g.beginPath(); g.rect(ex, oy, W - ex, ROOM_H); g.clip(); for (let y = oy; y < oy + ROOM_H; y += 64) tileRow(st, ex, y, W - ex + 64); g.restore(); }
+  }
+  for (const r of fd.rooms) {
+    if (!vis(r.x0, r.x1)) continue;
+    drawRoomBack(fd, r, cam, oy, t);
+    for (const f of r.features) drawFeature(f, fd, cam, oy, floor);
+    for (const gx of r.grateXs) { const it = item('common/vent-grate'); if (it?.img) img(it.img, sx(gx, cam) - it.anchor[0], oy + DUCT_H - 4); }
+    for (const p of r.props) drawPropArt(p, z, cam, oy, r.flip);
+    const lit = floor.rooms[r.i];
+    warmTint(fd, r, sx(r.x0, cam), oy, cam, lit.fade);
+  }
+  // scorch marks that stay (dithered soot on the floor and the wall)
+  for (const [x, big] of floor.scorch) {
+    const X = sx(x, cam);
+    if (X < -60 || X > W + 60) continue;
+    const g = ctx2d(); g.fillStyle = 'rgba(12,8,10,0.6)';
+    const w = Math.round(18 * big);
+    for (let dy = 0; dy < 16 * big; dy++) for (let dx = -w; dx <= w; dx++) {
+      const d = (dx * dx) / (w * w) + (dy * dy) / (256 * big * big);
+      if (d < 1 && ((dx + dy) % 2 === 0 || d < 0.35)) g.fillRect(X + dx, oy + ROOM_H - 1 - dy, 1, 1);
+    }
+    rect(X - w - 4, oy + ROOM_H - 1, w * 2 + 8, 1, 'rgba(12,8,10,0.7)');
+  }
+  // signs (drawn in code, naming the key for the device)
+  for (const s of fd.signs) {
+    if (!vis(s.x - 60, s.x + 60)) continue;
+    const tx = opts.signText ? opts.signText(s.text) : s.text;
+    const w = textWidth(tx) + 8;
+    const rr = fd.rooms[s.room];
+    const cx = Math.max(rr.x0 + w / 2 + 6, Math.min(rr.x1 - w / 2 - 6, s.x));
+    const X = sx(cx, cam);
+    rect(X - w / 2, oy + s.y - 3, w, 11, 'rgba(18,26,46,0.88)');
+    frame(X - w / 2, oy + s.y - 3, w, 11, PAL.yellow);
+    rect(X - w / 2 + 3, oy + s.y - 6, 1, 3, '#5a5a66'); rect(X + w / 2 - 4, oy + s.y - 6, 1, 3, '#5a5a66');
+    text(tx, X, oy + s.y, PAL.yellow, 'center', null);
+  }
+  // loot, drums, turrets (only in lit rooms)
+  const litAt = (x) => floor.rooms[floor.roomAt(x)].fade > 0.02;
+  for (const l of floor.loot) {
+    if (!litAt(l.x) || !vis(l.x - 12, l.x + 12)) continue;
+    const X = sx(l.x, cam), Y = oy + ROOM_H;
+    const it = item(l.kind === 'crate' ? 'common/crate' : l.kind === 'medkit' ? 'common/medkit' : 'common/snack');
+    if (it?.img) img(it.img, X - it.anchor[0], Y - it.anchor[1]);
+    // a glint that walks round the pickup
+    const k = Math.floor(t * 6 + l.x) % 12;
+    if (k < 3) { const gy = Y - (it ? it.size[1] : 8) - 3; rect(X - 1 + k, gy, 1, 1, PAL.white); rect(X - 2 + k, gy + 1, 3, 1, 'rgba(255,255,255,0.5)'); }
+  }
+  const drum = item('common/fuel-drum');
+  for (const d of floor.drums) {
+    if (!litAt(d.x) || !vis(d.x - 70, d.x + 70)) continue;
+    const X = sx(d.x, cam), Y = oy + ROOM_H;
+    const blink = d.state === 'fuse' && Math.floor(t * 24) % 2;
+    if (drum?.img) img(blink ? whiteOf(drum.img) : drum.img, X - drum.anchor[0] + (d.state === 'fuse' ? Math.round(Math.sin(t * 90)) : 0), Y - drum.anchor[1]);
+    if (d.state === 'fuse') ring(X, Y - 8, 64, Math.floor(t * 30) % 2 ? PAL.yellow : PAL.orange);
+  }
+  for (const tr of floor.turrets) {
+    if (!vis(Math.min(tr.x, tr.box) - 40, Math.max(tr.x, tr.box) + 40) || !litAt(tr.x)) continue;
+    const X = sx(tr.x, cam), Y = oy + tr.y;
+    const dir = tr.target ? Math.sign(tr.target.x - tr.x) || 1 : (tr.face || 1);
+    if (tr.on) {
+      const ang = 0.15 + tr.ang * 0.6;
+      const g = ctx2d();
+      g.fillStyle = tr.target ? 'rgba(255,60,40,0.16)' : 'rgba(255,60,40,0.07)';
+      g.beginPath(); g.moveTo(X, Y); g.lineTo(X + 200 * dir, Y + 200 * Math.tan(ang - 0.1)); g.lineTo(X + 200 * dir, Y + 200 * Math.tan(ang + 0.25)); g.fill();
+    }
+    const it = item(tr.on ? 'common/turret' : 'common/turret-off');
+    if (it?.img) img(it.img, X - it.anchor[0], Y - it.anchor[1], { flip: dir < 0 });
+    if (tr.on) rect(X - 1, Y - 1, 2, 2, tr.target ? PAL.red : PAL.green);
+    const BX = sx(tr.box, cam), BY = oy + ROOM_H - 32;
+    rect(BX - 5, BY, 10, 13, '#1a1e24'); rect(BX - 4, BY + 1, 8, 11, '#3a4048'); rect(BX - 3, BY + 2, 6, 4, tr.on ? PAL.red : '#2a2e34');
+    if (tr.on && Math.floor(t * 4) % 2) rect(BX - 1, BY + 8, 2, 2, PAL.yellow);
+    rect(BX - 1, BY + 13, 2, ROOM_H - 32 - 13 + oy - BY + 32 - 1, '#2a2e34');
+  }
+  // the darkness: dimmed rooms show their layout only
+  for (const r of floor.rooms) {
+    const fr = fd.rooms[r.i];
+    if (!vis(fr.x0, fr.x1) || r.fade >= 1) continue;
+    const a = 0.78 * (1 - r.fade);
+    if (r.peel > 0 && r.peel < 1) {
+      const w = fr.w * (1 - r.peel);
+      const x0 = r.peelDir > 0 ? fr.x1 - w : fr.x0;
+      rect(sx(x0, cam), oy, w, ROOM_H, 'rgba(10,13,30,0.78)');
+      // the peel's hot edge
+      const ex = sx(r.peelDir > 0 ? x0 : x0 + w - 2, cam);
+      rect(ex, oy, 2, ROOM_H, 'rgba(255,210,63,0.65)'); rect(ex - r.peelDir * 2, oy, 2, ROOM_H, 'rgba(255,138,42,0.35)');
+    } else if (r.peel === 0) {
+      rect(sx(fr.x0, cam), oy, fr.w, ROOM_H, `rgba(10,13,30,${a.toFixed(3)})`);
+    }
+  }
+  // walls between rooms, doors behind their frames
+  drawDoors(floor, fd, cam, oy, vis);
+}
+
+function drawDoors(floor, fd, cam, oy, vis) {
+  const z = fd.zone;
+  const st = tile(z, 'structure'), fr = tile(z, 'door-frame');
+  const dImg = item('common/door'), ajar = item('common/door-ajar');
+  for (const d of floor.doors) {
+    if (!vis(d.x - 20, d.x + 20)) continue;
+    const X = sx(d.x, cam);
+    const top = d.kind === 'arch' ? DOOR_TOP - 12 : DOOR_TOP;
+    // the wall column (full height behind a door; above the opening for an arch)
+    if (st?.img) img(st.img, X - WALL_W / 2, oy, { sw: WALL_W, sh: d.kind === 'arch' ? top : ROOM_H });
+    else rect(X - WALL_W / 2, oy, WALL_W, d.kind === 'arch' ? top : ROOM_H, '#141826');
+    if (d.kind === 'arch') { rect(X - WALL_W / 2 - 1, oy + top - 2, WALL_W + 2, 2, '#4a3a38'); continue; }
+    const op = fr?.opening || { x: 9, y: 8, w: 17, h: 34 };
+    const fx = X - (fr ? fr.anchor[0] : 17), fy = oy + ROOM_H - (fr ? fr.anchor[1] : 42);
+    // the opening: a dark passage when open
+    rect(fx + op.x, fy + op.y, op.w, op.h, '#07090f');
+    const ox = fx + op.x + op.w / 2, oyb = fy + op.y + op.h;
+    if (d.state === 'closed') {
+      if (dImg?.img) img(dImg.img, Math.round(ox - dImg.anchor[0]), oyb - dImg.anchor[1]);
+    } else if (d.state === 'ajar' || d.state === 'open') {
+      // swings open: the ajar sprite slides in as the creak plays
+      const k = d.state === 'open' ? 1 : Math.min(1, floor.hero.stateT / 0.6);
+      if (k < 0.35 && dImg?.img) img(dImg.img, Math.round(ox - dImg.anchor[0]), oyb - dImg.anchor[1]);
+      else if (ajar?.img) img(ajar.img, Math.round(ox - ajar.anchor[0]), oyb - ajar.anchor[1], { flip: floor.hero.x > d.x });
+    }
+    if (fr?.img) img(fr.img, fx, fy);
+    // listen count recorded on the door
+    const heard = floor.map.heard[d.id];
+    if (heard && d.state === 'closed') {
+      const s = `${heard[0]}`;
+      rect(X - 5, fy - 10, 11, 9, 'rgba(10,13,22,0.9)'); frame(X - 5, fy - 10, 11, 9, heard[1] ? PAL.red : PAL.cyan);
+      text(s, X, fy - 8, heard[1] ? PAL.red : PAL.cyan, 'center', null);
+    }
+  }
+}
+
+// Floors above and below: dark slices, with what the map knows dimly.
+export function drawSlice(fd, map, cam, oy) {
+  if (!fd) {
+    // above the top floor: the night sky over the roof
+    const far = bg('skyline-far');
+    rect(0, oy, view.W, ROOM_H, '#0a0d16');
+    if (far) { const off = ((cam.x * 0.12) % far.width + far.width) % far.width; for (let x = -off; x < view.W; x += far.width) img(far, x, oy + ROOM_H - 200); }
+    rect(0, oy, view.W, ROOM_H, 'rgba(5,7,12,0.55)');
+    return;
+  }
+  const st = tile(fd.zone, 'structure');
+  if (st?.img) for (let x = -(((cam.x % 64) + 64) % 64); x < view.W; x += 64) { img(st.img, x, oy); img(st.img, x, oy + 64, { sh: ROOM_H - 64 }); }
+  for (const r of fd.rooms) {
+    const x = sx(r.x0, cam);
+    if (x > view.W || x + r.w < 0) continue;
+    const seen = map && map.seen.has(r.i);
+    drawRoomBack(fd, r, cam, oy, 0);
+    for (const p of r.props) drawPropArt(p, fd.zone, cam, oy, r.flip);
+    rect(x, oy, r.w, ROOM_H, seen ? 'rgba(8,10,24,0.66)' : 'rgba(8,10,24,0.84)');
+  }
+  for (const d of fd.doors) { const X = sx(d.x, cam); if (X > -10 && X < view.W + 10) rect(X - WALL_W / 2, oy, WALL_W, ROOM_H, '#07090f'); }
+}
+export function drawSlab(oy, zone = 0) {
+  const st = tile(zone, 'structure');
+  if (st?.img) for (let x = 0; x < view.W; x += 64) img(st.img, x, oy, { sh: SLAB });
+  else rect(0, oy, view.W, SLAB, '#2a2e38');
+  rect(0, oy, view.W, 1, 'rgba(120,130,160,0.35)');
+}
+
+// ---------------------------------------------------------------- people
+// Which frame a hero shows, posed from their state.
+export function heroPose(h, t) {
+  const id = h.def.id;
+  const has = (a) => !!charDef(id)?.animations[a];
+  if (h.state === 'vent') {
+    const a = has('crawl') ? 'crawl' : 'run';
+    return { a, f: frameAt(anim(id, a), h.walkT * 1.2), sy: a === 'run' ? 0.6 : 1 };
+  }
+  if (h.state === 'roll') return { a: 'special', f: frameAt(anim(id, 'special'), h.stateT * 1.5), rot: h.stateT * 18 };
+  if (h.state === 'slam') return { a: 'special', f: h.stateT < 0.1 ? 0 : 1, lean: 0.15 };
+  if (h.state === 'kick') return { a: 'kick', f: h.stateT < 0.06 ? 0 : h.stateT < 0.18 ? 1 : 2 };
+  const shotAgo = t - (h._shotT ?? -9);
+  if (h.crouch) return { a: 'crouch-shoot', f: shotAgo < 0.08 ? 1 : 0, shooting: shotAgo < 0.25 };
+  if (!h.onGround) return { a: 'run', f: 1, air: true };
+  if (shotAgo < 0.22) return { a: 'shoot', f: shotAgo < 0.07 ? 1 : 0, shooting: true };
+  if (Math.abs(h.vx) > 5) return { a: 'run', f: frameAt(anim(id, 'run'), h.walkT * (h.sprint ? 1.35 : 1)) };
+  return { a: 'idle', f: 0, idle: true };
+}
+
+export function drawHero(h, cam, oy, t, opts = {}) {
+  const id = h.def.id;
+  const X = sx(h.x, cam), Y = oy + Math.round(h.y);
+  const pose = heroPose(h, t);
+  let variant = opts.crew?.weapon === 'alt' ? 'alt' : 'base';
+  if (opts.crew?.heavy) variant = 'bare';
+  const o = { variant };
+  // hurt: flicker white instead of vanishing
+  if (h.invuln > 0 && !h.dead && h.state !== 'roll' && Math.floor(t * 20) % 2) o.variant = 'white';
+  if (h.dead) {
+    if (h._deadT0 == null) h._deadT0 = t;
+    const k = Math.min(1, (t - h._deadT0) / 0.35);
+    o.rot = -(Math.PI / 2) * (k * k);
+    o.variant = t - h._deadT0 < 0.1 ? 'white' : 'base';
+    drawFrame(id, 'kick', 2, X, Y, h.face, o);
+    return;
+  }
+  h._deadT0 = null;
+  const sq = h.squash || 0;
+  if (Math.abs(sq) > 0.02) { o.sx = 1 + sq * 0.3; o.sy = 1 - sq * 0.3; }
+  if (pose.air) { const st = h.vy < 0 ? -0.12 : 0.06; o.sx = (o.sx || 1) + st; o.sy = (o.sy || 1) - st; }
+  if (pose.sy) o.sy = pose.sy;
+  if (pose.rot) { o.rot = pose.rot; o.pivotY = 10; }
+  if (pose.lean) o.rot = pose.lean;
+  if (pose.idle) o.breathe = Math.floor(t * 1.6) % 2;
+  // a little victory hop (landings, rescues)
+  let vy = 0;
+  if (h._victoryT != null && t - h._victoryT < 0.9) { const k = (t - h._victoryT) / 0.9; vy = -Math.round(Math.sin(k * Math.PI) * 6); o.sy = 1 + Math.sin(k * Math.PI) * 0.08; }
+  // recoil: the body kicks back a pixel
+  const rk = pose.shooting && h.recoil > 0.5 ? -h.face : 0;
+  drawFrame(id, pose.a, pose.f, X + rk, Y + vy, h.face, o);
+  if (opts.crew?.heavy) {
+    const hp = handPoint(id, pose.a, pose.f, X + rk, Y + vy, h.face);
+    const it = item(`weapons/${opts.crew.heavy}-held`);
+    if (hp && it?.img) img(it.img, hp.x - (h.face > 0 ? (it.handPoint?.[0] ?? 4) : it.size[0] - (it.handPoint?.[0] ?? 4)), hp.y - (it.handPoint?.[1] ?? 3), { flip: h.face < 0 });
+  }
+  if (h.overloadT > 0) {
+    const k = h.overloadT / 1.5;
+    ring(X, Y - 14, 16, PAL.cyan, k, 2);
+    if (Math.floor(t * (8 + k * 20)) % 2) ring(X, Y - 14, 18 + Math.round(k * 4), 'rgba(255,255,255,0.6)', 1, 1);
+  }
+}
+
+// A hero posed for menus: 'idle', 'run', 'victory', 'shoot'.
+export function drawHeroPose(heroId, pose, x, feetY, face, t, o = {}) {
+  if (pose === 'run') return drawFrame(heroId, 'run', frameAt(anim(heroId, 'run'), t), x, feetY, face, o);
+  if (pose === 'victory') {
+    const k = (t % 1.4) / 1.4;
+    const hop = k < 0.4 ? -Math.round(Math.sin((k / 0.4) * Math.PI) * 5) : 0;
+    return drawFrame(heroId, k < 0.4 ? 'shoot' : 'idle', 0, x, feetY + hop, face, { ...o, breathe: Math.floor(t * 1.6) % 2 });
+  }
+  if (pose === 'shoot') return drawFrame(heroId, 'shoot', Math.floor(t * 8) % 2, x, feetY, face, o);
+  return drawFrame(heroId, 'idle', 0, x, feetY, face, { ...o, breathe: Math.floor(t * 1.6 + x) % 2 });
+}
+
+const idHash = new Map();
+const zh = (id) => { if (!idHash.has(id)) idHash.set(id, hashStr(id)); return idHash.get(id); };
+export function drawZombie(z, cam, oy, t) {
+  const id = zombieSprite(z);
+  const def = charDef(id);
+  const X = sx(z.x, cam), Y = oy + Math.round(z.y);
+  const f = z.face;
+  const hsh = zh(z.id);
+  const o = { variant: z.flash > 0 ? 'white' : z.party ? `party${hsh % 4}` : 'base' };
+  const fh = def ? def.frameSize[1] : 32;
+  const top = Y - (def ? def.feetRow : 29);
+  if (z.asleep) {
+    // slumped: squashed down, leaning forward, breathing slowly
+    o.sy = 0.78 + (Math.floor(t * 0.8 + (hsh % 7) / 7) % 2) * 0.03; o.rot = 0.22; o.sx = 1.05;
+    drawFrame(id, 'idle', 0, X, Y, f, o);
+    const zt = (t * 0.8 + (hsh % 97) / 97) % 1;
+    const agit = z.wakeT > 1.5;
+    text(agit ? 'Z!' : 'z', X + 5 + zt * 5, top + 8 - zt * 8, agit ? PAL.yellow : '#c8d8ff', 'left', PAL.ink);
+    if (zt > 0.35) text('Z', X + 10 + zt * 4, top - zt * 7, '#c8d8ff', 'left', PAL.ink);
+    return;
+  }
+  let a = 'idle', fi = 0;
+  const an = def?.animations;
+  if (z.stun > 0) { o.rot = Math.sin(t * 14 + hsh) * 0.12; }
+  else if ((z.bite > 0 || z.lunge > 0) && an?.attack) { a = 'attack'; fi = z.bite > 0.12 || z.lunge > 0 ? 1 : 0; }
+  else if (Math.abs(z.vx) > 3) {
+    a = an?.walk ? 'walk' : 'run';
+    const speedK = Math.min(2.2, Math.abs(z.vx) / 25);
+    fi = frameAt(anim(id, a), t * speedK + (hsh % 13) / 13);
+  } else { o.breathe = Math.floor(t * 1.2 + (hsh % 5) / 5) % 2; }
+  if (z.knock > 0) o.rot = (o.rot || 0) - 0.15;
+  drawFrame(id, a, fi, X, Y, f, o);
+  if (z.alert > 0) {
+    const pop = z.alert > 0.5 ? 3 : 2;
+    text('!', X, top - 8 - (pop === 3 ? 2 : 0), PAL.yellow, 'center', PAL.red, pop);
+  }
+  if (z.stun > 0) for (let k = 0; k < 3; k++) {
+    const ang = t * 8 + k * 2.1;
+    const sx2 = Math.round(X + Math.cos(ang) * 7), sy2 = Math.round(top + 2 + Math.sin(ang) * 2);
+    rect(sx2, sy2 - 1, 1, 3, PAL.yellow); rect(sx2 - 1, sy2, 3, 1, PAL.yellow);
+  }
+  if (!z.aware && z.notice > 0) text('?', X, top - 6, PAL.grey, 'center');
+  void fh;
+}

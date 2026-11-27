@@ -1,6 +1,7 @@
 // ui.js: canvas menus that work by mouse, touch, keyboard and controller.
 // A menu's buttons are listed for the debug hook (__game.buttons()).
-import { text, rect, frame, PAL, textWidth, ring } from './render.js';
+import { text, rect, frame, PAL, textWidth, ring, nine } from './render.js';
+import { ui } from './assets.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 
@@ -57,10 +58,10 @@ export class Menu {
     for (const r of this.rects()) {
       const f = r.i === this.focus;
       const it = r.it;
-      rect(r.x, r.y, r.w, r.h, it.disabled ? 'rgba(20,24,36,0.7)' : f ? 'rgba(255,138,42,0.92)' : 'rgba(18,26,46,0.9)');
-      frame(r.x, r.y, r.w, r.h, f ? PAL.yellow : '#3a4258');
+      const down = this.pointerHeld && this.pressedItem === r.i;
+      drawButton(r.x, r.y, r.w, r.h, f, down, it.disabled);
       const label = it.value ? `${it.label}: ${it.value()}` : it.label;
-      text(it.onSide ? `< ${label} >` : label, r.x + r.w / 2, r.y + (r.h - 7) / 2, it.disabled ? '#5a6070' : f ? PAL.ink : PAL.white, 'center', f ? null : PAL.ink);
+      text(it.onSide ? `< ${label} >` : label, r.x + r.w / 2, r.y + Math.round((r.h - 5) / 2) + (down ? 1 : 0), it.disabled ? '#5a6070' : f ? PAL.yellow : PAL.white, 'center', PAL.ink);
       if (it.hold && f && this.holdT > 0) { rect(r.x + 1, r.y + r.h - 3, (r.w - 2) * Math.min(1, this.holdT / it.hold), 2, PAL.red); }
       shown.push({ label, x: r.x, y: r.y, w: r.w, h: r.h });
     }
@@ -70,9 +71,21 @@ export function hit(r, p) { return p && p.x >= r.x && p.x <= r.x + r.w && p.y >=
 
 // A single tappable button drawn on the canvas (HUD pause/map are HTML).
 export function button(label, x, y, w, h, focused = false) {
-  rect(x, y, w, h, focused ? 'rgba(255,138,42,0.92)' : 'rgba(18,26,46,0.9)');
-  frame(x, y, w, h, focused ? PAL.yellow : '#3a4258');
-  text(label, x + w / 2, y + (h - 7) / 2, focused ? PAL.ink : PAL.white, 'center', focused ? null : PAL.ink);
+  drawButton(x, y, w, h, focused);
+  text(label, x + w / 2, y + Math.round((h - 5) / 2), focused ? PAL.yellow : PAL.white, 'center', PAL.ink);
   shown.push({ label, x, y, w, h });
   return { x, y, w, h };
+}
+
+// The 9-slice button art (plain, focused, pressed).
+export function drawButton(x, y, w, h, focused = false, down = false, disabled = false) {
+  const b = ui(down ? 'button-pressed' : focused ? 'button-focus' : 'button');
+  if (b?.img) nine(b.img, b.nineSlice, x, y, w, h, disabled ? 0.5 : 1);
+  else { rect(x, y, w, h, focused ? 'rgba(255,138,42,0.92)' : 'rgba(18,26,46,0.9)'); frame(x, y, w, h, focused ? PAL.yellow : '#3a4258'); }
+}
+// The 9-slice panel art.
+export function drawPanel(x, y, w, h, alpha = 1) {
+  const p = ui('panel');
+  if (p?.img) nine(p.img, p.nineSlice, x, y, w, h, alpha);
+  else { rect(x, y, w, h, 'rgba(10,13,22,0.88)'); frame(x, y, w, h, PAL.orange); }
 }

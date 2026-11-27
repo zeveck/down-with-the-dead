@@ -6,9 +6,10 @@ import { Fx } from '../fx.js';
 import { soundEvents, audio } from '../audio.js';
 import { input } from '../input.js';
 import { HEROES } from '../crew.js';
-import {
-  drawFloor, drawSlice, drawSlab, drawHero, drawZombie, text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot,
-} from '../render.js';
+import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine } from '../render.js';
+import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie } from '../world.js';
+import { handPoint, portrait } from '../sprites.js';
+import { ui } from '../assets.js';
 import { FLOOR_W, ROOM_H, FLOOR_PITCH, DUCT_H } from '../consts.js';
 import { HEIGHT_NAMES, ZONES } from '../consts.js';
 import { zoneOf } from '../towergen.js';
@@ -41,6 +42,8 @@ export class PlayScreen {
     this.cam.x = Math.max(-20, Math.min(FLOOR_W - view.W + 20, x - view.W / 2));
     if (reward) this.toast(`New floor: +${reward} supplies`, 'good');
     const z = zoneOf(n, T.height);
+    audio.music(`music-z${z + 1}`);
+    audio.loop('horde-loop', false);
     if (first || (n > 1 && zoneOf(n - 1, T.height) !== z && entryKind !== 'up')) this.toast(`${ZONES[z].name}`, 'zone');
     if (fd.landing) this.toast(T.landingsPowered.includes(n) ? 'Relay landing (powered)' : 'Relay landing: flip the fuse box', 'info');
     if (fd.setPiece === 'party') this.toast('Penthouse Party', 'zone');
@@ -90,10 +93,14 @@ export class PlayScreen {
     f.update(input, dt);
     for (const e of f.events) if (e.t === 'toast') this.toast(e.text, e.kind);
 
+    this.decorate(f);
     this.fx.consume(f.events, f);
     soundEvents(f.events, f);
-    if (f.hero.overloadT > 0 && Math.floor(f.hero.overloadT * 10) !== Math.floor((f.hero.overloadT - dt) * 10)) audio.play('whine', { p: f.hero.overloadT / 1.5 });
-    if (f.hero.walkT > 0 && Math.floor(f.hero.walkT * 4) !== Math.floor((f.hero.walkT - dt * 1) * 4) && f.hero.onGround) audio.play('step');
+    const h0 = f.hero;
+    if (h0.overloadT > 0 && !this.whining) { this.whining = true; audio.sfx('overload-whine', { vary: false, max: 1 }); }
+    if (h0.overloadT <= 0) this.whining = false;
+    if (h0.walkT > 0 && Math.floor(h0.walkT * 3.4) !== Math.floor((h0.walkT - dt * Math.abs(h0.vx) / 90) * 3.4) && h0.onGround) audio.sfx(h0.def.id === 'nick' ? 'steps-bare' : 'steps-shoes', { max: 1, vol: h0.sprint ? 1.2 : 1 });
+    audio.loop('vent-crawl', h0.state === 'vent' && Math.abs(h0.vx || 0) + (h0.walkT > 0 ? 1 : 0) > 0 && this.ventMoving(h0));
     f.events.length = 0;
     this.ambience(dt);
     this.fx.update(dt);
@@ -110,6 +117,23 @@ export class PlayScreen {
     if (f.request) this.handle(f.request);
   }
 
+  // Events get the look the floor can't know: the muzzle at the gun's hand
+  // point, a victory hop on a powered landing.
+  decorate(f) {
+    const h = f.hero;
+    for (const e of f.events) {
+      if (e.t === 'shot') {
+        h._shotT = f.t;
+        const a = h.crouch ? 'crouch-shoot' : 'shoot';
+        const hp = handPoint(h.def.id, a, 1, h.x, h.y, h.face, true);
+        if (hp) { e.x = hp.x + h.face * 2; e.y = hp.y; }
+      }
+      if (e.t === 'fuseFlip') h._victoryT = f.t;
+      if (e.t === 'horde') audio.music('music-z5');
+    }
+  }
+  ventMoving(h) { const m = (h.walkT || 0) !== this.lastVentT; this.lastVentT = h.walkT; return m; }
+
   // Muffled groans through a closed door you're standing near, if anything
   // is behind it. Cosmetic only (it tells no more than a listen would).
   ambience(dt) {
@@ -121,7 +145,7 @@ export class PlayScreen {
     if (!d) return;
     const beyond = f.beyond(d);
     const awake = f.zombies.filter((z) => f.roomAt(z.x) === beyond && !z.asleep).length;
-    if (awake) audio.play('groan', { muffled: true, f: 70 + Math.random() * 40, vol: 0.7 });
+    if (awake) audio.sfx('zombie-groan', { muffled: true, rate: 0.75 + Math.random() * 0.2, vol: 0.9, max: 1 });
   }
 
   handle(req) {
@@ -146,12 +170,12 @@ export class PlayScreen {
         f.ctx.landingPowered = true;
         this.toast('Elevator connected to the roof', 'good');
         if (banked) this.toast(`${banked} supplies banked`, 'good');
-        audio.play('ding');
+        audio.sfx('elevator-ding'); audio.sfx('rescue-fanfare', { vol: 0.7 });
         this.app.save?.();
         break;
       }
       case 'death': this.die(req.killer, req.overload); break;
-      case 'win': this.go(() => { this.leaveFloor(); this.app.win(); }, 0.3); break;
+      case 'win': audio.sfx('revolving-door'); this.go(() => { this.leaveFloor(); this.app.win(); }, 0.3); break;
     }
   }
 
@@ -161,6 +185,7 @@ export class PlayScreen {
     // let the death effects play a beat, then freeze the last frame
     this.dying = { t: 0, killer, overload };
     input.setUse(null);
+    audio.stopLoops();
   }
   finishDeath() {
     const f = this.floor, T = this.tower;
@@ -175,6 +200,7 @@ export class PlayScreen {
     }
     this.leaveFloor();
     const sum = T.death({ floor: f.n, roomId, x, killer, overload });
+    sum.screenX = h.x - this.cam.x;
     this.app.signalLost(sum);
   }
 
@@ -185,26 +211,29 @@ export class PlayScreen {
     const cam = { x: Math.round(this.cam.x - off.x) };
     const oy = FLOOR_Y + off.y;
     rect(0, 0, view.W, 270, '#070910');
+    const zn = f.fd.zone;
     // floors above and below, dimly, with what the map knows
     drawSlice(T.fd(f.n - 1), T.map[f.n - 1], cam, oy - FLOOR_PITCH);
-    drawSlab(oy - 6);
+    drawSlab(oy - 6, zn);
     drawSlice(T.fd(f.n + 1), T.map[f.n + 1], cam, oy + FLOOR_PITCH);
-    drawSlab(oy + ROOM_H);
+    drawSlab(oy + ROOM_H, zn);
     drawSlice(T.fd(f.n + 2), T.map[f.n + 2], cam, oy + FLOOR_PITCH * 2);
-    drawSlab(oy + ROOM_H + FLOOR_PITCH);
-    drawFloor(f, { x: cam.x }, this.fx, { signText: (s) => this.app.signText(s) });
+    drawSlab(oy + ROOM_H + FLOOR_PITCH, zn);
+    drawFloor(f, { x: cam.x }, this.fx, { oy, signText: (s) => this.app.signText(s) });
     // zombies (only in lit rooms)
     for (const z of f.zombies) {
       const r = f.rooms[f.roomAt(z.x)];
       if (r.fade <= 0.02) continue;
       if (r.peel > 0 && r.peel < 1) { const fr = f.fd.rooms[r.i]; const front = r.peelDir > 0 ? fr.x0 + fr.w * r.peel : fr.x1 - fr.w * r.peel; if ((z.x - front) * r.peelDir > 0) continue; }
-      drawZombie(z, cam, oy, f.t, HEROES);
+      drawZombie(z, cam, oy, f.t);
     }
     for (const b of f.bullets) {
-      const X = Math.round(b.x - cam.x), Y = Math.round(oy + b.y);
-      rect(X - (b.vx > 0 ? 3 : 0), Y, 3, 1, b.from === 'turret' ? PAL.red : PAL.yellow);
+      const X = Math.round(b.x - cam.x), Y = Math.round(oy + b.y), d = b.vx > 0 ? 1 : -1;
+      // a bright head and a short tracer
+      rect(d > 0 ? X - 5 : X + 1, Y, 5, 1, b.from === 'turret' ? 'rgba(255,60,40,0.55)' : 'rgba(255,210,63,0.5)');
+      rect(X - 1, Y, 2, 1, b.from === 'turret' ? PAL.red : PAL.white);
     }
-    drawHero(f.hero, cam, oy, f.t);
+    drawHero(f.hero, cam, oy, f.t, { crew: T.crewById(T.out?.crewId) });
     this.fx.draw(cam, oy);
     if (f.smoke) { /* drawn by fx puffs */ }
     // route arrow on cleared floors
@@ -232,7 +261,7 @@ export class PlayScreen {
       const w = textWidth(s) + 8;
       rect(X - w / 2, top - 20, w, 11, 'rgba(10,13,22,0.85)');
       frame(X - w / 2, top - 20, w, 11, ut.label.includes('fatal') ? PAL.red : PAL.orange);
-      text(s, X, top - 17, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center', null);
+      text(s, X, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center', null);
       if (h.upHoldT > 0 && ut.upward) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
     }
     if (h.listenT > 0 && h.listenDoor && !h.listenDone) {
@@ -256,32 +285,42 @@ export class PlayScreen {
     const crew = T.crewById(T.out?.crewId) || {};
     const def = f.hero.def;
     // top-left: portrait block, name, hearts, special
-    rect(4, 4, 14, 14, def.color); rect(7, 6, 8, 8, def.skin); rect(7, 6, 8, 3, def.hair); frame(4, 4, 14, 14, PAL.ink);
-    text(crew.name || def.name, 22, 5, PAL.white);
     const max = def.hearts * 2;
+    const hw = 34 + Math.max(textWidth(crew.name || def.name) + 6, (max / 2) * 9 + 4) + 60;
+    rect(2, 2, hw, 30, 'rgba(10,13,22,0.72)');
+    const pi = portrait(def.id);
+    rect(3, 3, 28, 28, PAL.ink);
+    if (pi) img(pi, 4, 4, { sx: 18, sy: 4, sw: 26, sh: 26 }); else rect(4, 4, 26, 26, def.color);
+    frame(3, 3, 28, 28, crew.hearts <= 2 && Math.floor(f.t * 4) % 2 ? PAL.red : PAL.orange);
+    text(crew.name || def.name, 36, 6, PAL.white);
     for (let i = 0; i < max / 2; i++) {
       const v = Math.max(0, Math.min(2, (crew.hearts || 0) - i * 2));
-      heart(22 + i * 10, 14, v);
+      heart(36 + i * 9, 15, v);
     }
+    const cx = 36 + (max / 2) * 9 + 4;
     const cdFrac = f.hero.specialCd > 0 ? 1 - f.hero.specialCd / def.specialCd : 1;
-    rect(22 + (max / 2) * 10 + 4, 15, 22, 5, '#1a1e2a');
-    rect(22 + (max / 2) * 10 + 4, 15, Math.round(22 * cdFrac), 5, cdFrac >= 1 ? PAL.cyan : '#3a6a7a');
-    text(def.special.toUpperCase(), 22 + (max / 2) * 10 + 30, 14, cdFrac >= 1 ? PAL.cyan : PAL.grey);
+    rect(cx, 16, 24, 5, '#1a1e2a'); frame(cx - 1, 15, 26, 7, '#3a4258');
+    rect(cx, 16, Math.round(24 * cdFrac), 5, cdFrac >= 1 ? PAL.cyan : '#3a6a7a');
+    text(def.special.toUpperCase(), cx + 28, 16, cdFrac >= 1 ? PAL.cyan : PAL.grey);
+    text(`${this.app.keyName('special')}`, cx + 28 + textWidth(def.special.toUpperCase()) + 4, 16, '#5a6488');
     // top-right: floor, supplies (pause/map buttons are HTML on touch)
     const right = view.W - (this.app.touch ? 96 : 6); // clear of the HTML Map and Pause buttons
-    text(`Floor ${f.n} / ${T.height}`, right, 5, PAL.white, 'right');
-    text(`${T.out ? T.out.supplies : 0} supplies`, right, 15, PAL.green, 'right');
-    if (f.isClear()) text('CLEAR: sprint', right, 25, PAL.green, 'right');
+    const fl = `Floor ${f.n} / ${T.height}`;
+    rect(right - Math.max(textWidth(fl), 60) - 6, 2, Math.max(textWidth(fl), 60) + 10, f.isClear() ? 32 : 22, 'rgba(10,13,22,0.72)');
+    text(fl, right, 6, PAL.white, 'right');
+    text(`${T.out ? T.out.supplies : 0} supplies`, right, 16, PAL.green, 'right');
+    if (f.isClear()) text('CLEAR: sprint', right, 26, PAL.green, 'right');
     // toasts, stacked, under the top bar
     this.toasts.forEach((t, i) => {
       const a = Math.min(1, t.life / 0.3);
       const col = t.kind === 'bad' || t.kind === 'alarm' ? PAL.red : t.kind === 'good' ? PAL.green : t.kind === 'listen' ? PAL.cyan : t.kind === 'zone' ? PAL.yellow : PAL.white;
       const w = textWidth(t.text) + 10;
-      const y = 32 + i * 13;
+      const y = 36 + i * 14;
       const g = this.app.g;
       g.globalAlpha = a;
-      rect(view.W / 2 - w / 2, y, w, 12, 'rgba(10,13,22,0.85)');
-      text(t.text, view.W / 2, y + 2, col, 'center', null);
+      rect(view.W / 2 - w / 2, y, w, 12, 'rgba(10,13,22,0.88)');
+      rect(view.W / 2 - w / 2, y, 2, 12, col);
+      text(t.text, view.W / 2, y + 4, col, 'center', null);
       g.globalAlpha = 1;
     });
     // the controls strip, first 4 s of the first life
@@ -293,8 +332,8 @@ export class PlayScreen {
         ? 'Stick: move   Jump   Fire   Kick   Use pops up at doors'
         : `${k('move')}: move  ${k('jump')}: jump  ${k('fire')}: fire  ${k('kick')}: kick  ${k('use')}: use  ${k('down')}: crouch/listen`;
       if (textWidth(s) > view.W - 8) s = `${k('jump')}: jump  ${k('fire')}: fire  ${k('kick')}: kick  ${k('use')}: use  ${k('down')}: listen`;
-      rect(0, 256, view.W, 14, 'rgba(10,13,22,0.85)');
-      text(s, view.W / 2, 259, PAL.white, 'center', null);
+      rect(0, 255, view.W, 15, 'rgba(10,13,22,0.88)');
+      text(s, view.W / 2, 260, PAL.white, 'center', null);
       g.globalAlpha = 1;
     }
   }

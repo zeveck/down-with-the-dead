@@ -1,10 +1,144 @@
-// audio.js: Web Audio. For milestone 1 every sound is synthesised in code
-// (oscillators and noise); milestone 2 swaps in the generated files.
-// The AudioContext starts on the first input. Mute (M) is remembered.
+// audio.js: Web Audio with the generated files (assets/audio/manifest.json).
+// Files are fetched during the loading bar and decoded with an offline
+// context (no gesture needed); the live AudioContext starts on the first
+// input. Music crossfades per zone and screen; effects use the suggested
+// volumes and cycle their variants; UNIT-9's lines go through a robot filter.
+// The code synth stays only as a fallback for a file that fails to load.
 const KEY = 'dwtd-audio';
-let ac = null, master = null, sfxBus = null, muffle = null, muffleBus = null, noiseBuf = null;
+let ac = null, master = null, sfxBus = null, musicBus = null, voiceBus = null, muffle = null, muffleBus = null, noiseBuf = null;
 const prefs = (() => { try { return { muted: false, sfx: 0.8, music: 0.6, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { muted: false, sfx: 0.8, music: 0.6 }; } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
+
+const entries = new Map();   // id -> { id, volume, loop, files: [path], kind, note }
+const raw = new Map();       // path -> ArrayBuffer (until decoded)
+const buffers = new Map();   // path -> AudioBuffer
+const failed = new Set();    // paths that failed (synth fallback)
+const cycle = new Map();     // id -> next variant index
+const voices = new Map();    // id -> count playing
+const loops = new Map();     // id -> { src, gain }
+const recent = [];           // last ids played (debug)
+let offline = null;
+const decodeCtx = () => (offline ||= new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 44100, 44100));
+
+function decode(path) {
+  if (buffers.has(path)) return Promise.resolve(buffers.get(path));
+  const ab = raw.get(path);
+  if (!ab) return Promise.resolve(null);
+  raw.delete(path);
+  return decodeCtx().decodeAudioData(ab).then((b) => { buffers.set(path, b); return b; }, () => { failed.add(path); return null; });
+}
+function fetchFile(path) {
+  if (raw.has(path) || buffers.has(path)) return Promise.resolve();
+  return fetch(path).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((ab) => { raw.set(path, ab); return decode(path); })
+    .catch(() => { failed.add(path); });
+}
+
+// Read the manifest; return the fetch jobs the loading bar waits on
+// (effects, voices, stings and the title music). Zone music loads after.
+export function preloadAudio(man) {
+  const add = (e, kind) => entries.set(e.id, { id: e.id, volume: e.volume ?? 0.7, loop: !!e.loop, kind, files: e.variants ? e.variants.map((v) => v.file) : [e.file], dur: e.duration || e.variants?.[0]?.duration, note: e.note || '', hero: e.hero, line: e.line });
+  man.music.forEach((e) => add(e, 'music'));
+  man.stings.forEach((e) => add(e, 'sting'));
+  man.sfx.forEach((e) => add(e, 'sfx'));
+  man.vo.forEach((e) => add(e, 'vo'));
+  const first = [...entries.values()].filter((e) => e.kind !== 'music' || e.id === 'music-title');
+  return first.flatMap((e) => e.files.map(fetchFile));
+}
+export function loadRestOfAudio() {
+  const rest = [...entries.values()].filter((e) => e.kind === 'music' && e.id !== 'music-title');
+  // one at a time so the first floor's track is ready first
+  rest.reduce((p, e) => p.then(() => Promise.all(e.files.map(fetchFile))), Promise.resolve());
+}
+
+function bufferOf(id, variant = null) {
+  const e = entries.get(id);
+  if (!e) return { e: null, buf: null };
+  let i = 0;
+  if (e.files.length > 1) {
+    if (variant != null) i = variant;
+    else { i = cycle.get(id) ?? Math.floor(Math.random() * e.files.length); cycle.set(id, (i + 1) % e.files.length); }
+  }
+  const path = e.files[i];
+  return { e, buf: buffers.get(path) || null, path, failed: failed.has(path), i, n: e.files.length };
+}
+
+// ---------------------------------------------------------------- music
+const music = { want: null, cur: null, src: null, gain: null, timer: null, duck: 1, loopN: 0 };
+const TAIL = { 'music-z5': 6.5, 'music-z3': 2.2 }; // fade early before a track's own fade-out
+function musicStart(id, fadeIn = 1.5) {
+  const { e, buf } = bufferOf(id);
+  if (!e || !ac) return;
+  if (!buf) { // not decoded yet: try again shortly
+    clearTimeout(music.timer);
+    music.timer = setTimeout(() => { if (music.want === id) musicStart(id, fadeIn); }, 400);
+    return;
+  }
+  const t = ac.currentTime;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(e.volume, t + fadeIn);
+  const s = ac.createBufferSource(); s.buffer = buf; s.connect(g); g.connect(musicBus);
+  s.start(t);
+  musicStop(1.5);
+  music.cur = id; music.src = s; music.gain = g;
+  // the next loop: crossfade 1.5 s before the end (earlier for z5), and
+  // now and then a short quiet gap so it doesn't drone
+  const xf = 1.5, len = buf.duration - (TAIL[id] || 0.2);
+  music.loopN++;
+  const gap = music.loopN % 2 === 0 && id !== 'music-title' ? 2 + Math.random() * 2 : 0;
+  clearTimeout(music.timer);
+  music.timer = setTimeout(() => {
+    if (music.want !== id) return;
+    if (gap) { musicStop(xf); music.timer = setTimeout(() => { if (music.want === id) musicStart(id, 2.5); }, gap * 1000); }
+    else musicStart(id, xf);
+  }, Math.max(1, (len - xf)) * 1000);
+}
+function musicStop(fade = 1.5) {
+  if (!music.src || !ac) return;
+  const t = ac.currentTime, g = music.gain, s = music.src;
+  g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + fade);
+  s.stop(t + fade + 0.05);
+  music.src = null; music.gain = null; music.cur = null;
+}
+
+// ---------------------------------------------------------------- effects
+function robotChain(dest) {
+  // ring modulation + a short metallic comb + a band-limited voice
+  const input = ac.createGain();
+  const dry = ac.createGain(); dry.gain.value = 0.55;
+  const ring = ac.createGain(); ring.gain.value = 0;
+  const osc = ac.createOscillator(); osc.type = 'sine'; osc.frequency.value = 55;
+  const og = ac.createGain(); og.gain.value = 0.9; osc.connect(og); og.connect(ring.gain); osc.start();
+  const comb = ac.createDelay(0.05); comb.delayTime.value = 0.011;
+  const fb = ac.createGain(); fb.gain.value = 0.45; comb.connect(fb); fb.connect(comb);
+  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.6;
+  input.connect(dry); input.connect(ring);
+  dry.connect(comb); ring.connect(comb); dry.connect(bp); ring.connect(bp); comb.connect(bp);
+  const out = ac.createGain(); out.gain.value = 1.25; bp.connect(out); out.connect(dest);
+  return { input, stop: (t) => osc.stop(t) };
+}
+
+function playFile(id, o = {}) {
+  const { e, buf, failed: bad } = bufferOf(id, o.variant);
+  if (!e) return false;
+  if (!buf) { if (bad || failed.has(e.files[0])) return 'fallback'; return true; } // still decoding: stay quiet
+  const n = voices.get(id) || 0;
+  if (n >= (o.max ?? 4)) return true;
+  const t = ac.currentTime + (o.delay || 0);
+  const s = ac.createBufferSource(); s.buffer = buf;
+  s.playbackRate.value = o.rate ?? (e.kind === 'sfx' && o.vary !== false ? 0.94 + Math.random() * 0.12 : 1);
+  const g = ac.createGain(); g.gain.value = e.volume * (o.vol ?? 1);
+  s.connect(g);
+  const bus = o.muffled ? muffleBus : e.kind === 'vo' ? voiceBus : e.kind === 'sting' ? musicBus : sfxBus;
+  let robot = null;
+  if (o.robot) { robot = robotChain(bus); g.connect(robot.input); } else g.connect(bus);
+  s.start(t, 0, o.dur);
+  voices.set(id, n + 1);
+  s.onended = () => { voices.set(id, Math.max(0, (voices.get(id) || 1) - 1)); robot?.stop(ac.currentTime); };
+  recent.push(id); if (recent.length > 40) recent.shift();
+  return true;
+}
 
 export const audio = {
   start() {
@@ -14,20 +148,85 @@ export const audio = {
       ac = new AC();
       master = ac.createGain(); master.gain.value = prefs.muted ? 0 : 1; master.connect(ac.destination);
       sfxBus = ac.createGain(); sfxBus.gain.value = prefs.sfx; sfxBus.connect(master);
-      muffle = ac.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 420;
-      muffleBus = ac.createGain(); muffleBus.gain.value = 1.6; muffleBus.connect(muffle); muffle.connect(sfxBus);
+      voiceBus = ac.createGain(); voiceBus.gain.value = 1; voiceBus.connect(sfxBus);
+      musicBus = ac.createGain(); musicBus.gain.value = prefs.music; musicBus.connect(master);
+      muffle = ac.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 380; muffle.Q.value = 0.8;
+      muffleBus = ac.createGain(); muffleBus.gain.value = 1.4; muffleBus.connect(muffle); muffle.connect(sfxBus);
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; // audio noise is cosmetic
+      if (music.want) musicStart(music.want, 2);
+      setTimeout(() => audio.onUnlock?.(), 50);
     }
     if (ac.state === 'suspended') ac.resume();
   },
-  toggleMute() { prefs.muted = !prefs.muted; save(); if (master) master.gain.value = prefs.muted ? 0 : 1; return prefs.muted; },
+  toggleMute() { this.setMuted(!prefs.muted); return prefs.muted; },
+  setMuted(m) { prefs.muted = !!m; save(); if (master) master.gain.setTargetAtTime(prefs.muted ? 0 : 1, ac.currentTime, 0.02); },
   get muted() { return prefs.muted; },
-  state: () => ({ context: ac ? ac.state : 'none', musicMuted: prefs.muted, sfxMuted: prefs.muted, synth: true }),
-  play,
+  get musicVol() { return prefs.music; },
+  get sfxVol() { return prefs.sfx; },
+  setMusicVol(v) { prefs.music = Math.max(0, Math.min(1, v)); save(); if (musicBus) musicBus.gain.setTargetAtTime(prefs.music * music.duck, ac.currentTime, 0.05); },
+  setSfxVol(v) { prefs.sfx = Math.max(0, Math.min(1, v)); save(); if (sfxBus) sfxBus.gain.setTargetAtTime(prefs.sfx, ac.currentTime, 0.05); },
+  // music for a screen or zone ('music-title', 'music-z1'..'music-z5', or null for silence)
+  music(id) {
+    if (music.want === id) return;
+    music.want = id; music.loopN = 0;
+    if (!ac) return;
+    if (!id) { clearTimeout(music.timer); musicStop(1.5); return; }
+    musicStart(id, 1.5);
+  },
+  duck(on) { music.duck = on ? 0.35 : 1; if (musicBus) musicBus.gain.setTargetAtTime(prefs.music * music.duck, ac.currentTime, 0.15); },
+  sting(id) { music.want = null; clearTimeout(music.timer); musicStop(0.6); if (ac) playFile(id); },
+  // a looping effect, on or off (horde, elevator hum, vent crawl)
+  loop(id, on, vol = 1) {
+    if (!ac) return;
+    const cur = loops.get(id);
+    if (on && !cur) {
+      const { e, buf } = bufferOf(id);
+      if (!buf) return;
+      const s = ac.createBufferSource(); s.buffer = buf; s.loop = true;
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.linearRampToValueAtTime(e.volume * vol, ac.currentTime + 0.3);
+      s.connect(g); g.connect(sfxBus); s.start();
+      loops.set(id, { s, g });
+    } else if (!on && cur) {
+      const t = ac.currentTime;
+      cur.g.gain.cancelScheduledValues(t); cur.g.gain.setValueAtTime(cur.g.gain.value, t); cur.g.gain.linearRampToValueAtTime(0.0001, t + 0.3);
+      cur.s.stop(t + 0.35); loops.delete(id);
+    }
+  },
+  stopLoops() { for (const id of [...loops.keys()]) this.loop(id, false); },
+  voice(hero, kind) {
+    const id = `${hero}-${kind}`;
+    if (!entries.has(id)) return;
+    this.sfx(id, { robot: hero === 'unit9', vary: false, max: 1 });
+  },
+  sfx(id, o = {}) {
+    if (!ac || ac.state !== 'running') return;
+    const r = playFile(id, o);
+    if (r === 'fallback' || r === false) synth(SYNTH_OF[id] || id, o);
+  },
+  play(name, o = {}) { this.sfx(LEGACY[name] || name, o); },
+  has: (id) => entries.has(id),
+  list: () => [...entries.values()].map((e) => ({ id: e.id, kind: e.kind, variants: e.files.length, loaded: e.files.every((f) => buffers.has(f)), failed: e.files.some((f) => failed.has(f)), line: e.line, hero: e.hero })),
+  state: () => ({
+    context: ac ? ac.state : 'none', unlocked: !!ac && ac.state === 'running', muted: prefs.muted, musicMuted: prefs.muted, sfxMuted: prefs.muted,
+    musicVol: prefs.music, sfxVol: prefs.sfx, music: music.cur, musicWanted: music.want, ducked: music.duck < 1,
+    files: entries.size, decoded: buffers.size, failed: [...failed], loops: [...loops.keys()], recent: recent.slice(-12), synth: failed.size > 0,
+  }),
 };
 
+// Old synth names used around the code -> manifest ids.
+const LEGACY = {
+  ui: 'ui-move', select: 'ui-select', static: 'radio-static', ding: 'elevator-ding', step: 'steps-shoes', groan: 'zombie-groan',
+  whine: 'overload-whine', heal: 'pickup-medkit', pickup: 'pickup-supplies', boom: 'explosion', hit: 'zombie-hit', splat: 'zombie-splat',
+  crunch: 'silent-crunch', creak: 'door-creak', doorKick: 'door-kick', kick: 'door-kick-shove', bite: 'zombie-bite', hurt: 'hurt',
+  wake: 'wake-sting', jump: 'jump', land: 'land', toast: 'toast', scan: 'scan-pulse', fuseBox: 'fuse-flip', alarm: 'tripwire-alarm', smoke: 'smoke-puff',
+};
+// manifest id -> synth fallback name
+const SYNTH_OF = Object.fromEntries(Object.entries(LEGACY).map(([a, b]) => [b, a]));
+Object.assign(SYNTH_OF, { 'pistol-dual': 'pistols', shotgun: 'shotgun', 'silenced-shot': 'silenced', 'turret-shot': 'turretShot', 'turret-beep': 'beep', 'roll-whoosh': 'whoosh', 'robot-shutdown': 'off', 'death-male': 'die', 'death-female': 'die', 'steps-bare': 'step', 'vent-crawl': 'vent', 'map-open': 'ui' });
+
+// ---------------------------------------------------------------- synth fallback
 function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
 function noise(t, dur, { type = 'lowpass', f = 2000, f2 = null, q = 0.7, vol = 0.5, a = 0.002, out = sfxBus } = {}) {
   const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
@@ -37,99 +236,108 @@ function noise(t, dur, { type = 'lowpass', f = 2000, f2 = null, q = 0.7, vol = 0
   s.connect(fl); fl.connect(g); g.connect(out);
   s.start(t, Math.random() * 0.5); s.stop(t + a + dur + 0.05);
 }
-function tone(t, dur, { type = 'sine', f = 440, f2 = null, vol = 0.3, a = 0.003, out = sfxBus, vib = 0 } = {}) {
+function tone(t, dur, { type = 'sine', f = 440, f2 = null, vol = 0.3, a = 0.003, out = sfxBus } = {}) {
   const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-  if (vib) { const l = ac.createOscillator(); l.frequency.value = vib; const lg = ac.createGain(); lg.gain.value = f * 0.04; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + a + dur + 0.05); }
   const g = ac.createGain(); env(g, t, a, vol, dur);
   o.connect(g); g.connect(out);
   o.start(t); o.stop(t + a + dur + 0.05);
 }
-
-function play(name, o = {}) {
-  if (!ac || ac.state !== 'running' || prefs.muted) return;
+function synth(name, o = {}) {
+  if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime + 0.005;
-  const v = o.vol ?? 1;
+  const out = o.muffled ? muffleBus : sfxBus;
   switch (name) {
-    case 'pistols': noise(t, 0.07, { f: 3500, f2: 600, vol: 0.45 * v }); tone(t, 0.06, { type: 'square', f: 180, f2: 60, vol: 0.18 * v }); break;
-    case 'shotgun': noise(t, 0.22, { f: 2400, f2: 200, vol: 0.8 * v }); tone(t, 0.18, { type: 'sine', f: 110, f2: 40, vol: 0.6 * v }); noise(t + 0.3, 0.05, { type: 'bandpass', f: 1800, vol: 0.2 }); noise(t + 0.38, 0.05, { type: 'bandpass', f: 1400, vol: 0.2 }); break;
-    case 'silenced': noise(t, 0.05, { type: 'bandpass', f: 1200, q: 1.5, vol: 0.3 * v }); tone(t, 0.04, { f: 300, f2: 120, vol: 0.06 }); break;
-    case 'hit': noise(t, 0.05, { type: 'bandpass', f: 800, vol: 0.3 }); tone(t, 0.05, { type: 'square', f: 140, f2: 70, vol: 0.12 }); break;
-    case 'splat': noise(t, 0.18, { f: 900, f2: 200, vol: 0.45 }); tone(t, 0.12, { f: 90, f2: 40, vol: 0.3 }); break;
-    case 'crunch': noise(t, 0.09, { type: 'bandpass', f: 700, q: 2, vol: 0.4 }); noise(t + 0.05, 0.06, { type: 'bandpass', f: 400, q: 2, vol: 0.3 }); break;
-    case 'boom': {
-      const s = o.big ? 1.6 : 1;
-      noise(t, 0.9 * s, { f: 3000, f2: 80, vol: 0.9 }); tone(t, 0.7 * s, { f: 70, f2: 25, vol: 0.9 }); tone(t, 0.25, { type: 'square', f: 50, f2: 30, vol: 0.25 });
-      if (o.big) tone(t + 0.05, 1.5, { f: 45, f2: 20, vol: 0.8 }); break;
-    }
+    case 'pistols': noise(t, 0.07, { f: 3500, f2: 600, vol: 0.45 }); tone(t, 0.06, { type: 'square', f: 180, f2: 60, vol: 0.18 }); break;
+    case 'shotgun': noise(t, 0.22, { f: 2400, f2: 200, vol: 0.8 }); tone(t, 0.18, { f: 110, f2: 40, vol: 0.6 }); break;
+    case 'silenced': noise(t, 0.05, { type: 'bandpass', f: 1200, q: 1.5, vol: 0.3 }); break;
+    case 'hit': noise(t, 0.05, { type: 'bandpass', f: 800, vol: 0.3 }); break;
+    case 'splat': noise(t, 0.18, { f: 900, f2: 200, vol: 0.45 }); break;
+    case 'crunch': noise(t, 0.09, { type: 'bandpass', f: 700, q: 2, vol: 0.4 }); break;
+    case 'boom': noise(t, 0.9, { f: 3000, f2: 80, vol: 0.9 }); tone(t, 0.7, { f: 70, f2: 25, vol: 0.9 }); break;
     case 'fuse': tone(t, 0.05, { type: 'square', f: 1400, vol: 0.08 }); break;
-    case 'kick': tone(t, 0.12, { f: 120, f2: 50, vol: 0.6 }); noise(t, 0.06, { f: 1500, vol: 0.25 }); break;
+    case 'kick': tone(t, 0.12, { f: 120, f2: 50, vol: 0.6 }); break;
     case 'whoosh': noise(t, 0.16, { type: 'bandpass', f: 600, f2: 2000, vol: 0.18 }); break;
-    case 'doorKick': tone(t, 0.25, { f: 90, f2: 35, vol: 0.8 }); noise(t, 0.4, { f: 2500, f2: 300, vol: 0.6 }); noise(t + 0.35, 0.2, { f: 800, vol: 0.25 }); break;
-    case 'creak': tone(t, 0.6, { type: 'sawtooth', f: 180, f2: 260, vol: 0.06, vib: 14 }); tone(t + 0.1, 0.45, { type: 'sawtooth', f: 330, f2: 240, vol: 0.04, vib: 9 }); break;
-    case 'groan': { const out = o.muffled ? muffleBus : sfxBus; const f = o.f || 95; tone(t, 0.9, { type: 'sawtooth', f, f2: f * 0.75, vol: (o.muffled ? 0.16 : 0.1) * v, vib: 5, out, a: 0.15 }); break; }
+    case 'doorKick': tone(t, 0.25, { f: 90, f2: 35, vol: 0.8 }); noise(t, 0.4, { f: 2500, f2: 300, vol: 0.6 }); break;
+    case 'creak': tone(t, 0.6, { type: 'sawtooth', f: 180, f2: 260, vol: 0.06 }); break;
+    case 'groan': tone(t, 0.9, { type: 'sawtooth', f: 95, f2: 70, vol: 0.12, a: 0.15, out }); break;
     case 'wake': tone(t, 0.07, { type: 'square', f: 880, vol: 0.1 }); tone(t + 0.08, 0.12, { type: 'square', f: 1320, vol: 0.1 }); break;
-    case 'notice': tone(t, 0.08, { type: 'square', f: 660, vol: 0.07 }); tone(t + 0.07, 0.09, { type: 'square', f: 990, vol: 0.07 }); break;
-    case 'bite': noise(t, 0.08, { type: 'highpass', f: 1500, vol: 0.4 }); tone(t, 0.1, { type: 'square', f: 200, f2: 80, vol: 0.2 }); break;
+    case 'bite': noise(t, 0.08, { type: 'highpass', f: 1500, vol: 0.4 }); break;
     case 'hurt': tone(t, 0.18, { type: 'square', f: 300, f2: 120, vol: 0.2 }); break;
-    case 'die': tone(t, 0.6, { type: o.f ? 'sine' : 'sawtooth', f: o.f || 200, f2: 60, vol: 0.3 }); noise(t, 0.5, { f: 600, vol: 0.2 }); break;
+    case 'die': tone(t, 0.6, { type: 'sawtooth', f: 200, f2: 60, vol: 0.3 }); break;
     case 'jump': tone(t, 0.08, { type: 'square', f: 320, f2: 520, vol: 0.05 }); break;
-    case 'land': noise(t, 0.05, { f: 500, vol: 0.18 }); break;
-    case 'step': noise(t, 0.025, { type: 'bandpass', f: 900, q: 2, vol: 0.06 }); break;
-    case 'pickup': tone(t, 0.08, { type: 'square', f: 988, vol: 0.08 }); tone(t + 0.08, 0.14, { type: 'square', f: 1318, vol: 0.08 }); break;
-    case 'heal': tone(t, 0.1, { f: 660, vol: 0.15 }); tone(t + 0.1, 0.2, { f: 990, vol: 0.15 }); break;
-    case 'beep': tone(t, 0.06, { type: 'square', f: 1760, vol: 0.06 }); tone(t + 0.1, 0.06, { type: 'square', f: 1760, vol: 0.06 }); break;
-    case 'turretShot': noise(t, 0.05, { type: 'bandpass', f: 2500, vol: 0.25 }); tone(t, 0.04, { type: 'square', f: 900, f2: 300, vol: 0.08 }); break;
+    case 'land': case 'step': case 'vent': noise(t, 0.04, { f: 600, vol: 0.12 }); break;
+    case 'pickup': case 'heal': tone(t, 0.08, { type: 'square', f: 988, vol: 0.08 }); tone(t + 0.08, 0.14, { type: 'square', f: 1318, vol: 0.08 }); break;
+    case 'beep': tone(t, 0.06, { type: 'square', f: 1760, vol: 0.06 }); break;
+    case 'turretShot': noise(t, 0.05, { type: 'bandpass', f: 2500, vol: 0.25 }); break;
     case 'off': tone(t, 0.3, { type: 'square', f: 400, f2: 60, vol: 0.12 }); break;
-    case 'toast': tone(t, 0.05, { type: 'triangle', f: 1046, vol: 0.06 }); break;
-    case 'ui': tone(t, 0.04, { type: 'square', f: 700, vol: 0.05 }); break;
+    case 'toast': case 'ui': tone(t, 0.04, { type: 'triangle', f: 900, vol: 0.06 }); break;
     case 'select': tone(t, 0.06, { type: 'square', f: 900, vol: 0.07 }); tone(t + 0.06, 0.08, { type: 'square', f: 1350, vol: 0.07 }); break;
-    case 'static': noise(t, o.dur || 1.5, { type: 'bandpass', f: 2600, q: 0.5, vol: 0.25, a: 0.02 }); break;
+    case 'static': noise(t, 1.5, { type: 'bandpass', f: 2600, q: 0.5, vol: 0.25, a: 0.02 }); break;
     case 'scan': tone(t, 1.2, { f: 300, f2: 2400, vol: 0.12 }); break;
-    case 'whine': tone(t, 0.3, { type: 'sawtooth', f: 400 + (o.p || 0) * 1400, vol: 0.05 }); break;
+    case 'whine': tone(t, 0.3, { type: 'sawtooth', f: 600, vol: 0.05 }); break;
     case 'smoke': noise(t, 0.5, { f: 1200, f2: 300, vol: 0.25, a: 0.02 }); break;
-    case 'vent': noise(t, 0.05, { type: 'bandpass', f: 1600, q: 3, vol: 0.08 }); break;
-    case 'ding': tone(t, 0.5, { f: 1318, vol: 0.12 }); tone(t + 0.2, 0.6, { f: 1046, vol: 0.12 }); break;
-    case 'fuseBox': noise(t, 0.04, { type: 'highpass', f: 3000, vol: 0.3 }); tone(t + 0.05, 0.5, { type: 'sawtooth', f: 60, vol: 0.12 }); break;
-    case 'alarm': tone(t, 0.25, { type: 'square', f: 880, f2: 660, vol: 0.08 }); tone(t + 0.25, 0.25, { type: 'square', f: 880, f2: 660, vol: 0.08 }); break;
+    case 'ding': tone(t, 0.5, { f: 1318, vol: 0.12 }); break;
+    case 'fuseBox': noise(t, 0.04, { type: 'highpass', f: 3000, vol: 0.3 }); break;
+    case 'alarm': tone(t, 0.25, { type: 'square', f: 880, f2: 660, vol: 0.08 }); break;
   }
 }
 
-// Floor events -> sounds.
+// ---------------------------------------------------------------- floor events -> sounds
+const SHOT = { pistols: 'pistol-dual', shotgun: 'shotgun', silenced: 'silenced-shot' };
 export function soundEvents(events, floor) {
+  const A = audio;
   for (const e of events) {
     switch (e.t) {
-      case 'shot': play(e.weapon); break;
-      case 'hit': play('hit'); break;
-      case 'zdie': play(e.how === 'finish' ? 'crunch' : 'splat'); break;
-      case 'finish': play('crunch'); break;
-      case 'boom': play('boom', { big: e.cause === 'overload' || e.chain >= 2 }); break;
-      case 'fuse': play('fuse'); break;
-      case 'kickSwing': play('whoosh'); break;
-      case 'shove': play('kick'); break;
-      case 'doorKick': play('doorKick'); break;
-      case 'creak': play('creak'); break;
-      case 'wake': play('wake'); break;
-      case 'notice': play('notice'); break;
-      case 'bite': play('bite'); break;
-      case 'hurt': play('hurt'); break;
-      case 'heroDie': play('die', { f: floor.hero.def.voice === 'f' ? 330 : 0 }); break;
-      case 'jump': play('jump'); break;
-      case 'land': play('land'); break;
-      case 'pickup': play(e.text === 'Snack' ? 'heal' : 'pickup'); break;
-      case 'beep': play('beep'); break;
-      case 'turretShot': play('turretShot'); break;
-      case 'turretOff': play('off'); break;
-      case 'toast': play('toast'); break;
-      case 'smoke': play('smoke'); break;
-      case 'roll': case 'slam': play('whoosh'); break;
-      case 'vent': case 'ventStep': play('vent'); break;
-      case 'overload': play('scan'); break;
-      case 'fuseFlip': play('fuseBox'); break;
-      case 'horde': play('alarm'); break;
+      case 'shot': A.sfx(SHOT[e.weapon] || 'pistol-dual'); break;
+      case 'hit': A.sfx('zombie-hit', { max: 3 }); break;
+      case 'zdie':
+        if (e.how === 'finish') A.sfx('silent-crunch');
+        else { A.sfx('zombie-splat', { max: 3 }); if (e.type === 'bloater') A.sfx('bloater-pop'); }
+        break;
+      case 'finish': break; // the crunch plays with its zdie
+      case 'boom':
+        if (e.cause === 'overload') { A.sfx('overload-blast'); A.sfx('explosion', { variant: 0, vol: 0.8 }); }
+        else A.sfx('explosion', { variant: e.chain >= 2 ? 0 : undefined, max: 3, rate: 0.9 + Math.random() * 0.15 });
+        break;
+      case 'fuse': A.sfx('turret-beep', { vol: 0.6, rate: 1.4, max: 2 }); break;
+      case 'kickSwing': A.sfx('roll-whoosh', { vol: 0.35, rate: 1.4, max: 1 }); break;
+      case 'shove': A.sfx('door-kick-shove'); break;
+      case 'doorKick': A.sfx(e.blast ? 'door-smash' : 'door-kick'); break;
+      case 'creak': A.sfx('door-creak', { vary: false }); break;
+      case 'wake': A.sfx('wake-sting', { max: 2 }); break;
+      case 'notice': {
+        const z = floor.zombies.find((q) => q.id === e.id);
+        const k = z?.shownType || z?.type;
+        A.sfx(k === 'screamer' ? 'screamer-shriek' : k === 'runner' ? 'runner-screech' : k === 'brute' ? 'brute-roar' : k === 'crawler' ? 'crawler-skitter' : 'zombie-groan', { max: 2 });
+        break;
+      }
+      case 'lunge': A.sfx('runner-screech', { vol: 0.6, max: 1 }); break;
+      case 'bite': A.sfx('zombie-bite'); break;
+      case 'hurt': A.sfx('hurt', { max: 1 }); if (floor.hero.def.id === 'nick' && e.glass) A.voice('nick', 'yelp'); break;
+      case 'heroDie': {
+        const id = floor.hero.def.id;
+        A.sfx(id === 'unit9' ? 'robot-shutdown' : floor.hero.def.voice === 'f' ? 'death-female' : 'death-male', { vary: false });
+        break;
+      }
+      case 'jump': A.sfx('jump', { max: 1 }); break;
+      case 'land': if (e.v > 120) A.sfx('land', { max: 1, vol: Math.min(1.3, e.v / 300) }); break;
+      case 'pickup': A.sfx(e.text === 'Snack' ? 'pickup-medkit' : 'pickup-supplies'); break;
+      case 'beep': A.sfx('turret-beep', { max: 1 }); break;
+      case 'turretShot': A.sfx('turret-shot', { max: 2 }); break;
+      case 'turretOff': A.sfx('robot-shutdown', { vol: 0.6 }); break;
+      case 'toast': if (e.kind !== 'line') A.sfx('toast', { max: 1, vary: false }); break;
+      case 'smoke': A.sfx('smoke-puff'); break;
+      case 'roll': A.sfx('roll-whoosh'); break;
+      case 'slam': A.sfx('shoulder-slam'); break;
+      case 'vent': A.sfx('switch-click', { vol: 0.8 }); break;
+      case 'overload': A.sfx('scan-pulse'); A.voice(floor.hero.def.id, 'overload'); break;
+      case 'overloadCancel': break;
+      case 'fuseFlip': A.sfx('fuse-flip'); break;
+      case 'horde': A.sfx('tripwire-alarm'); A.loop('horde-loop', true, 1.2); break;
       case 'listenStart': {
         const n = floor.zombies.filter((z) => floor.roomAt(z.x) === e.beyond).length;
-        for (let k = 0; k < Math.min(3, n); k++) setTimeout(() => play('groan', { muffled: true, f: 80 + k * 17 }), k * 280);
+        for (let k = 0; k < Math.min(3, n); k++) A.sfx('zombie-groan', { muffled: true, delay: k * 0.32, rate: 0.8 + k * 0.08, vol: 1.2, max: 3 });
         break;
       }
     }
