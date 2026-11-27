@@ -45,7 +45,7 @@ Two keyboard layouts are on at once, so either hand can move: **WASD** with J K 
 | | WASD layout | Arrows layout | Phone | Controller (PlayStation / Xbox) |
 |---|---|---|---|---|
 | **Move** | A / D | ← / → | Left thumb stick | Left stick or d-pad |
-| **Use** (open a door quietly, stairs up or down, vents, switches, pick up, rescue, the elevator; hold to take a way up) | W | ↑ | Use (shows up when there's something to use) | R1 / RB |
+| **Use** (open a door quietly, stairs down, vents, switches, pick up, rescue; hold 0.3 s for a way back up: stairs up, the Roof, the elevator) | W | ↑ | Use (shows up when there's something to use; hold it for a way up) | R1 / RB |
 | **Crouch** (shoot low; at a closed door, listen) | S | ↓ | Stick down | Down |
 | **Jump** | Space | Z | Jump | ✕ / A |
 | **Fire** (hold for auto) | J | X | Fire | □ / X, or R2 / RT |
@@ -53,11 +53,11 @@ Two keyboard layouts are on at once, so either hand can move: **WASD** with J K 
 | **Special** (roll, slam, smoke, grenade...) | L | V | Special | △ / Y, or L2 / LT |
 | **Overload** the black box | Hold B | Hold B | Pause menu, Overload, then hold | Hold L1 / LB |
 | **Tower map** | Tab or N | Tab or N | Map (top right) | Create / View |
-| **Controls hint** (show or hide) | H | H | Settings | Pause menu or Settings |
+| **Show controls** (the hint strip, on or off) | H | H | Settings | Pause menu or Settings |
 | **Pause** | Esc or P | Esc or P | Pause (top right) | Options / Menu |
 | **Mute** | M | M | Pause menu | Pause menu |
 
-E (Use) and Space (Jump) work in both layouts. **Takedown:** walk up to a sleeping zombie, or one with its back to you, and press Use (or Kick): every hero finishes it their own way, silently. **Controls screen** (Settings, Controls): keep both layouts or pick WASD or Arrows, or change any action's keys (two each) and controller button; Pause stays fixed so the menus are always reachable. A slim **controls hint** along the bottom of the screen lists your keys (or buttons); press H, or use the pause menu or Settings, to hide or show it. Plug in a PS5 controller (USB or Bluetooth) and press any button; it works best in Chrome or Edge.
+E (Use) and Space (Jump) work in both layouts. **Takedown:** walk up to a sleeping zombie, or one with its back to you, and press Use (or Kick): every hero finishes it their own way, silently. **Controls screen** (Settings, Controls): keep both layouts or pick WASD or Arrows, or change any action's keys (two each) and controller button; Pause stays fixed so the menus are always reachable. A slim strip along the bottom of the screen lists your keys (or buttons); press H, or use **Show controls** in the pause menu or Settings, to hide or show it. Plug in a PS5 controller (USB or Bluetooth) and press any button; it works best in Chrome or Edge.
 
 - On a phone, hold it sideways. You can install the game from your browser's menu to play full screen, even offline.
 - Each hero has a few hearts. When they're gone, the next survivor sets out from the Roof (or rides the elevator down to the deepest relay landing you've powered). Rescue trapped survivors to grow the crew; lose the whole crew and the tower falls.
