@@ -85,7 +85,7 @@ export function pads() {
     else if (ZOMBIE_SPRITE[e.id]) sprite = ZOMBIE_SPRITE[e.id];
     return { id: e.id, tab, label, hero, sprite, icon: ICON[e.id] || (tab === 'Music' ? 'music' : tab === 'Crew' ? 'speech' : 'speaker'), variants: ent.files.length, files: ent.files, line: ent.line || null, kind: e.kind, dur: ent.dur || 1 };
   });
-  PADS.sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab) || order(a.id) - order(b.id) || (a.tab === 'Crew' ? (a.kind === 'vo' ? 0 : 1) - (b.kind === 'vo' ? 0 : 1) : 0) || (a.kind === 'vo' && b.kind === 'vo' ? voOrder(a) - voOrder(b) : 0) || a.id.localeCompare(b.id));
+  PADS.sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab) || (a.tab === 'Crew' ? (a.kind === 'vo' ? 0 : 1) - (b.kind === 'vo' ? 0 : 1) : 0) || (a.kind === 'vo' && b.kind === 'vo' ? voOrder(a) - voOrder(b) : 0) || order(a.id) - order(b.id) || a.id.localeCompare(b.id));
   return PADS;
 }
 

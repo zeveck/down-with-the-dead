@@ -7,7 +7,7 @@ import { audio } from './audio.js';
 
 export const pointer = { down: null, up: null, x: -1, y: -1, held: false, wheel: 0 }; // logical coords, set by main.js
 let shown = []; // buttons drawn this frame
-export const buttonsShown = () => shown.map((b) => ({ label: b.label, x: b.x, y: b.y, w: b.w, h: b.h, ...(b.id != null ? { id: b.id } : {}) }));
+export const buttonsShown = () => shown.map((b) => ({ label: b.label, x: b.x, y: b.y, w: b.w, h: b.h, ...(b.id != null ? { id: b.id } : {}), ...(b.focus ? { focus: true } : {}) }));
 export function beginFrame() { shown = []; }
 export function buttonsShownPush(label, x, y, w, h) { shown.push({ label, x, y, w, h }); }
 
@@ -64,7 +64,7 @@ export class Menu {
       const label = it.value ? `${it.label}: ${it.value()}` : it.label;
       text(it.onSide ? `< ${label} >` : label, r.x + r.w / 2, r.y + Math.round((r.h - 5) / 2) + (down ? 1 : 0), it.disabled ? '#5a6070' : f ? PAL.yellow : PAL.white, 'center', PAL.ink);
       if (it.hold && f && this.holdT > 0) { rect(r.x + 1, r.y + r.h - 3, (r.w - 2) * Math.min(1, this.holdT / it.hold), 2, PAL.red); }
-      shown.push({ label, x: r.x, y: r.y, w: r.w, h: r.h });
+      shown.push({ label, x: r.x, y: r.y, w: r.w, h: r.h, ...(f ? { focus: true } : {}) });
     }
   }
 }
@@ -141,7 +141,7 @@ export class Board {
     // pointer
     if (pointer.down) {
       const r = items.find((i) => !i.disabled && !i.noHit && hit(i, pointer.down));
-      if (r) { this.focus = r.id; this.down = r.id; this.holdT = 0; this.repT = 0; this.pressedAt = { ...pointer.down }; if (armed && r.repeat) { this.press(r); } }
+      if (r) { this.focus = r.id; this.down = r.id; this.holdT = 0; this.repT = 0; this.pressedAt = { ...pointer.down }; this.heldPresses = 0; }
     }
     const pdown = this.down != null ? this.get(this.down) : null;
     if (pdown && pointer.held && pdown.onDrag) pdown.onDrag(pointer.x, pdown);
@@ -149,13 +149,14 @@ export class Board {
       const r = this.get(this.down);
       this.down = null;
       const moved = this.pressedAt && Math.hypot(pointer.up.x - this.pressedAt.x, pointer.up.y - this.pressedAt.y) > 8;
-      if (r && hit(r, pointer.up) && armed && !r.hold && !r.repeat && !r.onDrag && !(moved && r.scrolls)) this.press(r);
+      if (r && hit(r, pointer.up) && armed && !r.hold && !(r.repeat && this.heldPresses) && !r.onDrag && !(moved && r.scrolls)) this.press(r);
       this.holdT = 0;
     }
     if (this.down != null && !pointer.held) this.down = null;
     if (!it || it.disabled) return;
     const kbHeld = input.held('confirm');
-    const pHeld = this.down === it.id && pointer.held;
+    const moved = this.pressedAt && Math.hypot(pointer.x - this.pressedAt.x, pointer.y - this.pressedAt.y) > 8;
+    const pHeld = this.down === it.id && pointer.held && !moved;
     if (it.hold) {
       if ((kbHeld || pHeld) && armed) { this.holdT += dt; if (this.holdT >= it.hold) { this.holdT = 0; this.press(it); } }
       else this.holdT = 0;
@@ -163,7 +164,7 @@ export class Board {
     }
     if (it.repeat) {
       if (armed && input.pressed('confirm')) { this.press(it); this.repT = 0; return; }
-      if ((kbHeld || pHeld) && armed) { this.repT += dt; if (this.repT >= it.repeat) { this.repT = 0; this.press(it); } }
+      if ((kbHeld || pHeld) && armed) { this.repT += dt; if (this.repT >= it.repeat) { this.repT = 0; this.press(it); if (pHeld) this.heldPresses++; } }
       else this.repT = 0;
       return;
     }
@@ -182,7 +183,7 @@ export class Board {
         if (r.hold && f && this.holdT > 0) rect(r.x + 1, r.y + r.h - 3, (r.w - 2) * Math.min(1, this.holdT / r.hold), 2, PAL.red);
         if (r.badge) { rect(r.x + r.w - 6, r.y - 2, 7, 7, PAL.ink); rect(r.x + r.w - 5, r.y - 1, 5, 5, PAL.green); }
       }
-      if (r.label != null && !r.noHit) shown.push({ label: r.value ? `${r.label}: ${r.value()}` : r.label, x: r.x, y: r.y, w: r.w, h: r.h, id: r.id });
+      if (r.label != null && !r.noHit) shown.push({ label: r.value ? `${r.label}: ${r.value()}` : r.label, x: r.x, y: r.y, w: r.w, h: r.h, id: r.id, ...(f ? { focus: true } : {}) });
     }
   }
 }

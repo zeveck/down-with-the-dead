@@ -279,12 +279,12 @@ export class HowToScreen {
     const door = item('common/door')?.img, ajar = item('common/door-ajar')?.img;
     const dx = x + w / 2 + 6;
     const cap = [
-      ['LISTEN', 'Hold {down} at a door: count the groans'],
-      ['EASE IT OPEN', '{use}: a quiet open, a peek'],
-      ['KICK IT IN', '{kick}: stuns all behind it. Loud.'],
-      ['SILENT FINISH', '{kick} a sleeper or a back'],
-      ['BLACK BOX', 'Every death lights up the map'],
-      ['RELAY LANDINGS', 'Flip the fuse: ride down later'],
+      ['LISTEN', 'Hold {down}: listen'],
+      ['EASE IT OPEN', '{use}: quiet, a peek'],
+      ['KICK IT IN', '{kick}: stuns. Loud!'],
+      ['SILENT FINISH', '{kick} a sleeper'],
+      ['BLACK BOX', 'Deaths map rooms'],
+      ['RELAY LANDINGS', 'Flip the fuse box'],
     ][i];
     if (i === 0) { // crouched by a door, a ring filling, muffled groans
       if (door) img(door, dx - 11, fy - 36);
@@ -337,12 +337,12 @@ export class HowToScreen {
     const fam = input.family();
     if (fam === 'touch') return [
       ['Move', 'Left thumb: the stick'], ['Jump / Fire', 'The two big buttons'], ['Kick / Special', 'The arc above them'],
-      ['Use', 'Pops up with a label'], ['Up shortcut', 'Hold the stick up'], ['Crouch, listen', 'Stick down'],
+      ['Use', 'Pops up with a label'], ['Way up', 'Hold the stick up'], ['Crouch', 'Stick down'],
       ['Overload', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
     ];
     const rows = [
       ['Move', '{left}{right}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
-      ['Crouch, listen', 'hold {down}'], ['Take a way up', 'hold {up}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
+      ['Crouch', 'hold {down}'], ['Way up', 'hold {up}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
     ];
     if (fam === 'keyboard') rows.push(['Mute', 'M'], ['Report a bug', 'Ctrl+Shift+F']);
     return rows;
@@ -351,7 +351,7 @@ export class HowToScreen {
     backdrop(this.under, 0.88);
     text('HOW TO PLAY', 12, 10, PAL.orange, 'left', PAL.ink, 2);
     const fam = input.family();
-    text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');
+    text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : fam === 'xbox' ? 'Xbox controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');
     const cw = 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
     for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 3), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
     const cx = view.W - cw - 8;

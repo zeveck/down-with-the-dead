@@ -48,9 +48,10 @@ export const input = {
   vibration: true,
   rumble(strong = 0.6, weak = 0.3, ms = 120) {
     if (!input.vibration || input.last !== 'gamepad') return false;
+    input.rumbles++;
     try {
       const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-      for (const p of pads) if (p && p.connected) { p.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); input.rumbles++; return true; }
+      for (const p of pads) if (p && p.connected) { p.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); return true; }
     } catch {}
     return false;
   },
@@ -76,10 +77,10 @@ function init({ touchRoot }) {
     for (const a of acts) { src.key[a] = true; queue.add(a); }
   });
   addEventListener('keyup', (e) => {
-    if (reportOpen()) return;
     const acts = KEYS[e.code];
     if (!acts) return;
-    e.preventDefault();
+    if (!reportOpen()) e.preventDefault(); // a key let go while typing still lets go
+
     for (const a of acts) src.key[a] = false;
   });
   addEventListener('blur', () => { src.key = {}; src.touch = {}; });
@@ -153,12 +154,14 @@ function readPad() {
   padStick = { x: 0, y: 0 };
   if (!pad) return;
   input.padConnected = true; input.padId = pad.id;
-  if (reportOpen()) {
+  const open = reportOpen(), wasOpen = readPad.wasOpen;
+  readPad.wasOpen = open;
+  if (open || wasOpen) { // the form (or its closing press) owns the pad this frame
     const b1 = !!(pad.buttons[1] && pad.buttons[1].pressed);
-    if (b1 && !readPad.b1) window.gameReport.close();
+    if (open && b1 && !readPad.b1) window.gameReport.close();
     readPad.b1 = b1;
     // keep the states (so the closing press does nothing else) but act on none
-    pad.buttons.forEach((b, i) => { if ((b.pressed || b.value > 0.5) && PAD[i]) for (const a of PAD[i]) blocked[a] = true; });
+    pad.buttons.forEach((b, i) => { if ((b.pressed || b.value > 0.5) && PAD[i]) for (const a of PAD[i]) { src.pad[a] = true; blocked[a] = true; } });
     return;
   }
   readPad.b1 = !!(pad.buttons[1] && pad.buttons[1].pressed);
@@ -222,6 +225,7 @@ const NAMES = {
   xbox: { use: 'RB', kick: 'B', fire: 'X', jump: 'A', down: 'Down', up: 'Up', special: 'Y', overload: 'hold LB', map: 'View', pause: 'Menu', move: 'stick', confirm: 'A', back: 'B', tabL: 'LB', tabR: 'RB' },
 };
 export function padFamily(id) {
+  if (/045e|xbox|xinput/i.test(id)) return 'xbox'; // "Xbox Wireless Controller" also says "wireless controller"
   if (/054c|dualsense|dualshock|playstation|wireless controller/i.test(id)) return 'ps';
   if (/057e|pro controller|joy-con/i.test(id)) return 'nintendo';
   return 'xbox';

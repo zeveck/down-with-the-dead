@@ -51,8 +51,8 @@
   #btn-pause { right: calc(8px + env(safe-area-inset-right)); }
   #btn-map { right: calc(62px + env(safe-area-inset-right)); }
   #btn-fs { position: fixed; display: none; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 48px; height: 48px; border-radius: 10px;
-             background: rgba(18,26,46,0.7); border: 2px solid rgba(255,210,63,0.7); color: #f4efe6; font: bold 10px 'Silkscreen', monospace; padding: 0; }
-  body.touch.on-title #btn-fs { display: block; }
+             background: rgba(18,26,46,0.7); border: 2px solid rgba(255,210,63,0.7); color: #f4efe6; padding: 0; display: none; align-items: center; justify-content: center; }
+  body.touch.on-title #btn-fs { display: flex; }
   gh-feedback { font-family: 'Silkscreen', monospace; }
   #turn { position: fixed; inset: 0; display: none; background: #121a2e; color: #ffd23f; font: bold 16px 'Silkscreen', monospace; align-items: center; justify-content: center; text-align: center; padding: 20px; }
   #turn { flex-direction: column; gap: 14px; z-index: 50; }
@@ -72,7 +72,7 @@
   <div class="tb" id="btn-pause" data-act="pause">||</div>
   <div class="tb" id="btn-map" data-act="map">Map</div>
 </div>
-<button id="btn-fs" type="button" aria-label="Full screen">FULL<br>SCREEN</button>
+<button id="btn-fs" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges" fill="#ffd23f"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg></button>
 <div id="turn"><img src="icon-192.png" alt="">Turn your phone sideways to play</div>
 <script type="module" src="src/main.js"></script>
 <script>
