@@ -41,6 +41,7 @@
 35. (typed, about the up arrow) Does the up arrow tend to do anything? / It should also be usable to take the stairs down.
 36. (typed) That it always says E to open door makes it less slear I could S or K on the door as well. Not sure how to prompt without getting too noisy, but to consider.
 37. (typed) Once all is fixed publish no-confirm and report.
+38. (bug check, per request 29) --bugcheck, then fix them all, then publish no-confirm and report.
 
 ## Settings
 
@@ -71,6 +72,10 @@
 ## Open questions
 
 - **Music direction:** re-ask once the game is playable (see GAME_DESIGN.md, Audio direction, "Music: still to decide").
+
+## Bug check (2026-11-27)
+
+Full list in .gamegen/review/bugcheck/findings.md (L1, BH1–8, PO1–10, PT1–10). Must-fix: PT1 risen crew rise on the arrival stairs. Should-fix: Overload whine after pause, pause during death → 0-heart survivor, dropped presses in slow-mo, controller stuck on a key slot, Roof radio forgets last report, phone Settings/Title clipping, Overload text layering, Signal Lost overlap, door prompt width, "Show controls" naming, text past frames, focus rings, map label overlap, scorch dome, W tap back to the Roof, hint-strip layout switching, Overload missing in the strip, touch Overload hold feedback. Plus nice ones. Status: fixing all (person pre-approved).
 
 ## Phases
 
