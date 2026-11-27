@@ -1,0 +1,15 @@
+New zombies: boss floors played by real keys (mix layout) by tools/play-route.js (route bot + tools/boss-brain.js), Chromium 1280x720, god off, Tall tower seed 4292 (mobs 1), Deuce with his own dual pistols.
+The scene is set by the debug hook (__game.newTower, __game.goto); every move, jump, shot and door kick after that is a real key press.
+
+Floor 29, The Specimen (the whole floor as generated: its zombies, doors, the arena; the bot walks to the arena, the seal drops, the name card plays,
+it climbs the catwalk, shoots the sacs, sidesteps the goo, then takes the stairs down):
+floor 29 life 1 deuce [mix keys]: cleared at 0.7 min (45 s on the floor)
+  boss delta after: {"hp":0,"dead":true}; Deuce left on 0.5 hearts; the chainsaw (rare) dropped in the arena
+
+Floor 49, The Doorman (the floor's other zombies, turrets, lasers and drums cleared by the debug hook so the run is the fight itself;
+the bot keeps 70-150 px, jumps the head-down charge, piles on while it reels from a wall, then takes the stairs down):
+floor 49 life 1 deuce [mix keys]: cleared at 0.5 min (32 s on the floor)
+  boss delta after: {"hp":0,"dead":true}; Deuce left on all 4 hearts; the rocket launcher (rare) dropped in the arena
+
+Node dry runs of the same bot over the whole of both floors (tools/lib/sim.mjs): both bosses fall for Deuce, Whisper, Mags and Kaboom;
+on floor 49 the rest of the zone-5 floor (brutes) still kills the bot after the Doorman more often than not (the route bot's known weak spot, see playtest.md).

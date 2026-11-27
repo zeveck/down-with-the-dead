@@ -1,0 +1,8 @@
+New zombies build (variants, elites, new kinds, bosses; Short unchanged): fresh slot, ?seed=555, New Game by click, real keys (mix layout), Chromium 1280x720; the route bot with the flank-or-kick rule for riot zombies and the boss rule (none on a Short tower)
+Roof: picked Mags
+floor 1 life 1 mags [mix keys]: cleared at 0.4 min (21 s on the floor)
+floor 2 life 1 mags [mix keys]: cleared at 0.7 min (16 s on the floor)
+floor 3 life 1 mags [mix keys]: cleared at 0.9 min (15 s on the floor)
+floor 4 life 1 mags [mix keys]: cleared at 1.2 min (14 s on the floor)
+floor 5 life 1 mags [mix keys]: cleared at 1.5 min (18 s on the floor)
+floor 6 life 1 mags [mix keys]: cleared at 2.1 min (36 s on the floor)
