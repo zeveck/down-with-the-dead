@@ -294,9 +294,10 @@ export class RideScreen {
       for (let x = cx - cw / 2 + 6; x < cx + cw / 2; x += 14) rect(x, top + 6, 1, chh - 20, '#5e4434');
       rect(cx - cw / 2, top + chh - 10, cw, 10, '#2a2228'); rect(cx - cw / 2, top, cw, 4, '#ffd8a0');
       const g = ctx2d(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,170,80,0.12)'; g.fillRect(cx - cw / 2, top, cw, chh); g.globalCompositeOperation = 'source-over';
-      if (hero) drawHeroPose(hero, 'idle', cx, top + chh - 10, 1, this.t);
       const door = tile(0, 'elevator-door');
-      if (door?.img) { const open = Math.max(0, (k - 0.75) / 0.25); g.save(); g.globalAlpha = 1 - open; g.imageSmoothingEnabled = false; g.drawImage(door.img, cx - 35, top + chh - 88, 70, 88); g.restore(); }
+      // the car's back wall: the zone-1 elevator doors, the survivor riding in front
+      if (door?.img) img(door.img, cx - door.anchor[0], top + chh - 10 - door.anchor[1]);
+      if (hero) drawHeroPose(hero, 'idle', cx + 18, top + chh - 10, -1, this.t);
       const fl = Math.round(this.from + (this.to - this.from) * k);
       rect(cx - 22, top - 22, 44, 14, '#08140e'); frame(cx - 22, top - 22, 44, 14, '#5a606e');
       text(fl === 0 ? 'ROOF' : `${fl}`, cx, top - 18, PAL.orange, 'center');

@@ -247,6 +247,13 @@ export function drawFloor(floor, cam, fx, opts = {}) {
   }
   // loot, drums, turrets (only in lit rooms)
   const litAt = (x) => floor.rooms[floor.roomAt(x)].fade > 0.02;
+  // crates already looted stay as broken crates (the prop's second state)
+  const broken = item('common/crate-broken');
+  if (broken?.img) for (const id of floor.d.loot) {
+    const l = fd.loot.find((q) => q.id === id);
+    if (!l || l.kind !== 'crate' || !litAt(l.x) || !vis(l.x - 12, l.x + 12)) continue;
+    img(broken.img, sx(l.x, cam) - broken.anchor[0], oy + ROOM_H - broken.anchor[1]);
+  }
   for (const l of floor.loot) {
     if (!litAt(l.x) || !vis(l.x - 12, l.x + 12)) continue;
     const X = sx(l.x, cam), Y = oy + ROOM_H;
