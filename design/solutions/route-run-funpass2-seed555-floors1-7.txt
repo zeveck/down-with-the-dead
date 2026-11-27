@@ -1,0 +1,9 @@
+call 1: "floor 1 done" deepest=2
+call 2: "floor 2 done" deepest=3
+call 3: "floor 3 done" deepest=4
+call 4: "floor 4 done" deepest=5
+call 5: "floor 5 done" deepest=6
+call 6: "floor 6 done" deepest=7
+call 7: "floor 7 done" deepest=8
+"[\"floor 1 life 1 deuce: cleared at 0.3 min (18 s on the floor)\",\"floor 2 life 1 deuce: cleared at 0.6 min (16 s on the floor)\",\"floor 3 life 1 deuce: cleared at 0.8 min (15 s on the floor)\",\"floor 4 life 1 deuce: cleared at 1.1 min (15 s on the floor)\",\"floor 5 life 1 deuce: cleared at 1.4 min (19 s on the floor)\",\"floor 6 life 1 deuce: cleared at 2.2 min (51 s on the floor)\",\"floor 7 life 1 deuce: cleared at 2.6 min (19 s on the floor)\"]"
+FINISHED

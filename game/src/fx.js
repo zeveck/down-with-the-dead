@@ -248,7 +248,7 @@ export class Fx {
     const hot = cs.quiet ? [PAL.cyan, '#2a5a6a'] : cs.n >= 6 ? [Math.floor(cs.t * 16) % 2 ? PAL.white : PAL.yellow, PAL.red] : cs.n >= 4 ? [PAL.orange, PAL.red] : [PAL.yellow, '#a85a1a'];
     const num = `x${cs.n}`, sNum = 3 + pop, sWord = 1 + (cs.n >= 4 ? 1 : 0);
     const wNum = textWidth(num) * sNum, wWord = textWidth(cs.s) * sWord;
-    const w = Math.max(wNum, wWord) + 18, x1 = view.W - 6, x0 = x1 - w, y = 40 - Math.round(k * 4);
+    const w = Math.max(wNum, wWord) + 18, x1 = view.W - 6, x0 = x1 - w, y = 48 - Math.round(k * 4); // under the HUD and the touch Map/Pause buttons
     const ph = 4 + 15 + 3 + 5 * sWord + 4, yN = y + 4 - (pop ? 2 : 0), yW = y + 4 + 15 + 3;
     // a slanted plate, sliding in from the right
     const slide = cs.t < 0.12 ? Math.round((1 - cs.t / 0.12) * (w + 10)) : 0;
@@ -503,10 +503,11 @@ export class Fx {
       if (Math.floor(w.life * 12) % 2 && w.life < w.max * 0.5) continue;
       const x = X(w.x), off = x < 14 || x > view.W - 14;
       if (off || w.unseen) {
-        const ex = off ? (x < 14 ? 10 : view.W - 10) : x, ey = Y(ROOM_H - 22), d = off ? (x < 14 ? -1 : 1) : -w.dir;
-        rect(ex - 9, ey - 9, 18, 18, 'rgba(10,13,22,0.8)'); frame(ex - 9, ey - 9, 18, 18, PAL.red);
-        text('!', ex, ey - 3, PAL.red, 'center', PAL.ink, 1);
-        for (let i = 0; i < 4; i++) { rect(ex + d * (11 + i), ey - 3 + i, 1, 7 - i * 2, PAL.red); }
+        // a solid red tag with a white "!" and a chevron pointing the way it will charge
+        const ex = off ? (x < 14 ? 12 : view.W - 12) : x, ey = Y(ROOM_H - 30), d = w.dir;
+        rect(ex - 10, ey - 10, 20, 20, PAL.ink); rect(ex - 9, ey - 9, 18, 18, Math.floor(w.life * 10) % 2 ? PAL.red : '#e03a2a');
+        text('!', ex + 1, ey - 5, PAL.white, 'center', PAL.ink, 2, true);
+        for (let i = 0; i < 5; i++) rect(ex + d * (12 + i), ey - 4 + i, 1, 9 - i * 2, PAL.white);
       } else {
         text('!', x, Y(w.y) - 18, PAL.red, 'center', PAL.ink, 2, true);
       }

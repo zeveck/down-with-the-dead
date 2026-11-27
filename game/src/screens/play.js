@@ -153,6 +153,7 @@ export class PlayScreen {
     const bio = (def.bio || '').split('.')[0];
     this.intro = { t: 0, life: 1.6, line, name: (crew.name || def.name).toUpperCase(), bio, take: T.lifeNo || 1, def,
       weapon: this.floor.weapon()?.name || '', seed: Math.random() * 1000 };
+    input.setUse(null);
     audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 }); // the file is quiet (peak -13 dB)
   }
   updateIntro(dt) {
@@ -192,9 +193,10 @@ export class PlayScreen {
     const bar = Math.round(24 * ease(t / 0.15) * (1 - out));
     rect(0, 0, W, bar, PAL.ink); rect(0, 270 - bar, W, bar, PAL.ink);
     if (bar >= 20) {
-      text(`TAKE ${it.take}`, W - 10, 9, PAL.yellow, 'right', null, 1, true);
+      const R = this.app.touch ? W - 96 : W - 10; // clear of the touch Map and Pause buttons
+      text(`TAKE ${it.take}`, R, 9, PAL.yellow, 'right', null, 1, true);
       // a little clapperboard: slanted black-and-white stripes
-      const cx = W - 104; rect(cx - 1, 5, 42, 13, PAL.white); rect(cx, 6, 40, 11, PAL.ink);
+      const cx = R - 94; rect(cx - 1, 5, 42, 13, PAL.white); rect(cx, 6, 40, 11, PAL.ink);
       for (let i = 0; i < 5; i++) for (let r = 0; r < 4; r++) rect(cx + 2 + i * 8 + r, 7 + r, 4, 1, PAL.white);
       rect(cx, 12, 40, 1, PAL.white);
       text(`FLOOR ${this.floor.n} / ${this.tower.height}`, 10, 9, PAL.grey, 'left', null);
@@ -232,7 +234,7 @@ export class PlayScreen {
     this.outro = { t: 0, life: 1.9, x: this.floor.hero.x };
     audio.sfx('revolving-door'); audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 });
     this.fx.shake(6);
-    input.block();
+    input.block(); input.setUse(null);
   }
   updateOutro(dt) {
     const o = this.outro;
