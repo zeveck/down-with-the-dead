@@ -276,6 +276,7 @@ export class Floor {
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
     const h = this.hero;
     if (!h.dead) this.updateHero(inp, dt);
+    if (this.bruteRest > 0) this.bruteRest -= dt;
     this.updateZombies(dt);
     this.updateDrums(dt);
     this.updateTurrets(dt);
@@ -1134,7 +1135,7 @@ export class Floor {
     if (!o.soft && h.invuln > 0) return false;
     if (h.shield > 0) { this.emit({ t: 'shieldHit', x: h.x, y: h.y - 14 }); this.sfx('shield-hum', { rate: 1.4, vol: 0.5, max: 1 }); return false; }
     this.ctx.crew.hearts -= halves;
-    if (!o.soft) { h.invuln = 1; this.hitStop = Math.max(this.hitStop, 0.05); } // the hit lands with a beat
+    if (!o.soft) { h.invuln = o.invuln || 1; this.hitStop = Math.max(this.hitStop, 0.05); } // the hit lands with a beat
     const dir = fromX === null ? -h.face : Math.sign(h.x - fromX) || 1;
     if (h.state !== 'vent' && !o.soft) { h.vx = dir * (o.knock || 120); h.vy = Math.min(h.vy, -90); }
     if (h.state === 'creak') { h.state = 'normal'; if (h.creakDoor) this.finishCreak(); }
@@ -1344,7 +1345,7 @@ export class Floor {
     if (z.charge) {
       const c = z.charge;
       c.t += dt;
-      if (c.t < BRUTE_WIND) { z.vx = 0; stepBody(z, this.world, dt); return true; } // the wind-up
+      if (c.t < c.wind) { z.vx = 0; stepBody(z, this.world, dt); return true; } // the wind-up
       z.vx = c.dir * BRUTE_CHARGE; z.face = c.dir;
       // a closed ordinary door in the way: smashed flat
       const door = this.doors.find((d) => d.state === 'closed' && d.kind === 'door' && !d.sealed && (d.x - z.x) * c.dir > 0 && (d.x - z.x) * c.dir < z.w / 2 + 6);
@@ -1354,18 +1355,25 @@ export class Floor {
       // it charges head down: a well-timed jump clears it (play-test: the window was
       // ~0.1 s; with the box 12 px lower and charges starting 44+ px away it's ~0.2 s)
       if (!h.dead && h.state !== 'vent' && overlap(hb, { ...zb, x0: zb.x0 - 2, x1: zb.x1 + 2, y0: zb.y0 + 12 })) {
-        if (this.hurtHero(3, 'Brute', z.x, { knock: 260 })) { h.vy = -160; this.emit({ t: 'bruteHit', x: h.x, y: h.y - 14, dir: c.dir }); this.sfx('door-kick-shove', { rate: 0.7 }); }
-        z.charge = null; z.chargeCd = 2.2; z.vx = 0;
+        if (this.hurtHero(3, 'Brute', z.x, { knock: 260, invuln: 1.5 })) { h.vy = -160; this.emit({ t: 'bruteHit', x: h.x, y: h.y - 14, dir: c.dir }); this.sfx('door-kick-shove', { rate: 0.7 }); }
+        // fun pass: the ram leaves it dazed (a window to hit back, double damage like any stun),
+        // and no brute on the floor starts another charge for a moment, so two can't take turns
+        z.charge = null; z.chargeCd = 2.4; z.vx = 0; z.stun = 1.1; this.bruteRest = 1.6;
+        this.emit({ t: 'stun', x: z.x, y: z.y - z.h, id: z.id });
         return true;
       }
       if (z.hitWall) { z.charge = null; z.chargeCd = 2.5; z.stun = 1; this.emit({ t: 'stun', x: z.x, y: z.y - z.h, id: z.id }); this.emit({ t: 'shake', mag: 3 }); this.sfx('door-kick-shove', { rate: 0.6 }); return true; }
-      if (c.t > BRUTE_WIND + 1.3) { z.charge = null; z.chargeCd = 1.6; }
+      if (c.t > c.wind + 1.3) { z.charge = null; z.chargeCd = 1.6; }
       return true;
     }
-    if (z.chargeCd <= 0 && adx > 44 && adx < 200 && Math.abs(h.y - z.y) < 24 && Math.abs(this.roomAt(h.x) - this.roomAt(z.x)) <= 1 && this.lineToHero(z, h)) {
-      z.charge = { t: 0, dir: Math.sign(dx) || z.face };
+    if (z.chargeCd <= 0 && !(this.bruteRest > 0) && adx > 44 && adx < 200 && Math.abs(h.y - z.y) < 24 && Math.abs(this.roomAt(h.x) - this.roomAt(z.x)) <= 1 && this.lineToHero(z, h)
+      && !this.zombies.some((o) => o !== z && o.type === 'brute' && o.charge)) { // one charge at a time
+      // from a dark room or the next room over (through a door) it winds up longer,
+      // and the screen warns where it's coming from
+      const zr = this.roomAt(z.x), unseen = zr !== this.roomAt(h.x) || !this.rooms[zr]?.lit;
+      z.charge = { t: 0, dir: Math.sign(dx) || z.face, wind: BRUTE_WIND + (unseen ? 0.3 : 0) };
       z.face = z.charge.dir;
-      this.emit({ t: 'bruteWind', x: z.x, y: z.y - z.h, id: z.id });
+      this.emit({ t: 'bruteWind', x: z.x, y: z.y - z.h, id: z.id, dir: z.charge.dir, unseen });
       this.sfx('brute-roar', { max: 1 });
       return true;
     }

@@ -53,6 +53,7 @@ export const HEROES = {
     color: '#8a8f9c', accent: '#a8222c', skin: '#f0c8a0', hair: '#121a2e',
     lines: { out: 'Quietly, now.', rescued: 'Saw you on camera. Thanks.', overload: "Sorry. This one's loud." },
     quips: ["...Oops.", "Nobody saw that.", "Silence is golden."], // text-only pop-ins after a big moment (m5)
+    quipsCalm: ["Nobody saw that.", "Silence is golden.", "Clean."], // a quiet room clear ("...Oops." is for a blast)
     bio: 'Quiet security analyst. Grey suit, red tie.',
   },
   kaboom: {

@@ -9,6 +9,8 @@ import { item } from './assets.js';
 import { audio } from './audio.js';
 import { HEROES } from './crew.js';
 
+const CHAIN_GAP = 1.8; // s between kills that keeps a chain going
+const CHAIN_WORDS = ['DOUBLE!', 'TRIPLE!', 'MULTI-KILL!', 'MEGA-KILL!', 'RAMPAGE!', 'UNSTOPPABLE!', 'ACTION HERO!'];
 const FIRE = ['#fff6c8', '#ffd23f', '#ff8a2a', '#e0461e', '#a8222c', '#5a4a4a', '#3a3438'];
 export const settings = { shake: true };
 
@@ -19,6 +21,7 @@ export class Fx {
     this.flash = 0; this.flashColor = '255,138,42'; this.white = 0; this.trauma = 0; this.kick = { x: 0, y: 0 };
     this.rings = []; this.muzzle = []; this.listenRing = null; this.words = []; this.bubbles = []; this.waves = [];
     this.beams = []; this.bolts = []; this.slides = []; this.floor = null; this.decals = []; this.glows = [];
+    this.warns = []; this.chain = { n: 0, t: -9, best: 0 }; this.banner = null; this.chainShow = null;
   }
 
   shake(mag, dirAng = null) {
@@ -41,7 +44,7 @@ export class Fx {
         case 'shot': this.shot(e); break;
         case 'hit': this.hit(e); break;
         case 'spark': for (let k = 0; k < 3; k++) this.part(e.x, e.y, e.dir * cr.range(20, 70), cr.range(-60, 20), cr.range(0.1, 0.25), PAL.yellow, 1, 200); break;
-        case 'zdie': this.zdie(e, floor); break;
+        case 'zdie': this.zdie(e, floor); this.chainKill(e, floor); break;
         case 'finish': for (let k = 0; k < 4; k++) this.part(e.x, e.y, cr.range(-30, 30), cr.range(-50, -10), 0.4, '#4a8a2a', 1, 300, true); break;
         case 'boom': this.boom(e, floor); break;
         case 'fuse': this.rings.push({ x: e.x, y: e.y, r: e.r, life: 0.1, max: 0.1, warn: true }); break;
@@ -91,7 +94,13 @@ export class Fx {
         this.word(e.x, e.y - 30, 'KSSHH!', PAL.cyan, 2); this.shake(3); return true;
       case 'shriekWind': this.texts.push({ x: e.x, y: e.y - 6, s: '!!', c: PAL.red, life: 0.75, max: 0.75 }); for (let k = 0; k < 2; k++) this.waves.push({ x: e.x, y: e.y + 4, r0: 18 - k * 6, r1: 3, t: -k * 0.25, life: 0.45 }); return true;
       case 'shriek': for (let k = 0; k < 3; k++) this.waves.push({ x: e.x, y: e.y + 6, r0: 4 + k * 8, r1: 90 + k * 20, t: -k * 0.08, life: 0.5 }); this.word(e.x, e.y - 18, 'SKREEEE!', '#e8d0ff', 2); this.shake(2); return true;
-      case 'bruteWind': this.texts.push({ x: e.x, y: e.y - 8, s: 'GRRR', c: PAL.red, life: 0.6, max: 0.6 }); return true;
+      case 'bruteWind':
+        // fun pass: a bigger tell. A stomp of dust and a red flash on the brute, and when it
+        // winds up out of sight (a dark room, the next room, off screen) a warning at the edge
+        this.texts.push({ x: e.x, y: e.y - 8, s: 'GRRR', c: PAL.red, life: 0.6, max: 0.6 });
+        this.dust(e.x - (e.dir || 1) * 6, ROOM_H, 5); this.shake(1.2);
+        this.warns.push({ x: e.x, y: e.y, dir: e.dir || 1, unseen: !!e.unseen, life: e.unseen ? 0.9 : 0.6, max: e.unseen ? 0.9 : 0.6 });
+        return true;
       case 'bruteHit': this.word(e.x, e.y - 20, cr.pick(['WHAM!', 'POW!', 'CRUNCH!']), PAL.white, 2); this.shake(6, e.dir > 0 ? 0 : Math.PI); this.flash = Math.max(this.flash, 0.3); this.flashColor = '168,34,44'; return true;
       case 'bigDeath': this.white = 3; this.shake(8); this.word(e.x, e.y - 20, 'TIMBER!', PAL.yellow, 3); this.quip(floor); return true;
       case 'shake': this.shake(e.mag || 3); return true;
@@ -103,7 +112,7 @@ export class Fx {
       case 'waveIn': this.dust(e.x, ROOM_H, 5); return true;
       case 'hole': for (let k = 0; k < 18; k++) this.part(e.x + cr.range(-8, 8), ROOM_H - 2, cr.range(-120, 120), cr.range(-220, -60), cr.range(1, 3), cr.pick(['#6a6e78', '#8a8f9c', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1); return true;
       case 'breachRefused': return true;
-      case 'roomClear': this.quip(floor, 0.3); this.word(e.x, e.y - 10, cr.pick(['ROOM CLEAR!', 'CLEAR!', 'ALL DOWN!']), PAL.green, 2); this.waves.push({ x: e.x, y: e.y + 14, r0: 4, r1: 30, t: 0, life: 0.35 }); return true;
+      case 'roomClear': this.quip(floor, 0.3, true); this.word(e.x, e.y - 10, cr.pick(['ROOM CLEAR!', 'CLEAR!', 'ALL DOWN!']), PAL.green, 2); this.waves.push({ x: e.x, y: e.y + 14, r0: 4, r1: 30, t: 0, life: 0.35 }); return true;
       case 'wallBreak': {
         // plaster chunks, a dust cloud, a hole: the hidden room caves open
         for (let k = 0; k < 16; k++) this.part(e.x + e.dir * cr.range(0, 6), ROOM_H - cr.range(4, 36), e.dir * cr.range(30, 170), cr.range(-170, -20), cr.range(2, 4), cr.pick(['#8a8478', '#6a6258', '#b0a898', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1);
@@ -146,10 +155,10 @@ export class Fx {
   // a hero's one-liner in a speech bubble over their head
   say(s, who) { this.bubbles = [{ s, who, t: 0, life: 2.2 }]; }
   // a text-only quip after a big moment (not too often, never over another line)
-  quip(floor, chance = 1) {
+  quip(floor, chance = 1, calm = false) {
     const h = floor?.hero;
     if (!h || h.dead || this.bubbles.length || (this.quipT || 0) > 0 || !cr.chance(chance)) return;
-    const q = HEROES[h.def?.id]?.quips;
+    const q = (calm && HEROES[h.def?.id]?.quipsCalm) || HEROES[h.def?.id]?.quips;
     if (!q) return;
     this.quipT = 9;
     this.later.push({ t: 0.5, say: cr.pick(q) });
@@ -185,6 +194,46 @@ export class Fx {
     }
     const n = e.how === 'finish' ? 2 : cr.int(4, 8);
     for (let k = 0; k < n; k++) this.part(e.x, e.y - 12, cr.range(-90, 90) + (e.dir || 1) * 30, cr.range(-170, -50), 4, k % 2 ? '#4a8a2a' : PAL.red, cr.chance(0.3) ? 2 : 1, 500, true, 1);
+  }
+
+  // fun pass: kills close together build a chain (cosmetic only: a banner, a rising
+  // sting, a quip on a big one). Silent finishes make a quiet chain with no sound.
+  chainKill(e, floor) {
+    const t = floor?.t ?? 0, c = this.chain;
+    const quiet = e.how === 'finish';
+    if (t - c.t > CHAIN_GAP) { c.n = 0; c.quiet = true; c.quipped = false; }
+    c.n++; c.t = t; c.quiet = c.quiet && quiet; c.best = Math.max(c.best, c.n);
+    if (c.n < 2) return;
+    const i = Math.min(CHAIN_WORDS.length - 1, c.n - 2);
+    this.chainShow = { n: c.n, s: c.quiet ? 'QUIET' : CHAIN_WORDS[i], quiet: c.quiet, t: 0, life: 1.7, tilt: cr.pick([-1, 1]) };
+    if (!c.quiet) {
+      audio.sfx('chain-sting', { rate: Math.min(1.6, 0.9 + (c.n - 2) * 0.1), vol: 0.55 + Math.min(0.35, c.n * 0.05), vary: false, max: 1 });
+      if (c.n >= 4) this.shake(1 + Math.min(3, (c.n - 3) * 0.6));
+      if (c.n >= 6) { this.flash = Math.max(this.flash, 0.18); this.flashColor = '255,210,63'; }
+    }
+    if (c.n >= 4 && !c.quipped) { c.quipped = true; this.quipT = 0; this.quip(floor, 1); }
+  }
+  drawChain() {
+    const cs = this.chainShow;
+    if (!cs) return;
+    const k = cs.t / cs.life;
+    if (k > 0.82 && Math.floor(cs.t * 24) % 2) return;
+    const pop = cs.t < 0.1 ? 1 : 0;
+    const hot = cs.quiet ? [PAL.cyan, '#2a5a6a'] : cs.n >= 6 ? [Math.floor(cs.t * 16) % 2 ? PAL.white : PAL.yellow, PAL.red] : cs.n >= 4 ? [PAL.orange, PAL.red] : [PAL.yellow, '#a85a1a'];
+    const num = `x${cs.n}`, sNum = 3 + pop, sWord = 1 + (cs.n >= 4 ? 1 : 0);
+    const wNum = textWidth(num) * sNum, wWord = textWidth(cs.s) * sWord;
+    const w = Math.max(wNum, wWord) + 18, x1 = view.W - 6, x0 = x1 - w, y = 40 - Math.round(k * 4);
+    const ph = 4 + 15 + 3 + 5 * sWord + 4, yN = y + 4 - (pop ? 2 : 0), yW = y + 4 + 15 + 3;
+    // a slanted plate, sliding in from the right
+    const slide = cs.t < 0.12 ? Math.round((1 - cs.t / 0.12) * (w + 10)) : 0;
+    const g = ctx2d();
+    g.save(); g.translate(slide, 0);
+    g.fillStyle = 'rgba(10,13,22,0.86)';
+    g.beginPath(); g.moveTo(x0 + 10, y); g.lineTo(x1, y); g.lineTo(x1, y + ph); g.lineTo(x0, y + ph); g.closePath(); g.fill();
+    rect(x0 + 10, y, w - 10, 1, hot[0]); rect(x0, y + ph - 1, w, 1, hot[1]);
+    text(num, x1 - 6, yN, hot[0], 'right', hot[1], sNum, true);
+    text(cs.s, x1 - 6, yW, cs.quiet ? PAL.cyan : PAL.white, 'right', PAL.ink, sWord, true);
+    g.restore();
   }
 
   doorKick(e) {
@@ -248,6 +297,9 @@ export class Fx {
     this.beams = this.beams.filter((b) => b.life > 0);
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter((b) => b.life > 0);
+    if (this.chainShow && (this.chainShow.t += dt) > this.chainShow.life) this.chainShow = null;
+    for (const w of this.warns) w.life -= dt;
+    this.warns = this.warns.filter((w) => w.life > 0);
     for (const sl of this.slides) sl.t += dt;
     this.slides = this.slides.filter((sl) => sl.t < sl.life);
     if (this.scan) { this.scan.r += dt * 1300; this.scan.life -= dt; if (this.scan.life <= 0) this.scan = null; }
@@ -404,6 +456,19 @@ export class Fx {
       }
     }
     for (const b of this.bubbles) this.drawBubble(b, X, Y);
+    // a brute winding up: "!" over it, or a red chevron at the screen edge it's coming from
+    for (const w of this.warns) {
+      if (Math.floor(w.life * 12) % 2 && w.life < w.max * 0.5) continue;
+      const x = X(w.x), off = x < 14 || x > view.W - 14;
+      if (off || w.unseen) {
+        const ex = off ? (x < 14 ? 10 : view.W - 10) : x, ey = Y(ROOM_H - 22), d = off ? (x < 14 ? -1 : 1) : -w.dir;
+        rect(ex - 9, ey - 9, 18, 18, 'rgba(10,13,22,0.8)'); frame(ex - 9, ey - 9, 18, 18, PAL.red);
+        text('!', ex, ey - 3, PAL.red, 'center', PAL.ink, 1);
+        for (let i = 0; i < 4; i++) { rect(ex + d * (11 + i), ey - 3 + i, 1, 7 - i * 2, PAL.red); }
+      } else {
+        text('!', x, Y(w.y) - 18, PAL.red, 'center', PAL.ink, 2, true);
+      }
+    }
     // the route arrow on a cleared floor: a pixel chevron toward the stairs down
     const f = this.floor;
     if (f && f.hero && !f.hero.dead && f.hero.state !== 'vent' && f.isClear()) {
@@ -427,6 +492,23 @@ export class Fx {
     const pop = b.t < 0.12 ? 1 + (0.12 - b.t) * 4 : 1;
     let bx = X(h.x) - Math.round(w / 2) + h.face * 6, by = Y(h.y) - 68;
     bx = Math.max(4, Math.min(view.W - w - 4, bx));
+    // fun pass: never over a sign (the teaching signs matter most when a line pops up):
+    // slide sideways or up a little to the spot that covers the least sign
+    const signs = this.floor?.fd?._signs;
+    if (signs && signs.size) {
+      const boxes = [...signs.values()].map((q) => ({ x0: X(q.x - q.w / 2) - 2, x1: X(q.x + q.w / 2) + 2, y0: Y(q.y) - 2, y1: Y(q.y + q.h) + 2 }));
+      const cover = (x, y) => boxes.reduce((t, a) => t + Math.max(0, Math.min(a.x1, x + w + 1) - Math.max(a.x0, x - 1)) * Math.max(0, Math.min(a.y1, y + hgt + 4) - Math.max(a.y0, y - 1)), 0);
+      if (cover(bx, by) > 0) {
+        let best = null, bs = Infinity;
+        for (const dy of [0, -8, -14, 6]) for (const dx of [0, -24, 24, -48, 48, -72, 72, -100, 100]) {
+          const x = Math.max(4, Math.min(view.W - w - 4, bx + dx)), y = Math.max(30, by + dy);
+          if (x > X(h.x) - 4 || x + w < X(h.x) + 4) continue; // the tail must still reach the speaker
+          const c = cover(x, y) * 40 + Math.abs(dx) + Math.abs(dy) * 2;
+          if (c < bs) { bs = c; best = [x, y]; }
+        }
+        if (best) [bx, by] = best;
+      }
+    }
     if (b.t > b.life - 0.2 && Math.floor(b.t * 30) % 2) return;
     const g = ctx2d();
     g.save(); g.translate(bx + w / 2, by + hgt); g.scale(pop, pop); g.translate(-(bx + w / 2), -(by + hgt));
@@ -441,6 +523,7 @@ export class Fx {
   }
   drawScreen() {
     this.drawHudRow();
+    this.drawChain();
     // rescue: a portrait slides in with the line and "+1 crew"
     for (const sl of this.slides) {
       const k = sl.t < 0.3 ? sl.t / 0.3 : sl.t > sl.life - 0.4 ? (sl.life - sl.t) / 0.4 : 1;
