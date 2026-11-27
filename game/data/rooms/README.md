@@ -211,3 +211,24 @@ atrium features (`balcony`, `escTop`, `escBottom` with `to` = the other end's x,
   normal run never uses them; they were checked by dropping each into its zone
   pool at a high weight over 150 Skyscraper towers (every floor passed
   checkFloor, 0 re-rolls). Re-run that whenever you change one.
+
+## Hidden rooms (milestone 5)
+
+- **`hidden: true`** with `special: true`, `floorEnd: "require"`, `noFeatures`,
+  `noSpawns` and **`door: "cracked"`**: a stash at a floor end behind a cracked
+  wall (`hidden-stash`, `hidden-armory`, `hidden-vent-stash`). `fillFloor` adds
+  one on about 13% of ordinary floors (its own seeded stream; dropped if the
+  floor won't fill with it, and never with two special-door rooms side by side).
+- The cracked wall is a door of kind `cracked`: the graph never counts it (like
+  a vault), a kick, an elbow drop or any blast breaks it for good (saved as
+  `kicked`), and Use ignores it. A `vent` hidden room shares the duct with a
+  vent neighbour, so it can also be reached from above (its grate sits over a
+  crate, so it's two-way).
+- Until it's known the room is drawn as the building's edge and left off the
+  map; Mk IV sensors, the records room's blueprints or a full Overload scan put
+  it on the map (dashed gold outline and a "?"). Mk II/III and the security
+  cameras don't.
+- gen-check proves: at a floor end, no features inside, a cracked wall present,
+  unreachable with the wall standing (unless by vent), the floor passing with
+  it broken.
+
