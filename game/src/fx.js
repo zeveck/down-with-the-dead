@@ -565,7 +565,7 @@ export class Fx {
     g.restore();
   }
   drawScreen() {
-    this.drawHudRow();
+    { const g = ctx2d(); g.save(); g.translate(view.safeL || 0, 0); this.drawHudRow(); g.restore(); } // clear of a notch
     this.drawChain();
     this.drawBanner();
     // rescue: a portrait slides in with the line and "+1 crew"

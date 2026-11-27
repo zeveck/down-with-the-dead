@@ -4,7 +4,7 @@ import { GLYPHS, GLYPHS_BOLD, FONT_H, CAP_TOP } from './fontdata.js';
 import { FLOOR_W, ROOM_H, SLAB, DOOR_TOP, DUCT_H, FLOOR_PITCH } from './consts.js';
 
 export const H = 270;
-export const view = { W: 480, scale: 1, ox: 0, oy: 0, devW: 0, devH: 0, dpr: 1 };
+export const view = { W: 480, scale: 1, ox: 0, oy: 0, devW: 0, devH: 0, dpr: 1, safeL: 0, safeR: 0 };
 export const PAL = {
   navy: '#121a2e', shadow: '#0a0d16', orange: '#ff8a2a', yellow: '#ffd23f', green: '#7bd84a', red: '#a8222c',
   grey: '#8a8f9c', cyan: '#6fd3e0', white: '#f4efe6', dark: '#1b2238', ink: '#05070c', violet: '#9a6ad8',
@@ -49,6 +49,21 @@ export function resize() {
   screenCanvas.style.width = `${innerWidth}px`; screenCanvas.style.height = `${innerHeight}px`;
   buf.width = W; buf.height = H;
   g.imageSmoothingEnabled = false;
+  // the notch / rounded corners (env(safe-area-inset-*)) that reach into the
+  // game area past the letterbox, in logical px: the HUD keeps clear of them
+  const ins = safeInsets();
+  view.safeL = Math.max(0, Math.ceil((ins.l * dpr - view.ox) / s));
+  view.safeR = Math.max(0, Math.ceil((ins.r * dpr - view.ox) / s));
+}
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe);
+  return { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 };
 }
 // A size change the browser didn't announce (a phone settling its viewport
 // as the page loads): checked before each frame is drawn.
@@ -56,13 +71,38 @@ export function checkSize() {
   const dpr = window.devicePixelRatio || 1;
   if (Math.round(innerWidth * dpr) !== view.devW || Math.round(innerHeight * dpr) !== view.devH || dpr !== view.dpr) resize();
 }
+// The play view's world layer (phones): the world drawn at fewer logical
+// pixels (W / zoom by H / zoom) into its own canvas and scaled once, straight
+// to the screen, under the HUD layer (buf). One resample, so a phone at device
+// scale 4 gets every world pixel as an even 5x5 block.
+let wbuf = null, wg = null, worldOn = 0;
+export function beginWorld(zoom) {
+  const ww = Math.ceil(view.W / zoom), wh = Math.ceil(H / zoom);
+  if (!wbuf) { wbuf = document.createElement('canvas'); wg = wbuf.getContext('2d'); }
+  if (wbuf.width !== ww || wbuf.height !== wh) { wbuf.width = ww; wbuf.height = wh; }
+  wg.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, view.W, H); // the HUD layer starts see-through
+  worldOn = zoom;
+  const main = g; g = wg;
+  return { W: view.W / zoom, H: H / zoom, end: () => { g = main; } };
+}
 export function present() {
   sctx.imageSmoothingEnabled = false;
   sctx.fillStyle = PAL.navy;
   sctx.fillRect(0, 0, view.devW, view.devH);
-  sctx.drawImage(buf, 0, 0, view.W, H, view.ox, view.oy, Math.round(view.W * view.scale), Math.round(H * view.scale));
+  const dw = Math.round(view.W * view.scale), dh = Math.round(H * view.scale);
+  if (worldOn) sctx.drawImage(wbuf, 0, 0, view.W / worldOn, H / worldOn, view.ox, view.oy, dw, dh);
+  sctx.drawImage(buf, 0, 0, view.W, H, view.ox, view.oy, dw, dh);
+  lastWorld = worldOn; worldOn = 0;
 }
-export function snapshot() { const c = document.createElement('canvas'); c.width = buf.width; c.height = H; c.getContext('2d').drawImage(buf, 0, 0); return c; }
+let lastWorld = 0;
+export function snapshot() {
+  const c = document.createElement('canvas'); c.width = buf.width; c.height = H;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  if (lastWorld && wbuf) x.drawImage(wbuf, 0, 0, view.W / lastWorld, H / lastWorld, 0, 0, view.W, H);
+  x.drawImage(buf, 0, 0);
+  return c;
+}
 // CSS pixel -> logical pixel
 export function toLogical(cx, cy) {
   return { x: (cx * view.dpr - view.ox) / view.scale, y: (cy * view.dpr - view.oy) / view.scale };

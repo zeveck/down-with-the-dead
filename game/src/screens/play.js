@@ -7,7 +7,7 @@ import { soundEvents, audio } from '../audio.js';
 import { input } from '../input.js';
 import { promptLine, pointer } from '../ui.js';
 import { HEROES } from '../crew.js';
-import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine } from '../render.js';
+import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
 import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
 import { handPoint, portrait } from '../sprites.js';
 import { ui } from '../assets.js';
@@ -41,7 +41,8 @@ export class PlayScreen {
       unlocks: this.app.slot.unlocks, sensor: this.app.slot.unlocks.sensor, overload: this.app.slot.unlocks.overload, kit: this.app.slot.unlocks.kit, found: this.app.slot.found,
     });
     this.fx.reset();
-    this.cam.x = Math.max(-20, Math.min(FLOOR_W - view.W + 20, x - view.W / 2));
+    const vw = this.viewW();
+    this.cam.x = Math.max(-20, Math.min(FLOOR_W - vw + 20, x - vw / 2));
     if (reward) this.toast(`New floor: +${reward} supplies`, 'good');
     const z = zoneOf(n, T.height);
     audio.music(`music-z${z + 1}`);
@@ -121,9 +122,10 @@ export class PlayScreen {
     this.toasts = this.toasts.filter((t) => t.life > 0);
     // camera: hero a little ahead of centre in the facing direction
     const h = f.hero;
-    const target = h.x - view.W / 2 + h.face * 30;
+    const vw = this.viewW();
+    const target = h.x - vw / 2 + h.face * 30;
     this.cam.x += (target - this.cam.x) * Math.min(1, dt * 5);
-    this.cam.x = Math.max(-20, Math.min(FLOOR_W - view.W + 20, this.cam.x));
+    this.cam.x = Math.max(-20, Math.min(FLOOR_W - vw + 20, this.cam.x));
     // touch Use button label
     const ut = h.useTarget;
     input.setUse(ut && !h.dead ? ut.label : null);
@@ -178,7 +180,7 @@ export class PlayScreen {
     g.globalAlpha = 0.35 * (1 - out); rect(0, 0, W, 270, def.color); g.globalAlpha = 1;
     rect(0, 0, W, 270, `rgba(5,7,12,${(0.35 * (1 - out)).toFixed(3)})`);
     // speed lines from the hero (cosmetic: they change every frame)
-    const h = this.floor.hero, hx = Math.round(h.x - this.cam.x), hy = FLOOR_Y + Math.round(h.y) - 14;
+    const h = this.floor.hero, Z = this.zoom(), hx = Math.round((h.x - this.cam.x) * Z), hy = Math.round((this.floorY() + h.y - 14) * Z);
     if (out < 1) {
       g.strokeStyle = `rgba(244,239,230,${(0.28 * (1 - out)).toFixed(2)})`; g.lineWidth = 1;
       g.beginPath();
@@ -251,7 +253,7 @@ export class PlayScreen {
   drawOutro() {
     const o = this.outro, t = o.t, W = view.W, g = this.app.g;
     // dawn: warm light from the doors' side, growing
-    const dx = Math.round(o.x - this.cam.x);
+    const dx = Math.round((o.x - this.cam.x) * this.zoom());
     const k = Math.min(1, t / 0.5);
     const gr = g.createLinearGradient(dx, 0, dx < W / 2 ? W : 0, 0);
     gr.addColorStop(0, `rgba(255,214,150,${(0.85 * k).toFixed(2)})`); gr.addColorStop(1, `rgba(255,138,42,${(0.25 * k).toFixed(2)})`);
@@ -338,16 +340,30 @@ export class PlayScreen {
     }
     this.leaveFloor();
     const sum = T.death({ floor: f.n, roomId, x, killer, overload });
-    sum.screenX = h.x - this.cam.x;
+    sum.screenX = (h.x - this.cam.x) * this.zoom();
     this.app.signalLost(sum);
   }
 
   // ------------------------------------------------------------ draw
+  // Phones: the world is drawn zoomed in (fewer logical pixels, scaled once to
+  // the screen) so heroes read at thumb distance; the HUD stays at 1x. The
+  // floor line sits at 162 of 270, above the bottom row of touch buttons, and
+  // the floor below is cropped to its upper part.
+  zoom() { return this.app.touch && innerHeight < 500 ? 1.25 : 1; }
+  viewW() { return view.W / this.zoom(); }
+  floorY() { return this.zoom() > 1 ? 40 : FLOOR_Y; }
   draw() {
+    const f = this.floor, T = this.tower;
+    const Z = this.zoom(), layer = Z > 1 ? beginWorld(Z) : null, W0 = view.W;
+    if (layer) view.W = layer.W; // the world's own width while it draws
+    try { this.drawWorld(); } finally { if (layer) { view.W = W0; layer.end(); } }
+    this.drawScreenLayer();
+  }
+  drawWorld() {
     const f = this.floor, T = this.tower;
     const off = this.fx.camOffset();
     const cam = { x: Math.round(this.cam.x - off.x) };
-    const oy = FLOOR_Y + off.y;
+    const oy = this.floorY() + off.y;
     rect(0, 0, view.W, 270, '#070910');
     const zn = f.fd.zone;
     // floors above and below, dimly, with what the map knows
@@ -382,6 +398,8 @@ export class PlayScreen {
       if (Math.abs(dx) > 30) { const X = Math.round(f.hero.x - cam.x + Math.sign(dx) * 18), Y = oy + ROOM_H - 40; text(dx > 0 ? '>>' : '<<', X, Y, PAL.green, 'center'); }
     }
     this.drawPrompts(cam, oy);
+  }
+  drawScreenLayer() {
     this.fx.drawScreen();
     if (this.intro) { this.drawIntro(); return; }
     this.drawHud();
@@ -416,7 +434,7 @@ export class PlayScreen {
       const DX = Math.round(h.creakDoor.x - cam.x);
       const dir = Math.sign(h.creakDoor.x - h.x) || 1;
       const k = h.stateT / 0.6;
-      const g = this.app.g;
+      const g = ctx2d();
       g.fillStyle = `rgba(255,226,160,${(0.10 + 0.18 * k).toFixed(3)})`;
       g.beginPath(); g.moveTo(DX, oy + 50); g.lineTo(DX + dir * (20 + 70 * k), oy + 90); g.lineTo(DX, oy + 90); g.fill();
       ring(DX, oy + 40, 5, PAL.yellow, k, 2);
@@ -440,7 +458,7 @@ export class PlayScreen {
       const side = step.x1 <= tall.x0 + 6 ? -1 : 1; // the step's side of the rack
       const near = side < 0 ? h.x < step.x1 && h.x > step.x0 - 70 : h.x > step.x0 && h.x < step.x1 + 70;
       if (!near) continue;
-      const a = 0.5 + 0.2 * Math.sin(f.t * 4), g = this.app.g;
+      const a = 0.5 + 0.2 * Math.sin(f.t * 4), g = ctx2d();
       g.globalAlpha = a;
       const chev = (x, y) => { for (let i = 0; i < 4; i++) { rect(x - i, y + i, 1, 1, PAL.yellow); rect(x + i, y + i, 1, 1, PAL.yellow); } };
       const onStep = h.y <= ROOM_H - step.h + 1;
@@ -456,6 +474,8 @@ export class PlayScreen {
     const def = f.hero.def;
     // top-left: portrait block, name, hearts, special
     const max = crew.maxHearts ?? def.hearts * 2;
+    // a notch in the screen's side: the left block moves in past it
+    const hg = this.app.g; hg.save(); hg.translate(view.safeL || 0, 0);
     const hw = 34 + Math.max(textWidth(crew.name || def.name) + 6, (max / 2) * 9 + 4) + 60;
     rect(2, 2, hw, 30, 'rgba(10,13,22,0.72)');
     const pi = portrait(def.id);
@@ -473,8 +493,9 @@ export class PlayScreen {
     rect(cx, 16, Math.round(24 * cdFrac), 5, cdFrac >= 1 ? PAL.cyan : '#3a6a7a');
     text(def.special.toUpperCase(), cx + 28, 16, cdFrac >= 1 ? PAL.cyan : PAL.grey);
     if (!this.app.touch) promptLine('{special}', cx + 28 + textWidth(def.special.toUpperCase()) + 4, 16);
+    hg.restore();
     // top-right: floor, supplies (pause/map buttons are HTML on touch)
-    const right = view.W - (this.app.touch ? 96 : 6); // clear of the HTML Map and Pause buttons
+    const right = view.W - (view.safeR || 0) - (this.app.touch ? 96 : 6); // clear of the HTML Map and Pause buttons
     const fl = `Floor ${f.n} / ${T.height}`;
     rect(right - Math.max(textWidth(fl), 60) - 6, 2, Math.max(textWidth(fl), 60) + 10, f.isClear() ? 32 : 22, 'rgba(10,13,22,0.72)');
     text(fl, right, 6, PAL.white, 'right');
