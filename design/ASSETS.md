@@ -48,3 +48,12 @@ Running total (flat rates): $30.52 of $60
 tiles/zone1/wall-b (mid-value warm), ui/radio-monitor (now 128×96), items/zone4/escalator (114×88, fits a room), items/common/snack (12×10). **$0.19.** tiles/zone1/wall-c recoloured in Pillow (m5) down the palette's warm ramp to sit between wall-a and wall-b ($0).
 
 Running total (flat rates): $30.71 of $60
+
+## Fun pass (2026-11-27)
+
+Two ElevenLabs sound effects (audiogen sfx, eleven_text_to_sound_v3, Creator plan, no credit needed), ~$0.12 each:
+- sfx/hero-sting.mp3 (1.5 s): an 80s title hit (synth brass stab, gated-reverb snare, a whoosh). Plays under the hero shot at the start of each life and the Street Doors freeze-frame. The file is quiet (peak -13 dB), so it plays at vol 1.4.
+- sfx/chain-sting.mp3 (0.6 s): a short rising synth arpeggio blip, played higher with each step of a kill chain.
+Both are in the manifest and on the Sound Check's UI tab ("Hero shot", "Kill chain"). No new art: the hero card, banners, beacons, roof atmosphere and loadout bars are drawn in code. **$0.24.**
+
+Running total (flat rates): $30.95 (fun pass 2 spent $0.24 of its $15)

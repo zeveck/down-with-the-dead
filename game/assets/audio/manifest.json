@@ -715,6 +715,20 @@
    "volume": 0.6,
    "file": "assets/audio/sfx/zombie-splat.mp3",
    "duration": 0.836
+  },
+  {
+   "id": "hero-sting",
+   "loop": false,
+   "volume": 1.0,
+   "file": "assets/audio/sfx/hero-sting.mp3",
+   "duration": 1.48
+  },
+  {
+   "id": "chain-sting",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/chain-sting.mp3",
+   "duration": 0.6
   }
  ],
  "vo": [

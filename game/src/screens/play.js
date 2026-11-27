@@ -153,7 +153,7 @@ export class PlayScreen {
     const bio = (def.bio || '').split('.')[0];
     this.intro = { t: 0, life: 1.6, line, name: (crew.name || def.name).toUpperCase(), bio, take: T.lifeNo || 1, def,
       weapon: this.floor.weapon()?.name || '', seed: Math.random() * 1000 };
-    audio.sfx('hero-sting', { vary: false, max: 1, vol: 0.8 });
+    audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 }); // the file is quiet (peak -13 dB)
   }
   updateIntro(dt) {
     const it = this.intro;
@@ -230,7 +230,7 @@ export class PlayScreen {
   // frozen mid-stride with "THE STREET" over them, then the win screen.
   startOutro() {
     this.outro = { t: 0, life: 1.9, x: this.floor.hero.x };
-    audio.sfx('revolving-door'); audio.sfx('hero-sting', { vary: false, max: 1, vol: 0.9 });
+    audio.sfx('revolving-door'); audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 });
     this.fx.shake(6);
     input.block();
   }

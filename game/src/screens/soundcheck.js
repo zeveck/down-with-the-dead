@@ -33,7 +33,7 @@ const GUN = { // sound -> [hero, weapon look]
 const BOOMS = ['explosion', 'overload-blast', 'breach-beep', 'scan-pulse', 'overload-whine'];
 const ZOMBIES = ['zombie-groan', 'zombie-bite', 'runner-screech', 'screamer-shriek', 'bloater-pop', 'acid-sizzle', 'brute-roar', 'crawler-skitter', 'wake-sting', 'horde-loop', 'zombie-splat', 'silent-crunch'];
 const CREW_SFX = { hurt: 'deuce', 'death-male': 'deuce', 'death-female': 'mags', 'robot-shutdown': 'unit9', 'roll-whoosh': 'deuce', 'shoulder-slam': 'mags', 'smoke-puff': 'whisper', 'heal-chime': 'patch', 'elbow-drop': 'nick', 'shield-hum': 'unit9', 'mist-whoosh': 'vesper', jump: 'deuce', land: 'kaboom', 'steps-shoes': 'patch', 'steps-bare': 'nick' };
-const UI_IDS = ['ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy'];
+const UI_IDS = ['ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting'];
 const NAMES = {
   'music-title': ['Waiting by the Radio', 'Title and the Roof'], 'music-z1': ['Slow Burn', 'Zone 1: Penthouse'], 'music-z2': ['Nine to Die', 'Zone 2: Offices'],
   'music-z3': ['Cold Storage', 'Zone 3: Research Labs'], 'music-z4': ['Muzak for the Dead', 'Zone 4: Hotel and Mall'], 'music-z5': ['Final Reel', 'Zone 5: Lobby and Street Doors'],
@@ -51,7 +51,7 @@ const LABEL = {
   'door-creak': 'Door creak', 'door-kick': 'Door kick', 'door-kick-shove': 'Shove', 'door-smash': 'Brute smash', 'lockdown-slam': 'Lockdown', 'vault-door': 'Vault door', 'revolving-door': 'Revolving door',
   'glass-crunch': 'Broken glass', 'uv-burn': 'UV burn', 'tripwire-alarm': 'Tripwire alarm', 'vent-crawl': 'Vent crawl', 'elevator-ding': 'Elevator ding', 'elevator-hum': 'Elevator hum',
   'fuse-flip': 'Fuse box', 'switch-click': 'Switch', 'keycard-beep': 'Keycard', 'coffin-creak': 'Coffin', 'robot-powerup': 'Robot power-up', 'pickup-supplies': 'Supplies', 'pickup-medkit': 'Medkit', 'pickup-weapon': 'Weapon pickup',
-  'ui-move': 'Menu move', 'ui-select': 'Menu select', 'map-open': 'Map open', toast: 'Toast', 'radio-static': 'Signal lost', 'rescue-fanfare': 'Rescue', 'workshop-buy': 'Workshop buy',
+  'ui-move': 'Menu move', 'ui-select': 'Menu select', 'map-open': 'Map open', toast: 'Toast', 'radio-static': 'Signal lost', 'rescue-fanfare': 'Rescue', 'workshop-buy': 'Workshop buy', 'hero-sting': 'Hero shot', 'chain-sting': 'Kill chain',
 };
 const ICON = {
   explosion: 'explosion', 'overload-blast': 'explosion', 'breach-beep': 'alarm', 'scan-pulse': 'radio', 'overload-whine': 'radio',
@@ -60,7 +60,7 @@ const ICON = {
   'door-creak': 'door', 'door-kick': 'door', 'door-kick-shove': 'door', 'door-smash': 'door', 'lockdown-slam': 'door', 'vault-door': 'door', 'revolving-door': 'door', 'coffin-creak': 'door',
   'glass-crunch': 'footsteps', 'uv-burn': 'alarm', 'tripwire-alarm': 'alarm', 'vent-crawl': 'footsteps', 'elevator-ding': 'elevator', 'elevator-hum': 'elevator', 'fuse-flip': 'fuse', 'switch-click': 'fuse',
   'keycard-beep': 'keycard', 'robot-powerup': 'fuse', 'pickup-supplies': 'crate', 'pickup-medkit': 'medkit', 'pickup-weapon': 'gun',
-  'ui-move': 'speaker', 'ui-select': 'speaker', 'map-open': 'radio', toast: 'speech', 'radio-static': 'radio', 'rescue-fanfare': 'music', 'workshop-buy': 'coins', 'turret-shot': 'gun', 'turret-beep': 'alarm', 'zombie-hit': 'gun', 'heal-chime': 'medkit',
+  'ui-move': 'speaker', 'ui-select': 'speaker', 'map-open': 'radio', toast: 'speech', 'radio-static': 'radio', 'rescue-fanfare': 'music', 'workshop-buy': 'coins', 'hero-sting': 'music', 'chain-sting': 'speaker', 'turret-shot': 'gun', 'turret-beep': 'alarm', 'zombie-hit': 'gun', 'heal-chime': 'medkit',
 };
 function tabOf(e) {
   if (e.kind === 'music' || e.kind === 'sting') return 'Music';
@@ -77,7 +77,7 @@ let PADS = null;
 const voOrder = (p) => ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'].indexOf(p.hero) * 10 + ['setout', 'rescued', 'overload', 'yelp'].indexOf(p.id.split('-').pop());
 export function pads() {
   if (PADS) return PADS;
-  const order = (id) => { const o = ['door-creak', 'door-kick', 'door-kick-shove', 'door-smash', 'lockdown-slam', 'vault-door', 'revolving-door', 'coffin-creak', 'elevator-ding', 'elevator-hum', 'fuse-flip', 'switch-click', 'keycard-beep', 'robot-powerup', 'vent-crawl', 'glass-crunch', 'uv-burn', 'tripwire-alarm', 'pickup-supplies', 'pickup-medkit', 'pickup-weapon', 'ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hurt', 'death-male', 'death-female', 'robot-shutdown', 'jump', 'land', 'steps-shoes', 'steps-bare', 'roll-whoosh', 'shoulder-slam', 'smoke-puff', 'heal-chime', 'elbow-drop', 'shield-hum', 'mist-whoosh','music-title', 'music-z1', 'music-z2', 'music-z3', 'music-z4', 'music-z5', 'sting-win', 'sting-fallen', ...Object.keys(GUN), ...BOOMS, ...ZOMBIES]; const i = o.indexOf(id); return i < 0 ? 999 : i; };
+  const order = (id) => { const o = ['door-creak', 'door-kick', 'door-kick-shove', 'door-smash', 'lockdown-slam', 'vault-door', 'revolving-door', 'coffin-creak', 'elevator-ding', 'elevator-hum', 'fuse-flip', 'switch-click', 'keycard-beep', 'robot-powerup', 'vent-crawl', 'glass-crunch', 'uv-burn', 'tripwire-alarm', 'pickup-supplies', 'pickup-medkit', 'pickup-weapon', 'ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting', 'hurt', 'death-male', 'death-female', 'robot-shutdown', 'jump', 'land', 'steps-shoes', 'steps-bare', 'roll-whoosh', 'shoulder-slam', 'smoke-puff', 'heal-chime', 'elbow-drop', 'shield-hum', 'mist-whoosh','music-title', 'music-z1', 'music-z2', 'music-z3', 'music-z4', 'music-z5', 'sting-win', 'sting-fallen', ...Object.keys(GUN), ...BOOMS, ...ZOMBIES]; const i = o.indexOf(id); return i < 0 ? 999 : i; };
   PADS = audio.list().map((e) => {
     const ent = audio.entry(e.id);
     const tab = tabOf(e);
