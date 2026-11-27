@@ -190,11 +190,12 @@ export class Tower {
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
       crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null })), out: this.out ? { ...this.out } : null,
       floors, streetAttempts: this.streetAttempts, found: { ...this.found },
+      lastSummary: this.lastSummary ? { ...this.lastSummary, newRooms: [] } : null, // the Roof radio's last report
     };
   }
   static restore(s, templates, handFloors) {
     const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors });
-    Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0, found: { ...t.found, ...(s.found || {}) } });
+    Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0, found: { ...t.found, ...(s.found || {}) }, lastSummary: s.lastSummary || null });
     for (const c of t.crew) { c.keys ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; }
     // a save written mid-death by an older build: the survivor out goes on with half a heart, not none
     const o = t.out && t.crew.find((c) => c.id === t.out.crewId);

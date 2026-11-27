@@ -269,7 +269,11 @@ export class RoofScreen {
   }
   summaryLine() {
     const s = this.app.tower.lastSummary;
-    if (!s) return ['Radio check. Nobody has gone down yet.', 'Pick who goes first and send them.'];
+    if (!s) { // a save from before the radio's report was kept: say nothing wrong
+      const T = this.app.tower;
+      if (T.lifeNo > 0 || T.deepest > 0 || T.crew.some((c) => c.status === 'dead')) return ['Radio check. The crew is standing by.', 'Pick who goes next and send them.'];
+      return ['Radio check. Nobody has gone down yet.', 'Pick who goes first and send them.'];
+    }
     if (s.alive) return [`${s.name} is back on the roof.`, `${s.rooms} ${s.rooms === 1 ? 'room' : 'rooms'} on the box${s.banked ? `, ${s.banked} supplies banked` : ''}.`];
     return [`${s.name}'s black box: ${s.rooms} ${s.rooms === 1 ? 'room' : 'rooms'} seen.`, `${s.killer} marked on floor ${s.floor}.${s.banked ? ` ${s.banked} supplies banked.` : ''}`];
   }
