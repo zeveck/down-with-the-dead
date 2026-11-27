@@ -53,6 +53,10 @@
 47. (typed) the fuzz screen when you did should wait longer or, better probably, require the user to hit a button to proceed back to the roof
 48. (typed) The lockdown trap is pretty awesome but (1) the character saying "Next floor." is confusing, (2) I kept getting hit at the start of the next wave seemingly unavoidably because stuff just appeared on me, and (3) after I shot everyone there was a confusing moment where I didn't know there were waves or what was going on. If anything said Wave 1, I missed it. It made sense once I got the wave idea.
 49. (typed) Supplies don't stand out another
+50. (typed) Making your way back to where you'd been is a little tedious. Maybe some zombies SHOULD respawn? Not sure.
+51. (typed) Would respawning enemies and supplies make sense? Then you know where they are and can plan using the map. Are you able to bring up the map mid-run? I like the idea that the elevator gives you a solid jump-back every 5 floors, so I'd prefer to just make it more interesting when you do play your way back through. I even wonder if it should reset doors, but now you know who's in every room. Debating. Thoughts?
+52. (typed) Hrm. You're right about making the Overload have value. Unless you just gain XP from all kills that translates into loot.
+53. (typed) so you just get some supplies from killing zombies. we just need to keep the prices reasonable so you don't just get so much to buy everything instantly but not make stuff annoyingly expensive, though, better things cost more, of course
 
 ## Settings
 

@@ -1,0 +1,41 @@
+{
+ "template": "boss-arena",
+ "edge": "RL",
+ "kind": "std",
+ "hero": "deuce",
+ "cases": [
+  {
+   "w": 240,
+   "x0": 576,
+   "flip": false,
+   "liveEdge": "RL",
+   "seed": 1001,
+   "height": 50,
+   "first": false,
+   "mobs": 1,
+   "floor": 29,
+   "room": 3,
+   "start": {
+    "x": 806
+   },
+   "grateX": null,
+   "chunk": 6,
+   "steps": [
+    [
+     "L",
+     150
+    ]
+   ],
+   "frames": 150,
+   "end": {
+    "x": 583.17,
+    "y": 90,
+    "state": "normal",
+    "onGround": true,
+    "room": 3
+   },
+   "expansions": 25
+  }
+ ],
+ "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
+}
