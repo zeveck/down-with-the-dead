@@ -40,6 +40,21 @@ Short towers keep their classic mix, and a tower saved before the new zombies pl
 | ![The elites](design/screenshots/elite-lineup-1280x720.png) | ![A riot zombie's shield knocked up](design/screenshots/mob-riot-shield-knocked-up-1280x720.png) |
 | Armoured, burning, toxic, rager and tough. | Kick a riot zombie's shield up, then shoot. |
 
+### The way back: respawns and kill pay
+
+Floors you've already cleared don't stay empty. When a new survivor first reaches one between where they set out (the Roof, or the relay landing they rode down to) and the deepest floor reached, its emptied rooms **refill** with a fresh crowd of that zone's ordinary dead (half of what was there on a Short tower, three quarters on Tall and Skyscraper), its doors swing shut again and some taken supply crates come back. The deepest floor stays as it was left, and so does the floor where the last survivor fell (an Overload always clears the way for the next one). Your black box radios what's waiting: refilled rooms show on the map as grey "?" icons, and a small tag over a closed door names who's behind it ("2 shambler, 1 runner ?") until you listen.
+
+**Kills pay supplies:** +1 an ordinary zombie, +3 an elite, +25 a boss, +½ a respawned one; kills close together multiply it (the third x1.25, the fourth and on x1.5, with an "x3" by your supplies count), clearing a refilled room is **Room swept +3**, and an Overload that takes zombies with it adds +5. Workshop prices went up to match, and the Workshop names the next thing within reach.
+
+Three toggles in **Settings** (and on **Tower Select**, under "The way back") decide it, for every slot: **Respawns** On / Off (Off: cleared floors stay cleared, and you sprint across them with an arrow to the stairs), **Restock** None / Half / Full, and **Keep deepest floor** On / Off. A slot's first tower is gentle: nothing refills until landing 5 is powered.
+
+| | |
+|---|---|
+| ![A re-walked floor: the tag over a door names who refilled the room](design/screenshots/rewalk-intel-844x390.png) | ![The map's radio intel, with a listen's awake count](design/screenshots/map-intel-mk2-1280x720.png) |
+| Back on a re-walked floor: the radio says who's behind the door. | The map: grey "?" rows for refilled rooms; Mk II colours them; a listen gives the count. |
+| ![Kill pay in a chain](design/screenshots/killpay-chain-1280x720.png) | ![The toggles on Tower Select](design/screenshots/towerselect-toggles-panel-1280x720.png) |
+| +1, +1, +1¼, +1½: a kill chain pays more. | Respawns, Restock and Keep deepest, also in Settings. |
+
 ## The crew
 
 Eight heroes, each with their own gun, special move and one-liners: Deuce (dual pistols), Mags (shotgun), Whisper (silenced pistol), Kaboom (grenade launcher), Patch (nail gun), and Nick "Bare Knuckles" Kowalczyk, a barefoot off-duty cop trapped somewhere in the top floors of every tower. Two more are secrets: search the tower the right way to find them.
@@ -190,6 +205,7 @@ A procedural tower is only fair if no floor can trap you, so gamegen proved it:
 - `tools/play-route.js` played a whole 25-floor tower by real key presses and clicks, from New Game to the street in one session (`design/solutions/route-run-10-seed555-WON.txt`).
 - `tools/mob-soak.mjs` spawns every zombie kind with every elite it can wear and checks its rules, then has every one of the 8 heroes beat every boss with god mode off inside the 90-second seal (with a found weapon, and with their own gun only), dies in an arena to check the next life, and saves and quits mid-fight. `tools/gen-check.mjs` also proves Short towers and old saves come out exactly as before the new zombies, and `tools/play-route.js` beat the Specimen and the Doorman by real key presses.
 - `tools/arsenal-soak.mjs` fires all 26 found weapons at a shambler (until each runs dry and drops), a brute (never moved; only the One-Liner kills one outright), a fuel drum, a closed door and inside the siege room, and checks each makes the noise the design says.
+- `tools/respawn-check.mjs` regenerates every refill a tower could ever get (5,000 Short, 500 Tall and 250 Skyscraper seeds, every floor, lives 1 to 5) and checks each respawned zombie stands at least 64 px from every way in, never in a safe room, arena or trap room, never more than the room first held, and the same every time; then it plays out the rules (the deepest floor kept, the last death's floor spared, one refill a life, Respawns off, the gentle first tower). `tools/balance.mjs` simulates whole runs with kill pay at three kill rates and checks the Workshop's prices: a beaten Short tower buys 5 or 6 things, everything takes a beaten Tall tower and 2 or 3 Skyscraper tries.
 - `tools/screen-tour.js` opened every screen at desktop and two phone sizes, screenshotted each and scanned it for clipped or overlapping text.
 
 ## Replaying the tests
@@ -200,6 +216,8 @@ Every room crossing has a recorded solution in `design/solutions/`. To check the
     node tools/save-roundtrip.mjs
     node tools/arsenal-soak.mjs
     node tools/mob-soak.mjs
+    node tools/respawn-check.mjs
+    node tools/balance.mjs
 
 To replay the room crossings in the browser, serve the project root, open `/game/` with playwright-cli, and run `tools/replay-traversals.js` (the steps are at the top of the file). `tools/play-route.js` plays a whole tower the same way.
 
