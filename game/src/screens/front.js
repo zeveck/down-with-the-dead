@@ -2,7 +2,7 @@
 // play, and a yes/no prompt. Every one works by mouse, touch, keys and pad.
 import { text, rect, frame, PAL, view, ctx2d, textWidth, img, wrap, ring } from '../render.js';
 import { input } from '../input.js';
-import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap } from '../ui.js';
+import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, beginFrame } from '../ui.js';
 import { bg, ui as uiArt, item, tile } from '../assets.js';
 import { drawFrame, portrait } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
@@ -46,6 +46,7 @@ export class ConfirmScreen {
   update(dt) { if (backPressed()) { this.back(); return; } this.board.update(dt, this.items()); }
   draw() {
     this.under?.draw();
+    beginFrame(); // only this prompt's buttons are pressable
     rect(0, 0, view.W, 270, 'rgba(5,7,12,0.6)');
     drawPanel(view.W / 2 - 110, 90, 220, 90);
     this.lines.forEach((l, i) => text(l, view.W / 2, 106 + i * 11, i === 0 ? (this.danger ? PAL.yellow : PAL.white) : PAL.grey, 'center'));
@@ -115,7 +116,8 @@ export class LoadScreen {
 }
 
 // ------------------------------------------------------------ Tower Select
-const TOWERS = [{ k: 'short', n: 25, name: 'Short', h: 64 }, { k: 'tall', n: 50, name: 'Tall', h: 104 }, { k: 'sky', n: 100, name: 'Skyscraper', h: 150 }];
+const TOWERS = [{ k: 'short', n: 25, name: 'Short', h: 54 }, { k: 'tall', n: 50, name: 'Tall', h: 90 }, { k: 'sky', n: 100, name: 'Skyscraper', h: 128 }];
+const BASE = 174;
 export class TowerSelectScreen {
   constructor(app) {
     this.app = app; this.name = 'towerSelect'; this.t = 0;
@@ -129,10 +131,10 @@ export class TowerSelectScreen {
     const W = view.W, cx = W / 2, gap = Math.min(150, (W - 60) / 3);
     const out = TOWERS.map((T, i) => {
       const x = Math.round(cx + (i - 1) * gap);
-      return { id: `t-${T.k}`, label: `${T.name}: ${T.n} floors`, x: x - 40, y: 190 - T.h - 16, w: 80, h: T.h + 30, tower: T, act: () => this.app.startTower(T.k, this.crew), draw: (r, f, d) => this.drawTower(r, f, d) };
+      return { id: `t-${T.k}`, label: `${T.name}: ${T.n} floors`, x: x - 40, y: BASE - T.h - 16, w: 80, h: T.h + 44, tower: T, act: () => this.app.startTower(T.k, this.crew), draw: (r, f, d) => this.drawTower(r, f, d) };
     });
-    const n = this.crew.length, cw = 58;
-    this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(cx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 226, w: cw, h: 28, act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
+    const n = this.crew.length, cw = 66;
+    this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(cx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 228, w: cw, h: 28, act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
     out.push({ id: 'back', label: 'Back', x: 8, y: 6, w: 60, h: 16, act: () => this.app.toTitle() });
     return out;
   }
@@ -143,7 +145,7 @@ export class TowerSelectScreen {
   }
   update(dt) { this.t += dt; if (backPressed()) { this.app.toTitle(); return; } this.board.update(dt, this.items()); }
   drawTower(r, f, d) {
-    const T = r.tower, x = r.x + 40, base = 190;
+    const T = r.tower, x = r.x + 40, base = BASE;
     const w = T.k === 'sky' ? 34 : T.k === 'tall' ? 38 : 44;
     const top = base - T.h;
     // the building: a dark silhouette, lit windows, a mast
@@ -176,7 +178,7 @@ export class TowerSelectScreen {
     const pi = portrait(h);
     if (pi) img(pi, r.x + 3, r.y + 3, { sx: 18, sy: 6, sw: 22, sh: 22 });
     text(HERO_INFO[h].name.split(' ').pop(), r.x + 27, r.y + 8, f ? PAL.yellow : PAL.white);
-    text(`${HERO_INFO[h].hearts} hp`, r.x + 27, r.y + 17, PAL.grey);
+    text(`${HERO_INFO[h].hearts + (this.app.slot.unlocks.kit.heart ? 1 : 0)} hearts`, r.x + 27, r.y + 17, PAL.grey);
   }
   draw() {
     // the skyline at night (two parallax layers)
@@ -185,12 +187,13 @@ export class TowerSelectScreen {
     if (far) { img(far, -off, 0); img(far, 960 - off, 0); } else rect(0, 0, view.W, 270, PAL.navy);
     if (near) { const o2 = Math.round(this.t * 8) % 960; img(near, -o2, 20); img(near, 960 - o2, 20); }
     rect(0, 0, view.W, 270, 'rgba(5,7,12,0.35)');
-    rect(0, 190, view.W, 80, 'rgba(5,7,12,0.75)');
+    rect(0, BASE, view.W, 270 - BASE, 'rgba(5,7,12,0.78)');
     heading('PICK A TOWER');
     text('Taller towers take longer and pay more. All three are open.', view.W / 2, 26, PAL.grey, 'center');
     const s = this.app.slot;
-    const tip = this.pool.length > 3 ? 'Crew: tap or press a card to change who comes' : 'Crew';
+    const tip = this.pool.length > 3 ? 'Your crew: press a card to change who comes' : 'Your crew';
     text(tip, view.W / 2, 216, '#9aa0b8', 'center');
+    rect(0, 211, view.W, 1, 'rgba(255,255,255,0.06)');
     this.board.draw();
     text(`Supplies ${this.app.wallet()}`, view.W - 8, 10, PAL.green, 'right');
   }
@@ -270,7 +273,7 @@ export class HowToScreen {
   vignette(i, x, y, w, h) {
     const t = this.t, g = ctx2d();
     drawPanel(x, y, w, h, 0.95);
-    const fy = y + h - 22; // floor line
+    const fy = y + h - 30; // floor line
     rect(x + 4, y + 4, w - 8, fy - y - 4, '#3a2a22');
     rect(x + 4, fy, w - 8, 3, '#1a1210');
     const door = item('common/door')?.img, ajar = item('common/door-ajar')?.img;
@@ -324,9 +327,11 @@ export class HowToScreen {
       drawHeroPose('deuce', on ? 'victory' : 'idle', dx - 12, fy, 1, t);
     }
     text(cap[0], x + w / 2, fy + 6, PAL.yellow, 'center', PAL.ink);
-    const ln = cap[1];
-    if (promptLine(ln, 0, 0, PAL.white, 'left', true) <= w - 6) promptLine(ln, x + w / 2, fy + 15, PAL.white, 'center');
-    else text(ln.replace(/\{(\w+)\}/g, (_, a) => input.label(a)), x + w / 2, fy + 15, PAL.white, 'center');
+    // the description, wrapped by measured width (key caps included)
+    const lines = []; let cur = '';
+    for (const wd of cap[1].split(' ')) { const t2 = cur ? `${cur} ${wd}` : wd; if (cur && promptLine(t2, 0, 0, PAL.white, 'left', true) > w - 8) { lines.push(cur); cur = wd; } else cur = t2; }
+    if (cur) lines.push(cur);
+    lines.slice(0, 2).forEach((l, k) => promptLine(l, x + w / 2, fy + 15 + k * 10, PAL.white, 'center'));
   }
   controls() {
     const fam = input.family();
@@ -343,7 +348,7 @@ export class HowToScreen {
     return rows;
   }
   draw() {
-    backdrop(this.under, 0.75);
+    backdrop(this.under, 0.88);
     text('HOW TO PLAY', 12, 10, PAL.orange, 'left', PAL.ink, 2);
     const fam = input.family();
     text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');

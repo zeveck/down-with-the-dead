@@ -40,7 +40,7 @@ export class WorkshopScreen {
     });
     const s = this.sel || this.board.focused()?.cat || list[0];
     const why = s ? (visible(this.slot, s) ? blocker(this.slot, s, this.app.wallet()) : 'Find this hero in a tower first') : 'Owned';
-    out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: 196, w: 100, h: 18, disabled: !!why, act: () => this.purchase(s) });
+    out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: 158, w: 100, h: 18, disabled: !!why, act: () => this.purchase(s) });
     out.push({ id: 'back', label: 'Back', x: 10, y: 248, w: 70, h: 16, act: () => this.back() });
     return out;
   }
@@ -101,29 +101,29 @@ export class WorkshopScreen {
     // the workbench prop in front
     const wb = item('common/workbench')?.img;
     const g = ctx2d();
-    if (wb) { g.save(); g.imageSmoothingEnabled = false; g.drawImage(wb, Math.round(view.W / 2 - 72), 270 - 70, 144, 93); g.restore(); }
+    if (wb) { g.save(); g.imageSmoothingEnabled = false; g.drawImage(wb, Math.round(view.W / 2 - 48), 270 - 62, 96, 62); g.restore(); }
     text('ROOF WORKSHOP', 10, 8, PAL.orange, 'left', PAL.ink, 2);
     const w = `${this.app.wallet()} supplies`;
     const coin = scIcon('coins');
     if (coin) img(coin, view.W - textWidth(w) - 28, 4);
     text(w, view.W - 10, 8, this.flashT > 0 && Math.floor(this.t * 20) % 2 ? PAL.yellow : PAL.green, 'right');
-    if (input.family() !== 'touch') { promptLine('{tabL}', 8, 40, PAL.grey); }
+    if (input.family() !== 'touch') promptLine('{tabL} {tabR} change tab', 88, 254, PAL.grey);
     // the info bar: what the focused/selected thing does
     const s = this.sel || this.board.focused()?.cat || this.list()[0];
     const W = view.W;
-    drawPanel(10, 190, W - 130, 50, 0.95);
+    drawPanel(10, 146, W - 130, 50, 0.95);
     if (s) {
       const vis = visible(this.slot, s);
-      text(vis ? s.name : 'A secret hero\'s weapon', 18, 198, PAL.yellow);
+      text(vis ? s.name : 'A secret hero\'s weapon', 18, 154, PAL.yellow);
       const desc = vis ? s.text : `Appears once you find ${HERO_INFO[s.hero]?.name} in a tower.`;
-      wrap(desc, W - 150).slice(0, 2).forEach((l, k) => text(l, 18, 209 + k * 9, PAL.white));
+      wrap(desc, W - 150).slice(0, 2).forEach((l, k) => text(l, 18, 165 + k * 9, PAL.white));
       const why = vis ? blocker(this.slot, s, this.app.wallet()) : null;
-      if (why && why !== 'Owned') text(why, 18, 229, '#c86a5a');
-      else if (s.tab === 'Weapons' && owned(this.slot, s)) text('Pick it on the crew card', 18, 229, PAL.green);
+      if (why && why !== 'Owned') text(why, 18, 185, '#c86a5a');
+      else if (s.tab === 'Weapons' && owned(this.slot, s)) text('Pick it on the crew card', 18, 185, PAL.green);
     }
     this.board.draw();
     for (const p of this.sparks) rect(p.x, p.y, 1, 1, p.c);
-    if (this.msg) { const mw = textWidth(this.msg.s) + 14; rect(W / 2 - mw / 2, 170, mw, 13, 'rgba(10,13,22,0.92)'); frame(W / 2 - mw / 2, 170, mw, 13, PAL.green); text(this.msg.s, W / 2, 174, PAL.green, 'center', null); }
+    if (this.msg) { const mw = textWidth(this.msg.s) + 14; rect(W / 2 - mw / 2, 200, mw, 13, 'rgba(10,13,22,0.92)'); frame(W / 2 - mw / 2, 200, mw, 13, PAL.green); text(this.msg.s, W / 2, 204, PAL.green, 'center', null); }
   }
 }
 
@@ -164,7 +164,7 @@ export class CrewCardScreen {
     rect(px + 14, 26, 132, 132, PAL.ink);
     if (pi) { const g = ctx2d(); g.save(); g.imageSmoothingEnabled = false; g.drawImage(pi, px + 16, 28, 128, 128); g.restore(); }
     frame(px + 14, 26, 132, 132, PAL.orange);
-    drawHeroPose(c.hero, Math.floor(this.t / 2) % 2 ? 'shoot' : 'idle', px + 80, 200, 1, this.t, { variant: c.weapon === 'alt' ? 'alt' : 'base' });
+    { const g = ctx2d(); g.save(); g.translate(px + 80, 240); g.scale(2, 2); drawHeroPose(c.hero, Math.floor(this.t / 2) % 2 ? 'shoot' : 'idle', 0, 0, 1, this.t, { variant: c.weapon === 'alt' ? 'alt' : 'base' }); g.restore(); rect(px + 40, 240, 80, 2, 'rgba(0,0,0,0.4)'); }
     const tx = Math.round(W / 2 - 40);
     text(c.name.toUpperCase(), tx, 26, PAL.yellow, 'left', PAL.ink, 2);
     const max = c.maxHearts ?? info.hearts * 2;

@@ -108,7 +108,7 @@ const app = {
       const live = this.play?.floor;
       if (live && T.out) live.captureDelta();
       T.syncSeen();
-      tower = T.serialise();
+      try { tower = T.serialise(); } catch (e) { console.warn('save: tower.serialise failed', e); this.saveFailed = true; return false; }
       if (live && T.out) tower.stats.kills += live.kills || 0;
       tower.bankSynced = this.bankSynced;
     }
