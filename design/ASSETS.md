@@ -45,6 +45,6 @@ Running total (flat rates): $30.52 of $60
 
 ## Remakes (2026-11-27)
 
-tiles/zone1/wall-b (mid-value warm), ui/radio-monitor (now 128×96), items/zone4/escalator (114×88, fits a room), items/common/snack (12×10). **$0.19.** (zone1 wall-c is also pale; consider the same fix.)
+tiles/zone1/wall-b (mid-value warm), ui/radio-monitor (now 128×96), items/zone4/escalator (114×88, fits a room), items/common/snack (12×10). **$0.19.** tiles/zone1/wall-c recoloured in Pillow (m5) down the palette's warm ramp to sit between wall-a and wall-b ($0).
 
 Running total (flat rates): $30.71 of $60
