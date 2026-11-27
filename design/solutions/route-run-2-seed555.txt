@@ -1,0 +1,28 @@
+floor 1 life 1 deuce: cleared at 0.3 min (19 s on the floor)
+floor 2 life 1 deuce: cleared at 0.6 min (15 s on the floor)
+floor 3 life 1 deuce: cleared at 0.8 min (15 s on the floor)
+floor 4 life 1 deuce: cleared at 1.1 min (14 s on the floor)
+floor 5 life 1 deuce: cleared at 1.4 min (18 s on the floor)
+floor 6 life 1 deuce: cleared at 2.2 min (51 s on the floor)
+floor 7 life 1 deuce: DIED (Runner) at 2.5 min
+floor 5 life 2 mags: cleared at 2.6 min (4 s on the floor)
+floor 6 life 2 mags: cleared at 2.8 min (13 s on the floor)
+floor 7 life 2 mags: cleared at 3.1 min (17 s on the floor)
+floor 8 life 2 mags: cleared at 3.4 min (16 s on the floor)
+floor 9 life 2 mags: cleared at 3.6 min (16 s on the floor)
+floor 10 life 2 mags: cleared at 3.9 min (16 s on the floor)
+floor 11 life 2 mags: cleared at 4.4 min (28 s on the floor)
+floor 12 life 2 mags: DIED (Explosion) at 4.6 min
+Workshop: Extra heart bought (120 supplies)
+floor 10 life 3 whisper: cleared at 4.8 min (5 s on the floor)
+floor 11 life 3 whisper: cleared at 5.0 min (10 s on the floor)
+floor 12 life 3 whisper: cleared at 5.2 min (14 s on the floor)
+floor 13 life 3 whisper: cleared at 5.7 min (31 s on the floor)
+floor 14 life 3 whisper: cleared at 6.3 min (33 s on the floor)
+floor 15 life 3 whisper: cleared at 6.6 min (17 s on the floor)
+floor 16 life 3 whisper: DIED (Brute) at 6.6 min
+floor 15 life 4 mags: cleared at 6.7 min (2 s on the floor)
+floor 16 life 4 mags: cleared at 7.1 min (23 s on the floor)
+floor 17 life 4 mags: cleared at 7.6 min (26 s on the floor)
+floor 18 life 4 mags: cleared at 7.9 min (21 s on the floor)
+TOWER FALLEN at floor 19

@@ -52,7 +52,8 @@
     "onGround": true,
     "room": 2
    },
-   "expansions": 102
+   "expansions": 102,
+   "x0": 384
   },
   {
    "w": 176,
@@ -102,7 +103,8 @@
     "onGround": true,
     "room": 0
    },
-   "expansions": 91
+   "expansions": 91,
+   "x0": 0
   },
   {
    "w": 192,
@@ -152,7 +154,8 @@
     "onGround": true,
     "room": 4
    },
-   "expansions": 102
+   "expansions": 102,
+   "x0": 848
   },
   {
    "w": 208,
@@ -206,7 +209,8 @@
     "onGround": true,
     "room": 1
    },
-   "expansions": 110
+   "expansions": 110,
+   "x0": 112
   },
   {
    "w": 208,
@@ -260,7 +264,8 @@
     "onGround": true,
     "room": 1
    },
-   "expansions": 111
+   "expansions": 111,
+   "x0": 192
   },
   {
    "w": 176,
@@ -310,7 +315,8 @@
     "onGround": true,
     "room": 7
    },
-   "expansions": 91
+   "expansions": 91,
+   "x0": 1264
   },
   {
    "w": 160,
@@ -360,7 +366,8 @@
     "onGround": true,
     "room": 3
    },
-   "expansions": 76
+   "expansions": 76,
+   "x0": 608
   },
   {
    "w": 160,
@@ -410,7 +417,8 @@
     "onGround": true,
     "room": 0
    },
-   "expansions": 75
+   "expansions": 75,
+   "x0": 0
   }
  ],
  "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"

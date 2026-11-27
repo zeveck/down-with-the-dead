@@ -45,7 +45,8 @@
     "onGround": true,
     "room": 7
    },
-   "expansions": 23
+   "expansions": 23,
+   "x0": 1296
   },
   {
    "w": 208,
@@ -88,7 +89,8 @@
     "onGround": true,
     "room": 1
    },
-   "expansions": 23
+   "expansions": 23,
+   "x0": 176
   }
  ],
  "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"
