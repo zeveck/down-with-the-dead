@@ -338,7 +338,9 @@ function boot() {
     .then(([d]) => { app.data = d; setFavicon(); app.setScreen(new TitleScreen(app)); loadRestOfAudio(); })
     .catch((e) => { console.warn('boot load failed', e); boot.failed = true; });
   let last = performance.now(), acc = 0;
+  let drawn = false;
   const frame = (now) => {
+    if (!drawn) { drawn = true; document.getElementById('boot-loader')?.remove(); } // the canvas loading bar takes over
     acc += Math.min(0.1, (now - last) / 1000); // clamp big gaps (tab hidden)
     last = now;
     if (app.replaying) acc = 0; // a traversal replay drives tick() itself
