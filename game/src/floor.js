@@ -629,7 +629,9 @@ export class Floor {
     for (const z of this.zombies) {
       if (z.vent !== null) continue;
       const dx = (z.x - h.x) * h.face;
-      if (dx < -2 || dx > 20 + (z.w - 10) / 2 || Math.abs(z.y - h.y) > 20) continue;
+      // a sleeper you overlap (walked a step past) still takes the kick
+      const back = z.asleep ? -(z.w / 2 + 3) : -2;
+      if (dx < back || dx > 20 + (z.w - 10) / 2 || Math.abs(z.y - h.y) > 20 || !this.clearBetween(h.x, z.x)) continue;
       if (dx < bd) { bd = dx; best = z; }
     }
     if (!best) return;
