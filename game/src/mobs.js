@@ -103,7 +103,7 @@ export function newKindsFor(z) {
   return k;
 }
 const SWAP = { 50: [0, 0.12, 0.14, 0.16, 0.18], 100: [0, 0.14, 0.16, 0.18, 0.2] };
-const ELITE_P = { 50: [0, 0.07, 0.1, 0.13, 0.16], 100: [0.05, 0.08, 0.11, 0.14, 0.17] };
+export const ELITE_P = { 50: [0, 0.07, 0.1, 0.13, 0.16], 100: [0.05, 0.08, 0.11, 0.14, 0.17] };
 
 // Every way in on a floor (x): stairs, exits, lifts, shafts, escalators,
 // balconies, landings, the grates' climb props and lasers.

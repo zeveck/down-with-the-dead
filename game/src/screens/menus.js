@@ -15,6 +15,7 @@ import { HEIGHT_NAMES } from '../consts.js';
 import { drawFloorStrip } from './map.js';
 import { hintsOn, setHints } from '../settings.js';
 import { cosmetic as cr } from '../rng.js';
+import { respawnsActive } from '../respawn.js';
 
 // Paintings are 600x270 with the important part in the centre 480.
 export function painting(id, dim = 0) {
@@ -582,7 +583,10 @@ export class PauseScreen {
     this.menu.draw();
     const tip = this.app.touch ? 'Overload: hold to blow the black box (a full scan, then a blast)' : 'Overload: hold to blow the black box  ({overload} in play)';
     const tw = promptLine(tip, 0, 0, PAL.grey, 'left', true);
-    rect(view.W / 2 - tw / 2 - 6, 246, tw + 12, 14, 'rgba(10,13,22,0.85)');
+    // with respawns in play: the Overload's floor is spared for the next survivor
+    const spare = respawnsActive(this.app.tower) ? 'This floor stays cleared for the next one' : null;
+    rect(view.W / 2 - tw / 2 - 6, spare ? 236 : 246, tw + 12, spare ? 24 : 14, 'rgba(10,13,22,0.85)');
+    if (spare) text(spare, view.W / 2, 240, PAL.cyan, 'center', null);
     promptLine(tip, view.W / 2, 251, PAL.grey, 'center');
   }
 
@@ -731,7 +735,7 @@ export class EndScreen {
     }
     const rows = [
       ['Deepest floor', `${T.deepest} / ${T.height}`], ['Zombies killed', T.stats.kills], ['Rescues', T.stats.rescues],
-      ['Supplies banked', T.stats.banked], ['Time', fmt(T.stats.timeMs)], ['Lives used', T.lifeNo],
+      ['Supplies banked', this.won && T.stats.winBonus ? `${T.stats.banked} (+${T.stats.winBonus} win)` : T.stats.banked], ['Time', fmt(T.stats.timeMs)], ['Lives used', T.lifeNo],
     ];
     const px = this.won ? 14 : Math.round(view.W / 2 - 100);
     drawPanel(px, 62, 200, 98, 0.95);

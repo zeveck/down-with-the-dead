@@ -14,6 +14,7 @@ import { audio } from './audio.js';
 import { input } from './input.js';
 import { HEROES } from './crew.js';
 import { mobFx } from './mobsfx.js';
+import { fmtSupplies, respawnsActive } from './respawn.js';
 
 const FLOOR_PITCH_FX = FLOOR_PITCH; // the floors above and below, for falling dust
 const CHAIN_GAP = 1.8; // s between kills that keeps a chain going
@@ -79,6 +80,14 @@ export class Fx {
           const sup = /supplies/.test(e.text);
           this.texts.push({ x: e.x, y: e.y - (sup ? 6 : 0), s: e.text, c: e.color || (sup ? PAL.yellow : PAL.green), life: sup || e.weapon ? 1.5 : 1.1, max: sup || e.weapon ? 1.5 : 1.1, sc: sup ? 2 : 1 });
           for (let k = 0; k < (sup ? 10 : 5); k++) this.part(e.x + cr.range(-4, 4), e.y + cr.range(-2, 4), cr.range(-60, 60), cr.range(-110, -40), cr.range(0.3, 0.6), sup ? (k % 2 ? PAL.yellow : PAL.white) : (k % 2 ? PAL.green : PAL.white), 1, 240);
+          break;
+        }
+        case 'killPay': {
+          // kill pay: a small green "+1" / "+½" rising from the kill; a bonus label bigger
+          const txt = e.label || `+${fmtSupplies(e.amt)}`;
+          this.texts.push({ x: e.x, y: e.y, s: txt, c: e.label ? PAL.yellow : PAL.green, life: e.label ? 1.4 : 0.9, max: e.label ? 1.4 : 0.9, sc: 1 });
+          if (e.chain >= 3) this.payChain = { n: e.chain, t: 1.6 };
+          this.payTick = 0.25;
           break;
         }
         case 'turretShot': this.muzzle.push({ x: e.x, y: e.y, face: 1, life: 0.05, small: true }); break;
@@ -539,6 +548,8 @@ export class Fx {
     if (h && h.overloadT > 0 && !h.dead && f.fd) {
       const r = blackbox.overloadR(), room = f.fd.rooms[f.roomAt(h.x)];
       this.drawCharge(X, Y, h.x, h.y, Math.min(1, h.overloadT / 1.5), r, f.t, room);
+      // respawns: the blown floor is spared for the next survivor
+      if (h.overloadT > 0.3 && f.tower && respawnsActive(f.tower)) text('This floor stays cleared for the next one', X(h.x), Y(h.y - 62), PAL.cyan, 'center', PAL.ink);
     }
     if (this.chargeDemo && this.chargeDemo.life > 0) { const d = this.chargeDemo; this.drawCharge(X, Y, d.x, d.y, d.k, d.r, d.t, null); }
     // the scan: two sweep lines running out from the box across the whole floor
@@ -673,6 +684,8 @@ export class Fx {
     this.muzzle = this.muzzle.filter((m) => m.life > 0);
     for (const t of this.texts) { t.life -= dt; t.y -= dt * 14; }
     this.texts = this.texts.filter((t) => t.life > 0);
+    if (this.payChain && (this.payChain.t -= dt) <= 0) this.payChain = null;
+    if (this.payTick > 0) this.payTick -= dt;
     for (const c of this.corpses) {
       c.t += dt; c.life -= dt; c.flash -= dt;
       const st = c.style;

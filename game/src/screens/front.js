@@ -8,7 +8,8 @@ import { bg, ui as uiArt, item, tile } from '../assets.js';
 import { drawFrame, portrait, anim, frameAt } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
-import { prefs, saveSettings, HKEY, hintsOn, setHints } from '../settings.js';
+import { prefs, saveSettings, HKEY, hintsOn, setHints, RESTOCK_LABEL } from '../settings.js';
+import { RESTOCKS } from '../respawn.js';
 import { painting, logo } from './menus.js';
 import { HERO_INFO, unlockedHeroes } from '../workshop.js';
 import { slotLine } from '../main.js';
@@ -137,7 +138,18 @@ export class TowerSelectScreen {
     this.crew = app.defaultCrew();
     this.pool = unlockedHeroes(s);
   }
+  // the way back's toggles: a small panel over the towers (the same settings as Settings)
+  wayItems() {
+    const T = touchUI(), w = T ? 240 : 200, h = T ? TAP() : 15, x = Math.round(view.W / 2 - w / 2);
+    let y = 70;
+    const out = respawnRows().map((o) => { const r = { ...o, x, y, w, h }; y += h + 4; return r; });
+    out.push({ id: 'wayDone', label: 'Done', x: Math.round(view.W / 2 - 40), y: y + 4, w: 80, h, act: () => { this.way = false; this.board.focus = 'way'; } });
+    this.wayBottom = y + 4 + h;
+    return out;
+  }
+  wayLabel() { return `Respawns: ${prefs.respawns !== false ? 'on' : 'off'} · Restock: ${(RESTOCK_LABEL[prefs.restock] || 'Half').toLowerCase()}`; }
   items() {
+    if (this.way) return this.wayItems();
     const W = view.W, cx = W / 2, gap = Math.min(150, (W - 60) / 3);
     const out = TOWERS.map((T, i) => {
       const x = Math.round(cx + (i - 1) * gap);
@@ -146,6 +158,9 @@ export class TowerSelectScreen {
     const n = this.crew.length, cw = 88; // room for "5 hearts" clear of the rivets
     this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(cx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 228, w: cw, h: tapH(28), act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
     out.push({ id: 'back', label: 'Back', x: 6, y: touchUI() ? 3 : 6, w: 60, h: tapH(16), act: () => this.app.toTitle() });
+    // the way back, shown and changed here too (top right)
+    const lw = textWidth(this.wayLabel()) + 12;
+    out.push({ id: 'way', label: this.wayLabel(), x: view.W - (view.safeR || 0) - 6 - lw, y: touchUI() ? 3 : 6, w: lw, h: tapH(16), act: () => { this.way = true; this.board.focus = 'respawns'; } });
     return out;
   }
   cycle(i) {
@@ -153,7 +168,7 @@ export class TowerSelectScreen {
     this.crew[i] = p[(p.indexOf(this.crew[i]) + 1) % p.length];
     audio.play('ui');
   }
-  update(dt) { this.t += dt; if (backPressed()) { this.app.toTitle(); return; } this.board.update(dt, this.items()); }
+  update(dt) { this.t += dt; if (backPressed()) { if (this.way) { this.way = false; this.board.focus = 'way'; return; } this.app.toTitle(); return; } this.board.update(dt, this.items()); }
   drawTower(r, f, d) {
     const T = r.tower, x = r.x + 40, base = BASE;
     const w = T.k === 'sky' ? 34 : T.k === 'tall' ? 38 : 44;
@@ -204,12 +219,34 @@ export class TowerSelectScreen {
     const tip = this.pool.length > 3 ? 'Your crew: press a card to change who comes' : 'Your crew';
     text(tip, view.W / 2, 216, '#9aa0b8', 'center');
     rect(0, 211, view.W, 1, 'rgba(255,255,255,0.06)');
+    if (this.way) {
+      rect(0, 0, view.W, 270, 'rgba(5,7,12,0.6)');
+      const pw = touchUI() ? 272 : 232;
+      drawPanel(view.W / 2 - pw / 2, 40, pw, (this.wayBottom || 160) - 40 + 30);
+      heading('THE WAY BACK', 48);
+      this.board.draw();
+      const note = prefs.respawns !== false ? 'Re-walked floors refill as you reach them' : 'Re-walked floors stay as they were left';
+      text(note, view.W / 2, (this.wayBottom || 160) + 8, PAL.grey, 'center');
+      return;
+    }
     this.board.draw();
-    text(`${this.app.wallet()} supplies banked`, view.W - 8, 10, PAL.green, 'right');
+    text(`${this.app.wallet()} supplies banked`, 8, touchUI() ? 8 + tapH(16) : 26, PAL.green, 'left');
   }
 }
 
 // ------------------------------------------------------------ Settings
+// The way back's three toggles (Settings and Tower Select share them):
+// Respawns On/Off, Restock None/Half/Full, Keep deepest floor On/Off (greyed
+// out with Respawns off).
+export function respawnRows() {
+  const flip = (k) => { prefs[k] = prefs[k] === false; saveSettings(); };
+  return [
+    { id: 'respawns', label: 'Respawns', value: () => (prefs.respawns !== false ? 'on' : 'off'), act: () => flip('respawns') },
+    { id: 'restock', label: 'Restock', value: () => RESTOCK_LABEL[prefs.restock] || 'Half', act: () => { const i = RESTOCKS.indexOf(prefs.restock); prefs.restock = RESTOCKS[(i + 1) % RESTOCKS.length]; saveSettings(); } },
+    { id: 'keepDeep', label: 'Keep deepest', value: () => (prefs.keepDeep !== false ? 'on' : 'off'), act: () => flip('keepDeep'), disabled: prefs.respawns === false },
+  ];
+}
+
 export class SettingsScreen {
   constructor(app, { back, under }) {
     this.app = app; this.name = 'settings'; this.back = back; this.under = under;
@@ -223,13 +260,18 @@ export class SettingsScreen {
   }
   layout(gap, top, wideShake) {
     const T = touchUI();
-    const w = T ? 300 : 200, x = Math.round(view.W / 2 - w / 2);
-    let y = T ? top : 34;
+    const w = T ? 300 : 240, x = Math.round(view.W / 2 - w / 2);
+    let y = T ? top : 30;
     const out = [];
-    // desktop: one column; touch: a grid of tap-sized halves (long ones full width)
+    // desktop: one column (pairs marked half side by side); touch: a grid of tap-sized halves (long ones full width)
     let col = 0;
     const row = (o, h = 15) => {
-      if (!T) { out.push({ x, y, w, h, ...o }); y += h + 3; return; }
+      if (!T) {
+        const half = Math.floor((w - 4) / 2);
+        if (o.half) { out.push({ x: col ? x + half + 4 : x, y, w: half, h, ...o }); if (col) { y += h + 3; col = 0; } else col = 1; return; }
+        if (col) { y += h + 3; col = 0; }
+        out.push({ x, y, w, h, ...o }); y += h + 3; return;
+      }
       const hh = TAP(), half = (w - 4) / 2, wide = o.id === 'shake' && wideShake; // Sound pairs with the rumble toggle, or with Controls
       if (wide && col) { y += hh + gap; col = 0; }
       out.push({ x: wide ? x : Math.round(x + col * (half + 4)), y, w: wide ? w : Math.floor(half), h: hh, ...o });
@@ -243,15 +285,17 @@ export class SettingsScreen {
     // rumble is a controller's: the toggle shows while one is plugged in
     if (input.padConnected) row({ id: 'vib', label: T ? 'Pad rumble' : 'Controller vibration', value: () => (prefs.vibration ? 'on' : 'off'), act: () => { prefs.vibration = !prefs.vibration; saveSettings(); if (prefs.vibration) input.rumble(0.5, 0.3, 120); } });
     if (!T) row({ id: 'shake', label: 'Screen shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
-    row({ id: 'controls', label: 'Controls', act: () => this.app.open('controls') });
-    row({ id: 'hints', label: 'Show controls', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) });
-    row({ id: 'howto', label: 'How to play', act: () => this.app.open('howto') });
-    row({ id: 'sound', label: 'Sound Check', act: () => this.app.open('soundCheck') });
-    row({ id: 'rack', label: 'Gun Rack', act: () => this.app.open('gunRack') });
-    if (window.gameReport?.shown?.()) row({ id: 'report', label: 'Report a bug', act: () => window.gameReport.open() });
-    row({ id: 'credits', label: 'Credits', act: () => this.app.open('credits') });
-    row({ id: 'back', label: 'Back', act: () => this.back() });
-    if (col) y += TAP() + gap;
+    // the way back (shared by every slot; also on Tower Select)
+    for (const o of respawnRows()) row({ ...o, half: o.id !== 'respawns' || T });
+    row({ id: 'controls', label: 'Controls', act: () => this.app.open('controls'), half: true });
+    row({ id: 'hints', label: 'Show controls', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()), half: true });
+    row({ id: 'howto', label: 'How to play', act: () => this.app.open('howto'), half: true });
+    row({ id: 'sound', label: 'Sound Check', act: () => this.app.open('soundCheck'), half: true });
+    row({ id: 'rack', label: 'Gun Rack', act: () => this.app.open('gunRack'), half: true });
+    if (window.gameReport?.shown?.()) row({ id: 'report', label: 'Report a bug', act: () => window.gameReport.open(), half: true });
+    row({ id: 'credits', label: 'Credits', act: () => this.app.open('credits'), half: true });
+    row({ id: 'back', label: 'Back', act: () => this.back(), half: !!T });
+    if (col) y += T ? TAP() + gap : 18;
     this.bottom = y;
     return out;
   }
@@ -263,7 +307,7 @@ export class SettingsScreen {
   draw() {
     backdrop(this.under);
     const its = this.board.items.length ? this.board.items : this.items();
-    const pw = touchUI() ? 316 : 224;
+    const pw = touchUI() ? 316 : 264;
     drawPanel(view.W / 2 - pw / 2, 4, pw, (this.bottom || 230) - 4 + (touchUI() ? 2 : 6));
     heading('SETTINGS', 14);
     this.board.draw(its);

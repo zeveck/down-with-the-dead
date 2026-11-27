@@ -12,6 +12,39 @@ import { zkind } from '../floor.js';
 import { icon, spread, COL, ICON_KINDS, iconSize } from '../mapicons.js';
 import { mapMark } from '../mobsart.js';
 import { blackbox } from '../blackbox.js';
+import { respawnsActive, floorExempt } from '../respawn.js';
+
+// Radio intel on a re-walked floor: the respawned crowd in rooms nobody has
+// looked into again this life, by room ([{ type, asleep }]), and what a listen
+// learned (the awake count). Rooms looked into show their zombies as usual.
+export function radioIntel(app, n) {
+  const T = app.tower, d = T.floors[n], rs = d && d.respawn;
+  const out = { rooms: new Map(), heard: {}, any: false };
+  if (!rs || !rs.on || !rs.rooms || !rs.rooms.length) return out;
+  const live = app.play && app.play.floor && app.play.floor.n === n ? app.play.floor : null;
+  const lit = new Set(rs.lit || []);
+  let list;
+  if (live) list = live.zombies.filter((z) => z.rsOf).map((z) => ({ type: z.shownType || z.type, asleep: z.asleep, room: live.roomAt(z.x) }));
+  else {
+    const dead = new Set(rs.dead), woke = new Set(rs.woken);
+    list = T.crowdOf(n).filter((q) => !dead.has(q.id)).map((q) => ({ type: q.type, asleep: q.asleep && !woke.has(q.id), room: rs.moved[q.id] ? rs.moved[q.id][0] : q.room }));
+  }
+  for (const q of list) {
+    if (lit.has(q.room)) continue;
+    if (!out.rooms.has(q.room)) out.rooms.set(q.room, []);
+    out.rooms.get(q.room).push(q);
+    out.any = true;
+  }
+  out.heard = rs.life === T.lifeNo ? rs.heard || {} : {};
+  return out;
+}
+// "2 shambler, 1 runner ?" (or "... 1 awake" once heard)
+export function intelText(list, heard) {
+  const c = {};
+  for (const q of list) c[q.type] = (c[q.type] || 0) + 1;
+  const s = Object.entries(c).map(([k, v]) => `${v} ${k}`).join(', ');
+  return heard != null ? `${s}: ${heard} awake` : `${s} ?`;
+}
 // the black box's extra map drawing (milestone 3), loaded when it exists
 let bbox = null;
 export const blackboxReady = import('../blackbox.js').then((m) => { bbox = m; }, () => {});
@@ -26,22 +59,32 @@ export function floorView(app, n) {
   const seen = m ? m.seen : new Set();
   let zombies, drums, loot;
   if (live) {
-    zombies = live.zombies.filter((z) => !z.horde).map((z) => ({ x: z.x, asleep: z.asleep, type: z.type, risen: !!z.risenOf, elite: z.elite || null, boss: !!z.boss }));
+    const lit = new Set(d?.respawn?.lit || []);
+    zombies = live.zombies.filter((z) => !z.horde && !(z.rsOf && !lit.has(live.roomAt(z.x)))).map((z) => ({ x: z.x, asleep: z.asleep, type: z.type, risen: !!z.risenOf, elite: z.elite || null, boss: !!z.boss }));
     drums = live.drums.map((q) => q.x); loot = live.loot.map((l) => ({ x: l.x, k: l.kind }));
   } else {
     const dead = new Set(d ? d.dead : []), woken = new Set(d ? d.woken : []), moved = d ? d.moved : {};
     zombies = fd.zombies.filter((z) => !dead.has(z.id)).map((z) => ({ x: moved[z.id] ? moved[z.id][1] : z.x, asleep: z.asleep && !woken.has(z.id), type: zkind(z.type), elite: z.elite || null }));
     if (fd.boss && !(d && d.boss && d.boss.dead)) zombies.push({ x: fd.boss.x, asleep: false, type: fd.boss.type, boss: true });
     for (const r of d ? d.risen : []) if (!r.dead) zombies.push({ x: r.x, asleep: false, type: 'risen', risen: true });
+    // the respawned crowd in rooms looked into again this life, where it was last seen
+    const rs = d && d.respawn;
+    if (rs && rs.on && rs.rooms?.length) {
+      const rdead = new Set(rs.dead), rwoke = new Set(rs.woken), lit = new Set(rs.lit || []);
+      for (const q of T.crowdOf(n)) { if (rdead.has(q.id)) continue; const x = rs.moved[q.id] ? rs.moved[q.id][1] : q.x; const ri = fd.rooms.findIndex((r) => x >= r.x0 && x < r.x1); if (lit.has(ri)) zombies.push({ x, asleep: q.asleep && !rwoke.has(q.id), type: zkind(q.type), elite: q.elite || null }); }
+    }
     const blown = new Set(d ? d.drums || [] : []), taken = new Set(d ? d.loot : []);
     drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => q.x);
     loot = fd.loot.filter((l) => !taken.has(l.id)).map((l) => ({ x: l.x, k: l.kind }));
   }
   const roomOf = (x) => fd.rooms.findIndex((r) => x >= r.x0 && x < r.x1);
   const inSeen = (x) => seen.has(roomOf(x));
-  const clear = seen.size === fd.rooms.length && zombies.length === 0;
+  const intel = radioIntel(app, n);
+  // with respawns in play a cleared floor below the deepest won't stay clear: no "Clear" label
+  const willRefill = respawnsActive(T) && !floorExempt(fd, T.height) && n < T.deepest;
+  const clear = seen.size === fd.rooms.length && zombies.length === 0 && !intel.any && !willRefill;
   // Mk II and up: a boss shows in its arena before you get there
-  return { fd, seen, zombies: zombies.filter((z) => inSeen(z.x) || (z.boss && blackbox.level >= 2)), drums: drums.filter(inSeen), loot: loot.filter((l) => inSeen(l.x)), heard: m ? m.heard : (d ? d.heard : {}), deaths: d ? d.deaths : [], risen: d ? d.risen : [], clear, any: seen.size > 0 || (d && d.deaths.length > 0) };
+  return { fd, seen, zombies: zombies.filter((z) => inSeen(z.x) || (z.boss && blackbox.level >= 2)), drums: drums.filter(inSeen), loot: loot.filter((l) => inSeen(l.x)), heard: m ? m.heard : (d ? d.heard : {}), deaths: d ? d.deaths : [], risen: d ? d.risen : [], clear, intel, any: seen.size > 0 || (d && d.deaths.length > 0) };
 }
 
 export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
@@ -98,6 +141,21 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
         if (z.asleep && s > 1) text('z', z.px + 5, base - 13, COL.asleep, 'left', null);
       }
     }
+    // radio intel: who's in each refilled room, in a row, not where (grey "?" icons);
+    // Mk II tells asleep from awake; a listen puts the awake count in place of the "?"
+    for (const [ri, list] of v.intel.rooms) {
+      const r = v.fd.rooms[ri]; if (!r) continue;
+      const step = 6 * s, n2 = list.length, rw = r.w * k;
+      const fit = Math.max(1, Math.min(n2, Math.floor((rw - 10 * s) / step)));
+      let px = x + r.x0 * k + rw / 2 - ((fit - 1) * step) / 2 - 3 * s;
+      for (const q of list.slice(0, fit)) {
+        const kd = ICON_KINDS.has(q.type) ? q.type : 'shambler';
+        icon(kd, px, base, s, blackbox.level >= 2 ? (q.asleep ? COL.asleep : COL.awake) : COL.intel || '#8a8f9c');
+        px += step;
+      }
+      const h2 = v.intel.heard[ri];
+      text(h2 != null ? `${h2}` : '?', px + 1 * s, base - 6 * s, h2 != null ? (h2 ? COL.awake : PAL.cyan) : PAL.grey, 'left', PAL.ink, s, false);
+    }
   }
   for (const [id, [c, a]] of Object.entries(v.heard)) {
     const dd = v.fd.doors.find((q) => q.id === id);
@@ -134,7 +192,7 @@ const KEY = [
   ['Elevator', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.elevator), 5], ['Shaft', (x, y, s) => rect(x - s, y - 5 * s, 2 * s, 5 * s, COL.shaft), 5],
   ['Vents', (x, y, s) => rect(x - 3 * s, y - s, 6 * s, s, COL.vent), 1], ['Relay landing', (x, y, s) => icon('landing', x, y, s, PAL.cyan)],
   ['Death', (x, y, s) => icon('death', x, y, s, COL.death)], ['You', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.hero), 5],
-  ['Listen count', (x, y, s) => text('2', x, y - 5 * s, PAL.cyan, 'center', PAL.ink, s, false), 5], ['Hidden room', (x, y, s) => text('?', x, y - 5 * s, PAL.yellow, 'center', PAL.ink, s, false), 5],
+  ['Listen count', (x, y, s) => text('2', x, y - 5 * s, PAL.cyan, 'center', PAL.ink, s, false), 5], ['Refilled (radio)', (x, y, s) => { icon('shambler', x - 2 * s, y, s, '#8a8f9c'); text('?', x + 3 * s, y - 6 * s, PAL.grey, 'left', PAL.ink, s, false); }], ['Hidden room', (x, y, s) => text('?', x, y - 5 * s, PAL.yellow, 'center', PAL.ink, s, false), 5],
 ];
 
 export class MapScreen {

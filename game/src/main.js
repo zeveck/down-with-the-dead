@@ -22,6 +22,7 @@ import { unlockedHeroes } from './workshop.js';
 import { HERO_INFO } from './workshop.js';
 import { route as graphRoute, buildGraph, checkFloor } from './graph.js';
 import { emptyDelta } from './floor.js';
+import { winBonus, rules as respawnRules, respawnsActive } from './respawn.js';
 
 async function loadData() {
   const j = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
@@ -264,7 +265,7 @@ const app = {
   win() {
     const T = this.tower;
     T.won = true; this.slot.firstGameDone = true; this.slot.towersBeaten[HKEY[T.height] || 'short']++;
-    T.bank(); T.stats.banked += 50;
+    T.bank(); T.won = true; T.stats.winBonus = winBonus(T.height); T.stats.banked += T.stats.winBonus; // 50 / 120 / 250 by height
     noteWin(T.height, T.stats.timeMs);
     this.play = null;
     this.save();
@@ -423,7 +424,11 @@ window.__game = {
       doors: f ? f.doors.map((d) => ({ id: d.id, x: d.x, state: d.state })) : [],
       seen: f ? [...f.map.seen] : [], clear: f ? f.isClear() : false, god: app.god,
       slot: app.slotId, wallet: app.slot.supplies, unlocks: app.slot.unlocks, found: app.slot.found, hooks: hooksReport(), saveFailed: app.saveFailed,
-      settings: { vibration: settingsPrefs.vibration, shake: settingsPrefs.shake }, rumbles: input.rumbles, padLost: app.padLost,
+      settings: { vibration: settingsPrefs.vibration, shake: settingsPrefs.shake, respawns: respawnRules.on, restock: respawnRules.restock, keepDeep: respawnRules.keepDeep }, rumbles: input.rumbles, padLost: app.padLost,
+      // the way back: which life each floor last refilled in (respawn records), the spared floor, carried supplies exactly
+      respawnLife: T ? Object.fromEntries(Object.entries(T.floors).filter(([, d]) => d.respawn).map(([n, d]) => [n, d.respawn.life])) : {},
+      respawnsActive: T ? respawnsActive(T) : false, spare: T?.spare || null, carriedExact: T?.out?.supplies ?? 0,
+      respawned: f ? f.zombies.filter((z) => z.rsOf).length : 0, paid: f ? f.paid || 0 : 0,
     };
   },
   saveData() { app.tower?.syncSeen(); return { ...app.slot, tower: app.tower ? app.tower.serialise() : null }; },

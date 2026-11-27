@@ -1,7 +1,8 @@
 // workshop.js: the Roof Workshop's catalogue and prices (20 purchases), and
 // what the menus say about each hero. DOM-free.
-// Prices: a beaten Short tower (~250-300 supplies) buys 5 or 6; everything
-// costs ~2,100, about a beaten Tall tower plus a few Skyscraper tries.
+// Prices (the way back, with kill pay; checked by tools/balance.mjs): a beaten
+// Short tower buys 5 or 6; everything costs ~3,370, about a beaten Tall tower
+// plus 2-3 Skyscraper tries; the next cheapest is never past a Short run.
 export const HERO_INFO = {
   deuce: { name: 'Deuce', hearts: 4, sig: 'Dual pistols', alt: 'Twin hand cannons', altText: 'Slow, heavy, pierces one', special: 'Roll', specialText: 'Dodge through enemies, untouchable (3 s)', bio: 'Cocky ex-stuntman. Brown leather jacket, quiff.', takedown: 'Heel drop', takedownText: 'a flip into a heel-drop', role: 'Ex-stuntman', voice: 'm' },
   mags: { name: 'Mags', hearts: 5, sig: 'Pump shotgun', alt: 'Double-barrel', altText: 'Two-shot burst, wider spread', special: 'Slam', specialText: 'Shoulder charge that breaks doors (6 s)', bio: 'Building maintenance chief. Orange overalls, tool belt.', takedown: 'Wrench', takedownText: 'a pipe-wrench clonk', role: 'Maintenance chief', voice: 'f' },
@@ -17,20 +18,20 @@ export const HERO_ORDER = ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick'
 export const TABS = ['Weapons', 'Crew', 'Sensors', 'Overload', 'Kit'];
 const W = (hero, cost) => ({ id: `weapon-${hero}`, tab: 'Weapons', hero, cost, icon: `weapon-${hero}`, name: HERO_INFO[hero].alt, text: `${HERO_INFO[hero].name}'s alternate: ${HERO_INFO[hero].altText.toLowerCase()}.` });
 export const CATALOGUE = [
-  W('deuce', 60), W('mags', 60), W('whisper', 60), W('kaboom', 80), W('patch', 80), W('nick', 90),
-  { ...W('unit9', 120), needs: 'unit9' }, { ...W('vesper', 120), needs: 'vesper' },
-  { id: 'crew-kaboom', tab: 'Crew', hero: 'kaboom', cost: 70, icon: 'crew-kaboom', name: 'Kaboom', text: 'Demolitions expert joins the crew: grenade launcher, breach charges.' },
-  { id: 'crew-patch', tab: 'Crew', hero: 'patch', cost: 90, icon: 'crew-patch', name: 'Patch', text: 'Paramedic joins the crew: nail gun, heals 2 hearts once a floor.' },
-  { id: 'sensor-2', tab: 'Sensors', level: 2, cost: 50, icon: 'sensor-mk2', name: 'Sensor Mk II', text: 'Also records the rooms next to what they saw, through the walls.' },
-  { id: 'sensor-3', tab: 'Sensors', level: 3, cost: 100, icon: 'sensor-mk3', name: 'Sensor Mk III', text: "Records the whole floor's layout once you step on it." },
-  { id: 'sensor-4', tab: 'Sensors', level: 4, cost: 160, icon: 'sensor-mk4', name: 'Sensor Mk IV', text: 'Shows hidden rooms and vents on every floor you visit.' },
-  { id: 'sensor-5', tab: 'Sensors', level: 5, cost: 240, icon: 'sensor-mk5', name: 'Sensor Mk V', text: 'Sees behind locked doors, and which rooms hold a trapped survivor.' },
-  { id: 'overload-1', tab: 'Overload', level: 1, cost: 60, icon: 'overload-bigger-bang', name: 'Bigger Bang', text: 'The Overload blast reaches half as far again.' },
-  { id: 'overload-2', tab: 'Overload', level: 2, cost: 120, icon: 'overload-deep-pulse', name: 'Deep Pulse', text: 'The final scan also records the floors above and below.' },
-  { id: 'overload-3', tab: 'Overload', level: 3, cost: 200, icon: 'overload-dead-mans-switch', name: "Dead Man's Switch", text: 'A survivor who dies in a fight Overloads automatically. Off switch on the crew card.' },
-  { id: 'kit-heart', tab: 'Kit', kit: 'heart', cost: 120, icon: 'kit-heart', name: 'Extra heart', text: '+1 heart for every hero.' },
+  W('deuce', 70), W('mags', 70), W('whisper', 70), W('kaboom', 110), W('patch', 110), W('nick', 130),
+  { ...W('unit9', 180), needs: 'unit9' }, { ...W('vesper', 180), needs: 'vesper' },
+  { id: 'crew-kaboom', tab: 'Crew', hero: 'kaboom', cost: 90, icon: 'crew-kaboom', name: 'Kaboom', text: 'Demolitions expert joins the crew: grenade launcher, breach charges.' },
+  { id: 'crew-patch', tab: 'Crew', hero: 'patch', cost: 130, icon: 'crew-patch', name: 'Patch', text: 'Paramedic joins the crew: nail gun, heals 2 hearts once a floor.' },
+  { id: 'sensor-2', tab: 'Sensors', level: 2, cost: 60, icon: 'sensor-mk2', name: 'Sensor Mk II', text: 'Also records the rooms next to what they saw, through the walls.' },
+  { id: 'sensor-3', tab: 'Sensors', level: 3, cost: 150, icon: 'sensor-mk3', name: 'Sensor Mk III', text: "Records the whole floor's layout once you step on it." },
+  { id: 'sensor-4', tab: 'Sensors', level: 4, cost: 300, icon: 'sensor-mk4', name: 'Sensor Mk IV', text: 'Shows hidden rooms and vents on every floor you visit.' },
+  { id: 'sensor-5', tab: 'Sensors', level: 5, cost: 420, icon: 'sensor-mk5', name: 'Sensor Mk V', text: 'Sees behind locked doors, and which rooms hold a trapped survivor.' },
+  { id: 'overload-1', tab: 'Overload', level: 1, cost: 90, icon: 'overload-bigger-bang', name: 'Bigger Bang', text: 'The Overload blast reaches half as far again.' },
+  { id: 'overload-2', tab: 'Overload', level: 2, cost: 180, icon: 'overload-deep-pulse', name: 'Deep Pulse', text: 'The final scan also records the floors above and below.' },
+  { id: 'overload-3', tab: 'Overload', level: 3, cost: 350, icon: 'overload-dead-mans-switch', name: "Dead Man's Switch", text: 'A survivor who dies in a fight Overloads automatically. Off switch on the crew card.' },
+  { id: 'kit-heart', tab: 'Kit', kit: 'heart', cost: 200, icon: 'kit-heart', name: 'Extra heart', text: '+1 heart for every hero.' },
   { id: 'kit-medkit', tab: 'Kit', kit: 'medkit', cost: 80, icon: 'kit-medkit', name: 'Medkit', text: 'Every life starts with a medkit.' },
-  { id: 'kit-fourth', tab: 'Kit', kit: 'fourth', cost: 150, icon: 'kit-fourth', name: 'Fourth survivor', text: 'Towers start with 4 survivors, not 3.' },
+  { id: 'kit-fourth', tab: 'Kit', kit: 'fourth', cost: 400, icon: 'kit-fourth', name: 'Fourth survivor', text: 'Towers start with 4 survivors, not 3.' },
 ];
 
 export function owned(slot, it) {
@@ -59,6 +60,11 @@ export function buy(slot, it) {
   else if (it.tab === 'Overload') u.overload = it.level;
   else if (it.tab === 'Kit') u.kit[it.kit] = true;
   slot.supplies -= it.cost;
+}
+// The cheapest thing that could be bought next (visible, not owned, its
+// predecessor owned): the Workshop's "Next:" line, and tools/balance.mjs.
+export function nextBuy(slot) {
+  return CATALOGUE.filter((it) => visible(slot, it) && !owned(slot, it) && !(blocker(slot, it, Infinity))).sort((a, b) => a.cost - b.cost)[0] || null;
 }
 export const affordable = (slot) => CATALOGUE.some((it) => visible(slot, it) && !blocker(slot, it, slot.supplies));
 // heroes this slot can start with

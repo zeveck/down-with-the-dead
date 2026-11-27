@@ -17,6 +17,7 @@ import { ARSENAL } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
 import { MOB_ZT, MOB_NAMES } from './mobs.js';
+import { respawn, respawnsActive, restockAmount, PAY, PAY_CHAIN_GAP, chainMult } from './respawn.js';
 
 // The live tower and floor, for the parts of a floor that reach past it
 // (rescues join the crew, cameras light other floors). Tower sets `tower`.
@@ -115,8 +116,11 @@ export class Floor {
       return { ...q, panel, shut: 0, wasOpened: lopen.has(q.id) };
     });
     this.world = { solids, plats };
+    // a refilled room (respawns) is dark again until someone looks in
+    const rs = this.d.respawn, dark = new Set(rs && rs.on ? rs.rooms.map((p) => p[0]).filter((i) => !(rs.lit || []).includes(i)) : []);
+    const lit = (i) => this.map.seen.has(i) && !dark.has(i);
     this.rooms = fd.rooms.map((r) => ({
-      i: r.i, id: r.id, x0: r.x0, x1: r.x1, lit: this.map.seen.has(r.i), fade: this.map.seen.has(r.i) ? 1 : 0, peel: 0, peelDir: 1,
+      i: r.i, id: r.id, x0: r.x0, x1: r.x1, lit: lit(r.i), fade: lit(r.i) ? 1 : 0, peel: 0, peelDir: 1,
       entered: false,
     }));
   }
@@ -183,10 +187,30 @@ export class Floor {
       z.driftOf = q;
       this.zombies.push(z);
     }
+    // the respawned crowd (re-walked floors): regenerated from its record
+    this.rsCrowd = [];
+    const rs = d.respawn;
+    if (rs && rs.on && rs.rooms && rs.rooms.length && T) {
+      this.rsCrowd = T.crowdOf(this.n);
+      const rdead = new Set(rs.dead), rwoke = new Set(rs.woken), rcalm = new Set(rs.calm || []);
+      for (const q of this.rsCrowd) {
+        if (rdead.has(q.id)) continue;
+        const mv = rs.moved[q.id];
+        const z = this.makeZombie({ ...q, x: mv ? mv[1] : q.x, asleep: q.asleep && !rwoke.has(q.id), awake: rwoke.has(q.id) && !rcalm.has(q.id) });
+        z.rsOf = q;
+        this.zombies.push(z);
+        if (rwoke.has(q.id)) settle.push(z);
+      }
+    }
     const blown = new Set(d.drums || []);
     this.drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => ({ ...q, y: ROOM_H, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 }));
     const taken = new Set(d.loot);
     this.loot = fd.loot.filter((l) => !taken.has(l.id)).map((l) => ({ ...l, y: ROOM_H }));
+    // restocked crates (respawns): half or full, taken again into the record
+    if (rs && rs.restocked && rs.restocked.length) {
+      const again = new Set(rs.taken || []);
+      for (const l of fd.loot) if (rs.restocked.includes(l.id) && !again.has(l.id)) this.loot.push({ ...l, y: ROOM_H, amount: restockAmount(l.amount, rs.restock), restock: true });
+    }
     const off = new Set(d.turretsOff);
     this.turrets = fd.turrets.map((t) => ({ ...t, on: !off.has(t.id), ang: 0, sweep: 1, cd: 1, lock: 0, target: null }));
     this.bullets = [];
@@ -323,6 +347,8 @@ export class Floor {
     const r = this.rooms[i];
     if (!r || r.lit) return;
     r.lit = true;
+    const rs = this.d.respawn;
+    if (rs && rs.on && rs.rooms.some((p) => p[0] === i)) { rs.lit ||= []; if (!rs.lit.includes(i)) rs.lit.push(i); }
     if (how === 'instant') r.fade = 1;
     if (how === 'peel') { r.peel = 0.001; r.peelDir = dir; }
     this.map.seen.add(i);
@@ -549,6 +575,8 @@ export class Floor {
   isClear() {
     if (this._clearT === this.t) return this._clear;
     this._clearT = this.t;
+    // with respawns in play floors never stay clear: no sprint, no route arrow, no "Clear"
+    if (this.tower && respawnsActive(this.tower)) return (this._clear = false);
     this._clear = this.rooms.every((r) => r.lit) && !this.zombies.some((z) => !(z.driftOf && !z.driftOf.seen && z.driftOf.src !== 'tank') && !(z.risenOf && !z.risenOf.seen)) && !(this.horde && this.horde.left > 0)
       && !(this.siege && this.siege.state === 'on');
     return this._clear;
@@ -960,7 +988,7 @@ export class Floor {
       case 'loot': {
         const l = t.l;
         this.loot = this.loot.filter((q) => q !== l);
-        this.d.loot.push(l.id);
+        if (l.restock) this.d.respawn.taken.push(l.id); else this.d.loot.push(l.id);
         if (l.kind === 'crate') { this.request = { t: 'supplies', amount: l.amount }; this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: `+${l.amount} supplies` }); }
         if (l.kind === 'snack') { this.request = { t: 'heal', amount: l.heal }; this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: 'Snack' }); }
         if (l.kind === 'medkit') { this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: 'Medkit' }); this.heal(4, 'Medkit'); }
@@ -1101,6 +1129,8 @@ export class Floor {
       const inRoom = this.zombies.filter((z) => this.roomAt(z.x) === room && z.vent === null);
       const awake = inRoom.filter((z) => !z.asleep).length;
       this.map.heard[d.id] = [inRoom.length, awake];
+      const rs = this.d.respawn;
+      if (rs && rs.on && rs.life === this.ctx.lifeNo) { rs.heard ||= {}; rs.heard[room] = inRoom.filter((z) => z.rsOf && !z.asleep).length; }
       this.toast(inRoom.length ? `Groans: ${inRoom.length}, ${awake} awake` : 'Quiet', 'listen');
       this.emit({ t: 'listenDone', count: inRoom.length, awake });
     }
@@ -1329,7 +1359,10 @@ export class Floor {
     }
     this.emit({ t: 'overload', x: h.x, y: h.y - 14, line: h.def.lines.overload, auto: !!auto });
     if (auto) this.toast("Dead Man's Switch!", 'alarm');
+    const k0 = this.kills || 0;
     this.explode(h.x, h.y - 10, blackbox.overloadR(), 0, 'overload');
+    // the black box bonus: +5 once per blast that killed at least one
+    if ((this.kills || 0) > k0) this.paySupplies(PAY.overload, h.x, h.y - 30, { label: 'BLACK BOX +5' });
     h.dead = true; h.killer = auto ? `${auto} (Overload)` : 'Overload';
     if (h.state !== 'vent') h.state = 'dead'; // in a vent, keys and weapon drop at the nearest grate (play.finishDeath)
     this.ctx.crew.hearts = 0;
@@ -1361,6 +1394,7 @@ export class Floor {
   killZombie(z, how, dir = 1) {
     if (!this.zombies.includes(z)) return;
     this.zombies = this.zombies.filter((q) => q !== z);
+    this.killPay(z, how);
     if (how === 'shot') this.hitStop = Math.max(this.hitStop, 0.035); // a beat on every kill
     // a bloater always bursts into acid (a silent finish too)
     if (z.type === 'bloater' && z.vent === null) {
@@ -1394,10 +1428,56 @@ export class Floor {
       if ((r.keys || []).length || r.heavy) this.toast(`${r.name || 'Their'} gear dropped`, 'good');
       r.keys = []; r.heavy = null;
     } else if (z.driftOf) z.driftOf.dead = true;
+    else if (z.rsOf) this.rsDead(z);
     else this.d.dead.push(z.id);
     this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero, id: z.id, variant: z.variant, elite: z.elite });
     this.kills = (this.kills || 0) + 1;
     if (this.zombies.length === 0 && this.rooms.every((r) => r.lit)) this.emit({ t: 'floorClear' });
+  }
+
+  // ------------------------------------------------------------ kill pay
+  // GAME_DESIGN.md "Kill pay, exact": ordinary 1, respawned 0.5, elite 3,
+  // boss 25; nothing for risen crew, boss adds, siege waves and the Street
+  // horde after the first attempt, swarm and mascot extras, turret kills.
+  // Kills within 2 s chain: the 3rd x1.25, the 4th and on x1.5.
+  killBase(z) {
+    if (this._turretHit) return 0;
+    if (z.risenOf || z.add) return 0;
+    if (z.boss) return PAY.boss;
+    if (z.wave) return (this.siege?.attempt || 1) > 1 ? 0 : PAY.ordinary;
+    if (z.horde) return (this.ctx.streetAttempt || 0) > 0 && this.fd.setPiece === 'street' ? 0 : PAY.ordinary;
+    if (z.driftOf && z.driftOf.src === 'swarm') return /-sw0$/.test(z.id) ? PAY.ordinary : 0;
+    if (z.driftOf && z.driftOf.src === 'mascot') return 0;
+    if (z.rsOf) return PAY.respawned;
+    if (z.elite) return PAY.elite;
+    return PAY.ordinary;
+  }
+  killPay(z, how) {
+    const c = (this.payChain ||= { n: 0, t: -9 });
+    c.n = this.t - c.t <= PAY_CHAIN_GAP ? c.n + 1 : 1; c.t = this.t;
+    const base = this.killBase(z);
+    if (!base) return 0;
+    void how;
+    return this.paySupplies(base * chainMult(c.n), z.x, z.y - (z.h || 24) - 4, { chain: c.n });
+  }
+  // supplies straight into the survivor's pocket (fractions kept until banked)
+  paySupplies(amt, x, y, o = {}) {
+    const T = this.tower;
+    if (!T || !T.out || !(amt > 0)) return 0;
+    T.out.supplies = Math.round((T.out.supplies + amt) * 1000) / 1000;
+    this.paid = (this.paid || 0) + amt;
+    this.emit({ t: 'killPay', x, y, amt, chain: o.chain || 0, label: o.label || null });
+    return amt;
+  }
+  // a respawned zombie down; the room's whole refill down: "Room swept" +3
+  rsDead(z) {
+    const rs = this.d.respawn, q = z.rsOf;
+    rs.dead.push(z.id);
+    const dead = new Set(rs.dead);
+    if (!(rs.swept ||= []).includes(q.room) && this.rsCrowd.filter((o) => o.room === q.room).every((o) => dead.has(o.id))) {
+      rs.swept.push(q.room);
+      this.paySupplies(PAY.swept, z.x, z.y - (z.h || 24) - 14, { label: 'ROOM SWEPT +3' });
+    }
   }
 
   canSee(z, h) {
@@ -1661,7 +1741,7 @@ export class Floor {
         if (!dead) for (const z of this.zombies) {
           if (z.vent !== null) continue;
           const box = aabb(z);
-          if (b.x >= box.x0 && b.x <= box.x1 && b.y >= box.y0 && b.y <= box.y1) { this.damageZombie(z, 1, Math.sign(b.vx)); dead = true; break; }
+          if (b.x >= box.x0 && b.x <= box.x1 && b.y >= box.y0 && b.y <= box.y1) { this._turretHit = true; this.damageZombie(z, 1, Math.sign(b.vx)); this._turretHit = false; dead = true; break; }
         }
       }
       if (!dead) out.push(b);
@@ -1968,11 +2048,18 @@ export class Floor {
     const d = this.d;
     d.woken = [];
     d.moved = {};
+    if (d.respawn) { d.respawn.woken = []; d.respawn.moved = {}; d.respawn.calm = []; }
     const calm = [];
     for (const z of this.zombies) {
       if (z.horde || z.wave || z.add || z.boss) continue;
       if (z.risenOf) { z.risenOf.x = Math.round(z.x); z.risenOf.roomId = this.roomAt(z.x); continue; }
       if (z.driftOf) { z.driftOf.x = Math.round(z.x); z.driftOf.roomId = this.roomAt(z.x); continue; }
+      if (z.rsOf) {
+        const rs = this.d.respawn, q = z.rsOf;
+        if ((q.asleep && !z.asleep) || (!q.asleep && z.aware)) { rs.woken.push(z.id); if (!z.aware) rs.calm.push(z.id); }
+        if (Math.abs(q.x - z.x) > 2) rs.moved[z.id] = [this.roomAt(z.x), Math.round(z.x)];
+        continue;
+      }
       const orig = this.fd.zombies.find((q) => q.id === z.id);
       if (orig && orig.asleep && !z.asleep) { d.woken.push(z.id); if (!z.aware) calm.push(z.id); }
       else if (orig && !orig.asleep && z.aware) d.woken.push(z.id);

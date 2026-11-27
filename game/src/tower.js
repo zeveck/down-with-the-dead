@@ -7,6 +7,7 @@ import { STARTING_CREW, newCrewMember, HEROES, SECRET, liveTowers } from './crew
 import { mapClear, ensure, toBits, bits } from './blackbox.js';
 import { Rng, hash } from './rng.js';
 import { newKindsFor } from './mobs.js';
+import { rules, respawnsActive, refillPlan, restockList, floorExempt, bankRound, respawn } from './respawn.js';
 
 export class Tower {
   // mobs: 1 = the new zombies (every new tower); a save without it is mobs 0 and keeps the old mix
@@ -30,6 +31,7 @@ export class Tower {
     this.found = { nick: false, unit9: false, vesper: false };   // secret heroes met in this tower
     this.foundNow = null;
     this.liveFloor = null;
+    this.spare = null;            // { life, floor }: the last death's floor, never refilled for that next life
     hooks.tower = this;
     liveTowers.clear(); liveTowers.add(this);
   }
@@ -85,7 +87,7 @@ export class Tower {
     if (!c.aliveOnRoof) this.lifeNo++;
     c.aliveOnRoof = false;
     c.status = 'out';
-    this.out = { crewId, floor: 0, supplies: 0, drifted: false };
+    this.out = { crewId, floor: 0, supplies: 0, drifted: false, reached: [] };
     this.newRooms = new Set();
     for (const k of Object.keys(this.map)) this.map[k].newThisLife = this.newRooms;
     this.lifeStart = { deaths: 0 };
@@ -93,8 +95,15 @@ export class Tower {
   }
 
   reachFloor(n) {
-    if (this.out && !this.out.drifted) { this.out.drifted = true; this.driftIns(n); }
-    this.out.floor = n;
+    const o = this.out;
+    o.reached ||= [];
+    const firstHere = !o.reached.includes(n);
+    if (firstHere) { if (!o.reached.length) o.start = n; o.reached.push(n); }
+    // Respawns on: re-walked floors refill as each is first reached this life.
+    // Off (or not yet, on a slot's first tower): the old drift-in trickle.
+    if (respawnsActive(this)) { if (firstHere) this.respawnFloor(n); }
+    else if (!o.drifted) { o.drifted = true; this.driftIns(n); }
+    o.floor = n;
     if (n > this.deepest) {
       const first = this.deepest === 0 && n === 1;
       this.deepest = n;
@@ -131,9 +140,44 @@ export class Tower {
     return n;
   }
 
+  // A re-walked floor repopulates (GAME_DESIGN.md "The way back"): rooms seen
+  // and left empty refill on their own stream, ordinary doors close again,
+  // taken crates restock by the Restock toggle. The record replaces the last
+  // life's; the toggle values used are stored in it.
+  respawnFloor(n) {
+    const o = this.out, fd = this.fd(n);
+    if (!fd || n > this.deepest || n < (o.start ?? 1)) return null;
+    if (n === this.deepest && rules.keepDeep) return null;       // the deepest floor sticks
+    if (this.spare && this.spare.life === this.lifeNo && this.spare.floor === n) return null; // the last death's floor
+    if (floorExempt(fd, this.height)) return null;
+    const d = this.delta(n), m = this.mapOf(n);
+    const plan = refillPlan(fd, d, m.seen, this.height);
+    const restocked = restockList(fd, d, rules.restock);
+    if (!plan.length && !restocked.length) return null;
+    // ordinary doors close again (kicked stay off; locked, lockdown and vault keep their state)
+    if (plan.length) for (const dr of fd.doors) if (dr.kind === 'door' && d.doors[dr.id] === 'open') delete d.doors[dr.id];
+    d.respawn = { life: this.lifeNo, on: true, restock: rules.restock, keepDeep: !!rules.keepDeep, rooms: plan, dead: [], woken: [], moved: {}, calm: [], taken: [], restocked, swept: [], heard: {}, lit: [] };
+    // what was heard through those rooms' doors is old news now
+    const refilled = new Set(plan.map((p) => p[0]));
+    for (const dr of fd.doors) if (dr.rooms.some((i) => refilled.has(i))) { delete m.heard[dr.id]; if (d.heard) delete d.heard[dr.id]; }
+    return d.respawn;
+  }
+  // The respawned crowd on floor n (regenerated from its record; cached).
+  crowdOf(n) {
+    const rs = this.floors[n] && this.floors[n].respawn;
+    if (!rs || !rs.on || !rs.rooms || !rs.rooms.length) return [];
+    const key = `${rs.life}:${JSON.stringify(rs.rooms)}`;
+    this._crowd ||= {};
+    const c = this._crowd[n];
+    if (c && c.key === key) return c.list;
+    const list = respawn(this.fd(n), { seed: this.seed, H: this.height, life: rs.life, plan: rs.rooms, mobs: this.mobs });
+    this._crowd[n] = { key, list };
+    return list;
+  }
+
   bank() {
     if (!this.out) return 0;
-    const s = this.out.supplies;
+    const s = bankRound(this.out.supplies);
     this.stats.banked += s;
     this.out.supplies = 0;
     return s;
@@ -167,6 +211,7 @@ export class Tower {
     else drops.forEach((q, k) => d.items.push({ id: `${floor}-drop-${c.id}-${k}`, ...q, roomId, x: Math.round(x) + k * 10 }));
     c.keys = []; c.heavy = null;
     if (floor === this.height) this.streetAttempts++;
+    this.spare = { life: this.lifeNo + 1, floor }; // the next life finds this floor as it was left
     const rooms = this.newRooms ? this.newRooms.size : 0;
     this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, rooms, floor, killer, banked, overload: !!overload, wreck: !!HEROES[c.hero].robot, newRooms: [...(this.newRooms || [])] };
     this.out = null;
@@ -209,7 +254,7 @@ export class Tower {
       seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, lifeNo: this.lifeNo, deepest: this.deepest,
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
       crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null })), out: this.out ? { ...this.out } : null,
-      floors, streetAttempts: this.streetAttempts, found: { ...this.found },
+      floors, streetAttempts: this.streetAttempts, found: { ...this.found }, spare: this.spare ? { ...this.spare } : null, respawnV: 1,
       lastSummary: this.lastSummary ? { ...this.lastSummary, newRooms: [] } : null, // the Roof radio's last report
     };
   }
@@ -220,10 +265,15 @@ export class Tower {
     // a save written mid-death by an older build: the survivor out goes on with half a heart, not none
     const o = t.out && t.crew.find((c) => c.id === t.out.crewId);
     if (o && !(o.hearts > 0)) o.hearts = 1;
+    t.spare = s.spare || null;
+    // a save from before respawns with a survivor out: the floors from the
+    // start to where they are count as done for this life (nothing refills under them)
+    if (t.out && !Array.isArray(t.out.reached)) { const top = Math.max(1, t.out.floor || 1); t.out.reached = []; for (let f = 1; f <= top; f++) t.out.reached.push(f); t.out.start = 1; }
     for (const [n, d] of Object.entries(s.floors)) {
       const seen = [];
       for (let i = 0; i < 16; i++) if (d.seen & (1 << i)) seen.push(i);
       t.floors[n] = { ...emptyDelta(), ...d, seen, known: bits(d.known), peek: bits(d.peek) };
+      if (d.respawn) t.floors[n].respawn = { dead: [], woken: [], moved: {}, calm: [], taken: [], restocked: [], swept: [], heard: {}, rooms: [], lit: [], ...d.respawn };
     }
     return t;
   }

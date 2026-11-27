@@ -15,11 +15,13 @@ import { handPoint, portrait, anim, frameAt } from '../sprites.js';
 import { drawFloorArsenal, muzzleAt } from '../arsenalart.js';
 import { ARSENAL, TIER_COLOUR } from '../arsenal.js';
 import { ui } from '../assets.js';
-import { FLOOR_W, ROOM_H, FLOOR_PITCH, DUCT_H } from '../consts.js';
+import { FLOOR_W, ROOM_H, FLOOR_PITCH, DUCT_H, DOOR_TOP } from '../consts.js';
 import { HEIGHT_NAMES, ZONES } from '../consts.js';
 import { zoneOf } from '../towergen.js';
 import { drawMobFront, drawBossBar, drawBossCard } from '../mobsart.js';
 import { BOSSES } from '../mobs.js';
+import { fmtSupplies } from '../respawn.js';
+import { radioIntel, intelText } from './map.js';
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
 const DOOR_WAIT = 1.5, DOOR_STIR = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'swap'];
@@ -356,7 +358,7 @@ export class PlayScreen {
     const crew = T.crewById(T.out.crewId);
     const n = f.n;
     switch (req.t) {
-      case 'supplies': T.out.supplies += req.amount; this.toast(`+${req.amount} supplies`, 'good'); break;
+      case 'supplies': T.out.supplies += req.amount; this.toast(`+${req.amount} supplies`, 'good'); break; // fractions from kill pay stay until banked
       case 'heal': { const max = crew.maxHearts ?? (HEROES[crew.hero]?.hearts ?? 4) * 2; crew.hearts = Math.min(max, crew.hearts + req.amount); const hv = req.amount / 2; this.toast(`+${hv} ${hv === 1 ? 'heart' : 'hearts'}`, 'good'); break; }
       case 'drop': // breach hole, atrium balcony, escalator down
         if (req.dmg) crew.hearts = Math.max(0, crew.hearts - req.dmg);
@@ -502,6 +504,7 @@ export class PlayScreen {
       if (h.upHoldT > 0) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
     }
     this.drawClimbHint(cam, oy);
+    this.drawIntelTags(cam, oy);
     if (h.listenT > 0 && h.listenDoor && !h.listenDone) {
       const DX = Math.round(h.listenDoor.x - cam.x);
       ring(DX, oy + 64, 7, PAL.cyan, Math.min(1, h.listenT), 2);
@@ -515,6 +518,25 @@ export class PlayScreen {
       g.fillStyle = `rgba(255,226,160,${(0.10 + 0.18 * k).toFixed(3)})`;
       g.beginPath(); g.moveTo(DX, oy + 50); g.lineTo(DX + dir * (20 + 70 * k), oy + 90); g.lineTo(DX, oy + 90); g.fill();
       ring(DX, oy + 40, 5, PAL.yellow, k, 2);
+    }
+  }
+
+  // Radio intel on a re-walked floor: a small tag over a closed door as you
+  // come up to it, naming who refilled the room beyond ("2 shambler, 1 runner ?").
+  drawIntelTags(cam, oy) {
+    const f = this.floor, h = f.hero;
+    if (!f.d.respawn || h.state === 'vent') return;
+    const intel = radioIntel(this.app, f.n);
+    if (!intel.any) return;
+    for (const d of f.doors) {
+      if (d.state !== 'closed' || Math.abs(d.x - h.x) > 70) continue;
+      const beyond = h.x < d.x ? d.rooms[1] : d.rooms[0];
+      const list = intel.rooms.get(beyond);
+      if (!list) continue;
+      const s = intelText(list, intel.heard[beyond]);
+      const w = textWidth(s) + 8, X = Math.round(d.x - cam.x), Y = oy + DOOR_TOP - 14;
+      rect(X - w / 2, Y, w, 11, 'rgba(10,13,22,0.85)'); frame(X - w / 2, Y, w, 11, '#5a606e');
+      text(s, X, Y + 3, intel.heard[beyond] != null ? PAL.cyan : '#c8ccd8', 'center', null);
     }
   }
 
@@ -640,7 +662,11 @@ export class PlayScreen {
     const fl = `Floor ${f.n} / ${T.height}`;
     rect(right - Math.max(textWidth(fl), 60) - 6, 2, Math.max(textWidth(fl), 60) + 10, f.isClear() ? 32 : 22, 'rgba(10,13,22,0.72)');
     text(fl, right, 6, PAL.white, 'right');
-    text(`${T.out ? T.out.supplies : 0} supplies`, right, 16, PAL.green, 'right');
+    const sup = `${fmtSupplies(T.out ? T.out.supplies : 0)} supplies`;
+    text(sup, right, 16, this.fx.payTick > 0 ? PAL.white : PAL.green, 'right');
+    // a kill-pay chain: a small "x3" by the count
+    const pc = this.fx.payChain;
+    if (pc) text(`x${pc.n}`, right - textWidth(sup) - 5, 16, pc.n >= 4 ? PAL.orange : PAL.yellow, 'right');
     if (f.isClear()) text('CLEAR: sprint', right, 26, PAL.green, 'right');
     // a boss fight: its health bar and the seal's countdown (top centre)
     drawBossBar(f.bossInfo?.(), this.app.touch, f.t);

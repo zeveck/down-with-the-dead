@@ -8,7 +8,7 @@ import { portrait } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
 import { painting } from './menus.js';
-import { CATALOGUE, TABS, HERO_INFO, owned, visible, blocker, buy } from '../workshop.js';
+import { CATALOGUE, TABS, HERO_INFO, owned, visible, blocker, buy, nextBuy } from '../workshop.js';
 import { applyUnlocks, setDeadMans, kitHearts } from '../hooks.js';
 import { HEROES, WEAPONS } from '../crew.js';
 import { cosmetic as cr } from '../rng.js';
@@ -113,6 +113,9 @@ export class WorkshopScreen {
     const coin = scIcon('coins');
     if (coin) img(coin, view.W - textWidth(w) - 28, 4);
     text(w, view.W - 10, 8, this.flashT > 0 && Math.floor(this.t * 20) % 2 ? PAL.yellow : PAL.green, 'right');
+    // the next thing within reach: the cheapest one not owned yet
+    const nb = nextBuy(this.slot);
+    if (nb) { const short = nb.cost - this.app.wallet(); text(`Next: ${nb.name}, ${nb.cost}${short > 0 ? ` (${short} more)` : ''}`, view.W - 10, 16, short > 0 ? PAL.grey : PAL.green, 'right'); }
     if (input.family() !== 'touch') promptLine('{tabL} {tabR} change tab', 88, 254, PAL.grey);
     // the info bar: what the focused/selected thing does
     const s = this.sel || this.board.focused()?.cat || this.list()[0];
