@@ -10,6 +10,7 @@
 //   Mk V   what's behind locked doors, and which rooms hold a trapped survivor
 import { FLOOR_W } from './consts.js';
 import { rect, frame, text, PAL } from './render.js';
+import { icon, COL, ICON_KINDS } from './mapicons.js';
 
 export const blackbox = {
   level: 1,          // sensor Mk I..V
@@ -82,33 +83,34 @@ export function drawMapExtras(T, n, x, y, w, h, opts = {}) {
   ensure(m, T.floors[n]);
   const d = T.floors[n];
   const k = w / FLOOR_W;
-  const small = !!opts.small;
+  const small = !!opts.small, s = small ? 1 : opts.s || 1;
   const live = T.liveFloor && T.liveFloor.n === n ? T.liveFloor : null;
   for (const r of fd.rooms) {
     if (m.seen.has(r.i)) continue;
     const rx = x + r.x0 * k, rw = r.w * k;
     if (m.known.has(r.i)) { rect(rx + 0.5, y + 1, rw - 1, h - 2, 'rgba(90,100,130,0.35)'); frame(rx, y, rw, h, '#4a5472'); }
     // a hidden room the box knows of: a dashed gold outline and a "?"
-    if (r.hidden && m.known.has(r.i)) { for (let xx = 0; xx < rw; xx += 3) { rect(rx + xx, y, 1, 1, PAL.yellow); rect(rx + xx, y + h - 1, 1, 1, PAL.yellow); } if (!small) text('?', rx + rw / 2, y + h / 2 - 2, PAL.yellow, 'center'); }
+    if (r.hidden && m.known.has(r.i)) { for (let xx = 0; xx < rw; xx += 3) { rect(rx + xx, y, 1, 1, PAL.yellow); rect(rx + xx, y + h - 1, 1, 1, PAL.yellow); } if (!small) text('?', rx + rw / 2, y + h / 2 - 2.5 * s, PAL.yellow, 'center', PAL.ink, s, false); }
     // Mk V: what's behind locked doors; trapped survivors
     if (m.intel.locked && r.door === 'vault') rect(rx + rw / 2 - 2, y + 2, 4, h - 4, '#c070ff');
-    if (m.intel.survivors && fd.survivors.some((v) => v.room === r.i && !(d && d.rescued.includes(v.id)))) text('+', rx + rw / 2, y + 2, PAL.green, 'center');
+    if (m.intel.survivors && fd.survivors.some((v) => v.room === r.i && !(d && d.rescued.includes(v.id)))) { if (small) text('+', rx + rw / 2, y + 2, PAL.green, 'center'); else icon('survivor', rx + rw / 2, y + h - 1, s, COL.survivor); }
   }
   // vents (Mk IV, blueprints) as a thin line along the top
-  if (m.intel.vents) for (const v of fd.vents) rect(x + v.x0 * k, y + 1, (v.x1 - v.x0) * k, 1, '#9aa0b0');
+  if (m.intel.vents) for (const v of fd.vents) rect(x + v.x0 * k, y + 1, (v.x1 - v.x0) * k, s, COL.vent);
   // Mk II: enemies next to seen rooms, through the walls
   const dead = new Set(d ? d.dead : []);
   const zs = live ? live.zombies.filter((z) => !z.horde && !z.wave) : fd.zombies.filter((z) => !dead.has(z.id));
   for (const z of zs) {
     const ri = fd.rooms.findIndex((r) => z.x >= r.x0 && z.x < r.x1);
     if (m.seen.has(ri) || !m.peek.has(ri)) continue;
-    rect(x + z.x * k - 1, y + h - 2 - (small ? 4 : 6), small ? 2 : 3, small ? 3 : 5, 'rgba(168,34,44,0.7)');
+    if (small) rect(x + z.x * k - 1, y + h - 6, 2, 3, 'rgba(168,34,44,0.7)');
+    else { const kd = z.shownType || z.type; icon(ICON_KINDS.has(kd) ? kd : 'shambler', x + z.x * k, y + h - 1, s, COL.peek); }
   }
   // UV rooms get a violet dot once seen; keys, weapons and survivors in seen rooms
   const off = new Set(d ? d.uvOff : []);
-  for (const u of fd.uvLamps) if (m.seen.has(u.room) && !off.has(u.id)) rect(x + u.x * k - 1, y + 1, 3, 3, PAL.violet);
+  for (const u of fd.uvLamps) if (m.seen.has(u.room) && !off.has(u.id)) { if (small) rect(x + u.x * k - 1, y + 1, 3, 3, PAL.violet); else icon('uv', x + u.x * k, y + 1, s, COL.uv, true); }
   const taken = new Set(d ? d.loot : []);
   const items = [...fd.items.filter((q) => !taken.has(q.id)), ...(d ? d.items : [])];
-  for (const it of items) if (m.seen.has(it.room ?? it.roomId)) rect(x + it.x * k - 1, y + h / 2 - 2, 3, 3, it.kind === 'key' ? PAL.yellow : PAL.orange);
-  for (const v of fd.survivors) if (m.seen.has(v.room) && !(d && d.rescued.includes(v.id))) text('+', x + v.x * k, y + 2, PAL.green, 'center');
+  for (const it of items) if (m.seen.has(it.room ?? it.roomId)) { if (small) rect(x + it.x * k - 1, y + h / 2 - 2, 3, 3, it.kind === 'key' ? PAL.yellow : PAL.orange); else icon(it.kind === 'key' ? 'key' : 'heavy', x + it.x * k, y + h - 1, s, it.kind === 'key' ? COL.key : COL.heavy); }
+  for (const v of fd.survivors) if (m.seen.has(v.room) && !(d && d.rescued.includes(v.id))) { if (small) text('+', x + v.x * k, y + 2, PAL.green, 'center'); else icon('survivor', x + v.x * k, y + h - 1, s, COL.survivor); }
 }
