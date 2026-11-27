@@ -1,0 +1,2554 @@
+{
+ "note": "Environment art for Down With the Dead. All PNGs are drawn on the 1x game pixel grid (hero ~28 px tall, rooms 90 px tall) and quantised to palette.png (weapon ramp unused). Sizes are logical px. anchor = [x,y] in the image, default bottom-centre (feet). Tiles list how they tile. No text in any image.",
+ "tiles": {
+  "zone1/ceiling-light": {
+   "file": "tiles/zone1/ceiling-light.png",
+   "size": [
+    24,
+    12
+   ],
+   "tiling": "none",
+   "use": "ceiling light fixture; anchor is top-centre (hangs from ceiling)",
+   "anchor": [
+    12,
+    0
+   ]
+  },
+  "zone1/ceiling": {
+   "file": "tiles/zone1/ceiling.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "top 8 rows of wall-a: ceiling trim strip"
+  },
+  "zone1/door-frame": {
+   "file": "tiles/zone1/door-frame.png",
+   "size": [
+    35,
+    42
+   ],
+   "tiling": "none",
+   "use": "frame around a doorway; opening is transparent (see opening)",
+   "anchor": [
+    17,
+    42
+   ],
+   "opening": {
+    "x": 9,
+    "y": 8,
+    "w": 17,
+    "h": 34
+   }
+  },
+  "zone1/elevator-door-open": {
+   "file": "tiles/zone1/elevator-door-open.png",
+   "size": [
+    35,
+    44
+   ],
+   "tiling": "none",
+   "use": "broken, pried-open elevator doors (Use: drop down the shaft)",
+   "anchor": [
+    17,
+    44
+   ]
+  },
+  "zone1/elevator-door": {
+   "file": "tiles/zone1/elevator-door.png",
+   "size": [
+    35,
+    44
+   ],
+   "tiling": "none",
+   "use": "closed elevator doors in frame (also the relay-landing elevator; zone-1 one builds the ride car)",
+   "anchor": [
+    17,
+    44
+   ]
+  },
+  "zone1/floor": {
+   "file": "tiles/zone1/floor.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "bottom 8 rows of wall-a: floor strip"
+  },
+  "zone1/landing": {
+   "file": "tiles/zone1/landing.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "relay-landing safe-room back wall"
+  },
+  "zone1/shaft": {
+   "file": "tiles/zone1/shaft.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "elevator shaft interior; scroll vertically for the elevator ride",
+   "note": "same steel shaft as zone 4 (the generated one had a visible vertical seam)"
+  },
+  "zone1/stairs-down": {
+   "file": "tiles/zone1/stairs-down.png",
+   "size": [
+    34,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going down",
+   "anchor": [
+    17,
+    42
+   ]
+  },
+  "zone1/stairs-up": {
+   "file": "tiles/zone1/stairs-up.png",
+   "size": [
+    34,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going up (arrival)",
+   "anchor": [
+    17,
+    42
+   ]
+  },
+  "zone1/stairwell": {
+   "file": "tiles/zone1/stairwell.png",
+   "size": [
+    96,
+    90
+   ],
+   "tiling": "none",
+   "use": "stairwell backdrop (concrete wall with stair flights), 96x90",
+   "anchor": [
+    48,
+    90
+   ]
+  },
+  "zone1/structure": {
+   "file": "tiles/zone1/structure.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "dark building structure: slabs between floors, gaps between rooms, unseen floors"
+  },
+  "zone1/vent": {
+   "file": "tiles/zone1/vent.png",
+   "size": [
+    64,
+    16
+   ],
+   "tiling": "repeat-x",
+   "use": "vent duct interior strip (top 16 px of a room)"
+  },
+  "zone1/wall-a": {
+   "file": "tiles/zone1/wall-a.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall, full room height (ceiling trim to floor); main wall"
+  },
+  "zone1/wall-b": {
+   "file": "tiles/zone1/wall-b.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone1/wall-c": {
+   "file": "tiles/zone1/wall-c.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone1/window-frame": {
+   "file": "tiles/zone1/window-frame.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "same window with transparent glass, draw skyline-far behind it"
+  },
+  "zone1/window": {
+   "file": "tiles/zone1/window.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "full-height window wall, opaque, city/zone view baked in"
+  },
+  "zone2/ceiling-light": {
+   "file": "tiles/zone2/ceiling-light.png",
+   "size": [
+    24,
+    6
+   ],
+   "tiling": "none",
+   "use": "ceiling light fixture; anchor is top-centre (hangs from ceiling)",
+   "anchor": [
+    12,
+    0
+   ]
+  },
+  "zone2/ceiling": {
+   "file": "tiles/zone2/ceiling.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "top 8 rows of wall-a: ceiling trim strip"
+  },
+  "zone2/door-frame": {
+   "file": "tiles/zone2/door-frame.png",
+   "size": [
+    26,
+    42
+   ],
+   "tiling": "none",
+   "use": "frame around a doorway; opening is transparent (see opening)",
+   "anchor": [
+    13,
+    42
+   ],
+   "opening": {
+    "x": 5,
+    "y": 5,
+    "w": 16,
+    "h": 37
+   }
+  },
+  "zone2/elevator-door-open": {
+   "file": "tiles/zone2/elevator-door-open.png",
+   "size": [
+    33,
+    44
+   ],
+   "tiling": "none",
+   "use": "broken, pried-open elevator doors (Use: drop down the shaft)",
+   "anchor": [
+    16,
+    44
+   ]
+  },
+  "zone2/elevator-door": {
+   "file": "tiles/zone2/elevator-door.png",
+   "size": [
+    33,
+    44
+   ],
+   "tiling": "none",
+   "use": "closed elevator doors in frame (also the relay-landing elevator; zone-1 one builds the ride car)",
+   "anchor": [
+    16,
+    44
+   ]
+  },
+  "zone2/floor": {
+   "file": "tiles/zone2/floor.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "bottom 8 rows of wall-a: floor strip"
+  },
+  "zone2/landing": {
+   "file": "tiles/zone2/landing.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "relay-landing safe-room back wall"
+  },
+  "zone2/shaft": {
+   "file": "tiles/zone2/shaft.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "elevator shaft interior; scroll vertically for the elevator ride",
+   "note": "same steel shaft as zone 4 (the generated one had a visible vertical seam)"
+  },
+  "zone2/stairs-down": {
+   "file": "tiles/zone2/stairs-down.png",
+   "size": [
+    33,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going down",
+   "anchor": [
+    16,
+    42
+   ]
+  },
+  "zone2/stairs-up": {
+   "file": "tiles/zone2/stairs-up.png",
+   "size": [
+    32,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going up (arrival)",
+   "anchor": [
+    16,
+    42
+   ]
+  },
+  "zone2/stairwell": {
+   "file": "tiles/zone2/stairwell.png",
+   "size": [
+    96,
+    90
+   ],
+   "tiling": "none",
+   "use": "stairwell backdrop (concrete wall with stair flights), 96x90",
+   "anchor": [
+    48,
+    90
+   ]
+  },
+  "zone2/structure": {
+   "file": "tiles/zone2/structure.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "dark building structure: slabs between floors, gaps between rooms, unseen floors"
+  },
+  "zone2/vent": {
+   "file": "tiles/zone2/vent.png",
+   "size": [
+    64,
+    16
+   ],
+   "tiling": "repeat-x",
+   "use": "vent duct interior strip (top 16 px of a room)"
+  },
+  "zone2/wall-a": {
+   "file": "tiles/zone2/wall-a.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall, full room height (ceiling trim to floor); main wall"
+  },
+  "zone2/wall-b": {
+   "file": "tiles/zone2/wall-b.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone2/wall-c": {
+   "file": "tiles/zone2/wall-c.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone2/window": {
+   "file": "tiles/zone2/window.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "full-height window wall, opaque, city/zone view baked in"
+  },
+  "zone3/ceiling-light": {
+   "file": "tiles/zone3/ceiling-light.png",
+   "size": [
+    24,
+    9
+   ],
+   "tiling": "none",
+   "use": "ceiling light fixture; anchor is top-centre (hangs from ceiling)",
+   "anchor": [
+    12,
+    0
+   ]
+  },
+  "zone3/ceiling": {
+   "file": "tiles/zone3/ceiling.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "top 8 rows of wall-a: ceiling trim strip"
+  },
+  "zone3/door-frame": {
+   "file": "tiles/zone3/door-frame.png",
+   "size": [
+    36,
+    42
+   ],
+   "tiling": "none",
+   "use": "frame around a doorway; opening is transparent (see opening)",
+   "anchor": [
+    18,
+    42
+   ],
+   "opening": {
+    "x": 8,
+    "y": 9,
+    "w": 20,
+    "h": 33
+   }
+  },
+  "zone3/elevator-door-open": {
+   "file": "tiles/zone3/elevator-door-open.png",
+   "size": [
+    37,
+    44
+   ],
+   "tiling": "none",
+   "use": "broken, pried-open elevator doors (Use: drop down the shaft)",
+   "anchor": [
+    18,
+    44
+   ]
+  },
+  "zone3/elevator-door": {
+   "file": "tiles/zone3/elevator-door.png",
+   "size": [
+    37,
+    44
+   ],
+   "tiling": "none",
+   "use": "closed elevator doors in frame (also the relay-landing elevator; zone-1 one builds the ride car)",
+   "anchor": [
+    18,
+    44
+   ]
+  },
+  "zone3/floor": {
+   "file": "tiles/zone3/floor.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "bottom 8 rows of wall-a: floor strip"
+  },
+  "zone3/landing": {
+   "file": "tiles/zone3/landing.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "relay-landing safe-room back wall"
+  },
+  "zone3/shaft": {
+   "file": "tiles/zone3/shaft.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "elevator shaft interior; scroll vertically for the elevator ride"
+  },
+  "zone3/stairs-down": {
+   "file": "tiles/zone3/stairs-down.png",
+   "size": [
+    33,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going down",
+   "anchor": [
+    16,
+    42
+   ]
+  },
+  "zone3/stairs-up": {
+   "file": "tiles/zone3/stairs-up.png",
+   "size": [
+    33,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going up (arrival)",
+   "anchor": [
+    16,
+    42
+   ]
+  },
+  "zone3/stairwell": {
+   "file": "tiles/zone3/stairwell.png",
+   "size": [
+    96,
+    90
+   ],
+   "tiling": "none",
+   "use": "stairwell backdrop (concrete wall with stair flights), 96x90",
+   "anchor": [
+    48,
+    90
+   ]
+  },
+  "zone3/structure": {
+   "file": "tiles/zone3/structure.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "dark building structure: slabs between floors, gaps between rooms, unseen floors"
+  },
+  "zone3/vent": {
+   "file": "tiles/zone3/vent.png",
+   "size": [
+    64,
+    16
+   ],
+   "tiling": "repeat-x",
+   "use": "vent duct interior strip (top 16 px of a room)",
+   "note": "same duct as zone 2 (the zone-3 sheet had no duct swatch)"
+  },
+  "zone3/wall-a": {
+   "file": "tiles/zone3/wall-a.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall, full room height (ceiling trim to floor); main wall"
+  },
+  "zone3/wall-b": {
+   "file": "tiles/zone3/wall-b.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone3/wall-c": {
+   "file": "tiles/zone3/wall-c.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone3/window": {
+   "file": "tiles/zone3/window.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "full-height window wall, opaque, city/zone view baked in"
+  },
+  "zone4/ceiling-light": {
+   "file": "tiles/zone4/ceiling-light.png",
+   "size": [
+    24,
+    31
+   ],
+   "tiling": "none",
+   "use": "ceiling light fixture; anchor is top-centre (hangs from ceiling)",
+   "anchor": [
+    12,
+    0
+   ]
+  },
+  "zone4/ceiling": {
+   "file": "tiles/zone4/ceiling.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "top 8 rows of wall-a: ceiling trim strip"
+  },
+  "zone4/door-frame": {
+   "file": "tiles/zone4/door-frame.png",
+   "size": [
+    29,
+    42
+   ],
+   "tiling": "none",
+   "use": "frame around a doorway; opening is transparent (see opening)",
+   "anchor": [
+    14,
+    42
+   ],
+   "opening": {
+    "x": 7,
+    "y": 8,
+    "w": 15,
+    "h": 34
+   }
+  },
+  "zone4/elevator-door-open": {
+   "file": "tiles/zone4/elevator-door-open.png",
+   "size": [
+    32,
+    44
+   ],
+   "tiling": "none",
+   "use": "broken, pried-open elevator doors (Use: drop down the shaft)",
+   "anchor": [
+    16,
+    44
+   ]
+  },
+  "zone4/elevator-door": {
+   "file": "tiles/zone4/elevator-door.png",
+   "size": [
+    32,
+    44
+   ],
+   "tiling": "none",
+   "use": "closed elevator doors in frame (also the relay-landing elevator; zone-1 one builds the ride car)",
+   "anchor": [
+    16,
+    44
+   ]
+  },
+  "zone4/floor": {
+   "file": "tiles/zone4/floor.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "bottom 8 rows of wall-a: floor strip"
+  },
+  "zone4/landing": {
+   "file": "tiles/zone4/landing.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "relay-landing safe-room back wall"
+  },
+  "zone4/shaft": {
+   "file": "tiles/zone4/shaft.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "elevator shaft interior; scroll vertically for the elevator ride"
+  },
+  "zone4/stairs-down": {
+   "file": "tiles/zone4/stairs-down.png",
+   "size": [
+    34,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going down",
+   "anchor": [
+    17,
+    42
+   ]
+  },
+  "zone4/stairs-up": {
+   "file": "tiles/zone4/stairs-up.png",
+   "size": [
+    34,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going up (arrival)",
+   "anchor": [
+    17,
+    42
+   ]
+  },
+  "zone4/stairwell": {
+   "file": "tiles/zone4/stairwell.png",
+   "size": [
+    96,
+    90
+   ],
+   "tiling": "none",
+   "use": "stairwell backdrop (concrete wall with stair flights), 96x90",
+   "anchor": [
+    48,
+    90
+   ]
+  },
+  "zone4/structure": {
+   "file": "tiles/zone4/structure.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "dark building structure: slabs between floors, gaps between rooms, unseen floors"
+  },
+  "zone4/vent": {
+   "file": "tiles/zone4/vent.png",
+   "size": [
+    64,
+    16
+   ],
+   "tiling": "repeat-x",
+   "use": "vent duct interior strip (top 16 px of a room)"
+  },
+  "zone4/wall-a": {
+   "file": "tiles/zone4/wall-a.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall, full room height (ceiling trim to floor); main wall"
+  },
+  "zone4/wall-b": {
+   "file": "tiles/zone4/wall-b.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone4/wall-c": {
+   "file": "tiles/zone4/wall-c.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone4/window-frame": {
+   "file": "tiles/zone4/window-frame.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "same window with transparent glass, draw skyline-far behind it"
+  },
+  "zone4/window": {
+   "file": "tiles/zone4/window.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "full-height window wall, opaque, city/zone view baked in"
+  },
+  "zone5/ceiling-light": {
+   "file": "tiles/zone5/ceiling-light.png",
+   "size": [
+    24,
+    28
+   ],
+   "tiling": "none",
+   "use": "ceiling light fixture; anchor is top-centre (hangs from ceiling)",
+   "anchor": [
+    12,
+    0
+   ]
+  },
+  "zone5/ceiling": {
+   "file": "tiles/zone5/ceiling.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "top 8 rows of wall-a: ceiling trim strip"
+  },
+  "zone5/door-frame": {
+   "file": "tiles/zone5/door-frame.png",
+   "size": [
+    31,
+    42
+   ],
+   "tiling": "none",
+   "use": "frame around a doorway; opening is transparent (see opening)",
+   "anchor": [
+    15,
+    42
+   ],
+   "opening": {
+    "x": 7,
+    "y": 7,
+    "w": 17,
+    "h": 35
+   }
+  },
+  "zone5/elevator-door-open": {
+   "file": "tiles/zone5/elevator-door-open.png",
+   "size": [
+    33,
+    44
+   ],
+   "tiling": "none",
+   "use": "broken, pried-open elevator doors (Use: drop down the shaft)",
+   "anchor": [
+    16,
+    44
+   ]
+  },
+  "zone5/elevator-door": {
+   "file": "tiles/zone5/elevator-door.png",
+   "size": [
+    33,
+    44
+   ],
+   "tiling": "none",
+   "use": "closed elevator doors in frame (also the relay-landing elevator; zone-1 one builds the ride car)",
+   "anchor": [
+    16,
+    44
+   ]
+  },
+  "zone5/floor": {
+   "file": "tiles/zone5/floor.png",
+   "size": [
+    64,
+    8
+   ],
+   "tiling": "repeat-x",
+   "use": "bottom 8 rows of wall-a: floor strip"
+  },
+  "zone5/landing": {
+   "file": "tiles/zone5/landing.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "relay-landing safe-room back wall"
+  },
+  "zone5/shaft": {
+   "file": "tiles/zone5/shaft.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "elevator shaft interior; scroll vertically for the elevator ride",
+   "note": "same steel shaft as zone 4 (the generated one had a visible vertical seam)"
+  },
+  "zone5/stairs-down": {
+   "file": "tiles/zone5/stairs-down.png",
+   "size": [
+    32,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going down",
+   "anchor": [
+    16,
+    42
+   ]
+  },
+  "zone5/stairs-up": {
+   "file": "tiles/zone5/stairs-up.png",
+   "size": [
+    32,
+    42
+   ],
+   "tiling": "none",
+   "use": "stairwell exit with stairs going up (arrival)",
+   "anchor": [
+    16,
+    42
+   ]
+  },
+  "zone5/stairwell": {
+   "file": "tiles/zone5/stairwell.png",
+   "size": [
+    96,
+    90
+   ],
+   "tiling": "none",
+   "use": "stairwell backdrop (concrete wall with stair flights), 96x90",
+   "anchor": [
+    48,
+    90
+   ]
+  },
+  "zone5/structure": {
+   "file": "tiles/zone5/structure.png",
+   "size": [
+    64,
+    64
+   ],
+   "tiling": "repeat-xy",
+   "use": "dark building structure: slabs between floors, gaps between rooms, unseen floors"
+  },
+  "zone5/vent": {
+   "file": "tiles/zone5/vent.png",
+   "size": [
+    64,
+    16
+   ],
+   "tiling": "repeat-x",
+   "use": "vent duct interior strip (top 16 px of a room)"
+  },
+  "zone5/wall-a": {
+   "file": "tiles/zone5/wall-a.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall, full room height (ceiling trim to floor); main wall"
+  },
+  "zone5/wall-b": {
+   "file": "tiles/zone5/wall-b.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone5/wall-c": {
+   "file": "tiles/zone5/wall-c.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "room back wall variant"
+  },
+  "zone5/window": {
+   "file": "tiles/zone5/window.png",
+   "size": [
+    64,
+    90
+   ],
+   "tiling": "repeat-x",
+   "use": "full-height window wall, opaque, city/zone view baked in"
+  }
+ },
+ "items": {
+  "zone1/ballroom-bar": {
+   "file": "items/zone1/ballroom-bar.png",
+   "size": [
+    49,
+    30
+   ],
+   "mount": "floor",
+   "anchor": [
+    24,
+    30
+   ]
+  },
+  "zone1/bookshelf": {
+   "file": "items/zone1/bookshelf.png",
+   "size": [
+    33,
+    40
+   ],
+   "mount": "floor",
+   "anchor": [
+    16,
+    40
+   ]
+  },
+  "zone1/champagne-tower": {
+   "file": "items/zone1/champagne-tower.png",
+   "size": [
+    14,
+    20
+   ],
+   "mount": "floor",
+   "anchor": [
+    7,
+    20
+   ]
+  },
+  "zone1/coat-rack": {
+   "file": "items/zone1/coat-rack.png",
+   "size": [
+    14,
+    30
+   ],
+   "mount": "floor",
+   "anchor": [
+    7,
+    30
+   ]
+  },
+  "zone1/executive-desk": {
+   "file": "items/zone1/executive-desk.png",
+   "size": [
+    36,
+    22
+   ],
+   "mount": "floor",
+   "anchor": [
+    18,
+    22
+   ]
+  },
+  "zone1/grand-piano": {
+   "file": "items/zone1/grand-piano.png",
+   "size": [
+    28,
+    30
+   ],
+   "mount": "floor",
+   "anchor": [
+    14,
+    30
+   ]
+  },
+  "zone1/party-sofa": {
+   "file": "items/zone1/party-sofa.png",
+   "size": [
+    36,
+    14
+   ],
+   "mount": "floor",
+   "anchor": [
+    18,
+    14
+   ]
+  },
+  "zone1/potted-palm": {
+   "file": "items/zone1/potted-palm.png",
+   "size": [
+    25,
+    30
+   ],
+   "mount": "floor",
+   "anchor": [
+    12,
+    30
+   ]
+  },
+  "zone1/snack-table": {
+   "file": "items/zone1/snack-table.png",
+   "size": [
+    32,
+    18
+   ],
+   "mount": "floor",
+   "anchor": [
+    16,
+    18
+   ]
+  },
+  "zone1/wine-rack": {
+   "file": "items/zone1/wine-rack.png",
+   "size": [
+    24,
+    32
+   ],
+   "mount": "floor",
+   "anchor": [
+    12,
+    32
+   ]
+  },
+  "zone2/conference-table": {
+   "file": "items/zone2/conference-table.png",
+   "size": [
+    56,
+    23
+   ],
+   "mount": "floor",
+   "anchor": [
+    28,
+    23
+   ]
+  },
+  "zone2/copy-machine": {
+   "file": "items/zone2/copy-machine.png",
+   "size": [
+    20,
+    20
+   ],
+   "mount": "floor",
+   "anchor": [
+    10,
+    20
+   ]
+  },
+  "zone2/cubicle-wall": {
+   "file": "items/zone2/cubicle-wall.png",
+   "size": [
+    33,
+    24
+   ],
+   "mount": "floor",
+   "anchor": [
+    16,
+    24
+   ]
+  },
+  "zone2/filing-cabinet": {
+   "file": "items/zone2/filing-cabinet.png",
+   "size": [
+    11,
+    20
+   ],
+   "mount": "floor",
+   "anchor": [
+    5,
+    20
+   ]
+  },
+  "zone2/mail-sorter": {
+   "file": "items/zone2/mail-sorter.png",
+   "size": [
+    24,
+    24
+   ],
+   "mount": "floor",
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "zone2/office-desk": {
+   "file": "items/zone2/office-desk.png",
+   "size": [
+    32,
+    25
+   ],
+   "mount": "floor",
+   "anchor": [
+    16,
+    25
+   ]
+  },
+  "zone2/server-rack": {
+   "file": "items/zone2/server-rack.png",
+   "size": [
+    21,
+    36
+   ],
+   "mount": "floor",
+   "anchor": [
+    10,
+    36
+   ]
+  },
+  "zone2/water-cooler": {
+   "file": "items/zone2/water-cooler.png",
+   "size": [
+    8,
+    22
+   ],
+   "mount": "floor",
+   "anchor": [
+    4,
+    22
+   ]
+  },
+  "zone3/centrifuge": {
+   "file": "items/zone3/centrifuge.png",
+   "size": [
+    13,
+    16
+   ],
+   "mount": "floor",
+   "anchor": [
+    6,
+    16
+   ]
+  },
+  "zone3/charging-bay-powered": {
+   "file": "items/zone3/charging-bay-powered.png",
+   "size": [
+    39,
+    44
+   ],
+   "mount": "floor",
+   "anchor": [
+    19,
+    44
+   ],
+   "stateOf": "charging-bay",
+   "offset": [
+    0,
+    0
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "zone3/charging-bay": {
+   "file": "items/zone3/charging-bay.png",
+   "size": [
+    39,
+    44
+   ],
+   "mount": "floor",
+   "anchor": [
+    19,
+    44
+   ]
+  },
+  "zone3/chemical-shelf": {
+   "file": "items/zone3/chemical-shelf.png",
+   "size": [
+    26,
+    32
+   ],
+   "mount": "floor",
+   "anchor": [
+    13,
+    32
+   ]
+  },
+  "zone3/decon-shower": {
+   "file": "items/zone3/decon-shower.png",
+   "size": [
+    24,
+    40
+   ],
+   "mount": "floor",
+   "anchor": [
+    12,
+    40
+   ]
+  },
+  "zone3/lab-bench": {
+   "file": "items/zone3/lab-bench.png",
+   "size": [
+    40,
+    24
+   ],
+   "mount": "floor",
+   "anchor": [
+    20,
+    24
+   ]
+  },
+  "zone3/lab-desk": {
+   "file": "items/zone3/lab-desk.png",
+   "size": [
+    30,
+    24
+   ],
+   "mount": "floor",
+   "anchor": [
+    15,
+    24
+   ]
+  },
+  "zone3/lab-tank-burst": {
+   "file": "items/zone3/lab-tank-burst.png",
+   "size": [
+    22,
+    40
+   ],
+   "mount": "floor",
+   "anchor": [
+    11,
+    40
+   ],
+   "stateOf": "lab-tank",
+   "offset": [
+    0,
+    0
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "zone3/lab-tank": {
+   "file": "items/zone3/lab-tank.png",
+   "size": [
+    22,
+    40
+   ],
+   "mount": "floor",
+   "anchor": [
+    11,
+    40
+   ]
+  },
+  "zone3/server-rack-lab": {
+   "file": "items/zone3/server-rack-lab.png",
+   "size": [
+    27,
+    28
+   ],
+   "mount": "floor",
+   "anchor": [
+    13,
+    28
+   ]
+  },
+  "zone3/specimen-fridge": {
+   "file": "items/zone3/specimen-fridge.png",
+   "size": [
+    19,
+    34
+   ],
+   "mount": "floor",
+   "anchor": [
+    9,
+    34
+   ]
+  },
+  "zone3/warning-sign": {
+   "file": "items/zone3/warning-sign.png",
+   "size": [
+    16,
+    10
+   ],
+   "mount": "wall",
+   "anchor": [
+    8,
+    5
+   ],
+   "anchorNote": "centre; hang on the wall"
+  },
+  "zone4/balcony-rail": {
+   "file": "items/zone4/balcony-rail.png",
+   "size": [
+    48,
+    18
+   ],
+   "mount": "floor",
+   "anchor": [
+    24,
+    18
+   ]
+  },
+  "zone4/clothes-rack": {
+   "file": "items/zone4/clothes-rack.png",
+   "size": [
+    30,
+    24
+   ],
+   "mount": "floor",
+   "anchor": [
+    15,
+    24
+   ]
+  },
+  "zone4/coffin-open": {
+   "file": "items/zone4/coffin-open.png",
+   "size": [
+    45,
+    21
+   ],
+   "mount": "floor",
+   "anchor": [
+    22,
+    21
+   ],
+   "stateOf": "coffin",
+   "offset": [
+    -1,
+    -4
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "zone4/coffin": {
+   "file": "items/zone4/coffin.png",
+   "size": [
+    36,
+    17
+   ],
+   "mount": "floor",
+   "anchor": [
+    18,
+    17
+   ]
+  },
+  "zone4/escalator": {
+   "file": "items/zone4/escalator.png",
+   "size": [
+    129,
+    100
+   ],
+   "mount": "floor",
+   "anchor": [
+    64,
+    100
+   ]
+  },
+  "zone4/fountain": {
+   "file": "items/zone4/fountain.png",
+   "size": [
+    44,
+    36
+   ],
+   "mount": "floor",
+   "anchor": [
+    22,
+    36
+   ]
+  },
+  "zone4/hotel-bed": {
+   "file": "items/zone4/hotel-bed.png",
+   "size": [
+    44,
+    27
+   ],
+   "mount": "floor",
+   "anchor": [
+    22,
+    27
+   ]
+  },
+  "zone4/luggage-cart": {
+   "file": "items/zone4/luggage-cart.png",
+   "size": [
+    20,
+    30
+   ],
+   "mount": "floor",
+   "anchor": [
+    10,
+    30
+   ]
+  },
+  "zone4/mannequin": {
+   "file": "items/zone4/mannequin.png",
+   "size": [
+    9,
+    28
+   ],
+   "mount": "floor",
+   "anchor": [
+    4,
+    28
+   ]
+  },
+  "zone4/shop-counter": {
+   "file": "items/zone4/shop-counter.png",
+   "size": [
+    36,
+    24
+   ],
+   "mount": "floor",
+   "anchor": [
+    18,
+    24
+   ]
+  },
+  "zone4/vending-machine": {
+   "file": "items/zone4/vending-machine.png",
+   "size": [
+    23,
+    34
+   ],
+   "mount": "floor",
+   "anchor": [
+    11,
+    34
+   ]
+  },
+  "zone5/elevator-sign": {
+   "file": "items/zone5/elevator-sign.png",
+   "size": [
+    24,
+    16
+   ],
+   "mount": "wall",
+   "anchor": [
+    12,
+    8
+   ],
+   "anchorNote": "centre; hang on the wall"
+  },
+  "zone5/lobby-desk": {
+   "file": "items/zone5/lobby-desk.png",
+   "size": [
+    48,
+    26
+   ],
+   "mount": "floor",
+   "anchor": [
+    24,
+    26
+   ]
+  },
+  "zone5/lobby-sofa": {
+   "file": "items/zone5/lobby-sofa.png",
+   "size": [
+    40,
+    17
+   ],
+   "mount": "floor",
+   "anchor": [
+    20,
+    17
+   ]
+  },
+  "zone5/monitor-wall": {
+   "file": "items/zone5/monitor-wall.png",
+   "size": [
+    64,
+    50
+   ],
+   "mount": "floor",
+   "anchor": [
+    32,
+    50
+   ]
+  },
+  "zone5/planter": {
+   "file": "items/zone5/planter.png",
+   "size": [
+    20,
+    24
+   ],
+   "mount": "floor",
+   "anchor": [
+    10,
+    24
+   ]
+  },
+  "zone5/revolving-door": {
+   "file": "items/zone5/revolving-door.png",
+   "size": [
+    50,
+    56
+   ],
+   "mount": "floor",
+   "anchor": [
+    25,
+    56
+   ]
+  },
+  "common/blueprint-table": {
+   "file": "items/common/blueprint-table.png",
+   "size": [
+    32,
+    25
+   ],
+   "mount": "floor",
+   "anchor": [
+    16,
+    25
+   ]
+  },
+  "common/broken-glass": {
+   "file": "items/common/broken-glass.png",
+   "size": [
+    24,
+    5
+   ],
+   "mount": "floor",
+   "anchor": [
+    12,
+    5
+   ]
+  },
+  "common/crate-broken": {
+   "file": "items/common/crate-broken.png",
+   "size": [
+    22,
+    18
+   ],
+   "mount": "floor",
+   "anchor": [
+    11,
+    18
+   ],
+   "stateOf": "crate",
+   "offset": [
+    -4,
+    -2
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "common/crate": {
+   "file": "items/common/crate.png",
+   "size": [
+    15,
+    14
+   ],
+   "mount": "floor",
+   "anchor": [
+    7,
+    14
+   ]
+  },
+  "common/door-ajar": {
+   "file": "items/common/door-ajar.png",
+   "size": [
+    22,
+    39
+   ],
+   "mount": "floor",
+   "anchor": [
+    11,
+    39
+   ],
+   "stateOf": "door",
+   "offset": [
+    0,
+    -1
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state",
+   "drawNote": "draw BEHIND the zone door-frame, bottom-centred on the frame opening (the frame posts hide the overlap)"
+  },
+  "common/door": {
+   "file": "items/common/door.png",
+   "size": [
+    22,
+    36
+   ],
+   "mount": "floor",
+   "anchor": [
+    11,
+    36
+   ],
+   "drawNote": "draw BEHIND the zone door-frame, bottom-centred on the frame opening (the frame posts hide the overlap)",
+   "use": "closed door; kicked-off = this sprite thrown in code"
+  },
+  "common/fuel-drum": {
+   "file": "items/common/fuel-drum.png",
+   "size": [
+    11,
+    16
+   ],
+   "mount": "floor",
+   "anchor": [
+    5,
+    16
+   ]
+  },
+  "common/fuse-box-on": {
+   "file": "items/common/fuse-box-on.png",
+   "size": [
+    12,
+    20
+   ],
+   "mount": "wall",
+   "anchor": [
+    6,
+    10
+   ],
+   "anchorNote": "centre; hang on the wall",
+   "stateOf": "fuse-box",
+   "offset": [
+    0,
+    -2
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "common/fuse-box": {
+   "file": "items/common/fuse-box.png",
+   "size": [
+    12,
+    18
+   ],
+   "mount": "wall",
+   "anchor": [
+    6,
+    9
+   ],
+   "anchorNote": "centre; hang on the wall"
+  },
+  "common/gun-locker-open": {
+   "file": "items/common/gun-locker-open.png",
+   "size": [
+    27,
+    37
+   ],
+   "mount": "floor",
+   "anchor": [
+    13,
+    37
+   ],
+   "stateOf": "gun-locker",
+   "offset": [
+    -1,
+    0
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "common/gun-locker": {
+   "file": "items/common/gun-locker.png",
+   "size": [
+    17,
+    36
+   ],
+   "mount": "floor",
+   "anchor": [
+    8,
+    36
+   ]
+  },
+  "common/keycard": {
+   "file": "items/common/keycard.png",
+   "size": [
+    9,
+    6
+   ],
+   "mount": "floor",
+   "anchor": [
+    4,
+    6
+   ]
+  },
+  "common/laser-emitter": {
+   "file": "items/common/laser-emitter.png",
+   "size": [
+    8,
+    8
+   ],
+   "mount": "wall",
+   "anchor": [
+    4,
+    4
+   ],
+   "anchorNote": "centre; hang on the wall"
+  },
+  "common/lockdown-door-open": {
+   "file": "items/common/lockdown-door-open.png",
+   "size": [
+    39,
+    42
+   ],
+   "mount": "floor",
+   "anchor": [
+    19,
+    42
+   ],
+   "stateOf": "lockdown-door",
+   "offset": [
+    0,
+    0
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state",
+   "drawNote": "draw BEHIND the zone door-frame, bottom-centred on the frame opening (the frame posts hide the overlap)"
+  },
+  "common/lockdown-door": {
+   "file": "items/common/lockdown-door.png",
+   "size": [
+    39,
+    42
+   ],
+   "mount": "floor",
+   "anchor": [
+    19,
+    42
+   ],
+   "drawNote": "draw BEHIND the zone door-frame, bottom-centred on the frame opening (the frame posts hide the overlap)"
+  },
+  "common/medkit": {
+   "file": "items/common/medkit.png",
+   "size": [
+    12,
+    11
+   ],
+   "mount": "floor",
+   "anchor": [
+    6,
+    11
+   ]
+  },
+  "common/monitor-bank": {
+   "file": "items/common/monitor-bank.png",
+   "size": [
+    40,
+    23
+   ],
+   "mount": "floor",
+   "anchor": [
+    20,
+    23
+   ]
+  },
+  "common/restroom-stalls": {
+   "file": "items/common/restroom-stalls.png",
+   "size": [
+    48,
+    38
+   ],
+   "mount": "floor",
+   "anchor": [
+    24,
+    38
+   ]
+  },
+  "common/shelves": {
+   "file": "items/common/shelves.png",
+   "size": [
+    31,
+    36
+   ],
+   "mount": "floor",
+   "anchor": [
+    15,
+    36
+   ]
+  },
+  "common/snack": {
+   "file": "items/common/snack.png",
+   "size": [
+    9,
+    5
+   ],
+   "mount": "floor",
+   "anchor": [
+    4,
+    5
+   ]
+  },
+  "common/turret-off": {
+   "file": "items/common/turret-off.png",
+   "size": [
+    19,
+    24
+   ],
+   "mount": "wall",
+   "anchor": [
+    9,
+    12
+   ],
+   "anchorNote": "centre; hang on the wall",
+   "stateOf": "turret",
+   "offset": [
+    -1,
+    -6
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "common/turret": {
+   "file": "items/common/turret.png",
+   "size": [
+    18,
+    19
+   ],
+   "mount": "wall",
+   "anchor": [
+    9,
+    9
+   ],
+   "anchorNote": "centre; hang on the wall"
+  },
+  "common/uv-lamp-broken": {
+   "file": "items/common/uv-lamp-broken.png",
+   "size": [
+    16,
+    7
+   ],
+   "mount": "ceiling",
+   "anchor": [
+    8,
+    0
+   ],
+   "stateOf": "uv-lamp",
+   "offset": [
+    0,
+    0
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "common/uv-lamp": {
+   "file": "items/common/uv-lamp.png",
+   "size": [
+    16,
+    6
+   ],
+   "mount": "ceiling",
+   "anchor": [
+    8,
+    0
+   ]
+  },
+  "common/vault-door-open": {
+   "file": "items/common/vault-door-open.png",
+   "size": [
+    50,
+    48
+   ],
+   "mount": "floor",
+   "anchor": [
+    25,
+    48
+   ],
+   "stateOf": "vault-door",
+   "offset": [
+    0,
+    0
+   ],
+   "offsetNote": "top-left of this image relative to the top-left of the first state"
+  },
+  "common/vault-door": {
+   "file": "items/common/vault-door.png",
+   "size": [
+    48,
+    48
+   ],
+   "mount": "floor",
+   "anchor": [
+    24,
+    48
+   ]
+  },
+  "common/vault-key": {
+   "file": "items/common/vault-key.png",
+   "size": [
+    5,
+    11
+   ],
+   "mount": "floor",
+   "anchor": [
+    2,
+    11
+   ]
+  },
+  "common/vent-grate": {
+   "file": "items/common/vent-grate.png",
+   "size": [
+    16,
+    10
+   ],
+   "mount": "ceiling",
+   "anchor": [
+    8,
+    0
+   ]
+  },
+  "common/wall-switch": {
+   "file": "items/common/wall-switch.png",
+   "size": [
+    6,
+    8
+   ],
+   "mount": "wall",
+   "anchor": [
+    3,
+    4
+   ],
+   "anchorNote": "centre; hang on the wall"
+  },
+  "common/workbench": {
+   "file": "items/common/workbench.png",
+   "size": [
+    48,
+    31
+   ],
+   "mount": "floor",
+   "anchor": [
+    24,
+    31
+   ]
+  },
+  "weapons/arc-zapper": {
+   "file": "items/weapons/arc-zapper.png",
+   "size": [
+    18,
+    10
+   ],
+   "facing": "right",
+   "use": "UNIT-9 alt: arc zapper (icon)"
+  },
+  "weapons/bat-swarm": {
+   "file": "items/weapons/bat-swarm.png",
+   "size": [
+    18,
+    12
+   ],
+   "facing": "right",
+   "use": "Vesper alt: bat swarm (icon)"
+  },
+  "weapons/cluster-launcher": {
+   "file": "items/weapons/cluster-launcher.png",
+   "size": [
+    20,
+    10
+   ],
+   "facing": "right",
+   "use": "Kaboom alt: cluster launcher (icon)"
+  },
+  "weapons/double-barrel": {
+   "file": "items/weapons/double-barrel.png",
+   "size": [
+    22,
+    10
+   ],
+   "facing": "right",
+   "use": "Mags alt: double-barrel (icon)"
+  },
+  "weapons/flamethrower-held": {
+   "file": "items/weapons/flamethrower-held.png",
+   "size": [
+    20,
+    7
+   ],
+   "facing": "right",
+   "handPoint": [
+    4,
+    6
+   ],
+   "use": "held overlay, drawn with handPoint on the hero weapon-mask centre"
+  },
+  "weapons/flamethrower-icon": {
+   "file": "items/weapons/flamethrower-icon.png",
+   "size": [
+    24,
+    8
+   ],
+   "facing": "right",
+   "use": "HUD/crew-card icon"
+  },
+  "weapons/flamethrower-pickup": {
+   "file": "items/weapons/flamethrower-pickup.png",
+   "size": [
+    26,
+    10
+   ],
+   "facing": "right",
+   "use": "floor pickup (1-px warning-yellow outline)",
+   "anchor": [
+    13,
+    10
+   ]
+  },
+  "weapons/lever-rifle": {
+   "file": "items/weapons/lever-rifle.png",
+   "size": [
+    24,
+    9
+   ],
+   "facing": "right",
+   "use": "Nick alt: lever-action rifle (icon)"
+  },
+  "weapons/nail-spray": {
+   "file": "items/weapons/nail-spray.png",
+   "size": [
+    15,
+    12
+   ],
+   "facing": "right",
+   "use": "Patch alt: nail spray (icon)"
+  },
+  "weapons/rocket-launcher-held": {
+   "file": "items/weapons/rocket-launcher-held.png",
+   "size": [
+    22,
+    7
+   ],
+   "facing": "right",
+   "handPoint": [
+    6,
+    6
+   ],
+   "use": "held overlay, drawn with handPoint on the hero weapon-mask centre"
+  },
+  "weapons/rocket-launcher-icon": {
+   "file": "items/weapons/rocket-launcher-icon.png",
+   "size": [
+    24,
+    8
+   ],
+   "facing": "right",
+   "use": "HUD/crew-card icon"
+  },
+  "weapons/rocket-launcher-pickup": {
+   "file": "items/weapons/rocket-launcher-pickup.png",
+   "size": [
+    26,
+    10
+   ],
+   "facing": "right",
+   "use": "floor pickup (1-px warning-yellow outline)",
+   "anchor": [
+    13,
+    10
+   ]
+  },
+  "weapons/silenced-smg": {
+   "file": "items/weapons/silenced-smg.png",
+   "size": [
+    22,
+    11
+   ],
+   "facing": "right",
+   "use": "Whisper alt: silenced SMG (icon)"
+  },
+  "weapons/twin-cannons": {
+   "file": "items/weapons/twin-cannons.png",
+   "size": [
+    17,
+    12
+   ],
+   "facing": "right",
+   "use": "Deuce alt: twin hand cannons (icon)"
+  },
+  "soundcheck/boombox": {
+   "file": "items/soundcheck/boombox.png",
+   "size": [
+    48,
+    32
+   ],
+   "mount": "floor",
+   "anchor": [
+    24,
+    32
+   ],
+   "use": "Sound Check boombox prop (1-px shadow outline)"
+  },
+  "soundcheck/target-zombie": {
+   "file": "items/soundcheck/target-zombie.png",
+   "size": [
+    24,
+    32
+   ],
+   "mount": "floor",
+   "anchor": [
+    12,
+    32
+   ],
+   "use": "Sound Check cardboard practice-target zombie on a stand (Guns pads shoot at it); bullseye on chest at about [12,13]"
+  }
+ },
+ "bg": {
+  "skyline-far": {
+   "file": "bg/skyline-far.png",
+   "size": [
+    960,
+    270
+   ],
+   "tiling": "repeat-x (parallax far)",
+   "use": "night sky + far skyline, opaque",
+   "safeArea": null
+  },
+  "skyline-near": {
+   "file": "bg/skyline-near.png",
+   "size": [
+    960,
+    270
+   ],
+   "tiling": "repeat-x (parallax near)",
+   "use": "near rooftops, transparent sky",
+   "safeArea": null
+  },
+  "title": {
+   "file": "bg/title.png",
+   "size": [
+    600,
+    270
+   ],
+   "tiling": "none",
+   "use": "title-art: tower at night, horde at its foot (no logo; draw it in code over the upper-middle sky)",
+   "safeArea": "centre 480 px"
+  },
+  "street-dawn": {
+   "file": "bg/street-dawn.png",
+   "size": [
+    600,
+    270
+   ],
+   "tiling": "none",
+   "use": "empty street at dawn (edit of title-art), crew drawn on top in code",
+   "safeArea": "centre 480 px"
+  },
+  "roof-hub": {
+   "file": "bg/roof-hub.png",
+   "size": [
+    600,
+    270
+   ],
+   "tiling": "none",
+   "use": "the Roof (copy of mockup, radio display blanked, palette-quantised); radio monitor sits at about x 284-326, y 178-210",
+   "safeArea": "centre 480 px"
+  },
+  "sound-booth": {
+   "file": "bg/sound-booth.png",
+   "size": [
+    600,
+    270
+   ],
+   "tiling": "none",
+   "use": "Sound Check radio shack interior (empty, no text): foam walls, gear racks left (x 0-150) and right (x 420-600), window onto the night skyline with the mast at about x 195-400, y 30-135; open stage floor in the middle (about x 150-450, y 120-235, lamp-lit oval at y 195-235); lower third (y 180-270) is plain wood floor for the mixing desk UI",
+   "safeArea": "centre 480 px"
+  }
+ },
+ "ui": {
+  "panel": {
+   "file": "ui/panel.png",
+   "size": [
+    89,
+    96
+   ],
+   "nineSlice": [
+    12,
+    12,
+    12,
+    12
+   ],
+   "nineSliceNote": "left,top,right,bottom insets; edges and centre are uniform so they can stretch or repeat"
+  },
+  "button": {
+   "file": "ui/button.png",
+   "size": [
+    94,
+    24
+   ],
+   "nineSlice": [
+    7,
+    7,
+    7,
+    7
+   ],
+   "nineSliceNote": "left,top,right,bottom insets; edges and centre are uniform so they can stretch or repeat"
+  },
+  "button-focus": {
+   "file": "ui/button-focus.png",
+   "size": [
+    92,
+    24
+   ],
+   "nineSlice": [
+    7,
+    7,
+    7,
+    7
+   ],
+   "nineSliceNote": "left,top,right,bottom insets; edges and centre are uniform so they can stretch or repeat"
+  },
+  "button-pressed": {
+   "file": "ui/button-pressed.png",
+   "size": [
+    94,
+    24
+   ],
+   "nineSlice": [
+    7,
+    7,
+    7,
+    7
+   ],
+   "nineSliceNote": "left,top,right,bottom insets; edges and centre are uniform so they can stretch or repeat"
+  },
+  "radio-monitor": {
+   "file": "ui/radio-monitor.png",
+   "size": [
+    64,
+    48
+   ],
+   "anchor": [
+    32,
+    48
+   ],
+   "screen": {
+    "x": 8,
+    "y": 13,
+    "w": 32,
+    "h": 25
+   },
+   "use": "roof radio set; draw static / Signal Lost / summary inside screen rect"
+  },
+  "app-icon-512": {
+   "file": "ui/app-icon-512.png",
+   "size": [
+    512,
+    512
+   ],
+   "use": "square app icon (128-px pixel art at 4x), opaque full bleed; hero head inside centre 70%. Make favicon/other sizes from it in code."
+  },
+  "workshop": {
+   "crew-kaboom": {
+    "file": "ui/workshop/crew-kaboom.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "crew-patch": {
+    "file": "ui/workshop/crew-patch.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "kit-fourth": {
+    "file": "ui/workshop/kit-fourth.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "kit-heart": {
+    "file": "ui/workshop/kit-heart.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "kit-medkit": {
+    "file": "ui/workshop/kit-medkit.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "overload-bigger-bang": {
+    "file": "ui/workshop/overload-bigger-bang.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "overload-dead-mans-switch": {
+    "file": "ui/workshop/overload-dead-mans-switch.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "overload-deep-pulse": {
+    "file": "ui/workshop/overload-deep-pulse.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "sensor-mk2": {
+    "file": "ui/workshop/sensor-mk2.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "sensor-mk3": {
+    "file": "ui/workshop/sensor-mk3.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "sensor-mk4": {
+    "file": "ui/workshop/sensor-mk4.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "sensor-mk5": {
+    "file": "ui/workshop/sensor-mk5.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "weapon-deuce": {
+    "file": "ui/workshop/weapon-deuce.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "weapon-kaboom": {
+    "file": "ui/workshop/weapon-kaboom.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "weapon-mags": {
+    "file": "ui/workshop/weapon-mags.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "weapon-nick": {
+    "file": "ui/workshop/weapon-nick.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "weapon-patch": {
+    "file": "ui/workshop/weapon-patch.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "weapon-unit9": {
+    "file": "ui/workshop/weapon-unit9.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "weapon-vesper": {
+    "file": "ui/workshop/weapon-vesper.png",
+    "size": [
+     24,
+     24
+    ]
+   },
+   "weapon-whisper": {
+    "file": "ui/workshop/weapon-whisper.png",
+    "size": [
+     24,
+     24
+    ]
+   }
+  },
+  "workshopNote": "24x24 icons, ids: weapon-<hero> (8 alternates), crew-kaboom, crew-patch, sensor-mk2..mk5 (level shown by 2-5 yellow pips), overload-bigger-bang, overload-deep-pulse, overload-dead-mans-switch, kit-heart, kit-medkit, kit-fourth",
+  "soundcheck": {
+   "music": {
+    "file": "ui/soundcheck/music.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: music note"
+   },
+   "speaker": {
+    "file": "ui/soundcheck/speaker.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: speaker / generic sound"
+   },
+   "footsteps": {
+    "file": "ui/soundcheck/footsteps.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: footsteps"
+   },
+   "door": {
+    "file": "ui/soundcheck/door.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: door"
+   },
+   "keycard": {
+    "file": "ui/soundcheck/keycard.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: key / keycard"
+   },
+   "elevator": {
+    "file": "ui/soundcheck/elevator.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: elevator"
+   },
+   "fuse": {
+    "file": "ui/soundcheck/fuse.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: fuse / power (lightning)"
+   },
+   "alarm": {
+    "file": "ui/soundcheck/alarm.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: alarm bell"
+   },
+   "medkit": {
+    "file": "ui/soundcheck/medkit.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: medkit cross"
+   },
+   "crate": {
+    "file": "ui/soundcheck/crate.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: crate"
+   },
+   "coins": {
+    "file": "ui/soundcheck/coins.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: coins / supplies"
+   },
+   "radio": {
+    "file": "ui/soundcheck/radio.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: radio wave"
+   },
+   "explosion": {
+    "file": "ui/soundcheck/explosion.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: explosion burst"
+   },
+   "gun": {
+    "file": "ui/soundcheck/gun.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: gun"
+   },
+   "skull": {
+    "file": "ui/soundcheck/skull.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: skull (zombie)"
+   },
+   "speech": {
+    "file": "ui/soundcheck/speech.png",
+    "size": [
+     16,
+     16
+    ],
+    "use": "Sound Check pad icon: speech bubble (voice)"
+   }
+  }
+ }
+}

@@ -36,3 +36,9 @@ Running total (flat rates): $20.09
 8 heroes (idle, run 4, shoot 2, kick 3, crouch-shoot 2, crawl 2 [not UNIT-9], special 2), 6 zombies (idle, walk 4, attack 2), 8 portraits, 7 risen sets in code. 167 imagegen2 images (via anim8gen) for 161 accepted frames and portraits, ≈ $0.063 per accepted frame. **$10.10.** Files: game/assets/sprites/ (+ manifest.json), game/assets/ui/portraits/. Contact sheets: .gamegen/candidates/chars/sheets/.
 
 Running total (flat rates): $30.19 of $50
+
+## Sound Check art (done 2026-11-27)
+
+bg/sound-booth.png (nanogen, $0.134), items/soundcheck/boombox.png and target-zombie.png (imagegen2, $0.106), ui/soundcheck/ 16 pad icons (imagegen2, 2 sheets, $0.09; radio icon drawn in Pillow). **$0.33.**
+
+Running total (flat rates): $30.52 of $60

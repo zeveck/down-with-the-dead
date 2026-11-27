@@ -1,0 +1,977 @@
+{
+ "about": "Down With the Dead audio. All files normalised in a scratch pass: music/stings to about -16 LUFS, one-shot sfx to about -16 LUFS where peaks allow (transient sounds land -17 to -25 LUFS with peaks at -1.5 dBFS), sfx loops to -20 LUFS. \"volume\" is a suggested 0-1 gain for an even mix (multiply by the player's music/effects setting). Variants: pick one at random per play. Voice lines: ElevenLabs eleven_v4, trimmed of silence, about -16 LUFS.",
+ "music": [
+  {
+   "id": "music-title",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/music/music-title.mp3",
+   "duration": 120.059,
+   "crossfade_s": 1.5
+  },
+  {
+   "id": "music-z1",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/music/music-z1.mp3",
+   "duration": 120.059,
+   "note": "slow-burn build: first ~20 s quieter (-24 dB RMS) than the rest",
+   "crossfade_s": 1.5
+  },
+  {
+   "id": "music-z2",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/music/music-z2.mp3",
+   "duration": 120.059,
+   "crossfade_s": 1.5
+  },
+  {
+   "id": "music-z3",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/music/music-z3.mp3",
+   "duration": 120.059,
+   "note": "quiet glitchy intro ~15 s; last ~2 s near silent",
+   "crossfade_s": 1.5
+  },
+  {
+   "id": "music-z4",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/music/music-z4.mp3",
+   "duration": 120.059,
+   "crossfade_s": 1.5
+  },
+  {
+   "id": "music-z5",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/music/music-z5.mp3",
+   "duration": 120.059,
+   "note": "fades out over the last ~6 s with ~3 s of near-silence at the end; start the crossfade before it",
+   "crossfade_s": 1.5
+  }
+ ],
+ "stings": [
+  {
+   "id": "sting-fallen",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/music/sting-fallen.mp3",
+   "duration": 7.053
+  },
+  {
+   "id": "sting-win",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/music/sting-win.mp3",
+   "duration": 8.072
+  }
+ ],
+ "sfx": [
+  {
+   "id": "acid-sizzle",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/acid-sizzle.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "arc-zap",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arc-zap.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "arm-laser",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/arm-laser.mp3",
+   "duration": 0.731
+  },
+  {
+   "id": "bat-swarm",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/bat-swarm.mp3",
+   "duration": 1.228
+  },
+  {
+   "id": "bloater-pop",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/bloater-pop.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "breach-beep",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/breach-beep.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "brute-roar",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/brute-roar.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "claw-swipe",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/claw-swipe.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "cluster-pop",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/cluster-pop.mp3",
+   "duration": 1.045,
+   "note": "take 2: three quick pops in the first 0.12 s"
+  },
+  {
+   "id": "coffin-creak",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/coffin-creak.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "crawler-skitter",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/crawler-skitter.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "death-female",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/death-female.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "death-male",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/death-male.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "door-creak",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/door-creak.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "door-kick",
+   "loop": false,
+   "volume": 0.8,
+   "file": "assets/audio/sfx/door-kick.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "door-kick-shove",
+   "loop": false,
+   "volume": 0.8,
+   "file": "assets/audio/sfx/door-kick-shove.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "door-smash",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/door-smash.mp3",
+   "duration": 1.228
+  },
+  {
+   "id": "double-barrel",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/double-barrel.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "elbow-drop",
+   "loop": false,
+   "volume": 0.8,
+   "file": "assets/audio/sfx/elbow-drop.mp3",
+   "duration": 0.914
+  },
+  {
+   "id": "elevator-ding",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/elevator-ding.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "elevator-hum",
+   "loop": true,
+   "volume": 0.4,
+   "file": "assets/audio/sfx/elevator-hum.mp3",
+   "duration": 2.038
+  },
+  {
+   "id": "empty-click",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/empty-click.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "explosion",
+   "loop": false,
+   "volume": 0.95,
+   "variants": [
+    {
+     "file": "assets/audio/sfx/explosion-large.mp3",
+     "duration": 2.038
+    },
+    {
+     "file": "assets/audio/sfx/explosion-medium.mp3",
+     "duration": 1.802
+    },
+    {
+     "file": "assets/audio/sfx/explosion-small.mp3",
+     "duration": 1.228
+    }
+   ]
+  },
+  {
+   "id": "flamethrower",
+   "loop": true,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/flamethrower.mp3",
+   "duration": 0.888,
+   "note": "cut from the steady part of the take and crossfaded into a 0.89 s loop"
+  },
+  {
+   "id": "fuse-flip",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/fuse-flip.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "glass-crunch",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/glass-crunch.mp3",
+   "duration": 0.627
+  },
+  {
+   "id": "grenade-launch",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/grenade-launch.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "hand-cannon",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/hand-cannon.mp3",
+   "duration": 0.914
+  },
+  {
+   "id": "heal-chime",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/heal-chime.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "horde-loop",
+   "loop": true,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/horde-loop.mp3",
+   "duration": 8.046
+  },
+  {
+   "id": "hurt",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/hurt.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "jump",
+   "loop": false,
+   "volume": 0.35,
+   "file": "assets/audio/sfx/jump.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "keycard-beep",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/keycard-beep.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "land",
+   "loop": false,
+   "volume": 0.4,
+   "file": "assets/audio/sfx/land.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "lever-rifle",
+   "loop": false,
+   "volume": 0.8,
+   "file": "assets/audio/sfx/lever-rifle.mp3",
+   "duration": 1.228
+  },
+  {
+   "id": "lockdown-slam",
+   "loop": false,
+   "volume": 0.85,
+   "file": "assets/audio/sfx/lockdown-slam.mp3",
+   "duration": 1.228
+  },
+  {
+   "id": "map-open",
+   "loop": false,
+   "volume": 0.45,
+   "file": "assets/audio/sfx/map-open.mp3",
+   "duration": 0.627
+  },
+  {
+   "id": "mist-whoosh",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/mist-whoosh.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "nail-gun",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/nail-gun.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "nail-spray",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/nail-spray.mp3",
+   "duration": 0.731
+  },
+  {
+   "id": "overload-blast",
+   "loop": false,
+   "volume": 1.0,
+   "file": "assets/audio/sfx/overload-blast.mp3",
+   "duration": 2.508,
+   "note": "deep sub-bass boom with a long rumble (take 2); can still be layered with explosion-large"
+  },
+  {
+   "id": "overload-whine",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/overload-whine.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "pickup-medkit",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/pickup-medkit.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "pickup-supplies",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/pickup-supplies.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "pickup-weapon",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/pickup-weapon.mp3",
+   "duration": 0.627
+  },
+  {
+   "id": "pistol-dual",
+   "loop": false,
+   "volume": 0.7,
+   "variants": [
+    {
+     "file": "assets/audio/sfx/pistol-dual-1.mp3",
+     "duration": 0.627
+    },
+    {
+     "file": "assets/audio/sfx/pistol-dual-2.mp3",
+     "duration": 0.627
+    },
+    {
+     "file": "assets/audio/sfx/pistol-dual-3.mp3",
+     "duration": 0.627
+    }
+   ]
+  },
+  {
+   "id": "radio-static",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/radio-static.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "rescue-fanfare",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/rescue-fanfare.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "revolver",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/revolver.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "revolving-door",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/revolving-door.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "robot-powerup",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/robot-powerup.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "robot-shutdown",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/robot-shutdown.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "rocket-launch",
+   "loop": false,
+   "volume": 0.8,
+   "file": "assets/audio/sfx/rocket-launch.mp3",
+   "duration": 1.228
+  },
+  {
+   "id": "roll-whoosh",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/roll-whoosh.mp3",
+   "duration": 0.627
+  },
+  {
+   "id": "runner-screech",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/runner-screech.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "scan-pulse",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/scan-pulse.mp3",
+   "duration": 1.228
+  },
+  {
+   "id": "screamer-shriek",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/screamer-shriek.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "shield-hum",
+   "loop": true,
+   "volume": 0.4,
+   "file": "assets/audio/sfx/shield-hum.mp3",
+   "duration": 2.038
+  },
+  {
+   "id": "shotgun",
+   "loop": false,
+   "volume": 0.8,
+   "variants": [
+    {
+     "file": "assets/audio/sfx/shotgun-1.mp3",
+     "duration": 0.836
+    },
+    {
+     "file": "assets/audio/sfx/shotgun-2.mp3",
+     "duration": 0.914
+    }
+   ]
+  },
+  {
+   "id": "shoulder-slam",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/shoulder-slam.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "silenced-shot",
+   "loop": false,
+   "volume": 0.5,
+   "variants": [
+    {
+     "file": "assets/audio/sfx/silenced-shot-1.mp3",
+     "duration": 0.522
+    },
+    {
+     "file": "assets/audio/sfx/silenced-shot-2.mp3",
+     "duration": 0.522
+    }
+   ]
+  },
+  {
+   "id": "silent-crunch",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/silent-crunch.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "smg-silenced",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/smg-silenced.mp3",
+   "duration": 0.836
+  },
+  {
+   "id": "smoke-puff",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/smoke-puff.mp3",
+   "duration": 0.836,
+   "note": "take 2: a pop then a soft hiss; quiet by nature"
+  },
+  {
+   "id": "steps-bare",
+   "loop": false,
+   "volume": 0.3,
+   "variants": [
+    {
+     "file": "assets/audio/sfx/steps-bare-1.mp3",
+     "duration": 0.522
+    },
+    {
+     "file": "assets/audio/sfx/steps-bare-2.mp3",
+     "duration": 0.522
+    }
+   ]
+  },
+  {
+   "id": "steps-shoes",
+   "loop": false,
+   "volume": 0.3,
+   "variants": [
+    {
+     "file": "assets/audio/sfx/steps-shoes-1.mp3",
+     "duration": 0.522
+    },
+    {
+     "file": "assets/audio/sfx/steps-shoes-2.mp3",
+     "duration": 0.522
+    }
+   ]
+  },
+  {
+   "id": "switch-click",
+   "loop": false,
+   "volume": 0.45,
+   "file": "assets/audio/sfx/switch-click.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "toast",
+   "loop": false,
+   "volume": 0.4,
+   "file": "assets/audio/sfx/toast.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "tripwire-alarm",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/tripwire-alarm.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "turret-beep",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/turret-beep.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "turret-shot",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/turret-shot.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "ui-move",
+   "loop": false,
+   "volume": 0.3,
+   "file": "assets/audio/sfx/ui-move.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "ui-select",
+   "loop": false,
+   "volume": 0.4,
+   "file": "assets/audio/sfx/ui-select.mp3",
+   "duration": 0.522
+  },
+  {
+   "id": "uv-burn",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/uv-burn.mp3",
+   "duration": 1.045
+  },
+  {
+   "id": "vault-door",
+   "loop": false,
+   "volume": 0.75,
+   "file": "assets/audio/sfx/vault-door.mp3",
+   "duration": 2.038
+  },
+  {
+   "id": "vent-crawl",
+   "loop": true,
+   "volume": 0.4,
+   "file": "assets/audio/sfx/vent-crawl.mp3",
+   "duration": 2.038
+  },
+  {
+   "id": "wake-sting",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/wake-sting.mp3",
+   "duration": 0.627
+  },
+  {
+   "id": "workshop-buy",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/workshop-buy.mp3",
+   "duration": 0.627
+  },
+  {
+   "id": "zombie-bite",
+   "loop": false,
+   "volume": 0.7,
+   "file": "assets/audio/sfx/zombie-bite.mp3",
+   "duration": 0.627
+  },
+  {
+   "id": "zombie-groan",
+   "loop": false,
+   "volume": 0.45,
+   "file": "assets/audio/sfx/zombie-groan.mp3",
+   "duration": 1.515
+  },
+  {
+   "id": "zombie-hit",
+   "loop": false,
+   "volume": 0.55,
+   "variants": [
+    {
+     "file": "assets/audio/sfx/zombie-hit-1.mp3",
+     "duration": 0.522
+    },
+    {
+     "file": "assets/audio/sfx/zombie-hit-2.mp3",
+     "duration": 0.522
+    },
+    {
+     "file": "assets/audio/sfx/zombie-hit-3.mp3",
+     "duration": 0.522
+    }
+   ]
+  },
+  {
+   "id": "zombie-splat",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/zombie-splat.mp3",
+   "duration": 0.836
+  }
+ ],
+ "vo": [
+  {
+   "id": "deuce-overload",
+   "hero": "deuce",
+   "line": "Encore's on me!",
+   "voice": "Adam - Dominant, Firm",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/deuce-overload.mp3",
+   "duration": 1.646
+  },
+  {
+   "id": "deuce-rescued",
+   "hero": "deuce",
+   "line": "About time. I was getting bored.",
+   "voice": "Adam - Dominant, Firm",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/deuce-rescued.mp3",
+   "duration": 2.534
+  },
+  {
+   "id": "deuce-setout",
+   "hero": "deuce",
+   "line": "Showtime, baby.",
+   "voice": "Adam - Dominant, Firm",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/deuce-setout.mp3",
+   "duration": 1.672
+  },
+  {
+   "id": "kaboom-overload",
+   "hero": "kaboom",
+   "line": "Now THAT'S a blast!",
+   "voice": "Harry - Fierce Warrior",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/kaboom-overload.mp3",
+   "duration": 2.508
+  },
+  {
+   "id": "kaboom-rescued",
+   "hero": "kaboom",
+   "line": "Any more of those drums?",
+   "voice": "Harry - Fierce Warrior",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/kaboom-rescued.mp3",
+   "duration": 1.567
+  },
+  {
+   "id": "kaboom-setout",
+   "hero": "kaboom",
+   "line": "Fire in the hole!",
+   "voice": "Harry - Fierce Warrior",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/kaboom-setout.mp3",
+   "duration": 1.28
+  },
+  {
+   "id": "mags-overload",
+   "hero": "mags",
+   "line": "This floor's condemned.",
+   "voice": "Sarah - Mature, Reassuring, Confident",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/mags-overload.mp3",
+   "duration": 1.802
+  },
+  {
+   "id": "mags-rescued",
+   "hero": "mags",
+   "line": "Hand me something loud.",
+   "voice": "Sarah - Mature, Reassuring, Confident",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/mags-rescued.mp3",
+   "duration": 1.646
+  },
+  {
+   "id": "mags-setout",
+   "hero": "mags",
+   "line": "My building. My rules.",
+   "voice": "Sarah - Mature, Reassuring, Confident",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/mags-setout.mp3",
+   "duration": 2.247
+  },
+  {
+   "id": "nick-overload",
+   "hero": "nick",
+   "line": "Happy trails, deadheads!",
+   "voice": "Callum - Husky Trickster",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/nick-overload.mp3",
+   "duration": 2.038
+  },
+  {
+   "id": "nick-rescued",
+   "hero": "nick",
+   "line": "Giddy-up, deadheads!",
+   "voice": "Callum - Husky Trickster",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/nick-rescued.mp3",
+   "duration": 1.75,
+   "note": "same recording as nick-setout (design: one recording)"
+  },
+  {
+   "id": "nick-setout",
+   "hero": "nick",
+   "line": "Giddy-up, deadheads!",
+   "voice": "Callum - Husky Trickster",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/nick-setout.mp3",
+   "duration": 1.75
+  },
+  {
+   "id": "nick-yelp",
+   "hero": "nick",
+   "line": "Ow! Glass!",
+   "voice": "Callum - Husky Trickster",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/nick-yelp.mp3",
+   "duration": 1.802
+  },
+  {
+   "id": "patch-overload",
+   "hero": "patch",
+   "line": "Do not resuscitate.",
+   "voice": "Laura - Enthusiast, Quirky Attitude",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/patch-overload.mp3",
+   "duration": 1.698
+  },
+  {
+   "id": "patch-rescued",
+   "hero": "patch",
+   "line": "Who's hurt? Everyone? Great.",
+   "voice": "Laura - Enthusiast, Quirky Attitude",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/patch-rescued.mp3",
+   "duration": 3.03
+  },
+  {
+   "id": "patch-setout",
+   "hero": "patch",
+   "line": "Try not to bleed.",
+   "voice": "Laura - Enthusiast, Quirky Attitude",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/patch-setout.mp3",
+   "duration": 1.463
+  },
+  {
+   "id": "unit9-overload",
+   "hero": "unit9",
+   "line": "Warranty void. Goodbye, friend.",
+   "voice": "River - Relaxed, Neutral, Informative",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/unit9-overload.mp3",
+   "duration": 2.612,
+   "note": "calm voice; apply the robot filter in code"
+  },
+  {
+   "id": "unit9-rescued",
+   "hero": "unit9",
+   "line": "Power restored. Hello, friend.",
+   "voice": "River - Relaxed, Neutral, Informative",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/unit9-rescued.mp3",
+   "duration": 2.247,
+   "note": "calm voice; apply the robot filter in code"
+  },
+  {
+   "id": "unit9-setout",
+   "hero": "unit9",
+   "line": "Commencing patrol. Have a nice day.",
+   "voice": "River - Relaxed, Neutral, Informative",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/unit9-setout.mp3",
+   "duration": 2.299,
+   "note": "calm voice; apply the robot filter in code"
+  },
+  {
+   "id": "vesper-overload",
+   "hero": "vesper",
+   "line": "Remember me... dramatically.",
+   "voice": "Lily - Velvety Actress",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/vesper-overload.mp3",
+   "duration": 2.873
+  },
+  {
+   "id": "vesper-rescued",
+   "hero": "vesper",
+   "line": "Three centuries, and *this* wakes me?",
+   "voice": "Lily - Velvety Actress",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/vesper-rescued.mp3",
+   "duration": 3.161
+  },
+  {
+   "id": "vesper-setout",
+   "hero": "vesper",
+   "line": "How tedious. Lead on.",
+   "voice": "Lily - Velvety Actress",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/vesper-setout.mp3",
+   "duration": 2.873
+  },
+  {
+   "id": "whisper-overload",
+   "hero": "whisper",
+   "line": "Sorry. This one's loud.",
+   "voice": "Matilda - Knowledgable, Professional",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/whisper-overload.mp3",
+   "duration": 2.325
+  },
+  {
+   "id": "whisper-rescued",
+   "hero": "whisper",
+   "line": "Saw you on camera. Thanks.",
+   "voice": "Matilda - Knowledgable, Professional",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/whisper-rescued.mp3",
+   "duration": 2.273
+  },
+  {
+   "id": "whisper-setout",
+   "hero": "whisper",
+   "line": "Quietly, now.",
+   "voice": "Matilda - Knowledgable, Professional",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/whisper-setout.mp3",
+   "duration": 1.515
+  }
+ ],
+ "missing": []
+}
