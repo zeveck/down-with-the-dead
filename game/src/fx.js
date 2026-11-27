@@ -53,7 +53,12 @@ export class Fx {
         case 'wake': this.part(e.x, e.y - 4, 0, -20, 0.3, PAL.yellow, 1, 0); break;
         case 'fuseFlip': for (let k = 0; k < 14; k++) this.part(e.x, 54, cr.range(-90, 90), cr.range(-120, 10), cr.range(0.2, 0.5), k % 2 ? PAL.yellow : PAL.white, 1, 300); this.word(e.x, 30, 'POWER!', PAL.green); break;
         case 'shove': this.dust(e.x + e.face * 4, e.y + 10, 4); this.shake(1.5, e.face > 0 ? 0 : Math.PI); break;
-        case 'kickSwing': break;
+        case 'kickSwing': case 'takedownStart': break;
+        case 'stomp': // the takedown's stomp: a puff of dust both ways, grit, a small thump
+          for (let k = 0; k < (e.brute ? 8 : 6); k++) this.part(e.x + cr.range(-3, 3), e.y - 1, (k % 2 ? 1 : -1) * cr.range(25, 55), cr.range(-35, -8), cr.range(0.3, 0.55), '#b0a898', k % 3 ? 1 : 2, 60);
+          for (let k = 0; k < 3; k++) this.part(e.x, e.y - 3, cr.range(-30, 30), cr.range(-70, -30), 0.35, '#5a4a3a', 1, 380, true);
+          this.shake(e.brute ? 2.2 : 1.4, Math.PI / 2);
+          break;
         case 'land': if (e.v > 150) this.dust(e.x, e.y, e.v > 300 ? 6 : 3); break;
         case 'jump': this.dust(e.x, e.y, 2); break;
         case 'hurt': this.flash = Math.max(this.flash, 0.3); this.flashColor = '168,34,44'; this.shake(3); for (let k = 0; k < 5; k++) this.part(e.x, e.y, cr.range(-60, 60), cr.range(-90, -20), 0.5, PAL.red, 2, 400, true); break;

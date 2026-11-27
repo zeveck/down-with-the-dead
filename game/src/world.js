@@ -816,6 +816,18 @@ export function heroPose(h, t) {
   if (h.state === 'roll') return { a: 'special', f: frameAt(anim(id, 'special'), h.stateT * 1.5), rot: h.stateT * 18 };
   if (h.state === 'slam') return { a: 'special', f: h.stateT < 0.1 ? 0 : 1, lean: 0.15 };
   if (h.state === 'kick') return { a: 'kick', f: h.stateT < 0.06 ? 0 : h.stateT < 0.18 ? 1 : 2 };
+  if (h.state === 'takedown') {
+    // the stomp finisher, from the kick frames: a hop with the leg raised,
+    // then the body tips forward so the kicking leg drives down, then recovers
+    const k = h.stateT;
+    // a hero's own signature takedown frames (sprite manifest 'takedown'), spread
+    // over the 0.4 s move; else the stomp built from the kick frames
+    if (has('takedown')) { const n = charDef(id).animations.takedown.frames.length; return { a: 'takedown', f: Math.min(n - 1, Math.floor((k / 0.4) * n)) }; }
+    if (k < 0.06) return { a: 'kick', f: 0, dy: -1 };
+    if (k < 0.16) return { a: 'kick', f: 1, rot: -0.22, pivot: 13, dy: -Math.round(2 + (k - 0.06) * 30) };
+    if (k < 0.3) return { a: 'kick', f: 1, rot: 0.62, pivot: 13, dy: k < 0.2 ? 1 : 0, stomp: k < 0.22 };
+    return { a: 'kick', f: 2 };
+  }
   const shotAgo = t - (h._shotT ?? -9);
   if (h.crouch) return { a: 'crouch-shoot', f: shotAgo < 0.08 ? 1 : 0, shooting: shotAgo < 0.25 };
   if (!h.onGround) return { a: 'run', f: 1, air: true };
@@ -846,11 +858,12 @@ export function drawHero(h, cam, oy, t, opts = {}) {
   if (Math.abs(sq) > 0.02) { o.sx = 1 + sq * 0.3; o.sy = 1 - sq * 0.3; }
   if (pose.air) { const st = h.vy < 0 ? -0.12 : 0.06; o.sx = (o.sx || 1) + st; o.sy = (o.sy || 1) - st; }
   if (pose.sy) o.sy = pose.sy;
-  if (pose.rot) { o.rot = pose.rot; o.pivotY = 10; }
+  if (pose.rot) { o.rot = pose.rot; o.pivotY = pose.pivot ?? 10; }
+  if (pose.stomp) { o.sx = (o.sx || 1) * 1.08; o.sy = (o.sy || 1) * 0.92; }
   if (pose.lean) o.rot = pose.lean;
   if (pose.idle) o.breathe = Math.floor(t * 1.6) % 2;
   // a little victory hop (landings, rescues)
-  let vy = 0;
+  let vy = pose.dy || 0;
   if (h._victoryT != null && t - h._victoryT < 0.9) { const k = (t - h._victoryT) / 0.9; vy = -Math.round(Math.sin(k * Math.PI) * 6); o.sy = 1 + Math.sin(k * Math.PI) * 0.08; }
   // recoil: the body kicks back a pixel
   const rk = pose.shooting && h.recoil > 0.5 ? -h.face : 0;

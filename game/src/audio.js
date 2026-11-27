@@ -380,6 +380,7 @@ function synth(name, o = {}) {
 const SHOT = { pistols: 'pistol-dual', shotgun: 'shotgun', silenced: 'silenced-shot' };
 export function soundEvents(events, floor) {
   const A = audio;
+  let sig = false;
   for (const e of events) {
     switch (e.t) {
       case 'shot': A.sfx(e.sfx || SHOT[e.weapon] || 'pistol-dual'); break;
@@ -387,7 +388,7 @@ export function soundEvents(events, floor) {
       case 'voice': A.voice(e.hero, e.kind); break;
       case 'hit': A.sfx('zombie-hit', { max: 3 }); break;
       case 'zdie':
-        if (e.how === 'finish') A.sfx('silent-crunch');
+        if (e.how === 'finish') { if (!sig) A.sfx('silent-crunch'); }
         else { A.sfx('zombie-splat', { max: 3 }); if (e.type === 'bloater') A.sfx('bloater-pop'); }
         break;
       case 'finish': break; // the crunch plays with its zdie
@@ -397,6 +398,9 @@ export function soundEvents(events, floor) {
         break;
       case 'fuse': A.sfx('turret-beep', { vol: 0.6, rate: 1.4, max: 2 }); break;
       case 'kickSwing': A.sfx('roll-whoosh', { vol: 0.35, rate: 1.4, max: 1 }); break;
+      case 'takedownStart': A.sfx('roll-whoosh', { vol: 0.2, rate: 1.7, max: 1 }); break;
+      // a hero's own takedown sound (audio manifest 'takedown-<hero>') replaces the crunch
+      case 'stomp': if (e.hero && A.has(`takedown-${e.hero}`)) { A.sfx(`takedown-${e.hero}`, { max: 1 }); sig = true; } else if (e.brute) A.sfx('silent-crunch', { rate: 0.7 }); break;
       case 'shove': A.sfx('door-kick-shove'); break;
       case 'doorKick': A.sfx(e.blast ? 'door-smash' : 'door-kick'); break;
       case 'creak': A.sfx('door-creak', { vary: false }); break;
