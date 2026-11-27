@@ -14,7 +14,7 @@ export function fingerprint(tw) {
     o.lockers = (fd.lockers || []).map(({ heavy, ...q }) => ({ ...q, holds: undefined }));
     o.survivors = (fd.survivors || []).map(({ weapon, ...q }) => q);
     o.loot = (fd.loot || []).map((q) => q);
-    if (fd.siege) { const { reward, ...s } = fd.siege; o.siege = s; }
+    if (fd.siege) { const { reward, rewardX, ...s } = fd.siege; o.siege = s; }
     o.rooms = fd.rooms.map((r) => { const { _signs, _boxes, ...q } = r; return q; });
     return o;
   };

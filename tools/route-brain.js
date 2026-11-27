@@ -67,6 +67,10 @@
     }
     if (h.state === 'normal' && h.onGround && h.y < 89 && h.hitWall) mem.backoff = { dir: -h.hitWall, until: f.t + 0.5 };
     mem.t = f.t;
+    // the Arsenal: the bot plays the route with its own gun. If it ends up holding a
+    // found weapon (a hand-over on a rescue, a pickup by a Use meant for something
+    // else), it swaps back to the own gun at once.
+    if (f.crew.heavy && f.crew.hand !== 'own' && (h.state === 'normal' || h.state === 'vent')) return { keys: tap(mem, 'swap'), why: 'swap back to the own gun' };
     // a clip in progress belongs to the caller; nothing to decide
     // ---- a lit drum (its fuse is short): away from it, before anything else
     const lit = (f.drums || []).find((d) => d.state === 'fuse' && Math.abs(d.x - h.x) < 90);

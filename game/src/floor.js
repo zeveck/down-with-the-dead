@@ -1882,7 +1882,7 @@ export class Floor {
       this.sfx('lockdown-slam', { rate: 1.3 }); this.sfx('rescue-fanfare', { vol: 0.6 });
       this.toast('Lockdown lifted', 'good');
       // the copy room's reward: a found weapon drops where the lockdown held (arsenal.js picked it)
-      if (s.reward && ARSENAL[s.reward]) { this.dropItem({ kind: 'heavy', type: s.reward, ammo: ARSENAL[s.reward].ammo }, room.x0 + room.w / 2); this.toast(`The lockdown cabinet opens: ${ARSENAL[s.reward].name}`, 'good'); this.emit({ t: 'pickup', x: room.x0 + room.w / 2, y: ROOM_H - 20, text: ARSENAL[s.reward].short }); }
+      if (s.reward && ARSENAL[s.reward]) { this.dropItem({ kind: 'heavy', type: s.reward, ammo: ARSENAL[s.reward].ammo }, s.rewardX ?? room.x0 + room.w / 2); this.toast(`The lockdown cabinet opens: ${ARSENAL[s.reward].name}`, 'good'); this.emit({ t: 'pickup', x: room.x0 + room.w / 2, y: ROOM_H - 20, text: ARSENAL[s.reward].short }); }
       this.emit({ t: 'siegeEnd', x: room.x0 + room.w / 2, doors: this.doors.filter((d) => d.rooms.includes(s.room)).map((d) => d.x), early: s.t < s.liftAt });
     }
   }

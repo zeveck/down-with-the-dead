@@ -19,9 +19,9 @@ async (page) => {
   // 'wasd' (A/D, W use, S crouch, Space, J, K, L), 'arrows' (arrows, Up use,
   // Z, X, C, V), or the default mix (arrows to move, E use, Space, J, K, L).
   const LAYOUTS = {
-    wasd: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', fire: 'KeyJ', kick: 'KeyK', use: 'KeyW', special: 'KeyL' },
-    arrows: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'KeyZ', fire: 'KeyX', kick: 'KeyC', use: 'ArrowUp', special: 'KeyV' },
-    mix: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Space', fire: 'KeyJ', kick: 'KeyK', use: 'KeyE', special: 'KeyL' },
+    wasd: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', fire: 'KeyJ', kick: 'KeyK', use: 'KeyW', special: 'KeyL', swap: 'KeyQ' },
+    arrows: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'KeyZ', fire: 'KeyX', kick: 'KeyC', use: 'ArrowUp', special: 'KeyV', swap: 'Slash' },
+    mix: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Space', fire: 'KeyJ', kick: 'KeyK', use: 'KeyE', special: 'KeyL', swap: 'KeyQ' },
   };
   const layout = (await page.evaluate(() => window.__routeLayout)) || 'mix';
   const KEY = LAYOUTS[layout] || LAYOUTS.mix;

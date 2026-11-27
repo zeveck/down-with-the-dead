@@ -9,6 +9,11 @@ import { generateTower, zoneOf, zoneFirst, isLanding, SET_PIECES, SPINE_REROLLS 
 import { checkFloor, buildGraph, regionAt } from '../game/src/graph.js';
 import { existsSync, readFileSync as readF } from 'node:fs';
 import { claimedEdges, traversalFile } from './lib/edges.mjs';
+import { ARSENAL, allowedAt, weaponReach } from '../game/src/arsenal.js';
+import { fingerprint, genSeed } from './lib/fingerprint.mjs';
+const baseFile = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-arsenal-fingerprints.json');
+const baseline = existsSync(baseFile) ? JSON.parse(readFileSync(baseFile, 'utf8')).towers : {};
+const weaponsOf = (tw) => JSON.stringify(tw.floors.slice(1).map((fd) => [fd.arsenal, fd.items.filter((q) => q.kind === 'heavy'), fd.lockers.map((q) => q.heavy), fd.survivors.map((q) => q.weapon || null), fd.siege?.reward || null]));
 import { FLOOR_W, STAIR_MIN_APART, ROOMS_MIN, ROOMS_MAX, DOOR_SPACING, WALL_W, FEATURE_HALF, ROOM_H } from '../game/src/consts.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'game', 'data');
@@ -115,6 +120,37 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
       }
     }
     // ---- milestone 3: secrets, rescues, atriums, the new door kinds
+    // ---- the Arsenal: >= 2 rares, tiers per zone (cork cannon zone 1 only, no
+    // legendary in the Atrium), every weapon spot reachable, the same weapons on a
+    // rebuild, and the rest of the tower exactly as before the Arsenal
+    {
+      let rares = 0;
+      for (let f = 1; f <= H; f++) {
+        const fd = F[f], z = zoneOf(f, H), reach = weaponReach(fd);
+        for (const sp of fd.arsenal) {
+          const w = ARSENAL[sp.type];
+          r.weaponSpots = (r.weaponSpots || 0) + 1;
+          if (!w) { fail(`${hname} seed ${s} floor ${f}: unknown weapon ${sp.type}`); continue; }
+          if (w.tier === 'rare') rares++;
+          if (w.tier === 'legendary') r.legendaries = (r.legendaries || 0) + 1;
+          if (!allowedAt(sp.type, z, sp.where)) fail(`${hname} seed ${s} floor ${f}: ${sp.type} (${w.tier}) not allowed in zone ${z + 1} at a ${sp.where}`);
+          if (sp.type === 'cork-cannon' && z !== 0) fail(`${hname} seed ${s} floor ${f}: cork cannon outside zone 1`);
+          const at = sp.where === 'locker' ? fd.lockers.find((q) => q.id === sp.ref)?.x : sp.where === 'handover' ? fd.survivors.find((q) => q.id === sp.ref)?.x : sp.where === 'siege' ? fd.siege.rewardX : fd.items.find((q) => q.id === sp.ref)?.x;
+          if (at == null) fail(`${hname} seed ${s} floor ${f}: weapon spot ${sp.where} ${sp.ref} has no place`);
+          else if (!reach(at)) fail(`${hname} seed ${s} floor ${f}: ${sp.type} at a ${sp.where} (x ${at}) unreachable`);
+        }
+      }
+      if (rares < 2) fail(`${hname} seed ${s}: only ${rares} rares`);
+      r.minRares = Math.min(r.minRares ?? 99, rares);
+      if (s % 10 === 1) {
+        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower });
+        if (weaponsOf(again) !== weaponsOf(tw)) fail(`${hname} seed ${s}: a rebuild placed different weapons`);
+        r.rebuilt = (r.rebuilt || 0) + 1;
+      }
+      const base = baseline[`${H}:${s}`];
+      if (base) { r.fingerprinted = (r.fingerprinted || 0) + 1; if (fingerprint(tw) !== base) fail(`${hname} seed ${s}: non-weapon content differs from the build before the Arsenal`); }
+      void genSeed;
+    }
     const P = tw.placements;
     const reachSet = (fd, kind) => {
       const { edges, entries } = buildGraph(fd, kind);
@@ -236,4 +272,4 @@ console.log(`\n${N} seeds per height in ${((Date.now() - t0) / 1000).toFixed(1)}
 console.log(`Traversals: ${solCache.size} edge files used by towergen, ${missing.size} missing`);
 for (const [k, where] of [...missing].slice(0, 30)) fail(`no recorded traversal ${k} (first used: ${where})`);
 if (problems.length) { console.log(`\nFAILED (${problems.length}${problems.length > 40 ? '+' : ''}):`); for (const p of problems) console.log('  ' + p); process.exit(1); }
-console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; hidden rooms at a floor end behind a cracked wall, unreachable with it standing (except by vent), the floor passing with it broken; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries; every room edge towergen used has a recorded traversal in design/solutions/.');
+console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; hidden rooms at a floor end behind a cracked wall, unreachable with it standing (except by vent), the floor passing with it broken; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries; every room edge towergen used has a recorded traversal in design/solutions/. Arsenal: at least 2 rares a tower, every weapon in a zone its tier allows (cork cannon zone 1 only, no Atrium legendary), every weapon spot reachable, a rebuild places the same weapons (every 10th seed), and every fingerprinted tower\'s non-weapon content is exactly as before the Arsenal.');

@@ -143,7 +143,9 @@ export function placeArsenal(seed, H, floors, zoneOf) {
     const spots = (fd.arsenal = []);
     const add = (type, where, ref) => { const s = { type, where, ref }; spots.push(s); all.push({ n, z, s }); return s; };
     // the gun lockers that hold a weapon (the floor's own roll said so) and armory labs' racks
-    for (const q of fd.lockers) if (q.heavy) { q.heavy = pickWeapon(rng, pool, z, 'locker'); add(q.heavy, 'locker', q.id); }
+    // (a locker or rack no one can reach, behind a ledge that only drops away from it: no weapon there)
+    for (const q of fd.lockers) if (q.heavy) { if (!reach(q.x)) { q.heavy = null; continue; } q.heavy = pickWeapon(rng, pool, z, 'locker'); add(q.heavy, 'locker', q.id); }
+    fd.items = fd.items.filter((it) => it.kind !== 'heavy' || reach(it.x));
     for (const it of fd.items) if (it.kind === 'heavy') { it.type = pickWeapon(rng, pool, z, 'armory'); add(it.type, 'armory', it.id); }
     // a hidden room always has one
     for (const r of fd.rooms.filter((q) => q.hidden)) {
@@ -162,7 +164,13 @@ export function placeArsenal(seed, H, floors, zoneOf) {
       fd.items.push(it); add(it.type, 'crate', it.id);
     }
     // set-piece rewards: the siege's (it drops when the lockdown lifts), the breach's, the atrium's
-    if (fd.siege) { fd.siege.reward = pickWeapon(rng, pool, z, 'siege'); add(fd.siege.reward, 'siege', `${n}-siege`); }
+    if (fd.siege) {
+      // where it drops: the reachable floor nearest the copy room's middle, clear of solid props
+      const r = fd.rooms[fd.siege.room], mid = (r.x0 + r.x1) / 2;
+      let best = null;
+      for (let x = r.x0 + 16; x <= r.x1 - 16; x += 4) if (reach(x) && !r.props.some((p) => p.solid && x > p.x0 - 8 && x < p.x1 + 8) && (best === null || Math.abs(x - mid) < Math.abs(best - mid))) best = x;
+      if (best !== null) { fd.siege.reward = pickWeapon(rng, pool, z, 'siege'); fd.siege.rewardX = best; add(fd.siege.reward, 'siege', `${n}-siege`); }
+    }
     if (fd.setPiece === 'breach') {
       const r = fd.rooms.find((q) => q.setPiece === 'breach') || fd.rooms[fd.tanks[0]?.room];
       const x = r ? spotIn(fd, r.i, rng, (r.x0 + r.x1) / 2) : null;

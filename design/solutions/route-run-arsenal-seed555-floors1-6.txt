@@ -1,0 +1,8 @@
+Arsenal build (after the found weapons, swap and Gun Rack): fresh slot, ?seed=555, New Game by click, real keys (mix layout), Chromium 1280x720; the bot swaps back to its own gun if it ever holds a found weapon
+Roof: picked Mags
+floor 1 life 1 mags [mix keys]: cleared at 0.4 min (21 s on the floor)
+floor 2 life 1 mags [mix keys]: cleared at 0.8 min (19 s on the floor)
+floor 3 life 1 mags [mix keys]: cleared at 1.0 min (15 s on the floor)
+floor 4 life 1 mags [mix keys]: cleared at 1.3 min (14 s on the floor)
+floor 5 life 1 mags [mix keys]: cleared at 1.6 min (18 s on the floor)
+floor 6 life 1 mags [mix keys]: cleared at 2.2 min (36 s on the floor)
