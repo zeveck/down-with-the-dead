@@ -68,6 +68,8 @@ export class Floor {
     this.buildGeometry();
     this.buildEntities();
     this.hero = this.makeHero(ctx);
+    // arrival grace: a little longer when something awake is already within reach
+    if (this.zombies.some((z) => !z.asleep && z.vent === null && Math.abs(z.x - this.hero.x) < 64)) this.hero.invuln = Math.max(this.hero.invuln, 1.2);
     this.revealRoom(this.roomAt(this.hero.x), 'soft', true);
     if (ctx.entryKind === 'vent') this.hero.state = 'vent';
     if (ctx.entryKind === 'balcony') { this.hero.y = ROOM_H - 60; this.hero.vy = 60; this.hero.onGround = false; }
@@ -162,6 +164,9 @@ export class Floor {
     }
     for (const rz of d.risen) {
       if (rz.dead) continue;
+      // never standing on the way the hero comes in (an older save, or one that walked there)
+      const ex = this.ctx.entryX;
+      if (ex != null && Math.abs(rz.x - ex) < RISE_CLEAR) { const sp = riseSpot(this.fd, rz.roomId, rz.x, [ex]); rz.x = sp.x; rz.roomId = sp.roomId; }
       this.zombies.push(this.makeZombie({ id: rz.id, type: 'risen', x: rz.x, room: rz.roomId, asleep: false, face: 1, hero: rz.hero, risenOf: rz }));
     }
     // drift-ins and burst-tank bloaters: zombies made after the seed, saved as they are
@@ -1928,6 +1933,37 @@ export class Floor {
     d.intel = { ...this.map.intel };
     return d;
   }
+}
+
+// Where a fallen survivor's body rises: in the room (and part of it) where
+// they fell, the nearest spot at least RISE_CLEAR px from the stairs, lifts,
+// shafts, escalators, grates and the floor's ways in, clear of solid props and
+// the doorways. A room too small for that hands the body to a neighbour; at
+// worst it takes the clearest spot. Deterministic (no stream): replays match.
+export const RISE_CLEAR = 48;
+const WAY_T = ['stairsUp', 'stairsDown', 'exit', 'elevator', 'escTop', 'escBottom', 'shaft', 'fuse'];
+export function riseSpot(fd, roomId, x, extra = []) {
+  const ways = [fd.arrivalX, fd.downX, ...extra].filter((w) => w != null);
+  for (const r of fd.rooms) for (const q of r.features) if (WAY_T.includes(q.t)) ways.push(q.x);
+  for (const v of fd.vents || []) for (const g of v.grates) ways.push(g.x);
+  const clear = (c) => ways.reduce((m, w) => Math.min(m, Math.abs(w - c)), 999);
+  const inRoom = (ri, near) => {
+    const r = fd.rooms[ri]; if (!r) return null;
+    const regs = r.regions && r.regions.length ? r.regions : [{ x0: r.x0, x1: r.x1 }];
+    const reg = ri === roomId ? (regs.find((g) => near >= g.x0 && near < g.x1) || regs[0]) : regs[near < r.x0 ? 0 : regs.length - 1];
+    const lo = Math.max(r.x0, reg.x0) + 16, hi = Math.min(r.x1, reg.x1) - 16;
+    let best = null;
+    for (let c = Math.ceil(lo); c <= hi; c += 2) {
+      if (r.props.some((p) => p.solid && c > p.x0 - 8 && c < p.x1 + 8)) continue;
+      const k = clear(c), score = (k >= RISE_CLEAR ? 10000 : k * 10) - Math.abs(c - near);
+      if (!best || score > best.score) best = { x: c, roomId: ri, score, ok: k >= RISE_CLEAR };
+    }
+    return best;
+  };
+  const own = inRoom(roomId, x);
+  if (own && own.ok) return own;
+  const nb = [roomId - 1, roomId + 1].map((ri) => inRoom(ri, x)).filter((b) => b && b.ok).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+  return nb || own || { x: Math.round(x), roomId };
 }
 
 export function emptyDelta() {

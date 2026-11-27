@@ -2,7 +2,7 @@
 // the crew, the black box's map memory, rescues, drift-ins, stats. DOM-free;
 // serialise() gives the save schema's `tower` object (GAME_DESIGN.md, Tech plan).
 import { generateTower, zoneOf, KIND_TABLE } from './towergen.js';
-import { emptyDelta, hooks } from './floor.js';
+import { emptyDelta, hooks, riseSpot } from './floor.js';
 import { STARTING_CREW, newCrewMember, HEROES, SECRET, liveTowers } from './crew.js';
 import { mapClear, ensure, toBits, bits } from './blackbox.js';
 import { Rng, hash } from './rng.js';
@@ -141,7 +141,9 @@ export class Tower {
     d.deaths.push({ crewId: c.id, roomId, x: Math.round(x), killer });
     const drops = [...c.keys.map((k) => ({ kind: 'key', type: k })), ...(c.heavy && c.heavy.ammo > 0 ? [{ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }] : [])];
     const wreck = overload || HEROES[c.hero].robot;
-    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, roomId, x: Math.round(x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, dead: false, seen: false });
+    // the body rises clear of the stairs, lifts and grates (never on the next one's way in)
+    const rise = riseSpot(this.fd(floor), roomId, x);
+    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, roomId: rise.roomId, x: Math.round(rise.x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, dead: false, seen: false });
     else drops.forEach((q, k) => d.items.push({ id: `${floor}-drop-${c.id}-${k}`, ...q, roomId, x: Math.round(x) + k * 10 }));
     c.keys = []; c.heavy = null;
     if (floor === this.height) this.streetAttempts++;
