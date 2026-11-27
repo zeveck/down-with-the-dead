@@ -42,6 +42,7 @@
 36. (typed) That it always says E to open door makes it less slear I could S or K on the door as well. Not sure how to prompt without getting too noisy, but to consider.
 37. (typed) Once all is fixed publish no-confirm and report.
 38. (bug check, per request 29) --bugcheck, then fix them all, then publish no-confirm and report.
+39. (typed) Graphically, why is the door on the roof so huge compared to the character? It looks great if not for that, but we need to fix it probably since it's the initial impression and weird?
 
 ## Settings
 
