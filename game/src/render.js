@@ -125,6 +125,14 @@ export function wrap(s, maxW, scale = 1) {
     if (textWidth(t, scale) > maxW && line) { out.push(line); line = word; } else line = t;
   }
   if (line) out.push(line);
+  // never one word alone on the last line: bring a word down when it fits
+  if (out.length > 1 && !out[out.length - 1].includes(' ')) {
+    const prev = out[out.length - 2].split(' ');
+    if (prev.length > 1) {
+      const moved = `${prev[prev.length - 1]} ${out[out.length - 1]}`;
+      if (textWidth(moved, scale) <= maxW) { out[out.length - 2] = prev.slice(0, -1).join(' '); out[out.length - 1] = moved; }
+    }
+  }
   return out;
 }
 export function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
