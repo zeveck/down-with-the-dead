@@ -1,0 +1,214 @@
+// arsenal.js: the 26 found weapons (the Arsenal): what each one is, its tier,
+// ammo, noise and Gun Rack line, and where a tower puts them. DOM-free (the
+// placement runs inside towergen in Node too).
+//
+// Placement uses streams of its own, after every floor is built, so the floor
+// draws are untouched (old saves rebuild the same floors):
+//   the tower's pool   hash(seed, 'arsenal')
+//   a floor's spots    hash(seed, 'arsenal', floor, reroll)
+// It only writes weapon fields: fd.items of kind 'heavy' (type = weapon id),
+// what a gun locker holds (q.heavy), a rescued survivor's hand-over
+// (fd.survivors[i].weapon), the siege's reward (fd.siege.reward), and
+// fd.arsenal (the list of spots, for the map and gen-check).
+import { Rng, hash } from './rng.js';
+import { FLOOR_W } from './consts.js';
+import { buildGraph, regionAt } from './graph.js';
+
+export const TIERS = ['common', 'uncommon', 'rare', 'legendary'];
+export const TIER_COLOUR = { common: '#8a8f9c', uncommon: '#7bd84a', rare: '#4f78b8', legendary: '#ffd23f' };
+// the first zone (0-based) a tier turns up in
+export const TIER_ZONE = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
+
+// unit: 'shots' (a count), 's' (seconds of fuel, used 0.1 at a time), 'kills'
+// (melee: breaks after N kills). noise: 'silent' (wakes nothing), 'quiet'
+// (its own room), 'loud' (its room and the rooms either side).
+// zones: 1-based zones it can be found in (default: from its tier on).
+export const ARSENAL = {
+  'fire-axe': { name: 'Fire axe', short: 'Fire axe', tier: 'common', ammo: 8, unit: 'kills', noise: 'silent', kind: 'melee', reach: 22, desc: 'Break glass in case of undead. Knocks on doors very quietly.' },
+  'golf-driver': { name: 'Golf driver', short: 'Golf driver', tier: 'common', ammo: 10, unit: 'kills', noise: 'quiet', kind: 'melee', reach: 24, desc: 'Fore! A long drive down the hall, through anyone in the way.' },
+  'staple-gun': { name: 'Office staple gun', short: 'Staple gun', tier: 'common', ammo: 40, unit: 'shots', noise: 'silent', kind: 'staples', desc: 'Memo to the dead: you have been stapled. Please file accordingly.' },
+  'leaf-blower': { name: 'Leaf blower', short: 'Leaf blower', tier: 'common', ammo: 6, unit: 's', noise: 'loud', kind: 'blower', twoHanded: true, desc: 'Weekend yard war, indoors. Clears the room and the puddles.' },
+  extinguisher: { name: 'Fire extinguisher', short: 'Extinguisher', tier: 'common', ammo: 5, unit: 's', noise: 'quiet', kind: 'extinguisher', desc: 'Pull pin, aim low. They do the moonwalk on the slick floor.' },
+  'cork-cannon': { name: 'Champagne cork cannon', short: 'Cork cannon', tier: 'common', zones: [1], ammo: 6, unit: 'shots', noise: 'loud', kind: 'cork', desc: 'The party is over. The corks did not get the memo.' },
+  'sawed-off': { name: 'Sawed-off double', short: 'Sawed-off', tier: 'common', ammo: 8, unit: 'shots', noise: 'loud', kind: 'sawedoff', desc: 'Two barrels, short temper, zero small talk.' },
+  crossbow: { name: 'Crossbow', short: 'Crossbow', tier: 'uncommon', ammo: 6, unit: 'shots', noise: 'silent', kind: 'crossbow', desc: 'Old school. No bang, no echo, and it sticks the landing.' },
+  'flare-gun': { name: 'Flare gun', short: 'Flare gun', tier: 'uncommon', ammo: 4, unit: 'shots', noise: 'loud', kind: 'flare', desc: 'Lights up a dark room like a stadium encore. Encore not included.' },
+  'pizza-cutter': { name: 'Pizza-cutter disc launcher', short: 'Pizza cutter', tier: 'uncommon', ammo: 8, unit: 'shots', noise: 'quiet', kind: 'disc', desc: 'Thirty minutes or less. Extra slices at no charge.' },
+  'tennis-cannon': { name: 'Tennis-ball cannon', short: 'Tennis gun', tier: 'uncommon', zones: [3, 4], ammo: 15, unit: 'shots', noise: 'quiet', kind: 'tennis', desc: 'Found by the hotel courts. Love-all to the dead. Advantage: you.' },
+  'bowling-launcher': { name: 'Bowling ball launcher', short: 'Bowling gun', tier: 'uncommon', ammo: 3, unit: 'shots', noise: 'loud', kind: 'bowling', desc: 'League night, every night. Strike! Spare nobody.' },
+  'big-iron': { name: 'Big iron revolver', short: 'Big iron', tier: 'uncommon', ammo: 6, unit: 'shots', noise: 'loud', kind: 'bigiron', desc: 'Six slow shots, one long stare, no second opinions.' },
+  'acid-squirter': { name: 'Acid squirter', short: 'Acid sprayer', tier: 'uncommon', zones: [3, 4, 5], ammo: 5, unit: 's', noise: 'quiet', kind: 'acid', desc: 'Bottled bloater. Shake well. Your own puddles never bite you.' },
+  'harpoon-gun': { name: 'Harpoon gun', short: 'Harpoon gun', tier: 'rare', ammo: 3, unit: 'shots', noise: 'loud', kind: 'harpoon', twoHanded: true, desc: 'Reel them in, nice and slow. Throw nothing back.' },
+  'super-soaker': { name: 'Holy-water super-soaker', short: 'Holy soaker', tier: 'rare', ammo: 6, unit: 's', noise: 'quiet', kind: 'soaker', noVesper: true, desc: 'Summer camp water fight, blessed twice. Vesper will not touch it.' },
+  'freeze-ray': { name: 'Freeze ray', short: 'Freeze ray', tier: 'rare', zones: [3], ammo: 6, unit: 'shots', noise: 'quiet', kind: 'freeze', desc: 'A lab prototype. Chill them out, then break them up.' },
+  'fire-hose': { name: 'Fire hose', short: 'Fire hose', tier: 'rare', ammo: 6, unit: 's', noise: 'loud', kind: 'hose', twoHanded: true, desc: 'Ladder company issue. Hold on with both hands and lean in.' },
+  'gravity-grenade': { name: 'Gravity grenade', short: 'Gravity nade', tier: 'rare', ammo: 2, unit: 'shots', noise: 'loud', kind: 'gravity', desc: 'Everybody into the pool. Then the pool goes pop.' },
+  chainsaw: { name: 'Chainsaw', short: 'Chainsaw', tier: 'rare', ammo: 8, unit: 's', noise: 'loud', kind: 'chainsaw', twoHanded: true, melee: true, reach: 24, desc: 'Some assembly required. Disassembly guaranteed.' },
+  saxophone: { name: 'Saxophone blaster', short: 'Saxophone', tier: 'legendary', ammo: 5, unit: 'shots', noise: 'loud', kind: 'sax', twoHanded: true, desc: 'One smooth solo on a rainy rooftop. The whole room goes flat.' },
+  'mini-gun': { name: 'Mini-gun', short: 'Mini-gun', tier: 'legendary', ammo: 6, unit: 's', noise: 'loud', kind: 'minigun', twoHanded: true, desc: 'Hand-held, barely. Six seconds of pure training montage.' },
+  boombox: { name: 'Boombox', short: 'Boombox', tier: 'legendary', ammo: 3, unit: 'shots', noise: 'loud', kind: 'boombox', twoHanded: true, desc: 'Set it down and crank it. Nobody dead can resist that bassline.' },
+  'one-liner': { name: 'The One-Liner', short: 'One-Liner', tier: 'legendary', ammo: 1, unit: 'shots', noise: 'loud', kind: 'oneliner', desc: 'Make it count. Then say something cool.' },
+  flamethrower: { name: 'Flamethrower', short: 'Flamethrower', tier: 'rare', ammo: 6, unit: 's', noise: 'loud', kind: 'flame', env: 'flamethrower', desc: 'Barbecue season, every season. Lights drums from a safe-ish distance.' },
+  rocket: { name: 'Rocket launcher', short: 'Rockets', tier: 'rare', ammo: 3, unit: 'shots', noise: 'loud', kind: 'rocket', env: 'rocket-launcher', desc: 'For when the problem is the room. Mind the blast.' },
+};
+export const ARSENAL_IDS = Object.keys(ARSENAL);
+// the order the Gun Rack and the Sound Check list them in (the design's table)
+export const RACK_ORDER = ARSENAL_IDS.slice();
+export const weaponDef = (id) => ARSENAL[id] || null;
+export const sfxOf = (id) => (id === 'flamethrower' ? 'flamethrower' : id === 'rocket' ? 'rocket-launch' : `arsenal-${id}`);
+export const isMelee = (id) => ARSENAL[id]?.kind === 'melee' || !!ARSENAL[id]?.melee;
+export const zonesOf = (id) => {
+  const w = ARSENAL[id];
+  if (w.zones) return w.zones;
+  const z0 = TIER_ZONE[w.tier];
+  return [1, 2, 3, 4, 5].filter((z) => z - 1 >= z0);
+};
+// can this weapon turn up on a floor of this (0-based) zone, at this kind of spot?
+export function allowedAt(id, zone, spot = 'locker') {
+  const w = ARSENAL[id];
+  if (!w || !zonesOf(id).includes(zone + 1)) return false;
+  if (spot === 'atrium' && w.tier === 'legendary') return false; // the Atrium never gives a legendary
+  return true;
+}
+// how the HUD and prompts show ammo: "x8" for kills, seconds as a bar, else a count
+export function ammoText(id, ammo) {
+  const w = ARSENAL[id];
+  if (!w) return '';
+  if (w.unit === 'kills') return `×${Math.max(0, Math.ceil(ammo))}`;
+  if (w.unit === 's') return `${Math.max(0, Math.ceil(ammo))}s`;
+  return String(Math.max(0, Math.ceil(ammo)));
+}
+
+// ---------------------------------------------------------------- placement
+// The tower's pool: 10-14 of the 26, always 2 or more rares, enough commons
+// for the top floors and uncommons for the offices.
+export function towerPool(seed) {
+  const rng = new Rng(hash(seed, 'arsenal'));
+  const of = (t) => ARSENAL_IDS.filter((id) => ARSENAL[id].tier === t);
+  const n = rng.int(10, 14);
+  const take = (list, k) => rng.shuffle(list.slice()).slice(0, k);
+  const pool = new Set([...take(of('common'), rng.int(3, 4)), ...take(of('uncommon'), rng.int(3, 4)), ...take(of('rare'), rng.int(2, 3)), ...take(of('legendary'), rng.int(1, 2))]);
+  // a zone-1 common other than the cork cannon, so the penthouse always has one
+  if (![...pool].some((id) => ARSENAL[id].tier === 'common' && id !== 'cork-cannon')) pool.add(rng.pick(of('common').filter((id) => id !== 'cork-cannon')));
+  const rest = rng.shuffle(ARSENAL_IDS.filter((id) => !pool.has(id)));
+  while (pool.size < n && rest.length) pool.add(rest.pop());
+  return ARSENAL_IDS.filter((id) => pool.has(id));
+}
+
+// tier weights by zone (0-based): deeper floors lean to the good stuff
+const WEIGHT = { common: [6, 4, 3, 2, 2], uncommon: [0, 5, 4, 3, 3], rare: [0, 0, 2.5, 2.5, 3], legendary: [0, 0, 0, 1, 1.4] };
+function pickWeapon(rng, pool, zone, spot) {
+  let c = pool.filter((id) => allowedAt(id, zone, spot));
+  if (!c.length) c = ARSENAL_IDS.filter((id) => allowedAt(id, zone, spot) && ARSENAL[id].tier === 'common');
+  if (!c.length) c = ARSENAL_IDS.filter((id) => allowedAt(id, zone, spot));
+  const bonus = spot === 'hidden' || spot === 'siege' || spot === 'breach' ? 1.6 : 1; // the special spots lean up a tier
+  return rng.weighted(c, (id) => { const t = ARSENAL[id].tier; return (WEIGHT[t][zone] || 0.2) * (t === 'common' ? 1 : bonus); });
+}
+
+// Where a weapon on this floor can be reached from the floor's ways in
+// (standard movement), with hidden rooms' cracked walls broken (a kick does it).
+export function weaponReach(fd) {
+  const open = { ...fd, doors: fd.doors.map((d) => (d.kind === 'cracked' ? { ...d, kind: 'door' } : d)) };
+  const { edges, entries } = buildGraph(open, 'std');
+  const seen = new Set([...entries].filter((n) => edges.has(n)));
+  const q = [...seen];
+  while (q.length) { const n = q.pop(); for (const m of edges.get(n) || []) if (!seen.has(m)) { seen.add(m); q.push(m); } }
+  return (x) => { const rm = fd.rooms.find((r) => x >= r.x0 && x < r.x1); return !!rm && seen.has(`r${rm.i}:${regionAt(rm, x)}`); };
+}
+
+// a free spot on the floor in this room: clear of features, doors, props, loot and other items
+function spotIn(fd, room, rng, near = null) {
+  const r = fd.rooms[room];
+  if (!r) return null;
+  const taken = [...fd.items.map((q) => q.x), ...fd.loot.map((q) => q.x), ...fd.lockers.map((q) => q.x), ...fd.survivors.map((q) => q.x), ...(fd.traps || []).map((q) => q.x)];
+  const bad = (x) => r.features.some((f) => Math.abs(f.x - x) < 26) || r.props.some((p) => p.solid && x > p.x0 - 8 && x < p.x1 + 8)
+    || x < r.x0 + 18 || x > r.x1 - 18 || taken.some((t) => Math.abs(t - x) < 12) || (fd.drums || []).some((d) => Math.abs(d.x - x) < 14)
+    || (r.grateXs || []).some((g) => Math.abs(g - x) < 12);
+  const cands = [];
+  for (let x = r.x0 + 18; x <= r.x1 - 18; x += 4) if (!bad(x)) cands.push(x);
+  if (!cands.length) return null;
+  if (near != null) return cands.reduce((b, x) => (Math.abs(x - near) < Math.abs(b - near) ? x : b), cands[0]);
+  return rng.pick(cands);
+}
+
+// Fill one tower's weapon spots (towergen calls it once all floors are built).
+export function placeArsenal(seed, H, floors, zoneOf) {
+  const pool = towerPool(seed);
+  const all = [];
+  for (let n = 1; n <= H; n++) {
+    const fd = floors[n];
+    const z = zoneOf(n, H);
+    const rng = new Rng(hash(seed, 'arsenal', n, fd.rerolls || 0));
+    const reach = weaponReach(fd);
+    const spots = (fd.arsenal = []);
+    const add = (type, where, ref) => { const s = { type, where, ref }; spots.push(s); all.push({ n, z, s }); return s; };
+    // the gun lockers that hold a weapon (the floor's own roll said so) and armory labs' racks
+    for (const q of fd.lockers) if (q.heavy) { q.heavy = pickWeapon(rng, pool, z, 'locker'); add(q.heavy, 'locker', q.id); }
+    for (const it of fd.items) if (it.kind === 'heavy') { it.type = pickWeapon(rng, pool, z, 'armory'); add(it.type, 'armory', it.id); }
+    // a hidden room always has one
+    for (const r of fd.rooms.filter((q) => q.hidden)) {
+      if (fd.lockers.some((q) => q.room === r.i && q.heavy) || fd.items.some((q) => q.kind === 'heavy' && q.room === r.i)) continue;
+      const x = spotIn(fd, r.i, rng);
+      if (x == null || !reach(x)) continue;
+      const it = { id: `${n}-arh${r.i}`, kind: 'heavy', type: pickWeapon(rng, pool, z, 'hidden'), x, room: r.i, spot: 'hidden' };
+      fd.items.push(it); add(it.type, 'hidden', it.id);
+    }
+    // supply crates: a small chance of a weapon beside one
+    for (const l of fd.loot.filter((q) => q.kind === 'crate')) {
+      if (!rng.chance(0.07)) continue;
+      const x = spotIn(fd, l.room, rng, l.x + 14);
+      if (x == null || Math.abs(x - l.x) > 40 || !reach(x)) continue;
+      const it = { id: `${l.id}-ar`, kind: 'heavy', type: pickWeapon(rng, pool, z, 'crate'), x, room: l.room, spot: 'crate' };
+      fd.items.push(it); add(it.type, 'crate', it.id);
+    }
+    // set-piece rewards: the siege's (it drops when the lockdown lifts), the breach's, the atrium's
+    if (fd.siege) { fd.siege.reward = pickWeapon(rng, pool, z, 'siege'); add(fd.siege.reward, 'siege', `${n}-siege`); }
+    if (fd.setPiece === 'breach') {
+      const r = fd.rooms.find((q) => q.setPiece === 'breach') || fd.rooms[fd.tanks[0]?.room];
+      const x = r ? spotIn(fd, r.i, rng, (r.x0 + r.x1) / 2) : null;
+      if (x != null && reach(x)) { const it = { id: `${n}-arb`, kind: 'heavy', type: pickWeapon(rng, pool, z, 'breach'), x, room: r.i, spot: 'breach' }; fd.items.push(it); add(it.type, 'breach', it.id); }
+    }
+    const atriumLow = fd.atrium && fd.atrium.part === 'lower' && fd.atrium.setPiece ? fd.rooms.find((q) => q.tpl === 'atrium-lower') : fd.setPiece === 'atrium' && !fd.atrium ? fd.rooms.find((q) => q.tpl === 'set-atrium') : null;
+    if (atriumLow) {
+      const x = spotIn(fd, atriumLow.i, rng, (atriumLow.x0 + atriumLow.x1) / 2);
+      if (x != null && reach(x)) { const it = { id: `${n}-ara`, kind: 'heavy', type: pickWeapon(rng, pool, z, 'atrium'), x, room: atriumLow.i, spot: 'atrium' }; fd.items.push(it); add(it.type, 'atrium', it.id); }
+    }
+    // a rescued survivor sometimes hands one over
+    for (const v of fd.survivors) if (rng.chance(0.35)) { v.weapon = pickWeapon(rng, pool, z, 'handover'); add(v.weapon, 'handover', v.id); }
+  }
+  // Every tower has at least two rares, pinned in zone 3 or deeper: upgrade
+  // spots there, else add a weapons cache on a quiet floor.
+  const trng = new Rng(hash(seed, 'arsenal', 'rares'));
+  const rares = pool.filter((id) => ARSENAL[id].tier === 'rare');
+  const count = () => all.filter((a) => ARSENAL[a.s.type].tier === 'rare').length;
+  const set = (a, type) => {
+    const fd = floors[a.n];
+    a.s.type = type;
+    if (a.s.where === 'locker') fd.lockers.find((q) => q.id === a.s.ref).heavy = type;
+    else if (a.s.where === 'handover') fd.survivors.find((q) => q.id === a.s.ref).weapon = type;
+    else if (a.s.where === 'siege') fd.siege.reward = type;
+    else fd.items.find((q) => q.id === a.s.ref).type = type;
+  };
+  const deep = trng.shuffle(all.filter((a) => a.z >= 2 && a.s.where !== 'handover' && ARSENAL[a.s.type].tier !== 'rare' && ARSENAL[a.s.type].tier !== 'legendary'));
+  while (count() < 2 && deep.length) { const a = deep.pop(); set(a, trng.pick(rares.filter((id) => allowedAt(id, a.z, a.s.where)).length ? rares.filter((id) => allowedAt(id, a.z, a.s.where)) : rares)); }
+  if (count() < 2) {
+    const quiet = trng.shuffle(floors.filter((fd) => fd && zoneOf(fd.n, H) >= 2 && fd.kind === 'gen' && !fd.landing && !fd.setPiece).map((fd) => fd.n));
+    for (const n of quiet) {
+      if (count() >= 2) break;
+      const fd = floors[n], z = zoneOf(n, H), reach = weaponReach(fd);
+      const rooms = trng.shuffle(fd.rooms.filter((r) => !r.door && !r.safe && !r.start && !r.hidden).map((r) => r.i));
+      for (const ri of rooms) {
+        const x = spotIn(fd, ri, trng);
+        if (x == null || !reach(x)) continue;
+        const ok = rares.filter((id) => allowedAt(id, z, 'cache'));
+        const it = { id: `${n}-arc`, kind: 'heavy', type: trng.pick(ok.length ? ok : rares), x, room: ri, spot: 'cache' };
+        fd.items.push(it);
+        const s = { type: it.type, where: 'cache', ref: it.id };
+        fd.arsenal.push(s); all.push({ n, z, s });
+        break;
+      }
+    }
+  }
+  return { pool, spots: all.length, rares: count() };
+}
+void FLOOR_W;

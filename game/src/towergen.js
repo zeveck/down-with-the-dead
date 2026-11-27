@@ -17,6 +17,7 @@ import {
   COL_SPANS, DOOR_SPACING, FEATURE_HALF, WALL_W, SLEEP_CHANCE,
 } from './consts.js';
 import { checkFloor, buildGraph, regionAt } from './graph.js';
+import { placeArsenal } from './arsenal.js';
 
 export const FLOOR_REROLLS = 20;
 export const SPINE_REROLLS = 12;
@@ -776,7 +777,10 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
   // the atrium pairs that found a place on their spine
   placements.atriums = floors.filter((fd) => fd && fd.atrium && fd.atrium.part === 'upper').map((fd) => fd.n);
   if (stats.failures.length > 50) stats.failures.length = 50;
-  return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats };
+  // the Arsenal: found weapons on their own seeded streams, after every floor
+  // is built (so nothing above draws differently; arsenal.js)
+  const arsenal = placeArsenal(seed, H, floors, zoneOf);
+  return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats, arsenal };
 }
 
 export { hash };

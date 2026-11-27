@@ -1,0 +1,26 @@
+// tools/lib/fingerprint.mjs: a hash of a tower's content with every found-weapon
+// field taken out (weapon items, what a gun locker holds, hand-overs, set-piece
+// rewards). gen-check compares it with tools/fixtures/pre-arsenal-fingerprints.json
+// (written by tools/arsenal-baseline.mjs from the build before the Arsenal) to
+// prove the Arsenal's own seeded streams left everything else as it was.
+import { createHash } from 'node:crypto';
+
+export function fingerprint(tw) {
+  const strip = (fd) => {
+    if (!fd) return null;
+    const o = { ...fd };
+    delete o.rerolls; delete o.arsenal;
+    o.items = (fd.items || []).filter((q) => q.kind !== 'heavy').map((q) => ({ ...q }));
+    o.lockers = (fd.lockers || []).map(({ heavy, ...q }) => ({ ...q, holds: undefined }));
+    o.survivors = (fd.survivors || []).map(({ weapon, ...q }) => q);
+    o.loot = (fd.loot || []).map((q) => q);
+    if (fd.siege) { const { reward, ...s } = fd.siege; o.siege = s; }
+    o.rooms = fd.rooms.map((r) => { const { _signs, _boxes, ...q } = r; return q; });
+    return o;
+  };
+  const body = JSON.stringify({ seed: tw.seed, height: tw.height, elevatorX: tw.elevatorX, placements: tw.placements, floors: tw.floors.map(strip) }, (k, v) => (v === undefined ? undefined : v));
+  return createHash('sha1').update(body).digest('hex').slice(0, 16);
+}
+// the seeds gen-check uses (seed s of height H; even seeds on Short are first towers)
+export const genSeed = (s, H) => s * 7919 + H;
+export const genFirst = (s, H) => H === 25 && s % 2 === 0;

@@ -13,6 +13,8 @@ import { Rng, hash } from './rng.js';
 import { WEAPONS, HEROES, HEAVY, progress, weaponIdOf, maxHeartsOf } from './crew.js';
 import { blackbox, onSeen, onVisit, ensure, revealAll, revealPlans } from './blackbox.js';
 import { reachesExit } from './graph.js';
+import { ARSENAL } from './arsenal.js';
+import { arsenalMethods } from './arsenalfloor.js';
 
 // The live tower and floor, for the parts of a floor that reach past it
 // (rescues join the crew, cameras light other floors). Tower sets `tower`.
@@ -185,6 +187,7 @@ export class Floor {
     const off = new Set(d.turretsOff);
     this.turrets = fd.turrets.map((t) => ({ ...t, on: !off.has(t.id), ang: 0, sweep: 1, cd: 1, lock: 0, target: null }));
     this.bullets = [];
+    this.initArsenal();
     this.grenades = [];
     this.acid = [];
     this.zaps = [];
@@ -366,6 +369,7 @@ export class Floor {
     this.updateDrums(dt);
     this.updateTurrets(dt);
     this.updateBullets(dt);
+    this.updateArsenal(dt);
     this.updateGrenades(dt);
     this.updateHorde(dt);
     this.updateSiege(dt);
@@ -465,6 +469,8 @@ export class Floor {
     }
     this.heroHazards(dt);
 
+    // Swap weapon: the found one <-> the hero's own gun (a fresh press)
+    if (P('swap')) this.swapWeapon();
     // Actions
     if (!busy) {
       if ((H('fire') || P('fire')) && h.fireCd <= 0) this.fire(P('fire'));
@@ -473,7 +479,7 @@ export class Floor {
       if (P('kick')) this.startKick();
       if (P('special')) this.special();
     } else if (h.burst > 0) this.burstStep(dt);
-    if (!H('fire') && this.flameOn) { this.flameOn = false; this.emit({ t: 'flameStop' }); }
+    if (!H('fire') && (this.flameOn || this.loopOn || h.saw || h.spin)) this.releaseFire();
     this.updateUse(inp, dt);
     this.updateListen(inp, dt);
     // the Workshop medkit: used at the last heart
@@ -507,7 +513,7 @@ export class Floor {
     // acid: half a heart a second (UNIT-9 is immune)
     h.acidT = Math.max(0, h.acidT - dt);
     if (!def.acidProof && !mist && h.onGround && h.acidT <= 0) {
-      for (const a of this.acid) if (Math.abs(h.x - a.x) < ACID_W / 2) { h.acidT = 1; this.hurtHero(1, 'Acid', null, { soft: true, acid: true }); this.sfx('acid-sizzle', { max: 1 }); break; }
+      for (const a of this.acid) if (!a.own && Math.abs(h.x - a.x) < ACID_W / 2) { h.acidT = 1; this.hurtHero(1, 'Acid', null, { soft: true, acid: true }); this.sfx('acid-sizzle', { max: 1 }); break; }
     }
     // UV lamps burn Vesper: half a heart a second in the cone
     if (def.uvWeak && !mist) {
@@ -546,7 +552,7 @@ export class Floor {
 
   fire(fresh = false) {
     const h = this.hero, c = this.crew;
-    if (c.heavy) return this.fireHeavy(fresh);
+    if (this.found()) return this.fireFound(fresh);
     const w = this.weapon();
     h.fireCd = w.cd;
     h.recoil = 1;
@@ -631,37 +637,8 @@ export class Floor {
     for (const z of hit) this.damageZombie(z, w.dmg, Math.sign(z.x - h.x) || 1, true);
   }
 
-  // Found heavy weapons: flamethrower (seconds of fuel) or rockets.
-  fireHeavy(fresh) {
-    const h = this.hero, c = this.crew, hv = c.heavy, def = HEAVY[hv.type];
-    if (hv.ammo <= 0) {
-      if (fresh) { this.sfx('empty-click'); this.toast(`${def.name}: empty`, 'bad'); c.heavy = null; h.fireCd = 0.3; this.emit({ t: 'heavyGone' }); }
-      return;
-    }
-    const y = h.y - (h.crouch ? 9 : 17), x = this.muzzleX(h.x + h.face * 9, y);
-    if (hv.type === 'flamethrower') {
-      hv.ammo = Math.max(0, +(hv.ammo - 0.1).toFixed(2));
-      h.fireCd = 0.1;
-      if (!this.flameOn) { this.flameOn = true; this.sfx('flamethrower', { max: 1 }); }
-      this.emit({ t: 'flame', x, y, face: h.face, reach: def.reach });
-      this.noise(this.roomAt(h.x), 1, 'flame');
-      for (const z of this.zombies.slice()) {
-        const dx = (z.x - h.x) * h.face;
-        if (dx < 0 || dx > def.reach || Math.abs((z.y - z.h / 2) - y) > 20 || z.vent !== null || !this.clearBetween(h.x, z.x)) continue;
-        this.damageZombie(z, def.dps * 0.1, h.face, true);
-      }
-      for (const d of this.drums) if (d.state === 'ok' && (d.x - h.x) * h.face > 0 && Math.abs(d.x - h.x) < def.reach && this.clearBetween(h.x, d.x)) this.lightDrum(d, 0.2, 0);
-      for (const u of this.uvLamps) if (u.on && Math.abs(u.x - (h.x + h.face * 30)) < 26 && this.clearBetween(h.x, u.x)) this.breakUv(u);
-      if (hv.ammo <= 0) this.toast('Out of fuel', 'bad');
-    } else {
-      hv.ammo -= 1;
-      h.fireCd = def.cd; h.recoil = 1;
-      this.bullets.push({ x, y, px: h.x, vx: h.face * def.speed, vy: 0, dmg: 0, range: 400, travelled: 0, from: 'hero', rocket: true, r: def.r, knock: 0 });
-      this.emit({ t: 'shot', x, y, face: h.face, weapon: 'rocket', sfx: def.sfx, shake: 3, heavy: true });
-      this.noise(this.roomAt(h.x), 1, 'shot');
-      if (hv.ammo <= 0) this.toast('Last rocket', 'bad');
-    }
-  }
+  // Found weapons (the Arsenal, flamethrower and rockets included): arsenalfloor.js
+  fireHeavy(fresh) { return this.fireFound(fresh); }
 
   startKick() {
     const h = this.hero;
@@ -871,7 +848,7 @@ export class Floor {
       const dist = Math.abs(l.x - h.x);
       if (dist < 12 && Math.abs(h.y - l.y) < 30) out.push({ k: 'loot', l, label: l.kind === 'snack' ? 'Eat snack' : l.kind === 'medkit' ? 'Medkit' : 'Take supplies', d: dist });
     }
-    for (const it of this.items) if (near(it.x) && h.y > ROOM_H - 30) out.push({ k: 'item', it, label: it.kind === 'key' ? (it.type === 'keycard' ? 'Take keycard' : 'Take vault key') : `Take ${HEAVY[it.type].name.toLowerCase()}`, d: Math.abs(it.x - h.x) });
+    for (const it of this.items) if (near(it.x) && h.y > ROOM_H - 30) out.push({ k: 'item', it, label: it.kind === 'key' ? (it.type === 'keycard' ? 'Take keycard' : 'Take vault key') : this.foundLabel(it), d: Math.abs(it.x - h.x), tier: it.kind === 'heavy' ? ARSENAL[it.type]?.tier : null });
     for (const t of this.traps) {
       const door = this.doors.find((d) => d.id === t.door);
       if (near(t.x, 10) && door && door.state === 'closed') out.push({ k: 'trapSwitch', t, door, label: 'Wall switch', d: Math.abs(t.x - h.x) });
@@ -1047,10 +1024,10 @@ export class Floor {
     q.open = true; this.useSwitch(q.id);
     this.sfx('vault-door', { rate: 1.6, vol: 0.6 });
     if (q.heavy) {
-      const it = { id: `${q.id}-hv`, kind: 'heavy', type: q.heavy, x: q.x + this.hero.face * -0, room: q.room, dropped: true, roomId: q.room };
+      const it = { id: `${q.id}-hv`, kind: 'heavy', type: q.heavy, x: q.x + this.hero.face * -0, room: q.room, dropped: true, roomId: q.room, ammo: ARSENAL[q.heavy].ammo };
       this.items.push(it);
-      this.d.items.push({ id: it.id, kind: 'heavy', type: it.type, ammo: HEAVY[it.type].ammo, roomId: q.room, x: Math.round(it.x) });
-      this.toast(`Gun locker: a ${HEAVY[q.heavy].name.toLowerCase()}!`, 'good');
+      this.d.items.push({ id: it.id, kind: 'heavy', type: it.type, ammo: ARSENAL[it.type].ammo, roomId: q.room, x: Math.round(it.x) });
+      this.toast(`Gun locker: ${ARSENAL[q.heavy].name}!`, 'good');
     } else {
       this.request = { t: 'supplies', amount: q.amount };
       this.emit({ t: 'pickup', x: q.x, y: ROOM_H - 30, text: `+${q.amount} supplies` });
@@ -1058,6 +1035,7 @@ export class Floor {
   }
   takeItem(it) {
     const c = this.crew;
+    if (it.kind === 'heavy') return this.takeFound(it); // a found weapon (arsenalfloor.js): a swap if one's carried
     this.items = this.items.filter((q) => q !== it);
     if (it.dropped) this.d.items = this.d.items.filter((q) => q.id !== it.id);
     else this.d.loot.push(it.id);
@@ -1066,16 +1044,10 @@ export class Floor {
       this.sfx('keycard-beep');
       this.emit({ t: 'pickup', x: it.x, y: ROOM_H - 14, text: it.type === 'keycard' ? 'Keycard' : 'Vault key' });
       this.toast(it.type === 'keycard' ? 'Keycard: for a charging bay in a robot lab' : 'Vault key: somewhere on this zone, a vault', 'good');
-    } else {
-      // carrying one already: swap, the old one stays here
-      if (c.heavy && c.heavy.ammo > 0) this.dropItem({ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }, this.hero.x - this.hero.face * 10);
-      c.heavy = { type: it.type, ammo: it.ammo ?? HEAVY[it.type].ammo };
-      this.sfx('pickup-weapon');
-      this.emit({ t: 'pickup', x: it.x, y: ROOM_H - 14, text: HEAVY[it.type].name });
     }
   }
   dropItem(q, x) {
-    const id = `${this.n}-it${this.d.items.length}-${Math.round(this.t * 60)}`;
+    const id = `${this.n}-it${this.d.items.length}-${Math.round(this.t * 60)}${(this._drops = (this._drops || 0) + 1) > 1 ? `-${this._drops}` : ''}`;
     const roomId = this.roomAt(x);
     const it = { id, ...q, x: Math.round(x), roomId };
     this.d.items.push(it);
@@ -1093,6 +1065,8 @@ export class Floor {
     this.sfx('rescue-fanfare');
     this.emit({ t: 'voice', hero, kind: 'rescued' });
     this.emit({ t: 'rescue', hero, name: c ? c.name : HEROES[hero].name, line: HEROES[hero].lines.rescued, x: v.x, secret: v.why === 'secret' || hero === 'nick' });
+    // some survivors hand over a found weapon (decided when the tower was built)
+    if (v.weapon && ARSENAL[v.weapon]) this.handOver(v.weapon, c ? c.name : HEROES[hero].name);
   }
 
   finishCreak() {
@@ -1137,7 +1111,7 @@ export class Floor {
     h.walkT += mv ? dt : 0;
     if (mv && Math.floor(h.walkT * 4) !== Math.floor((h.walkT - dt) * 4)) this.emit({ t: 'ventStep', x: h.x });
     // a crawler in the duct: shoot along it, or kick
-    if ((inp.held('fire') || inp.pressed('fire')) && h.fireCd <= 0 && !this.crew.heavy) this.fire();
+    if ((inp.held('fire') || inp.pressed('fire')) && h.fireCd <= 0 && !this.found()) this.fire();
     if (h.burst > 0) this.burstStep(dt);
     if (inp.pressed('kick')) {
       const z = this.zombies.find((q) => q.vent === h.ventIdx && Math.abs(q.x - (h.x + h.face * 10)) < 14);
@@ -1358,6 +1332,8 @@ export class Floor {
   // ------------------------------------------------------------ zombies
   // spare: a shove, which never takes the last hit point
   damageZombie(z, dmg, dir, noisy = true, silentKill = false, heal = 0, spare = false) {
+    // a frozen zombie shatters on any hit (never a brute: freeze only slows one)
+    if (z.frozen > 0 && z.type !== 'brute' && !spare) { z.hp = 0; this.emit({ t: 'shatter', x: z.x, y: z.y }); this.killZombie(z, 'shatter', dir); return; }
     if (z.stun > 0) dmg *= 2;
     const hp0 = z.hp;
     z.hp -= dmg;
@@ -1435,6 +1411,8 @@ export class Floor {
       if (z.vent !== null) { this.ventZombie(z, dt); continue; }
       // held still for the beat of a takedown
       if (z.held) { if (h.state === 'takedown' && h.tdZ === z) { z.vx = 0; stepBody(z, this.world, dt); continue; } z.held = false; }
+      // frozen, pinned, pulled, dancing to a boombox, burning (arsenalfloor.js)
+      if (this.arsenalZ(z, dt)) continue;
       const T = ZT[z.type];
       const zr = this.roomAt(z.x);
       if (z.stun > 0) {
@@ -1519,7 +1497,7 @@ export class Floor {
           this.emit({ t: 'lunge', x: z.x, y: z.y, id: z.id });
         }
       }
-      if (z.lunge <= 0) z.vx = adx > 6 ? z.face * T.speed : 0;
+      if (z.lunge <= 0) z.vx = adx > 6 ? z.face * T.speed * (z.slow > 0 ? 0.5 : 1) : 0;
       stepBody(z, this.world, dt);
     }
   }
@@ -1532,7 +1510,7 @@ export class Floor {
       const c = z.charge;
       c.t += dt;
       if (c.t < c.wind) { z.vx = 0; stepBody(z, this.world, dt); return true; } // the wind-up
-      z.vx = c.dir * BRUTE_CHARGE; z.face = c.dir;
+      z.vx = c.dir * BRUTE_CHARGE * (z.slow > 0 ? 0.5 : 1); z.face = c.dir; // a frozen-slowed brute charges at half speed
       // a closed ordinary door in the way: smashed flat
       const door = this.doors.find((d) => d.state === 'closed' && d.kind === 'door' && !d.sealed && (d.x - z.x) * c.dir > 0 && (d.x - z.x) * c.dir < z.w / 2 + 6);
       if (door) { this.kickDoor(door, c.dir, 'brute'); this.sfx('door-smash'); this.emit({ t: 'shake', mag: 4 }); }
@@ -1684,7 +1662,7 @@ export class Floor {
     const tx = best.dx / best.d * sp, ty = best.dy / best.d * sp;
     b.vx += (tx - b.vx) * Math.min(1, dt * 8); b.vy += (ty - b.vy) * Math.min(1, dt * 8);
   }
-  rocketBoom(b) { this.explode(b.x - Math.sign(b.vx) * 3, b.y, b.r || 48, 0, 'rocket', { heroDmg: 4 }); }
+  rocketBoom(b) { this.explode(b.x - Math.sign(b.vx) * 3, b.y, b.r || 48, 0, 'rocket', { heroDmg: 4, bruteDmg: 8 }); }
 
   // Grenades: a lobbed arc, a fixed 1.2 s fuse with a blinking light.
   updateGrenades(dt) {
@@ -1707,7 +1685,8 @@ export class Floor {
       } else { g.vx *= 0.9; g.x += g.vx * dt; }
       if (g.t <= 0) {
         g.done = true;
-        if (g.cluster) for (let k = 0; k < g.cluster; k++) this.later(0.08 * k, () => this.explode(g.x + (k - 1) * 22, g.y - 4, g.r, 0, 'grenade', { dmg: g.dmg, heroDmg: 1 }));
+        if (g.gravity) this.gravityWell(g);
+        else if (g.cluster) for (let k = 0; k < g.cluster; k++) this.later(0.08 * k, () => this.explode(g.x + (k - 1) * 22, g.y - 4, g.r, 0, 'grenade', { dmg: g.dmg, heroDmg: 1 }));
         else this.explode(g.x, g.y - 4, g.r, 0, 'grenade', { dmg: g.dmg, heroDmg: 2 });
       }
     }
@@ -1751,7 +1730,9 @@ export class Floor {
     for (const z of this.zombies.slice()) {
       const zy = z.vent !== null ? DUCT_H - 5 : z.y - 12;
       if (Math.hypot(z.x - x, zy - y) > r) continue;
-      if (o.dmg && z.hp > o.dmg) { z.vx += Math.sign(z.x - x) * 120; z.knock = 0.2; this.damageZombie(z, o.dmg, Math.sign(z.x - x) || 1, true); continue; }
+      // (a brute is never knocked about; a rocket hurts one badly but only the One-Liner kills it outright)
+      if (o.dmg && z.hp > o.dmg) { if (z.type !== 'brute') { z.vx += Math.sign(z.x - x) * 120; z.knock = 0.2; } this.damageZombie(z, o.dmg, Math.sign(z.x - x) || 1, true); continue; }
+      if (o.bruteDmg && z.type === 'brute' && z.hp > o.bruteDmg) { this.damageZombie(z, o.bruteDmg, Math.sign(z.x - x) || 1, true); continue; }
       z.hp = 0; this.killZombie(z, 'blast', Math.sign(z.x - x) || 1);
     }
     const h = this.hero;
@@ -1900,6 +1881,8 @@ export class Floor {
       for (const d of this.doors) if (d.sealed) { d.sealed = false; d.pound = 0; d.state = 'open'; d.panel.off = true; d.swing = 1; this.d.doors[d.id] = this.d.doors[d.id] === 'kicked' ? 'kicked' : 'open'; }
       this.sfx('lockdown-slam', { rate: 1.3 }); this.sfx('rescue-fanfare', { vol: 0.6 });
       this.toast('Lockdown lifted', 'good');
+      // the copy room's reward: a found weapon drops where the lockdown held (arsenal.js picked it)
+      if (s.reward && ARSENAL[s.reward]) { this.dropItem({ kind: 'heavy', type: s.reward, ammo: ARSENAL[s.reward].ammo }, room.x0 + room.w / 2); this.toast(`The lockdown cabinet opens: ${ARSENAL[s.reward].name}`, 'good'); this.emit({ t: 'pickup', x: room.x0 + room.w / 2, y: ROOM_H - 20, text: ARSENAL[s.reward].short }); }
       this.emit({ t: 'siegeEnd', x: room.x0 + room.w / 2, doors: this.doors.filter((d) => d.rooms.includes(s.room)).map((d) => d.x), early: s.t < s.liftAt });
     }
   }
@@ -1944,7 +1927,7 @@ export class Floor {
   hudInfo() {
     const c = this.crew;
     return {
-      heavy: c.heavy ? { type: c.heavy.type, ammo: c.heavy.ammo, max: HEAVY[c.heavy.type].ammo, name: HEAVY[c.heavy.type].name } : null,
+      heavy: this.foundInfo(),
       keys: c.keys.slice(), charges: this.hero.def.special === 'breach' ? c.charges || 0 : null,
       patchUsed: this.hero.def.special === 'patch' ? c.patchFloor === this.n : null,
       siege: this.siegeInfo(), shield: this.hero.shield, medkit: !!c.medkit,
@@ -2014,6 +1997,8 @@ export function riseSpot(fd, roomId, x, extra = []) {
   const nb = [roomId - 1, roomId + 1].map((ri) => inRoom(ri, x)).filter((b) => b && b.ok).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
   return nb || own || { x: Math.round(x), roomId };
 }
+
+Object.assign(Floor.prototype, arsenalMethods);
 
 export function emptyDelta() {
   return {

@@ -8,7 +8,7 @@
 // Gameplay keys and buttons come from the player's bindings (controls.js,
 // gamegen's references/controls.md; Settings > Controls). Menus keep their
 // own fixed keys (arrows/WASD, Enter/Space, Esc) and read them directly.
-export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'overload', 'map', 'pause', 'mute', 'hints', 'confirm', 'back', 'tabL', 'tabR', 'navU', 'navD', 'navL', 'navR'];
+export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'swap', 'overload', 'map', 'pause', 'mute', 'hints', 'confirm', 'back', 'tabL', 'tabR', 'navU', 'navD', 'navL', 'navR'];
 
 // Both layouts on by default: slot 0 is the WASD layout, slot 1 the Arrows one.
 export const BINDINGS = {
@@ -20,13 +20,27 @@ export const BINDINGS = {
   fire: { name: 'Fire', keys: ['KeyJ', 'KeyX'], pad: [2] },
   kick: { name: 'Kick / Takedown', keys: ['KeyK', 'KeyC'], pad: [1] },
   special: { name: 'Special', keys: ['KeyL', 'KeyV'], pad: [3] },
+  // the Arsenal: found weapon <-> own gun (pad: R3, or a tap of L1, see readPad)
+  swap: { name: 'Swap weapon', keys: ['KeyQ', 'Slash'], pad: [11] },
   overload: { name: 'Overload (hold)', keys: ['KeyB'], pad: [4] },
   map: { name: 'Map', keys: ['Tab', 'KeyN'], pad: [8] },
   hints: { name: 'Show controls', keys: ['KeyH'], pad: [] },
   mute: { name: 'Mute', keys: ['KeyM'], pad: [] },
   pause: { name: 'Pause', keys: ['Escape', 'KeyP'], pad: [9], fixed: true },
 };
-export const LAYOUT_ACTIONS = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special'];
+export const LAYOUT_ACTIONS = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special', 'swap'];
+// Swap weapon came after players had saved their own keys: a key or button they
+// already gave to another action stays theirs (Swap keeps whatever is left), so
+// the saved choices aren't thrown away as a clash.
+try {
+  const saved = JSON.parse(localStorage.getItem('dwtd-controls') || '{}');
+  if (!saved.swap) {
+    const usedK = new Set(Object.values(saved).flatMap((b) => b.keys || [])), usedP = new Set(Object.values(saved).flatMap((b) => b.pad || []));
+    BINDINGS.swap.keys = BINDINGS.swap.keys.filter((k) => !usedK.has(k));
+    BINDINGS.swap.pad = BINDINGS.swap.pad.filter((p) => !usedP.has(p));
+    if (!BINDINGS.swap.keys.length) BINDINGS.swap.keys = ['KeyG'].filter((k) => !usedK.has(k));
+  }
+} catch {}
 export const controls = (typeof window !== 'undefined' && window.gameControls)
   ? window.gameControls.setup({ key: 'dwtd', actions: BINDINGS })
   : null;
@@ -47,7 +61,7 @@ function presetKeys(p) {
   const out = {};
   for (const [a, b] of Object.entries(BINDINGS)) {
     if (b.fixed) continue;
-    out[a] = LAYOUT_ACTIONS.includes(a) && p !== 'Both' ? [b.keys[p === 'WASD' ? 0 : 1]] : b.keys.slice();
+    out[a] = LAYOUT_ACTIONS.includes(a) && p !== 'Both' ? [b.keys[p === 'WASD' ? 0 : 1] ?? b.keys[0]] : b.keys.slice();
   }
   return out;
 }
@@ -269,6 +283,12 @@ function readPad() {
     if (now.some(Boolean) && input.last !== 'gamepad') mark('gamepad'); else if (now.some(Boolean)) input.last = 'gamepad';
     return;
   }
+  // a tap of the Overload's button (L1) is Swap weapon; held, it stays the Overload
+  const ob = controls ? controls.pad('overload')[0] : 4;
+  if (ob != null) {
+    if (now[ob] && !padPrev[ob]) readPad.obT = performance.now();
+    if (!now[ob] && padPrev[ob] && performance.now() - (readPad.obT || 0) < 250 && !blocked.swap) queue.add('swap');
+  }
   padPrev = now;
   now.forEach((on, i) => {
     const acts = on ? padActs(i) : [];
@@ -331,7 +351,7 @@ function update(dt) {
 // key cap and list asks here, and keys come from the live bindings.
 const FIXED = {
   keyboard: { confirm: 'Enter', back: 'Esc', tabL: 'Q', tabR: 'E', pause: 'Esc' },
-  touch: { use: 'Use', kick: 'Kick', fire: 'Fire', jump: 'Jump', down: 'stick down', up: 'stick up', special: 'Special', overload: 'Pause > Overload', map: 'Map', pause: 'Pause', move: 'stick', confirm: 'Tap', back: 'Back', tabL: '<', tabR: '>', hints: 'Settings', mute: 'Pause menu' },
+  touch: { use: 'Use', swap: 'tap the weapon', kick: 'Kick', fire: 'Fire', jump: 'Jump', down: 'stick down', up: 'stick up', special: 'Special', overload: 'Pause > Overload', map: 'Map', pause: 'Pause', move: 'stick', confirm: 'Tap', back: 'Back', tabL: '<', tabR: '>', hints: 'Settings', mute: 'Pause menu' },
 };
 // Pad button names by family and standard index.
 const PADN = {
