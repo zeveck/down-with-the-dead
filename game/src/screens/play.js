@@ -17,6 +17,9 @@ import { FLOOR_W, ROOM_H, FLOOR_PITCH, DUCT_H } from '../consts.js';
 import { HEIGHT_NAMES, ZONES } from '../consts.js';
 import { zoneOf } from '../towergen.js';
 
+// gameplay presses that wait through a hit-stop or slow-mo step
+const CARRY = ['jump', 'fire', 'kick', 'special', 'use', 'down', 'up'];
+
 export class PlayScreen {
   constructor(app, { floor, entryKind = 'stairs', x = null }) {
     this.app = app; this.name = 'play';
@@ -25,6 +28,8 @@ export class PlayScreen {
     this.cam = { x: 0 };
     this.trans = null;
     this.stripT = 0;
+    this.carry = new Set();
+    this.carried = { held: (a) => input.held(a), pressed: (a) => input.pressed(a) || this.carry.has(a), stick: () => input.stick() };
     this.enterFloor(floor, entryKind, x, true);
   }
   get tower() { return this.app.tower; }
@@ -43,6 +48,7 @@ export class PlayScreen {
       unlocks: this.app.slot.unlocks, sensor: this.app.slot.unlocks.sensor, overload: this.app.slot.unlocks.overload, kit: this.app.slot.unlocks.kit, found: this.app.slot.found,
     });
     this.fx.reset();
+    this.carry?.clear();
     const vw = this.viewW();
     this.cam.x = Math.max(-20, Math.min(FLOOR_W - vw + 20, x - vw / 2));
     if (reward) this.toast(`New floor: +${reward} supplies`, 'good');
@@ -92,6 +98,9 @@ export class PlayScreen {
     if (input.pressed('map')) { this.app.openMap(); return; }
     if (input.pressed('hints')) { setHints(!hintsOn()); this.toast(hintsOn() ? 'Controls hint on' : `Controls hint off: ${input.label('hints')} shows it`, 'info'); }
     this.stripT = Math.max(0, this.stripT - dt);
+    // presses made while the floor holds still (slow-mo's skipped steps, a
+    // hit-stop, the Overload's scan) carry over to its next real step
+    for (const a of CARRY) if (input.pressed(a)) this.carry.add(a);
     // slow motion on the biggest blasts (gameplay steps slow down with it)
     if (f.slowmo) {
       f.slowmo.t -= dt;
@@ -100,7 +109,9 @@ export class PlayScreen {
       if (this.slowAcc < dt) { this.fx.update(dt * 0.3); return; }
       this.slowAcc -= dt;
     }
-    f.update(input, dt);
+    const live = !(f.hitStop > 0) && !(f.scanBeat > 0);
+    f.update(live && this.carry.size ? this.carried : input, dt);
+    if (live) this.carry.clear();
     for (const e of f.events) if (e.t === 'toast') this.toast(e.text, e.kind);
 
     this.decorate(f);

@@ -93,7 +93,7 @@ E (Use) and Space (Jump) also keep working. W/↑ is Use, so a tap at the stairs
 
 **Spacing rule (generator):** no stairs, grate or shaft door sits within 16 px of a door. Where two things could be used, the nearer wins, and a door beats anything else; the Use label always names the one it will do.
 
-**Fresh presses:** an action counts only on a press made after the screen or state that uses it appeared. A button held through a death, a screen change or a menu opening does nothing until it's released and pressed again.
+**Fresh presses:** an action counts only on a press made after the screen or state that uses it appeared. A button held through a death, a screen change or a menu opening does nothing until it's released and pressed again. A press made while the floor holds still (a hit-stop, the skipped steps of a slow-mo, the Overload's scan) is never lost: it waits for the floor's next real step (a menu opening drops it).
 
 **Menus:** mouse and tap on every button; arrows/WASD + Enter/Space, Esc to go back; controller stick or d-pad + ✕ to confirm, ○ to go back.
 

@@ -78,6 +78,7 @@ const app = {
     else if (prev === 'title') audio.loop('horde-loop', false);
     if (n !== 'play') audio.loop('vent-crawl', false); // play turns it back on while crawling
     // the Overload's charge whine never outlives the screen it charged on (play starts it again if still held)
+    if (n !== 'play') this.play?.carry?.clear(); // presses waiting out a hit-stop don't survive a menu
     if (n !== 'play' && this.play?.whining) { this.play.whining = false; audio.loop('overload-charge', false); }
     document.body.classList.toggle('playing', s.name === 'play');
     document.body.classList.toggle('on-title', s.name === 'title');
