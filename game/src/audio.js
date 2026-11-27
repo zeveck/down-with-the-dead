@@ -144,6 +144,18 @@ function playFile(id, o = {}) {
   return true;
 }
 let lastPlay = null;
+// where the sound in a buffer starts and ends (past an mp3's silent padding), cached
+const trims = new WeakMap();
+function trimPoints(buf) {
+  if (trims.has(buf)) return trims.get(buf);
+  const d = buf.getChannelData(0), th = 0.004, sr = buf.sampleRate;
+  let a = 0, b = d.length - 1;
+  while (a < d.length && Math.abs(d[a]) < th) a++;
+  while (b > a && Math.abs(d[b]) < th) b--;
+  const out = [Math.min(a / sr, 0.1), Math.max(b / sr, buf.duration - 0.1)];
+  trims.set(buf, out);
+  return out;
+}
 const recentPaths = [];
 const pending = new Set(); // preview fetches in flight
 // The Sound Check's music player: one track at a time from an offset, with
@@ -206,23 +218,28 @@ export const audio = {
   duck(on) { music.duck = on ? 0.35 : 1; if (musicBus) musicBus.gain.setTargetAtTime(prefs.music * music.duck, ac.currentTime, 0.15); },
   sting(id) { music.want = null; clearTimeout(music.timer); musicStop(0.6); if (ac) playFile(id); },
   // a looping effect, on or off (horde, elevator hum, vent crawl)
-  loop(id, on, vol = 1) {
+  // o.trim: loop only the sound (an mp3's encoder padding at either end is
+  // silence, a click in a loop); o.from: loop from that many seconds in (a rev-up
+  // plays once, then its steady part repeats)
+  loop(id, on, vol = 1, o = {}) {
     if (!ac) return;
     const cur = loops.get(id);
     if (on && !cur) {
       const { e, buf } = bufferOf(id);
       if (!buf) return;
       const s = ac.createBufferSource(); s.buffer = buf; s.loop = true;
+      if (o.trim) { const [a, b] = trimPoints(buf); s.loopStart = Math.min(b - 0.05, Math.max(a, o.from || 0)); s.loopEnd = b; s.trimA = a; }
       const g = ac.createGain(); g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.linearRampToValueAtTime(e.volume * vol, ac.currentTime + 0.3);
-      s.connect(g); g.connect(sfxBus); s.start();
+      s.connect(g); g.connect(sfxBus); s.start(ac.currentTime, s.trimA || 0);
       loops.set(id, { s, g });
+      recent.push(id); if (recent.length > 40) recent.shift();
     } else if (!on && cur) {
       const t = ac.currentTime;
       cur.g.gain.cancelScheduledValues(t); cur.g.gain.setValueAtTime(cur.g.gain.value, t); cur.g.gain.linearRampToValueAtTime(0.0001, t + 0.3);
       cur.s.stop(t + 0.35); loops.delete(id);
     }
   },
-  stopLoops() { for (const id of [...loops.keys()]) this.loop(id, false); },
+  stopLoops(prefix = '') { for (const id of [...loops.keys()]) if (id.startsWith(prefix)) this.loop(id, false); },
   voice(hero, kind) {
     const id = `${hero}-${kind}`;
     if (!entries.has(id)) return;
@@ -383,12 +400,15 @@ export function soundEvents(events, floor) {
   let sig = false;
   for (const e of events) {
     switch (e.t) {
-      case 'shot': A.sfx(e.sfx || SHOT[e.weapon] || 'pistol-dual'); break;
+      case 'shot': if (e.sfx !== null) A.sfx(e.sfx || SHOT[e.weapon] || 'pistol-dual', e.found ? { max: 3 } : {}); break;
+      // the Arsenal's held sounds (streams, the chainsaw, the mini-gun): seamless loops, mp3 padding trimmed
+      case 'loop': A.loop(e.id, e.on, 1, { trim: true, from: e.from || 0 }); break;
       case 'sfx': A.sfx(e.id, e.opts || {}); break;
       case 'voice': A.voice(e.hero, e.kind); break;
       case 'hit': A.sfx('zombie-hit', { max: 3 }); break;
       case 'zdie':
         if (e.how === 'finish') { if (!sig) A.sfx('silent-crunch'); }
+        else if (e.how === 'shatter') A.sfx('glass-crunch', { rate: 1.3, max: 2 });
         else { A.sfx('zombie-splat', { max: 3 }); if (e.type === 'bloater') A.sfx('bloater-pop'); }
         break;
       case 'finish': break; // the crunch plays with its zdie

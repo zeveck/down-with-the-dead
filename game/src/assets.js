@@ -1,7 +1,7 @@
 // assets.js: loads the manifests and every image the game draws, with
 // progress for the loading bar. Images are keyed by their path under assets/.
 export const A = {
-  sprites: null, env: null, audio: null, overload: null,
+  sprites: null, env: null, audio: null, overload: null, arsenal: null,
   img: new Map(),       // 'tiles/zone1/wall-a.png' -> HTMLImageElement
   ready: false,
 };
@@ -43,6 +43,14 @@ export async function loadAssets(onProgress, audioPreload) {
     if (t.file) paths.add(t.file);
     else if (typeof t === 'object' && k !== 'workshopNote') for (const s of Object.values(t)) if (s && s.file) paths.add(s.file);
   }
+  // the Arsenal's found-weapon art (items/weapons/arsenal/manifest.json)
+  try {
+    const ar = await j('items/weapons/arsenal/manifest.json');
+    A.arsenal = ar;
+    for (const w of Object.values(ar.weapons || {})) for (const k of ['icon', 'pickup', 'held']) if (w[k]?.file) paths.add(w[k].file);
+    for (const p of Object.values(ar.props || {})) if (p.file) paths.add(p.file);
+    for (const f of Object.values(ar.fx || {})) for (const fr of f.frames || []) paths.add(fr);
+  } catch { A.arsenal = null; }
   // the Overload's generated effect frames (fx/overload/manifest.json)
   try {
     const ov = await j('fx/overload/manifest.json');

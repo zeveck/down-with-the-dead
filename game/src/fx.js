@@ -5,7 +5,10 @@ import { cosmetic as cr } from './rng.js';
 import { ROOM_H, FLOOR_PITCH } from './consts.js';
 import { rect, frame, ring, text, textWidth, PAL, FLOOR_Y, view, ctx2d, disc, img } from './render.js';
 import { drawFrame, charDef, zombieSprite, portrait } from './sprites.js';
-import { item, A, ovImg } from './assets.js';
+import { item, A, ovImg, im } from './assets.js';
+import { artOf, drawIcon } from './arsenalart.js';
+import { TIER_COLOUR, ammoText } from './arsenal.js';
+import { promptLine } from './ui.js';
 import { blackbox } from './blackbox.js';
 import { audio } from './audio.js';
 import { input } from './input.js';
@@ -26,6 +29,7 @@ export class Fx {
     this.beams = []; this.bolts = []; this.slides = []; this.floor = null; this.decals = []; this.glows = [];
     this.warns = []; this.chain = { n: 0, t: -9, best: 0 }; this.banner = null; this.chainShow = null; this.arcs = [];
     this.oscan = null; this.oblast = null; this.sliceShake = 0; this.longShake = 0; this.chargeT = 0; this.chargeDemo = null;
+    this.drops = []; this.anims = []; // the Arsenal: weapons falling empty, effect frames (freeze shatter)
   }
 
   shake(mag, dirAng = null) {
@@ -72,7 +76,7 @@ export class Fx {
         case 'pickup': {
           // supplies: a big yellow "+N supplies" and a burst of sparks; medkits and snacks: smaller, green
           const sup = /supplies/.test(e.text);
-          this.texts.push({ x: e.x, y: e.y - (sup ? 6 : 0), s: e.text, c: sup ? PAL.yellow : PAL.green, life: sup ? 1.5 : 1.1, max: sup ? 1.5 : 1.1, sc: sup ? 2 : 1 });
+          this.texts.push({ x: e.x, y: e.y - (sup ? 6 : 0), s: e.text, c: e.color || (sup ? PAL.yellow : PAL.green), life: sup || e.weapon ? 1.5 : 1.1, max: sup || e.weapon ? 1.5 : 1.1, sc: sup ? 2 : 1 });
           for (let k = 0; k < (sup ? 10 : 5); k++) this.part(e.x + cr.range(-4, 4), e.y + cr.range(-2, 4), cr.range(-60, 60), cr.range(-110, -40), cr.range(0.3, 0.6), sup ? (k % 2 ? PAL.yellow : PAL.white) : (k % 2 ? PAL.green : PAL.white), 1, 240);
           break;
         }
@@ -107,7 +111,7 @@ export class Fx {
       case 'flameStop': return true;
       case 'zap': this.bolts.push({ pts: e.pts, life: 0.14, max: 0.14, seed: cr.int(0, 999) }); for (const [x, y] of e.pts.slice(1)) for (let k = 0; k < 4; k++) this.part(x, y, cr.range(-60, 60), cr.range(-60, 20), 0.2, k % 2 ? PAL.cyan : PAL.white, 1, 100); return true;
       case 'swipe': for (let k = 0; k < 5; k++) this.part(e.x + e.face * k * 2, e.y - 6 + k * 3, e.face * cr.range(30, 60), cr.range(-20, 20), 0.15, k % 2 ? '#ff4a6a' : PAL.white, 1, 0); return true;
-      case 'acid': for (let k = 0; k < 14; k++) this.part(e.x, e.y - 14, cr.range(-90, 90), cr.range(-160, -40), cr.range(0.4, 0.9), k % 2 ? '#7bd84a' : '#c8ff9a', cr.chance(0.4) ? 2 : 1, 500, true); this.word(e.x, e.y - 40, cr.pick(['SPLORCH!', 'BLORP!', 'SPLAT!']), '#c8ff9a', 2); this.shake(2); return true;
+      case 'acid': if (e.own) { for (let k = 0; k < 4; k++) this.part(e.x, e.y - 2, cr.range(-30, 30), cr.range(-50, -10), 0.4, k % 2 ? '#7bd84a' : '#c8ff9a', 1, 400, true); return true; } for (let k = 0; k < 14; k++) this.part(e.x, e.y - 14, cr.range(-90, 90), cr.range(-160, -40), cr.range(0.4, 0.9), k % 2 ? '#7bd84a' : '#c8ff9a', cr.chance(0.4) ? 2 : 1, 500, true); this.word(e.x, e.y - 40, cr.pick(['SPLORCH!', 'BLORP!', 'SPLAT!']), '#c8ff9a', 2); this.shake(2); return true;
       case 'tankBurst':
         for (let k = 0; k < 16; k++) this.part(e.x + cr.range(-8, 8), e.y + cr.range(-14, 10), cr.range(-140, 140), cr.range(-160, -20), cr.range(0.6, 2.5), k % 3 ? '#c8f0f8' : '#7bd84a', 1, 500, true, 1);
         this.word(e.x, e.y - 30, 'KSSHH!', PAL.cyan, 2); this.shake(3); return true;
@@ -174,12 +178,65 @@ export class Fx {
       case 'clang': for (let k = 0; k < 4; k++) this.part(e.x, e.y, cr.range(-60, 60), cr.range(-60, 0), 0.2, PAL.yellow, 1, 200); this.shake(1.5); return true;
       case 'pierce': return true;
       case 'heavyGone': return true;
+      default: return this.arsenalFx(e, floor);
       case 'bayOn': for (let k = 0; k < 20; k++) this.part(e.x + cr.range(-12, 12), cr.range(46, 86), cr.range(-30, 30), cr.range(-60, -10), cr.range(0.3, 0.8), k % 2 ? PAL.cyan : PAL.white, 1, 0); this.word(e.x, 26, 'POWER ON!', PAL.cyan, 2); return true;
       case 'coffinOpen': for (let k = 0; k < 18; k++) this.puffs.push({ x: e.x + cr.range(-16, 16), y: ROOM_H - cr.range(4, 16), r: cr.range(3, 7), vx: cr.range(-15, 15), vy: cr.range(-12, -2), life: cr.range(0.8, 1.5), max: 1.5, delay: cr.range(0, 0.3), smoke: true, mist: true }); return true;
     }
     return false;
   }
 
+  // The Arsenal's looks (floor events from arsenalfloor.js); cosmetic stream only.
+  arsenalFx(e, floor) {
+    const P = (n, x, y, vx0, vx1, vy0, vy1, life, cols, size = 1, grav = 300, bounce = false) => { for (let k = 0; k < n; k++) this.part(x, y, cr.range(vx0, vx1), cr.range(vy0, vy1), cr.range(life * 0.6, life), cols[k % cols.length], size, grav, bounce); };
+    switch (e.t) {
+      case 'swap': P(4, e.x, e.y, -30, 30, -50, -10, 0.3, [PAL.white, PAL.yellow], 1, 0); return true;
+      case 'weaponDrop': this.drops.push({ type: e.type, x: e.x, y: e.y, vx: e.face * cr.range(20, 40), vy: -90, rot: 0, va: e.face * cr.range(6, 10), life: 1.6, landed: false, broke: e.broke }); this.texts.push({ x: e.x, y: e.y - 10, s: 'click', c: PAL.grey, life: 0.7, max: 0.7 }); return true;
+      case 'swingStart': return true;
+      case 'swingHit': if (e.hit && e.type === 'fire-axe') this.word(e.x + e.face * 6, e.y - 16, 'CHOP', PAL.white, 1); if (e.hit) this.shake(1.4, e.face > 0 ? 0 : Math.PI); return true;
+      case 'launch': this.word(e.x, e.y - 20, cr.pick(['FORE!', 'THWACK!', 'DRIVE!']), PAL.yellow, 2); P(6, e.x, e.y, -40, 40, -80, -20, 0.3, [PAL.white, PAL.yellow], 1, 200); return true;
+      case 'doorChop': this.doorKick({ ...e, blast: true }); this.word(e.x, 40, 'CHOP!', '#c8ccd8', 1); return true;
+      case 'cone': {
+        const n = e.kind === 'hose' ? 4 : 3;
+        for (let k = 0; k < n; k++) {
+          const d = cr.range(4, e.reach * 0.5), sp = cr.range(140, 240);
+          if (e.kind === 'blower') { this.part(e.x + e.face * d, e.y + cr.range(-6, 6), e.face * sp, cr.range(-30, 20), cr.range(0.25, 0.45), cr.pick(['#c8a060', '#8a7a4a', '#b0a898', '#7bd84a']), 1, 60); }
+          else if (e.kind === 'hose') { this.part(e.x + e.face * d * 0.4, e.y + cr.range(-1, 1), e.face * sp * 1.2, cr.range(-40, 10), cr.range(0.2, 0.4), cr.pick(['#bfe8ff', '#6fd3e0', PAL.white]), cr.chance(0.3) ? 2 : 1, 300); }
+          else this.puffs.push({ x: e.x + e.face * d * 0.6, y: e.y + cr.range(-3, 3), r: cr.range(3, 6), vx: e.face * cr.range(60, 110), vy: cr.range(-8, 4), life: cr.range(0.4, 0.7), max: 0.7, delay: 0, smoke: true, grey: true });
+        }
+        if (e.kind === 'hose' && cr.chance(0.25)) this.part(e.x + e.face * e.reach, ROOM_H - 2, cr.range(-60, 60), cr.range(-120, -50), 0.5, '#bfe8ff', 1, 500, true);
+        return true;
+      }
+      case 'acidClear': this.dust(e.x, ROOM_H, 3); return true;
+      case 'fizz': P(7, e.x, e.y, -25, 25, -70, -20, 0.6, ['#fff6e0', PAL.yellow, PAL.white], 1, -20); return true;
+      case 'splash': P(4, e.x, e.y, -40, 40, -60, -10, 0.35, ['#bfe8ff', '#6fd3e0'], 1, 400); return true;
+      case 'steam': this.puffs.push({ x: e.x + cr.range(-3, 3), y: e.y, r: cr.range(2, 4), vx: cr.range(-6, 6), vy: -16, life: 0.5, max: 0.5, delay: 0, smoke: true, grey: true }); if (cr.chance(0.15)) this.texts.push({ x: e.x, y: e.y - 8, s: 'HSSS', c: '#bfe8ff', life: 0.5, max: 0.5 }); return true;
+      case 'frost': P(8, e.x, e.y, -40, 40, -50, 20, 0.4, ['#bfe8ff', PAL.white, PAL.cyan], 1, 100); if (!e.brute) this.word(e.x, e.y - 22, 'FREEZE!', '#bfe8ff', 1); return true;
+      case 'shatter': { const fxs = A.arsenal?.fx?.['freeze-shatter']; if (fxs) this.anims.push({ fx: fxs, x: e.x, y: ROOM_H, t: 0 }); P(14, e.x, ROOM_H - 14, -90, 90, -140, -20, 0.8, ['#bfe8ff', PAL.white, PAL.cyan], 1, 500, true); this.word(e.x, ROOM_H - 44, 'SHATTER!', '#bfe8ff', 2); this.shake(2); return true; }
+      case 'pin': this.texts.push({ x: e.x, y: e.y - 10, s: 'THUNK', c: '#c8a060', life: 0.6, max: 0.6 }); return true;
+      case 'ignite': P(6, e.x, e.y, -20, 20, -60, -20, 0.4, [PAL.orange, PAL.yellow], 1, -40); return true;
+      case 'sawHit': P(3, e.x, e.y, e.face * 20, e.face * 120, -90, 10, 0.4, [PAL.red, '#5a1010', '#c8ff9a'], cr.chance(0.3) ? 2 : 1, 450, true); if (cr.chance(0.06)) this.word(e.x, e.y - 20, cr.pick(['RRRIP!', 'BZZZT!', 'SHRED!']), PAL.red, 1); return true;
+      case 'bounce': P(2, e.x, e.y, -30, 30, -30, 10, 0.2, [PAL.white], 1, 100); if (e.kind === 'tennis' && cr.chance(0.3)) this.texts.push({ x: e.x, y: e.y - 6, s: 'BOINK', c: '#d8f04a', life: 0.5, max: 0.5 }); return true;
+      case 'flareStick': P(8, e.x, e.y, -50, 50, -60, 20, 0.4, ['#ff6a4a', PAL.yellow, PAL.white], 1, 200); return true;
+      case 'flareLight': this.word(e.x, 34, 'LIT!', '#ff6a4a', 1); return true;
+      case 'sax': for (let k = 0; k < 3; k++) this.waves.push({ x: e.x + e.face * 6, y: e.y, r0: 4 + k * 6, r1: 70 + k * 30, t: -k * 0.07, life: 0.45 }); this.word(e.x + e.face * 40, e.y - 26, cr.pick(['SMOOTH!', 'WAH-WAAH!', 'SOLO!']), PAL.violet, 2); this.shake(2.5, e.face > 0 ? 0 : Math.PI); return true;
+      case 'boombox': this.word(e.x, ROOM_H - 40, cr.pick(['BOOMBOX!', 'BASS DROP!', 'PARTY!']), PAL.yellow, 2); this.dust(e.x, ROOM_H, 3); return true;
+      case 'boomboxEnd': this.dust(e.x, ROOM_H, 4); this.texts.push({ x: e.x, y: ROOM_H - 20, s: 'click', c: PAL.grey, life: 0.6, max: 0.6 }); return true;
+      case 'dance': if (cr.chance(0.3)) this.texts.push({ x: e.x, y: e.y - 6, s: '?!', c: PAL.yellow, life: 0.5, max: 0.5 }); return true;
+      case 'well': this.waves.push({ x: e.x, y: e.y, r0: 60, r1: 4, t: 0, life: 0.5 }); this.word(e.x, e.y - 30, 'WHOOMPH', PAL.violet, 1); return true;
+      case 'oneLiner': {
+        this.white = 3; this.shake(5, Math.PI / 2); this.flash = 0.5; this.flashColor = '255,210,63';
+        this.word((e.x0 + e.x1) / 2, e.y - 26, e.n ? 'ONE-LINER!' : 'MISS...', PAL.yellow, 3);
+        if (e.line) this.later.push({ t: 0.5, say: e.line });
+        return true;
+      }
+      case 'spinUp': return true;
+      case 'beam': P(4, e.x1, e.y, -40, 40, -40, 20, 0.25, ['#bfe8ff', PAL.white], 1, 0); return true;
+      case 'harpoon': this.texts.push({ x: e.x, y: e.y - 12, s: 'GOT ONE!', c: PAL.white, life: 0.8, max: 0.8 }); return true;
+      case 'arsenalFound': return true;
+      case 'loop': return true;
+      default: return false;
+    }
+  }
   part(x, y, vx, vy, life, color, size = 1, grav = 300, bounce = false, stay = 0) {
     this.parts.push({ x, y, vx, vy, life, max: life, color, size, grav, bounce, stay, settled: false });
   }
@@ -242,10 +299,18 @@ export class Fx {
     this.quipT = 9;
     this.later.push({ t: 0.5, say: cr.pick(q) });
   }
+  // a tiny grey puff under a foot (run cycle contact frames): 1-2 px, palette grey
+  footPuff(x, y, n) { for (let k = 0; k < n; k++) this.part(x + cr.range(-2, 2), y - 1, cr.range(-14, 14), cr.range(-14, -4), cr.range(0.15, 0.3), k % 2 ? '#8a8f9c' : '#b0a898', 1, 40); }
   dust(x, y, n) { for (let k = 0; k < n; k++) this.part(x + cr.range(-4, 4), y - 1, cr.range(-30, 30), cr.range(-30, -5), cr.range(0.25, 0.5), '#b0a898', 1, 60); }
 
   shot(e) {
-    this.muzzle.push({ x: e.x + e.face * 2, y: e.y, face: e.face, life: 0.07, max: 0.07, big: e.weapon === 'shotgun', quiet: e.weapon === 'silenced', shape: cr.int(0, 2) });
+    // found weapons: the silent and quiet ones get a small flash and no casing
+    const F = e.found, soft = F && ['staples', 'crossbow', 'disc', 'tennis', 'harpoon', 'cork', 'bowling'].includes(F);
+    this.muzzle.push({ x: e.x + e.face * 2, y: e.y, face: e.face, life: 0.07, max: 0.07, big: e.weapon === 'shotgun' || F === 'sawedoff', quiet: e.weapon === 'silenced' || soft, shape: cr.int(0, 2) });
+    if (F === 'cork') this.arsenalFx({ t: 'fizz', x: e.x, y: e.y });
+    if (F === 'flare') for (let k = 0; k < 4; k++) this.part(e.x, e.y, e.face * cr.range(20, 60), cr.range(-30, 10), 0.3, '#ff6a4a', 1, 0);
+    if (F && !['sawedoff', 'bigiron'].includes(F) && e.weapon !== 'mini-gun') { if (e.shake > 1) this.shake(e.shake, e.face > 0 ? Math.PI : 0); return; }
+    if (F === 'sawedoff') for (let k = 0; k < 5; k++) this.puffs.push({ x: e.x + e.face * cr.range(6, 14), y: e.y + cr.range(-2, 2), r: cr.range(1, 3), vx: e.face * cr.range(10, 30), vy: cr.range(-12, -4), life: cr.range(0.4, 0.7), max: 0.7, delay: 0.03, smoke: true, grey: true });
     if (e.weapon === 'shotgun') for (let k = 0; k < 4; k++) this.puffs.push({ x: e.x + e.face * cr.range(6, 14), y: e.y + cr.range(-2, 2), r: cr.range(1, 3), vx: e.face * cr.range(10, 30), vy: cr.range(-12, -4), life: cr.range(0.4, 0.7), max: 0.7, delay: 0.03, smoke: true, grey: true });
     // a shell casing that bounces and stays a few seconds
     if (e.weapon !== 'silenced' || cr.chance(0.5)) this.part(e.x - e.face * 4, e.y, -e.face * cr.range(30, 70), cr.range(-110, -60), 3.5, PAL.yellow, 1, 500, true, 1);
@@ -589,6 +654,10 @@ export class Fx {
     if (this.parts.length > 900) this.parts.splice(0, this.parts.length - 900);
     for (const p of this.puffs) { if (p.delay > 0) { p.delay -= dt; continue; } p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.smoke) p.r *= 1 + dt * 1.2; else p.r *= 1 + dt * 0.25; }
     this.puffs = this.puffs.filter((p) => p.life > 0);
+    for (const d of this.drops) { d.life -= dt; if (d.landed) continue; d.vy += 600 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.va * dt; if (d.y >= ROOM_H - 3) { d.y = ROOM_H - 3; d.landed = true; d.rot = Math.round(d.rot / Math.PI) * Math.PI; } }
+    this.drops = this.drops.filter((d) => d.life > 0);
+    for (const a of this.anims) a.t += dt;
+    this.anims = this.anims.filter((a) => a.t < a.fx.frames.length / a.fx.fps);
     this.quipT = Math.max(0, (this.quipT || 0) - dt);
     for (const l of this.later) { l.t -= dt; if (l.t <= 0 && l.say) { if (!this.bubbles.length && this.floor?.hero && !this.floor.hero.dead) this.say(l.say, this.floor.hero); continue; } if (l.t <= 0 && l.smoke) { for (let k = 0; k < 4; k++) this.part(l.x + cr.range(-6, 6), l.y + cr.range(-4, 4), cr.range(-6, 6), cr.range(-16, -6), cr.range(1.6, 3), cr.pick(['#5a5660', '#6a6670', '#4a4650']), cr.int(2, 3), -2); continue; } if (l.t <= 0) { for (let k = 0; k < 3; k++) this.puffs.push({ x: l.x + cr.range(-4, 4), y: l.y + cr.range(-4, 4), r: cr.range(4, 8), vx: 0, vy: -10, life: 0.3, max: 0.4, delay: 0 }); for (let k = 0; k < 5; k++) this.part(l.x, l.y, cr.range(-120, 120), cr.range(-140, 0), 0.3, PAL.yellow, 1, 200); this.shake(1.5); } }
     this.later = this.later.filter((l) => l.t > 0);
@@ -674,6 +743,17 @@ export class Fx {
       if (c.style === 'crumple' && !c.landed) { o.sy = Math.max(0.45, 1 - c.t * 1.6); o.rot = c.rot * 0.4; }
       if (c.sink) o.sy = 1 - c.sink * 0.35;
       drawFrame(c.sprite, 'idle', 0, X(c.x), Y(ROOM_H + c.oy) + (c.landed ? 2 : 0), c.face, o);
+    }
+    // a found weapon dropping empty, and the freeze shatter's frames
+    for (const d of this.drops) {
+      if (d.life < 0.5 && Math.floor(d.life * 12) % 2) continue;
+      const art = artOf(d.type), i = art?.held;
+      if (!i) continue;
+      const g = ctx2d(); g.save(); g.translate(X(d.x), Y(d.y)); g.rotate(d.rot); g.globalAlpha = d.broke ? 0.85 : 1; g.drawImage(i, -Math.round(i.width / 2), -Math.round(i.height / 2)); g.restore();
+    }
+    for (const a of this.anims) {
+      const fi = Math.min(a.fx.frames.length - 1, Math.floor(a.t * a.fx.fps)), i = im(a.fx.frames[fi]);
+      if (i) img(i, X(a.x) - a.fx.anchor[0], Y(a.y) - a.fx.anchor[1]);
     }
     for (const p of this.puffs) {
       if (p.delay > 0) continue;
@@ -864,14 +944,32 @@ export class Fx {
     if (!f || !f.hudInfo || f.hero.dead) return;
     const h = f.hudInfo();
     const bits = [];
-    if (h.heavy) bits.push([h.heavy.ammo > 0 ? `${h.heavy.name} ${h.heavy.type === 'flamethrower' ? Math.ceil(h.heavy.ammo) + 's' : h.heavy.ammo}` : `${h.heavy.name} EMPTY`, h.heavy.ammo > 0 ? PAL.orange : PAL.red]);
+    // the found weapon: its icon in a tier-coloured box with its ammo (x8 kills, a bar
+    // for seconds, else shots); dimmed with the own gun up. On touch the box is a
+    // tap target (index.html #btn-swap sits over it): Swap.
+    this.swapRect = null;
+    let x0 = 4;
+    if (h.heavy) {
+      const W = input.touchSeen ? 36 : 40, H = input.touchSeen ? 34 : 24, x = 4, y = 34, hv = h.heavy, col = TIER_COLOUR[hv.tier] || PAL.grey;
+      rect(x, y, W, H, 'rgba(10,13,22,0.85)');
+      frame(x, y, W, H, hv.inHand ? col : '#3a4258');
+      if (hv.inHand) rect(x + 1, y + 1, W - 2, 1, col);
+      drawIcon(hv.type, x + W / 2, y + (input.touchSeen ? 12 : 9), { alpha: hv.inHand ? 1 : 0.4 });
+      const ay = y + H - 9;
+      if (hv.unit === 's') { const bw = W - 8, k = Math.max(0, Math.min(1, hv.ammo / hv.max)); rect(x + 4, ay + 2, bw, 4, '#1a1e2a'); rect(x + 4, ay + 2, Math.round(bw * k), 4, k < 0.25 ? PAL.red : col === PAL.grey ? PAL.white : col); }
+      else text(ammoText(hv.type, hv.ammo), x + W / 2, ay, hv.ammo <= 1 ? PAL.red : PAL.white, 'center', PAL.ink);
+      if (!hv.inHand) text(textWidth('OWN GUN') <= W - 2 ? 'OWN GUN' : 'OWN', x + W / 2, y + 2, PAL.grey, 'center', null);
+      this.swapRect = { x, y, w: W, h: H };
+      if (!input.touchSeen) { const kw = promptLine('{swap}', 0, 0, PAL.white, 'left', true); promptLine('{swap}', x + W + 2, y + 2); x0 = x + W + kw + 6; }
+      else x0 = x + W + 4;
+    }
     for (const k of h.keys) bits.push([k === 'keycard' ? 'KEYCARD' : 'VAULT KEY', PAL.yellow]);
     if (h.charges !== null) bits.push([`CHARGES ${h.charges}`, h.charges ? PAL.orange : PAL.grey]);
     if (h.patchUsed !== null) bits.push([h.patchUsed ? 'PATCHED' : 'PATCH READY', h.patchUsed ? PAL.grey : PAL.green]);
     if (h.medkit) bits.push(['MEDKIT', PAL.green]);
     if (h.shield > 0) bits.push([`SHIELD ${h.shield.toFixed(1)}`, PAL.cyan]);
     if (!bits.length && !h.siege) return;
-    let x = 4;
+    let x = x0;
     const y = 34;
     for (const [s, c] of bits) {
       const w = textWidth(s) + 6;

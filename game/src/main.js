@@ -12,6 +12,8 @@ import { LoadScreen, TowerSelectScreen, SettingsScreen, CreditsScreen, HowToScre
 import { WorkshopScreen, CrewCardScreen } from './screens/workshop.js';
 import { SoundCheckScreen, soundCheckHook } from './screens/soundcheck.js';
 import { ControlsScreen } from './screens/controls.js';
+import { GunRackScreen } from './screens/rack.js';
+import { ARSENAL, ARSENAL_IDS } from './arsenal.js';
 import { pointer, beginFrame, buttonsShown } from './ui.js';
 import { HEROES } from './crew.js';
 import { prefs as settingsPrefs, noteDeepest, noteWin, HKEY } from './settings.js';
@@ -33,6 +35,7 @@ const newSlot = () => ({
   unlocks: { weapons: [], crew: [], sensor: 1, overload: 0, kit: { heart: false, medkit: false, fourth: false } },
   found: { nick: false, unit9: false, vesper: false }, supplies: 0, towersBeaten: { short: 0, tall: 0, sky: 0 },
   firstGameDone: false, firstDeathShown: false, tower: null,
+  rack: [], rackNew: [], // the Gun Rack: every found weapon ever picked up on this slot; those found since it was last opened
 });
 
 // the three save slots (gamegen's saves.js, loaded before this module)
@@ -80,6 +83,7 @@ const app = {
     // the Overload's charge whine never outlives the screen it charged on (play starts it again if still held)
     if (n !== 'play') this.play?.carry?.clear(); // presses waiting out a hit-stop don't survive a menu
     if (n !== 'play' && this.play?.whining) { this.play.whining = false; audio.loop('overload-charge', false); }
+    if (n !== 'play') { audio.stopLoops('arsenal-'); this.play?.floor?.releaseFire?.(); if (this.play?.floor) this.play.floor.events.length = 0; } // a chainsaw or a stream never runs on under a menu
     if (prev === 'pause') audio.loop('overload-charge', false); // the pause menu's Overload hold
     document.body.classList.toggle('playing', s.name === 'play'); input.inPlay = s.name === 'play';
     document.body.classList.toggle('on-title', s.name === 'title');
@@ -106,6 +110,14 @@ const app = {
   // secret heroes found in this tower stay found on the slot
   mergeFound() { const f = this.tower?.found; if (f) for (const k of ['nick', 'unit9', 'vesper']) if (f[k]) this.slot.found[k] = true; },
   found(k) { this.slot.found[k] = true; applyUnlocks(this.slot); this.save(); }, // found secrets can turn up as rescues from now on
+  // a found weapon picked up: it hangs in the Gun Rack from now on ("New!" until the rack is opened)
+  rackAdd(id) {
+    if (!ARSENAL[id]) return;
+    const s = this.slot; s.rack ||= []; s.rackNew ||= [];
+    if (s.rack.includes(id)) return;
+    s.rack.push(id); s.rackNew.push(id);
+    this.play?.toast?.(`New in the Gun Rack: ${ARSENAL[id].short}`, 'good');
+  },
   save() {
     if (!this.slotId) return false;
     const T = this.tower;
@@ -138,6 +150,9 @@ const app = {
     }
     this.brokenTower = data.tower && !tower ? data.tower : null;
     delete slot.tower;
+    // a slot from before the Arsenal: an empty Gun Rack
+    slot.rack = Array.isArray(data.rack) ? data.rack.filter((id) => ARSENAL[id]) : [];
+    slot.rackNew = Array.isArray(data.rackNew) ? data.rackNew.filter((id) => ARSENAL[id]) : [];
     this.slot = slot; this.slotId = Number(id); this.tower = tower; this.play = null;
     this.bankSynced = tower ? (data.tower.bankSynced ?? tower.stats.banked) : 0;
     applyUnlocks(this.slot);
@@ -269,7 +284,7 @@ const app = {
   open(kind, opts = {}) {
     const back = this.screen;
     const ret = () => this.setScreen(back);
-    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen, controls: ControlsScreen }[kind];
+    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen, controls: ControlsScreen, gunRack: GunRackScreen }[kind];
     this.setScreen(new S(this, { back: ret, under: back, ...opts }));
   },
 };
@@ -444,6 +459,10 @@ window.__game = {
   spawn(type = 'shambler', dx = 40) { const f = app.play?.floor; if (!f) return null;
     if (type === 'drum') { const d = { id: `dbg-d${f.drums.length}-${f.t.toFixed(2)}`, x: f.hero.x + dx * f.hero.face, room: f.roomAt(f.hero.x), y: 90, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 }; f.drums.push(d); return d.id; } const z = f.makeZombie({ id: `dbg-${f.t.toFixed(2)}`, type, x: f.hero.x + dx * f.hero.face, room: f.roomAt(f.hero.x), asleep: false, awake: true, face: -f.hero.face, horde: true }); f.zombies.push(z); return z.id; },
   step(n = 1) { for (let i = 0; i < n; i++) tick(); draw(); return this.state(); },
+  // the Arsenal (tests, screenshots): put a found weapon in the hero's hands, or on the floor dx ahead
+  giveWeapon(type, ammo = null) { const f = app.play?.floor; if (!f || !ARSENAL[type]) return null; f.giveFound(type, ammo ?? ARSENAL[type].ammo, f.hero.x); for (const e of f.events) if (e.t === 'arsenalFound') app.rackAdd(e.type); return { ...f.crew.heavy, hand: f.crew.hand }; },
+  dropWeapon(type, dx = 30) { const f = app.play?.floor; if (!f || !ARSENAL[type]) return null; f.dropItem({ kind: 'heavy', type, ammo: ARSENAL[type].ammo }, f.hero.x + dx * f.hero.face); return f.items[f.items.length - 1].id; },
+  arsenal() { const f = app.play?.floor, T = app.tower; return { ids: ARSENAL_IDS, pool: T?.gen.arsenal?.pool, carried: f ? { ...(f.crew.heavy || {}), hand: f.crew.hand } : null, shots: f?.shots.length, props: f?.props.length, rack: app.slot.rack, rackNew: app.slot.rackNew, spots: T ? T.gen.floors.slice(1).map((fd) => fd.arsenal.map((s) => `${fd.n}:${s.where}:${s.type}`)).flat() : [] }; },
   route() { const f = app.play?.floor; if (!f) return null; return graphRoute(f.fd, f.hero.def.noVents ? 'u9' : 'std', f.roomAt(f.hero.x), f.hero.x); },
   floorGraph(n) { need(); const fd = app.tower.fd(n); const g = buildGraph(fd, 'std'); return { check: checkFloor(fd), entries: [...g.entries], edges: [...g.edges].map(([a, b]) => [a, [...b]]), rooms: fd.rooms.map((r) => ({ i: r.i, tpl: r.tpl, x0: r.x0, x1: r.x1, features: r.features.map((q) => q.t + '@' + q.x) })) }; },
   floorData(n) { need(); return app.tower.fd(n); },

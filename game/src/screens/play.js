@@ -11,17 +11,19 @@ import { HEROES } from '../crew.js';
 import { HERO_INFO } from '../workshop.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
 import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
-import { handPoint, portrait } from '../sprites.js';
+import { handPoint, portrait, anim, frameAt } from '../sprites.js';
+import { drawFloorArsenal, muzzleAt } from '../arsenalart.js';
+import { ARSENAL, TIER_COLOUR } from '../arsenal.js';
 import { ui } from '../assets.js';
 import { FLOOR_W, ROOM_H, FLOOR_PITCH, DUCT_H } from '../consts.js';
 import { HEIGHT_NAMES, ZONES } from '../consts.js';
 import { zoneOf } from '../towergen.js';
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
-const DOOR_WAIT = 1.5, DOOR_STIR = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use'];
+const DOOR_WAIT = 1.5, DOOR_STIR = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'swap'];
 
 // gameplay presses that wait through a hit-stop or slow-mo step
-const CARRY = ['jump', 'fire', 'kick', 'special', 'use', 'down', 'up'];
+const CARRY = ['jump', 'fire', 'kick', 'special', 'use', 'down', 'up', 'swap'];
 
 export class PlayScreen {
   constructor(app, { floor, entryKind = 'stairs', x = null }) {
@@ -115,7 +117,7 @@ export class PlayScreen {
     const live = !(f.hitStop > 0) && !(f.scanBeat > 0);
     f.update(live && this.carry.size ? this.carried : input, dt);
     if (live) this.carry.clear();
-    for (const e of f.events) if (e.t === 'toast') this.toast(e.text, e.kind);
+    for (const e of f.events) { if (e.t === 'toast') this.toast(e.text, e.kind); if (e.t === 'arsenalFound') this.app.rackAdd?.(e.type); }
 
     this.decorate(f);
     this.fx.consume(f.events, f);
@@ -130,7 +132,15 @@ export class PlayScreen {
     const charging = h0.overloadT > 0 && !h0.dead && !(f.scanBeat > 0);
     if (charging && !this.whining) { this.whining = true; audio.loop('overload-charge', true); audio.duck(true); }
     if (!charging && this.whining) { this.whining = false; audio.loop('overload-charge', false); if (!(f.scanBeat > 0) && !h0.dead) audio.duck(false); }
-    if (h0.walkT > 0 && Math.floor(h0.walkT * 3.4) !== Math.floor((h0.walkT - dt * Math.abs(h0.vx) / 90) * 3.4) && h0.onGround) audio.sfx(h0.def.id === 'nick' ? 'steps-bare' : 'steps-shoes', { max: 1, vol: h0.sprint ? 1.2 : 1 });
+    // footsteps and dust on the run cycle's contact frames (0 and 4; a smaller puff on 1 and 5)
+    if (h0.walkT > 0 && h0.onGround && h0.state === 'normal' && !h0.crouch) {
+      const rf = frameAt(anim(h0.def.id, 'run'), h0.walkT * (h0.sprint ? 1.35 : 1));
+      if (rf !== this.lastRunF) {
+        if (rf === 0 || rf === 4) { audio.sfx(h0.def.id === 'nick' ? 'steps-bare' : 'steps-shoes', { max: 1, vol: h0.sprint ? 1.2 : 1 }); this.fx.footPuff(h0.x - h0.face * 3, h0.y, 2); }
+        else if (rf === 1 || rf === 5) this.fx.footPuff(h0.x - h0.face * 4, h0.y, 1);
+        this.lastRunF = rf;
+      }
+    } else this.lastRunF = -1;
     if (f.horde?.started && !h0.dead) audio.loop('horde-loop', true, 1.2); // back on after Settings / How to play
     audio.loop('vent-crawl', h0.state === 'vent' && Math.abs(h0.vx || 0) + (h0.walkT > 0 ? 1 : 0) > 0 && this.ventMoving(h0));
     f.events.length = 0;
@@ -163,11 +173,14 @@ export class PlayScreen {
   decorate(f) {
     const h = f.hero;
     for (const e of f.events) {
-      if (e.t === 'shot') {
-        h._shotT = f.t;
+      if (e.t === 'shot' || e.t === 'cone' || e.t === 'flame' || e.t === 'sax') {
+        const fw = f.found()?.type;
+        if (e.t === 'shot') h._shotT = f.t;
         const a = h.crouch ? 'crouch-shoot' : 'shoot';
-        const hp = handPoint(h.def.id, a, 1, h.x, h.y, h.face, true);
-        if (hp) { e.x = hp.x + h.face * 2; e.y = hp.y; }
+        // a found weapon's shots leave its own muzzle (manifest); the own gun's from the front hand
+        const hp = handPoint(h.def.id, a, 1, h.x, h.y, h.face, !fw);
+        const m = fw ? muzzleAt(fw, hp, h.face) : null;
+        if (m) { e.x = m.x; e.y = m.y; } else if (hp && e.t === 'shot') { e.x = hp.x + h.face * 2; e.y = hp.y; }
       }
       if (e.t === 'fuseFlip' || e.t === 'rescue') h._victoryT = f.t; // a little victory pose
       if (e.t === 'horde') audio.music('music-z5');
@@ -425,6 +438,7 @@ export class PlayScreen {
       rect(d > 0 ? X - 5 : X + 1, Y, 5, 1, b.from === 'turret' ? 'rgba(255,60,40,0.55)' : 'rgba(255,210,63,0.5)');
       rect(X - 1, Y, 2, 1, b.from === 'turret' ? PAL.red : PAL.white);
     }
+    drawFloorArsenal(f, cam, oy, f.t);
     drawHero(f.hero, cam, oy, f.t, { crew: T.crewById(T.out?.crewId) });
     this.fx.draw(cam, oy);
     if (f.smoke) { /* drawn by fx puffs */ }
@@ -458,7 +472,8 @@ export class PlayScreen {
       const s = this.app.touch ? (ut.hold ? `Hold: ${ut.label}` : ut.label) : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
       const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8;
       rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
-      frame(X - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : PAL.orange);
+      frame(X - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : ut.tier ? TIER_COLOUR[ut.tier] : PAL.orange);
+      if (ut.tier) rect(X - w / 2 + 1, top - 20, w - 2, 1, TIER_COLOUR[ut.tier]);
       promptLine(s, X, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
       if (h.upHoldT > 0) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
     }
@@ -502,8 +517,9 @@ export class PlayScreen {
   // The controls hint: a slim strip along the bottom from the live bindings.
   hintText(full) {
     const fam = input.family();
-    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold Use or stick up: way up', 'Use pops up', 'Overload: in Pause'];
-    const L = ['{move} move', '{use} use', '{down} crouch', '{jump} jump', '{fire} fire', '{kick} kick', '{special} special', '{overload} overload'];
+    const carrying = !!this.floor?.crew?.heavy;
+    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold Use or stick up: way up', 'Use pops up', ...(carrying ? ['tap the weapon: swap'] : []), 'Overload: in Pause'];
+    const L = ['{move} move', '{use} use', '{down} crouch', '{jump} jump', '{fire} fire', ...(carrying ? ['{swap} swap'] : []), '{kick} kick', '{special} special', '{overload} overload'];
     if (fam === 'keyboard') { if (full) L.push('{map} map'); L.push('{hints} show controls'); }
     else L.push('{map} map');
     return L;
@@ -515,7 +531,7 @@ export class PlayScreen {
     const join = (l) => l.join(input.family() === 'touch' ? '  ·  ' : ' · ');
     // drop the least needed until it fits
     while (L.length > 4 && promptLine(join(L), 0, 0, PAL.white, 'left', true) > W) {
-      const drop = ['{map} map', '{hints} show controls', '{special} special', '{overload} overload'].find((d) => L.includes(d)); // Overload outlasts Special
+      const drop = ['{map} map', '{hints} show controls', '{special} special', '{overload} overload', 'Use pops up'].find((d) => L.includes(d)); // Overload outlasts Special
       if (!drop) { L = L.slice(0, -1); continue; }
       L = L.filter((d) => d !== drop);
     }
@@ -556,6 +572,18 @@ export class PlayScreen {
     }
   }
 
+  // touch: the HTML Swap button (#btn-swap) sits over the HUD's weapon box, at least 44 CSS px
+  placeSwapButton() {
+    if (typeof document === 'undefined') return;
+    const b = document.getElementById('btn-swap'), r = this.fx.swapRect;
+    document.body.classList.toggle('has-found', !!r && !this.floor.hero.dead && this.app.screen === this);
+    if (!b || !r) return;
+    const cs = (x, y) => ({ x: ((x + (view.safeL || 0)) * view.scale + view.ox) / view.dpr, y: (y * view.scale + view.oy) / view.dpr });
+    const a = cs(r.x, r.y), z = cs(r.x + r.w, r.y + r.h);
+    const w = Math.max(44, z.x - a.x), h = Math.max(44, z.y - a.y);
+    const key = `${Math.round(a.x)},${Math.round(a.y)},${Math.round(w)},${Math.round(h)}`;
+    if (key !== this.swapKey) { this.swapKey = key; Object.assign(b.style, { left: `${Math.round(a.x)}px`, top: `${Math.round(a.y)}px`, width: `${Math.round(w)}px`, height: `${Math.round(h)}px` }); }
+  }
   drawHud() {
     const f = this.floor, T = this.tower;
     const crew = T.crewById(T.out?.crewId) || {};
@@ -582,6 +610,7 @@ export class PlayScreen {
     text(def.special.toUpperCase(), cx + 28, 16, cdFrac >= 1 ? PAL.cyan : PAL.grey);
     if (!this.app.touch) promptLine('{special}', cx + 28 + textWidth(def.special.toUpperCase()) + 4, 16);
     hg.restore();
+    this.placeSwapButton();
     // top-right: floor, supplies (pause/map buttons are HTML on touch)
     const right = view.W - (view.safeR || 0) - (this.app.touch ? 96 : 6); // clear of the HTML Map and Pause buttons
     const fl = `Floor ${f.n} / ${T.height}`;

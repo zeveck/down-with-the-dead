@@ -110,6 +110,8 @@ export const arsenalMethods = {
     const h = this.hero, c = this.crew, hv = c.heavy, def = ARSENAL[hv.type];
     if (h.state === 'vent') return;
     if (hv.ammo <= 0) { this.spent(); return; }
+    // the ones you'd hate to waste go off on a fresh press only (holding Fire doesn't empty them)
+    if (!fresh && (def.kind === 'boombox' || def.kind === 'gravity' || def.kind === 'oneliner')) return;
     const y = h.y - (h.crouch ? 9 : 17);
     const mx = this.muzzleX(h.x + h.face * 9, y);
     switch (def.kind) {

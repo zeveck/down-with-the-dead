@@ -4,11 +4,13 @@
 // manifest, posed in code: idle bob, squash, hurt flash, death fall, sleep
 // slump, stun stars). Cosmetic wobble reads only the clock, never gameplay
 // random streams.
-import { ROOM_H, SLAB, DOOR_TOP, DUCT_H, FLOOR_W, WALL_W, HERO_H } from './consts.js';
+import { ROOM_H, SLAB, DOOR_TOP, DUCT_H, FLOOR_W, WALL_W, HERO_H, RUN } from './consts.js';
 import { ctx2d, rect, frame, text, textWidth, ring, img, PAL, view, FLOOR_Y, sx } from './render.js';
 import { tile, item, bg, im } from './assets.js';
 import { drawFrame, anim, frameAt, charDef, zombieSprite, handPoint } from './sprites.js';
 import { HEAVY } from './crew.js';
+import { artOf, drawHeld, drawSwing, drawPickup, zombieOverlay, zombieLook } from './arsenalart.js';
+import { ARSENAL } from './arsenal.js';
 import { settings as fxSettings } from './fx.js';
 import './m3debug.js';
 
@@ -608,7 +610,8 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
   for (const it of floor.items) {
     if (!vis(it.x - 16, it.x + 16) || !litAt(it.x)) continue;
     const X = sx(it.x, cam), bob = Math.floor(t * 3 + it.x) % 2;
-    const id = it.kind === 'key' ? (it.type === 'keycard' ? 'common/keycard' : 'common/vault-key') : `weapons/${HELD[it.type] || it.type}-pickup`;
+    if (it.kind === 'heavy') { const h2 = drawPickup(it.type, X, oy + F - 1, bob); glint(X, oy + F - h2 - 4 - bob, t, it.x); if (ARSENAL[it.type]?.tier === 'legendary' && Math.floor(t * 4 + it.x) % 2) rect(X - 1, oy + F - h2 - 8 - bob, 3, 1, '#ffd23f'); continue; }
+    const id = it.type === 'keycard' ? 'common/keycard' : 'common/vault-key';
     const a = itemAt(id, X, oy + F - 1 - bob);
     glint(X, oy + F - (a ? a.size[1] : 8) - 4 - bob, t, it.x);
   }
@@ -874,7 +877,7 @@ export function heroPose(h, t) {
   // braced for the Overload: feet planted, a little squat, shaking
   if (h.overloadT > 0.15 && h.onGround && Math.abs(h.vx) < 5) return { a: 'idle', f: 0, sx: 1.06, sy: 0.93, dy: Math.floor(t * 30) % 2 && h.overloadT > 0.9 ? -1 : 0 };
   if (h.crouch) return { a: 'crouch-shoot', f: shotAgo < 0.08 ? 1 : 0, shooting: shotAgo < 0.25 };
-  if (!h.onGround) return { a: 'run', f: 1, air: true };
+  if (!h.onGround) return { a: 'run', f: 3, air: true }; // run frame 3: legs apart, airborne (frame 1 is the crouched down pose)
   if (shotAgo < 0.22) return { a: 'shoot', f: shotAgo < 0.07 ? 1 : 0, shooting: true };
   if (Math.abs(h.vx) > 5) return { a: 'run', f: frameAt(anim(id, 'run'), h.walkT * (h.sprint ? 1.35 : 1)) };
   return { a: 'idle', f: 0, idle: true };
@@ -885,7 +888,9 @@ export function drawHero(h, cam, oy, t, opts = {}) {
   const X = sx(h.x, cam), Y = oy + Math.round(h.y);
   const pose = heroPose(h, t);
   let variant = opts.crew?.weapon === 'alt' ? 'alt' : 'base';
-  if (opts.crew?.heavy) variant = 'bare';
+  // a found weapon in hand hides the hero's own gun (its mask); Swap puts the own gun back up
+  const fw = opts.crew?.heavy && opts.crew.hand !== 'own' ? (typeof opts.crew.heavy === 'string' ? opts.crew.heavy : opts.crew.heavy.type) : null;
+  if (fw) variant = 'bare';
   const o = { variant };
   // hurt: flicker white instead of vanishing
   if (h.invuln > 0 && !h.dead && h.state !== 'roll' && Math.floor(t * 20) % 2) o.variant = 'white';
@@ -910,15 +915,17 @@ export function drawHero(h, cam, oy, t, opts = {}) {
   let vy = pose.dy || 0;
   if (h._victoryT != null && t - h._victoryT < 0.9) { const k = (t - h._victoryT) / 0.9; vy = -Math.round(Math.sin(k * Math.PI) * 6); o.sy = 1 + Math.sin(k * Math.PI) * 0.08; }
   // recoil: the body kicks back a pixel
-  const rk = pose.shooting && h.recoil > 0.5 ? -h.face : 0;
+  // the mini-gun's push is a look only: the body shudders while it spins
+  const rk = (pose.shooting && h.recoil > 0.5 ? -h.face : 0) + (fw === 'mini-gun' && h.spin > 0.5 ? -h.face * (Math.floor(t * 30) % 2) : 0);
   if (h.state === 'mist') { o.alpha = 0.25 + 0.15 * (Math.floor(t * 20) % 2); o.variant = 'dark'; }
   drawFrame(id, pose.a, pose.f, X + rk, Y + vy, h.face, o);
   if (h.shield > 0 && (h.shield > 0.8 || Math.floor(t * 12) % 2)) { ring(X, Y - 13, 15, PAL.cyan, 1, 1); ring(X, Y - 13, 16, 'rgba(111,211,224,0.35)', 1, 1); }
-  if (opts.crew?.heavy) {
+  if (fw) {
     const hp = handPoint(id, pose.a, pose.f, X + rk, Y + vy, h.face);
-    const ht = typeof opts.crew.heavy === 'string' ? opts.crew.heavy : opts.crew.heavy.type;
-    const it = item(`weapons/${HELD[ht] || ht}-held`);
-    if (hp && it?.img) img(it.img, hp.x - (h.face > 0 ? (it.handPoint?.[0] ?? 4) : it.size[0] - (it.handPoint?.[0] ?? 4)), hp.y - (it.handPoint?.[1] ?? 3), { flip: h.face < 0 });
+    const hf = handPoint(id, pose.a, pose.f, X + rk, Y + vy, h.face, true);
+    const def = ARSENAL[fw];
+    if (h.swing && h.swing.type === fw) drawSwing(fw, hp, h.face, h.swing.t);
+    else drawHeld(fw, hp, hf, h.face, { rot: def?.kind === 'melee' ? -0.55 : 0, rev: fw === 'chainsaw' && h.saw > 0, t, dx: fw === 'mini-gun' && h.spin > 0.5 ? -(Math.floor(t * 40) % 2) : 0 });
   }
   // the Overload's charge is drawn by fx (brackets, crackle, arcs): no ring
 }
@@ -962,11 +969,23 @@ export function drawZombie(z, cam, oy, t) {
   else if ((z.bite > 0 || z.lunge > 0) && an?.attack) { a = 'attack'; fi = z.bite > 0.12 || z.lunge > 0 ? 1 : 0; }
   else if (Math.abs(z.vx) > 3) {
     a = an?.walk ? 'walk' : 'run';
-    const speedK = Math.min(2.2, Math.abs(z.vx) / 25);
-    fi = frameAt(anim(id, a), t * speedK + (hsh % 13) / 13);
+    if (z.type === 'risen') {
+      // risen crew run on their hero's 8-frame, 12 fps cycle: its time goes at vx / RUN
+      // (as a hero's walkT does) so the feet don't slide at the risen's slower speed
+      const lt = z._lt ?? t; z._lt = t;
+      z._ph = (z._ph || 0) + Math.max(0, Math.min(0.1, t - lt)) * Math.abs(z.vx) / RUN;
+      fi = frameAt(anim(id, a), z._ph + (hsh % 13) / 13);
+    } else {
+      const speedK = Math.min(2.2, Math.abs(z.vx) / 25);
+      fi = frameAt(anim(id, a), t * speedK + (hsh % 13) / 13);
+    }
   } else { o.breathe = Math.floor(t * 1.2 + (hsh % 5) / 5) % 2; }
   if (z.knock > 0) o.rot = (o.rot || 0) - 0.15;
-  drawFrame(id, a, fi, X, Y, f, o);
+  const look = zombieLook(z, t);
+  if (look?.stiff) { a = 'idle'; fi = 0; o.breathe = 0; o.rot = 0; }
+  if (look?.rot) { o.rot = (o.rot || 0) + look.rot; }
+  drawFrame(id, a, fi, X, Y - (look?.hop || 0), f, o);
+  zombieOverlay(z, X, Y, t);
   if (z.alert > 0) {
     const pop = z.alert > 0.5 ? 3 : 2;
     text('!', X, top - 8 - (pop === 3 ? 2 : 0), PAL.yellow, 'center', PAL.red, pop);

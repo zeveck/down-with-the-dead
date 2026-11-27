@@ -19,15 +19,17 @@ import { Fx } from '../fx.js';
 import { cosmetic as cr } from '../rng.js';
 import { HERO_INFO } from '../workshop.js';
 import { painting } from './menus.js';
+import { ARSENAL, RACK_ORDER } from '../arsenal.js';
+import { HEROES } from '../crew.js';
+import { drawHeld, drawSwing, swingFrame, artOf } from '../arsenalart.js';
 
 // ------------------------------------------------------------ the pads
-export const TABS = ['Music', 'Guns', 'Booms', 'Zombies', 'Crew', 'Doors & Gear', 'UI'];
+export const TABS = ['Music', 'Guns', 'Arsenal', 'Booms', 'Zombies', 'Crew', 'Doors & Gear', 'UI'];
 const GUN = { // sound -> [hero, weapon look]
   'pistol-dual': ['deuce', 'pistols'], 'hand-cannon': ['deuce', 'cannon', 'alt'], shotgun: ['mags', 'shotgun'], 'double-barrel': ['mags', 'double', 'alt'],
   'silenced-shot': ['whisper', 'silenced'], 'smg-silenced': ['whisper', 'smg', 'alt'], 'grenade-launch': ['kaboom', 'grenade'], 'cluster-pop': ['kaboom', 'cluster', 'alt'],
   'nail-gun': ['patch', 'nails'], 'nail-spray': ['patch', 'spray', 'alt'], revolver: ['nick', 'revolver'], 'lever-rifle': ['nick', 'rifle', 'alt'],
   'arm-laser': ['unit9', 'laser'], 'arc-zap': ['unit9', 'arc', 'alt'], 'claw-swipe': ['vesper', 'claw'], 'bat-swarm': ['vesper', 'bats', 'alt'],
-  flamethrower: ['deuce', 'flame', 'heavy'], 'rocket-launch': ['mags', 'rocket', 'heavy'], 'empty-click': ['whisper', 'click', 'heavy'],
   'turret-shot': [null, 'turret'], 'turret-beep': [null, 'turretBeep'], 'zombie-hit': [null, 'hit'],
 };
 const BOOMS = ['explosion', 'overload-blast-big', 'overload-blast', 'overload-charge', 'overload-charge-loop', 'overload-scan', 'breach-beep', 'scan-pulse', 'overload-whine'];
@@ -35,6 +37,18 @@ const ZOMBIES = ['zombie-groan', 'zombie-bite', 'runner-screech', 'screamer-shri
 const CREW_SFX = { hurt: 'deuce', 'death-male': 'deuce', 'death-female': 'mags', 'robot-shutdown': 'unit9', 'roll-whoosh': 'deuce', 'shoulder-slam': 'mags', 'smoke-puff': 'whisper', 'heal-chime': 'patch', 'elbow-drop': 'nick', 'shield-hum': 'unit9', 'mist-whoosh': 'vesper', jump: 'deuce', land: 'kaboom', 'steps-shoes': 'patch', 'steps-bare': 'nick',
   'takedown-deuce': 'deuce', 'takedown-mags': 'mags', 'takedown-whisper': 'whisper', 'takedown-kaboom': 'kaboom', 'takedown-patch': 'patch', 'takedown-nick': 'nick', 'takedown-unit9': 'unit9', 'takedown-vesper': 'vesper' };
 const UI_IDS = ['ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting'];
+// the Arsenal tab: each found weapon fired by a hero at the target zombie with its sound
+// (pad id -> weapon), plus its extra sounds (spin-up, rev loop, blare, pickups, empty drop)
+const AR_EXTRA = { 'minigun-spin': 'mini-gun', 'chainsaw-loop': 'chainsaw', 'boombox-blare': 'boombox', 'pickup-rare': 'harpoon-gun', 'pickup-legendary': 'one-liner', 'empty-drop': 'big-iron' };
+export function arsenalWeaponOf(id) {
+  if (id === 'flamethrower') return 'flamethrower';
+  if (id === 'rocket-launch') return 'rocket';
+  if (id === 'empty-click') return 'sawed-off';
+  const m = /^arsenal-(.+)$/.exec(id);
+  if (!m) return null;
+  return ARSENAL[m[1]] ? m[1] : AR_EXTRA[m[1]] || null;
+}
+const AR_LABEL = { 'arsenal-minigun-spin': 'Mini-gun spin-up', 'arsenal-chainsaw-loop': 'Chainsaw idle', 'arsenal-boombox-blare': 'Boombox groove', 'arsenal-pickup-rare': 'Rare pickup', 'arsenal-pickup-legendary': 'Legendary pickup', 'arsenal-empty-drop': 'Empty: dropped', 'empty-click': 'Empty click', flamethrower: 'Flamethrower', 'rocket-launch': 'Rocket launcher' };
 const NAMES = {
   'music-title': ['Waiting by the Radio', 'Title and the Roof'], 'music-z1': ['Slow Burn', 'Zone 1: Penthouse'], 'music-z2': ['Nine to Die', 'Zone 2: Offices'],
   'music-z3': ['Cold Storage', 'Zone 3: Research Labs'], 'music-z4': ['Muzak for the Dead', 'Zone 4: Hotel and Mall'], 'music-z5': ['Final Reel', 'Zone 5: Lobby and Street Doors'],
@@ -69,6 +83,7 @@ function tabOf(e) {
   if (e.kind === 'music' || e.kind === 'sting') return 'Music';
   if (e.kind === 'vo') return 'Crew';
   if (GUN[e.id]) return 'Guns';
+  if (arsenalWeaponOf(e.id)) return 'Arsenal';
   if (BOOMS.includes(e.id)) return 'Booms';
   if (ZOMBIES.includes(e.id)) return 'Zombies';
   if (CREW_SFX[e.id]) return 'Crew';
@@ -84,15 +99,17 @@ export function pads() {
   PADS = audio.list().map((e) => {
     const ent = audio.entry(e.id);
     const tab = tabOf(e);
-    let label = LABEL[e.id] || NAMES[e.id]?.[0] || e.id.replace(/-/g, ' ');
+    let label = AR_LABEL[e.id] || (tab === 'Arsenal' ? ARSENAL[arsenalWeaponOf(e.id)]?.short : null) || LABEL[e.id] || NAMES[e.id]?.[0] || e.id.replace(/-/g, ' ');
     let hero = null, sprite = null;
     if (e.kind === 'vo') { hero = e.hero; const kind = e.id.split('-').pop(); label = `${HERO_INFO[hero]?.name.replace('Countess ', '') || hero}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload', yelp: 'glass!', clear: 'takedown' }[kind] || kind}`; }
     else if (GUN[e.id]) hero = GUN[e.id][0];
     else if (CREW_SFX[e.id]) hero = CREW_SFX[e.id];
     else if (ZOMBIE_SPRITE[e.id]) sprite = ZOMBIE_SPRITE[e.id];
-    return { id: e.id, tab, label, hero, sprite, icon: ICON[e.id] || (tab === 'Music' ? 'music' : tab === 'Crew' ? 'speech' : 'speaker'), variants: ent.files.length, files: ent.files, line: ent.line || null, kind: e.kind, dur: ent.dur || 1 };
+    if (tab === 'Arsenal') hero = arHero(arsenalWeaponOf(e.id));
+    return { id: e.id, tab, label, hero, sprite, weapon: tab === 'Arsenal' ? arsenalWeaponOf(e.id) : null, icon: tab === 'Arsenal' ? 'gun' : ICON[e.id] || (tab === 'Music' ? 'music' : tab === 'Crew' ? 'speech' : 'speaker'), variants: ent.files.length, files: ent.files, line: ent.line || null, kind: e.kind, dur: ent.dur || 1 };
   });
-  PADS.sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab) || (a.tab === 'Crew' ? (a.kind === 'vo' ? 0 : 1) - (b.kind === 'vo' ? 0 : 1) : 0) || (a.kind === 'vo' && b.kind === 'vo' ? voOrder(a) - voOrder(b) : 0) || order(a.id) - order(b.id) || a.id.localeCompare(b.id));
+  const arOrder = (p) => (p.tab === 'Arsenal' ? RACK_ORDER.indexOf(p.weapon) * 2 + (/^arsenal-(minigun-spin|chainsaw-loop|boombox-blare|pickup|empty)|empty-click/.test(p.id) ? 1 : 0) + (/pickup|empty/.test(p.id) ? 100 : 0) : 0);
+  PADS.sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab) || arOrder(a) - arOrder(b) || (a.tab === 'Crew' ? (a.kind === 'vo' ? 0 : 1) - (b.kind === 'vo' ? 0 : 1) : 0) || (a.kind === 'vo' && b.kind === 'vo' ? voOrder(a) - voOrder(b) : 0) || order(a.id) - order(b.id) || a.id.localeCompare(b.id));
   return PADS;
 }
 
@@ -122,7 +139,7 @@ class Stage {
     this.t += dt;
     this.fx.update(dt);
     // comic words stay inside the stage (a chain reaction puts shows near its right edge)
-    for (const w of this.fx.words) { const hw = Math.ceil(textWidth(w.s) * (w.scale + 1) / 2); w.x = Math.max(hw + 3, Math.min(this.SW - hw - 3, w.x)); }
+    for (const w of this.fx.words) { const hw = Math.ceil(textWidth(w.s) * (w.scale + 1) / 2); w.x = Math.max(hw + 3, Math.min(this.SW - 74 - hw, w.x)); } // clear of the radio on the right
     this.target.wob *= Math.pow(0.02, dt);
     for (const s of this.shows) { s.t += dt; s.update?.(this, s.t, dt); }
     this.shows = this.shows.filter((s) => s.t < s.dur);
@@ -399,8 +416,8 @@ function crewShow(pad) {
         case 'elbow-drop': { const k = Math.min(1, t / 0.55); heroAt(hero, cx - 10 + k * 20, t, { anim: k < 1 ? 'special' : 'idle', frame: 0, dy: -Math.sin(k * Math.PI) * 22 }); for (let i = 0; i < 2; i++) drawFrame('shambler', 'idle', 0, cx + 24 + i * 10, FY, -1, { rot: t > 0.55 ? Math.sin(t * 14 + i) * 0.12 : 0 }); if (t > 0.55) for (let i = 0; i < 3; i++) { const a = t * 8 + i * 2; rect(cx + 28 + Math.cos(a) * 7, FY - 30 + Math.sin(a) * 2, 1, 1, PAL.yellow); } break; }
         case 'shield-hum': heroAt(hero, cx, t, { anim: 'special', frame: Math.floor(t * 6) % 2 }); ring(cx, FY - 14, 16 + Math.round(Math.sin(t * 12)), Math.floor(t * 10) % 2 ? PAL.cyan : 'rgba(111,211,224,0.5)', 1, 2); break;
         case 'mist-whoosh': { const k = Math.min(1, t / 0.9); propAt('common/door', cx, FY); heroAt(hero, st.x0 + k * (st.x1 - st.x0 - 10), t, { anim: 'special', frame: 0, alpha: k > 0.15 && k < 0.85 ? 0.25 : 1 }); if (k > 0.1 && k < 0.9) for (let i = 0; i < 3; i++) rect(st.x0 + k * (st.x1 - st.x0 - 10) - i * 5, FY - 12 + i * 3, 4, 1, 'rgba(200,180,220,0.5)'); break; }
-        case 'jump': { const k = (t % 0.9) / 0.6; heroAt(hero, cx, t, { anim: k < 1 ? 'run' : 'idle', frame: 1, dy: k < 1 ? -Math.sin(k * Math.PI) * 26 : 0, sy: k < 0.2 ? 1.1 : 1 }); break; }
-        case 'land': { const k = Math.min(1, t / 0.35); heroAt(hero, cx, t, { anim: k < 1 ? 'run' : 'idle', frame: 1, dy: -(1 - k) * 60, sx: k >= 1 && t < 0.5 ? 1.2 : 1, sy: k >= 1 && t < 0.5 ? 0.8 : 1 }); break; }
+        case 'jump': { const k = (t % 0.9) / 0.6; heroAt(hero, cx, t, { anim: k < 1 ? 'run' : 'idle', frame: 3, dy: k < 1 ? -Math.sin(k * Math.PI) * 26 : 0, sy: k < 0.2 ? 1.1 : 1 }); break; } // run frame 3: airborne
+        case 'land': { const k = Math.min(1, t / 0.35); heroAt(hero, cx, t, { anim: k < 1 ? 'run' : 'idle', frame: 3, dy: -(1 - k) * 60, sx: k >= 1 && t < 0.5 ? 1.2 : 1, sy: k >= 1 && t < 0.5 ? 0.8 : 1 }); break; }
         case 'steps-shoes': case 'steps-bare': heroAt(hero, st.x0 + t * 80, t, { anim: 'run' }); break;
         default: heroAt(hero || 'deuce', cx, t, {});
       }
@@ -521,11 +538,102 @@ function uiShow(pad) {
   };
 }
 
+const AR_HEROES = ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'];
+function arHero(type) { const h = AR_HEROES[Math.max(0, RACK_ORDER.indexOf(type)) % AR_HEROES.length]; return ARSENAL[type]?.noVesper && h === 'vesper' ? 'patch' : h; }
+// fire times per kind (s), how the shot looks
+const AR_T = { staples: [0.4, 0.48, 0.56, 0.64, 0.72, 0.8], cork: [0.4, 0.9], sawedoff: [0.45], crossbow: [0.45], flare: [0.45], disc: [0.4, 0.8], tennis: [0.4, 0.55, 0.7, 0.85], bowling: [0.45], bigiron: [0.42, 0.95], harpoon: [0.45], freeze: [0.42, 1.05], oneliner: [0.5], sax: [0.45], boombox: [0.45], gravity: [0.42], rocket: [0.42], melee: [0.6, 1.0] };
+function arsenalShow(pad) {
+  const type = pad.weapon, def = ARSENAL[type], hero = pad.hero || 'deuce';
+  const mode = /pickup-(rare|legendary)/.test(pad.id) ? 'pickup' : /empty-drop|empty-click/.test(pad.id) ? 'drop' : pad.id === 'arsenal-minigun-spin' ? 'spin' : pad.id === 'arsenal-chainsaw-loop' ? 'idle-saw' : 'fire';
+  const k = def.kind, melee = k === 'melee' || k === 'chainsaw';
+  const stream = ['blower', 'extinguisher', 'hose', 'acid', 'soaker', 'flame', 'minigun'].includes(k);
+  const T = mode === 'fire' ? (melee && k !== 'chainsaw' ? AR_T.melee : AR_T[k] || []) : [];
+  const fired = new Set();
+  const S = (st, o) => st.shots.push({ life: 1.4, ...o });
+  const FX = (st, e) => st.fx.arsenalFx({ ...e, y: e.y != null ? st.fy(e.y) : undefined });
+  return {
+    dur: mode === 'pickup' || mode === 'drop' ? 1.6 : stream || k === 'chainsaw' || k === 'boombox' || k === 'gravity' ? 2.6 : 2,
+    start() { this.ammo = 1; },
+    update(st, t, dt) {
+      const hx = melee ? st.tx - (k === 'chainsaw' ? 22 : 18) : st.heroX;
+      this.hx = hx;
+      const hp = handPoint(hero, 'shoot', 1, hx, FY, 1, false), hf = handPoint(hero, 'shoot', 1, hx, FY, 1, true);
+      const a = artOf(type), mz = hp && a ? { x: hp.x + (a.muzzle[0] - a.hand[0]), y: hp.y + (a.muzzle[1] - a.hand[1]) } : { x: hx + 10, y: FY - 17 };
+      void hf;
+      const mx = mz.x, my = mz.y;
+      if (mode === 'drop' && t > 0.5 && !this.dropped) { this.dropped = true; st.fx.arsenalFx({ t: 'weaponDrop', type, x: mx - 4, y: st.fy(my), face: 1 }); }
+      if (mode === 'pickup' && t > 0.55 && !this.took) { this.took = true; st.fx.arsenalFx({ t: 'swap', x: hx, y: st.fy(FY - 18) }); st.fx.texts.push({ x: hx + 4, y: st.fy(FY - 30), s: def.short, c: def.tier === 'legendary' ? PAL.yellow : '#4f78b8', life: 1, max: 1 }); word(st, hx, FY - 44, def.tier === 'legendary' ? 'LEGENDARY!' : 'RARE!', def.tier === 'legendary' ? PAL.yellow : PAL.cyan, 1); }
+      // streams and the chainsaw: a steady effect while "fire" is held
+      if ((stream || k === 'chainsaw' || mode === 'spin' || mode === 'idle-saw') && mode !== 'pickup' && mode !== 'drop') {
+        const on = t > 0.45 && t < 2.1 && mode === 'fire';
+        this.saw = (k === 'chainsaw' || mode === 'idle-saw') && t > 0.4 && t < 2.2;
+        this.spin = (k === 'minigun' || mode === 'spin') && t > 0.4 && t < 2.2;
+        if (on && k !== 'chainsaw') {
+          if (k === 'flame') for (let q = 0; q < 2; q++) st.fx.puffs.push({ x: mx + 4, y: st.fy(my), r: cr.range(2, 4), vx: cr.range(120, 170), vy: cr.range(-20, 8), life: cr.range(0.35, 0.55), max: 0.55, delay: 0 });
+          else if (k === 'minigun') { if (t > 0.95 && Math.floor(t * 16) !== Math.floor((t - dt) * 16)) { S(st, { x: mx, y: my + cr.int(-1, 1), vx: 460, life: 0.8, draw: (s2, b) => { rect(b.x - 4, b.y, 4, 1, 'rgba(255,210,63,0.55)'); rect(b.x, b.y, 1, 1, PAL.white); } }); st.fx.shot({ x: mx, y: st.fy(my), face: 1, weapon: 'mini-gun', shake: 0.6 }); } }
+          else if (k === 'acid' || k === 'soaker') { if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) S(st, { x: mx, y: my, vx: cr.range(170, 210), vy: cr.range(-45, -20), g: 330, life: 0.6, draw: (s2, b) => rect(b.x, b.y, 2, 2, k === 'acid' ? '#7bd84a' : '#bfe8ff'), onHit: (s2) => FX(s2, { t: k === 'acid' ? 'fizz' : 'steam', x: s2.tx, y: FY - 16 }) }); }
+          else if (Math.floor(t * 10) !== Math.floor((t - dt) * 10)) FX(st, { t: 'cone', kind: k, x: mx, y: my, face: 1, reach: k === 'hose' ? 84 : k === 'blower' ? 72 : 52 });
+          if (Math.floor(t * 5) !== Math.floor((t - dt) * 5)) st.hitTarget(1);
+        }
+        if (k === 'chainsaw' && this.saw && t > 0.7 && Math.floor(t * 12) !== Math.floor((t - dt) * 12)) { FX(st, { t: 'sawHit', x: st.tx - 4, y: FY - 16, face: 1 }); st.hitTarget(1); }
+      }
+      for (let i = 0; i < T.length; i++) {
+        if (fired.has(i) || t < T[i]) continue;
+        fired.add(i); this.lastShot = t;
+        if (melee) { this.swingT = t; continue; }
+        if (k === 'staples') S(st, { x: mx, y: my, vx: 380, vy: cr.range(-15, 15), draw: (s2, b) => rect(b.x - 1, b.y, 3, 1, '#c8ccd8') });
+        if (k === 'cork') S(st, { x: mx, y: my, vx: 260, vy: -60, g: 160, draw: (s2, b) => rect(b.x - 1, b.y - 1, 3, 2, '#c8905a'), onHit: (s2) => FX(s2, { t: 'fizz', x: s2.tx - 4, y: FY - 18 }) });
+        if (k === 'sawedoff') { for (let q = 0; q < 7; q++) S(st, { x: mx, y: my, vx: 320, vy: (q - 3) * 22, life: 0.5, hits: q === 3 ? undefined : false, draw: (s2, b) => rect(b.x, b.y, 2, 1, PAL.white) }); st.fx.shot({ x: mx, y: st.fy(my), face: 1, weapon: 'shotgun', shake: 2.4, found: 'sawedoff' }); }
+        if (k === 'crossbow') S(st, { x: mx, y: my, vx: 480, draw: (s2, b) => { rect(b.x - 7, b.y, 8, 1, '#8a6a4a'); rect(b.x, b.y - 1, 1, 3, '#c8ccd8'); }, onHit: (s2) => FX(s2, { t: 'pin', x: s2.tx, y: FY - 18 }) });
+        if (k === 'flare') S(st, { x: mx, y: my, vx: 300, draw: (s2, b) => { disc(b.x, b.y, 3, 'rgba(255,90,60,0.4)'); rect(b.x - 1, b.y - 1, 2, 2, PAL.white); }, onHit: (s2) => { FX(s2, { t: 'flareStick', x: s2.tx - 6, y: FY - 18 }); FX(s2, { t: 'ignite', x: s2.tx, y: FY - 18 }); } });
+        if (k === 'disc') S(st, { x: mx, y: my, vx: 300, draw: (s2, b) => { const q = Math.floor(st.t * 30) % 2; rect(b.x - 2, b.y - 2, 5, 5, '#c8ccd8'); rect(b.x - (q ? 2 : 0), b.y - (q ? 0 : 2), q ? 5 : 1, q ? 1 : 5, '#5a6070'); } });
+        if (k === 'tennis') S(st, { x: mx, y: my, vx: 300, vy: -40, g: 300, draw: (s2, b) => rect(b.x - 1, b.y - 1, 3, 3, '#d8f04a'), onHit: (s2) => s2.fx.texts.push({ x: s2.tx, y: s2.fy(FY - 30), s: 'BOINK', c: '#d8f04a', life: 0.5, max: 0.5 }) });
+        if (k === 'bowling') { const ball = A.arsenal?.fx?.['bowling-ball']; S(st, { x: mx, y: FY - 5, vx: 200, life: 2, draw: (s2, b) => { const i = ball ? im(ball.frames[Math.floor(st.t * ball.fps) % ball.frames.length]) : null; if (i) img(i, b.x - 5, FY - 10); else disc(b.x, FY - 5, 5, '#2a3046'); }, onHit: (s2) => word(s2, s2.tx, FY - 40, 'STRIKE!', PAL.yellow, 2) }); }
+        if (k === 'bigiron') { S(st, { x: mx, y: my, vx: 460, draw: (s2, b) => { rect(b.x - 6, b.y, 6, 1, 'rgba(255,210,63,0.6)'); rect(b.x - 1, b.y, 2, 1, PAL.white); } }); st.fx.shot({ x: mx, y: st.fy(my), face: 1, weapon: 'big-iron', shake: 1.8, found: 'bigiron' }); }
+        if (k === 'harpoon') S(st, { x: mx, y: my, vx: 420, draw: (s2, b) => { rect(b.x - 9, b.y, 10, 1, '#8a8f9c'); for (let x = mx; x < b.x - 9; x += 2) rect(x, b.y + 1, 1, 1, '#c8b890'); }, onHit: (s2) => s2.fx.texts.push({ x: s2.tx, y: s2.fy(FY - 34), s: 'GOT ONE!', c: PAL.white, life: 0.8, max: 0.8 }) });
+        if (k === 'freeze') { this.beam = { t: 0.2, x: mx, y: my, c: '#e8fbff', glow: 'rgba(111,211,224,0.35)' }; st.hitTarget(1); if (i === 0) { FX(st, { t: 'frost', x: st.tx, y: FY - 18 }); this.frozen = true; } else { FX(st, { t: 'shatter', x: st.tx }); this.frozen = false; } }
+        if (k === 'oneliner') { this.beam = { t: 0.5, x: mx, y: my, c: PAL.white, glow: 'rgba(255,210,63,0.5)' }; st.fx.white = 3; st.hitTarget(1, 3); word(st, st.cx, FY - 46, 'ONE-LINER!', PAL.yellow, 2); this.quip = (HEROES[hero]?.quips || ['Next.'])[Math.floor(st.t * 7) % 3] || 'Next.'; }
+        if (k === 'sax') { FX(st, { t: 'sax', x: mx, y: my, face: 1 }); st.hitTarget(1, 2); }
+        if (k === 'boombox') { this.box = { x: st.cx - 10 }; FX(st, { t: 'boombox', x: st.cx - 10 }); }
+        if (k === 'gravity') S(st, { x: mx, y: my, vx: (st.tx - 20 - mx) / 0.6, vy: -110, g: 330, life: 0.6, hits: false, draw: (s2, b) => { rect(b.x - 1, b.y - 1, 3, 3, PAL.violet); rect(b.x, b.y, 1, 1, PAL.white); }, end: true });
+        if (k === 'rocket') S(st, { x: mx, y: my, vx: 260, draw: (s2, b) => { rect(b.x - 4, b.y - 1, 6, 3, '#8a8f9c'); rect(b.x + 2, b.y, 2, 1, PAL.red); }, onHit: (s2) => { s2.fx.boom({ x: s2.tx - 4, y: s2.fy(FY - 14), r: 28, chain: 0, cause: 'rocket' }, fakeFloor); } });
+      }
+      // melee: the hit lands on the swing's middle frame
+      if (melee && k !== 'chainsaw' && this.swingT != null && t - this.swingT >= 0.08 && !this['hit' + this.swingT]) { this['hit' + this.swingT] = true; st.hitTarget(1, 2); word(st, st.tx, FY - 38, type === 'fire-axe' ? 'CHOP' : cr.pick(['FORE!', 'THWACK!']), type === 'fire-axe' ? '#c8ccd8' : PAL.yellow, 1); st.fx.shake(1.5, Math.PI); }
+      for (const b of st.shots) if (b.end && b.life <= 0.02 && !b.welled) { b.welled = true; this.well = { x: b.x, t: 0 }; FX(st, { t: 'well', x: b.x, y: FY - 6 }); }
+      if (this.well) { this.well.t += dt; if (this.well.t > 0.9 && !this.well.pop) { this.well.pop = true; st.fx.boom({ x: this.well.x, y: st.fy(FY - 6), r: 22, chain: 0, cause: 'gravity' }, fakeFloor); st.hitTarget(1, 3); } }
+      if (this.beam) this.beam.t -= dt;
+      if (this.box) st.target.wob = Math.max(st.target.wob, 0.2 + 0.1 * Math.sin(t * 12));
+      if (this.quip && t > 0.9 && !this.said) { this.said = true; }
+    },
+    draw(st, t) {
+      const toX = this.hx ?? st.heroX;
+      const w = walkIn(hero, -12, toX, t, melee ? 0.5 : 0.35);
+      const shooting = this.lastShot != null && t - this.lastShot < 0.12;
+      const held = mode !== 'pickup' || t > 0.55, gone = mode === 'drop' && t > 0.5;
+      const pose = w.moving ? 'run' : 'shoot';
+      heroAt(hero, w.x - (shooting && !melee ? 1 : 0), t, { anim: pose, frame: pose === 'shoot' ? (shooting ? 1 : 0) : undefined, variant: held && !gone ? 'bare' : 'base' });
+      if (mode === 'pickup' && t <= 0.55) { const a = artOf(type); if (a?.pickup) img(a.pickup, toX + 6 - a.pickupAnchor[0], FY - a.pickupAnchor[1] - (Math.floor(t * 3) % 2)); }
+      if (held && !gone) {
+        const fi = pose === 'shoot' ? (shooting ? 1 : 0) : frameAt(anim(hero, 'run'), t);
+        const hp = handPoint(hero, pose, fi, w.x, FY, 1), hf = handPoint(hero, pose, fi, w.x, FY, 1, true);
+        if (melee && k !== 'chainsaw' && this.swingT != null && t - this.swingT < 0.24) drawSwing(type, hp, 1, t - this.swingT);
+        else drawHeld(type, hp, hf, 1, { rot: k === 'melee' ? -0.55 : 0, rev: !!this.saw, t, dx: this.spin ? -(Math.floor(t * 40) % 2) : 0 });
+      }
+      if (this.box) { const fxb = A.arsenal?.fx?.['boombox-blare']; const i = fxb ? im(fxb.frames[Math.floor(t * fxb.fps) % fxb.frames.length]) : null; if (i) img(i, this.box.x - 10, FY - 15); for (let q = 0; q < 3; q++) { const z = ((t * 0.9 + q / 3) % 1); rect(this.box.x - 12 + q * 10, FY - 20 - z * 22, 2, 2, z < 0.5 ? PAL.yellow : PAL.violet); } }
+      if (this.well && !this.well.pop) for (let q = 0; q < 8; q++) { const ang = q * 0.8 + t * 9, r = 16 * (1 - ((q / 8 + this.well.t * 2) % 1)); rect(this.well.x + Math.cos(ang) * r, FY - 6 + Math.sin(ang) * r * 0.5, 1, 1, q % 2 ? PAL.violet : '#e8d8ff'); }
+      if (this.beam && this.beam.t > 0) { const b = this.beam; rect(b.x, b.y - 1, st.tx - b.x, 3, b.glow); rect(b.x, b.y, st.tx - b.x, 1, b.c); }
+      if (this.frozen) { ctx2d().fillStyle = 'rgba(160,230,255,0.4)'; ctx2d().fillRect(st.tx - 9, FY - 30, 18, 30); }
+      if (this.quip && t > 0.85 && t < 1.9) bubble(st, this.quip, w.x, FY - 32, t - 0.85);
+    },
+  };
+}
 function musicShow(pad) { return { dur: 9999, music: true, draw() {} }; }
 
 function showFor(pad) {
   if (pad.tab === 'Music') return musicShow(pad);
   if (pad.tab === 'Guns') return gunShow(pad);
+  if (pad.tab === 'Arsenal') return arsenalShow(pad);
   if (pad.tab === 'Booms') return boomShow(pad);
   if (pad.tab === 'Zombies') return zombieShow(pad);
   if (pad.tab === 'Crew') return crewShow(pad);
@@ -806,7 +914,7 @@ export class SoundCheckScreen {
       if (lv > 0.05) { ring(24, 133, 3 + Math.round(lv * 3), 'rgba(255,210,63,0.5)', 1, 1); ring(48, 133, 3 + Math.round(lv * 3), 'rgba(255,210,63,0.5)', 1, 1); }
     }
     if (tabName === 'Music') this.drawMusic();
-    else this.stage.draw(tabName === 'Guns');
+    else this.stage.draw(tabName === 'Guns' || tabName === 'Arsenal');
     this.drawMonitor();
     if (this.stage.fx.flash > 0 || this.stage.fx.white > 0) this.stage.fx.drawScreen();
     // the mixing desk

@@ -5,7 +5,7 @@ import { input } from '../input.js';
 import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, keycapName, beginFrame, tapH, touchUI, TAP } from '../ui.js';
 import { controls, keyLabel, currentPreset } from '../input.js';
 import { bg, ui as uiArt, item, tile } from '../assets.js';
-import { drawFrame, portrait, anim } from '../sprites.js';
+import { drawFrame, portrait, anim, frameAt } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
 import { prefs, saveSettings, HKEY, hintsOn, setHints } from '../settings.js';
@@ -247,6 +247,7 @@ export class SettingsScreen {
     row({ id: 'hints', label: 'Show controls', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) });
     row({ id: 'howto', label: 'How to play', act: () => this.app.open('howto') });
     row({ id: 'sound', label: 'Sound Check', act: () => this.app.open('soundCheck') });
+    row({ id: 'rack', label: 'Gun Rack', act: () => this.app.open('gunRack') });
     if (window.gameReport?.shown?.()) row({ id: 'report', label: 'Report a bug', act: () => window.gameReport.open() });
     row({ id: 'credits', label: 'Credits', act: () => this.app.open('credits') });
     row({ id: 'back', label: 'Back', act: () => this.back() });
@@ -344,7 +345,7 @@ export class HowToScreen {
       if (k < 0.62) { drawFrame('shambler', 'idle', 0, zx, fy, -1, { sy: 0.8, rot: 0.22, sx: 1.05 }); text('z', zx + 4 + k * 6, y + 14 - k * 6, '#c8d8ff'); text('Z', zx + 9, y + 9, '#c8d8ff'); }
       else drawFrame('shambler', 'idle', 0, zx, fy + 2, -1, { sy: 0.45, rot: 0.5, sx: 1.1 });
       const hasTd = !!anim('deuce', 'takedown');
-      if (k < 0.35) drawFrame('deuce', 'run', Math.floor(t * 10) % 4, dx - 22 + k * 40, fy, 1);
+      if (k < 0.35) drawFrame('deuce', 'run', frameAt(anim('deuce', 'run'), t), dx - 22 + k * 40, fy, 1);
       else if (k < 0.62 && hasTd) { const fr = k < 0.45 ? 0 : k < 0.55 ? 1 : 2; drawFrame('deuce', 'takedown', fr, zx - 8, fy - (fr === 1 ? 4 : 0), 1); }
       else drawFrame('deuce', k < 0.62 ? 'kick' : 'idle', 2, zx - 10, fy, 1);
       if (k >= 0.55 && k < 0.75) { text('THUD', zx, y + 10, PAL.white, 'center', '#3a4a2a'); for (let q = 0; q < 4; q++) rect(zx - 8 + q * 5 + Math.round((k - 0.55) * 20) * (q < 2 ? -1 : 1), fy - 1 - q % 2, 2, 1, '#8a7a6a'); }
@@ -378,15 +379,15 @@ export class HowToScreen {
     if (fam === 'touch') return [
       ['Move', 'Left thumb: the stick'], ['Fire', 'The big button, right'], ['Jump, Kick, Special', 'In the row beside it'],
       ['Use', 'Pops up at the left'], ['Way up', 'Hold Use or the stick up'], ['Crouch / listen', 'Stick down'],
-      ['Overload (hold)', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
+      ['Swap weapon', 'Tap the found weapon'], ['Overload (hold)', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
     ];
     if (fam === 'keyboard') return [
       ['Move', ['left', 'right']], ['Use', ['use']], ['Crouch / listen', ['down']], ['Jump', ['jump']], ['Fire', ['fire']], ['Kick / takedown', ['kick']],
-      ['Special', ['special']], ['Overload (hold)', ['overload']], ['Map', ['map']], ['Show controls', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
+      ['Special', ['special']], ['Swap weapon', ['swap']], ['Overload (hold)', ['overload']], ['Map', ['map']], ['Show controls', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
     ];
     return [
       ['Move', '{move}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick / takedown', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
-      ['Crouch / listen', 'hold {down}'], ['Way up', 'hold {use}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
+      ['Crouch / listen', 'hold {down}'], ['Way up', 'hold {use}'], ['Swap weapon', '{swap} / tap {overload}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
     ];
   }
   // The keyboard: the two layouts side by side, from the live bindings.

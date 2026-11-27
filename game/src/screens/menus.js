@@ -210,6 +210,7 @@ export class RoofScreen {
       { id: 'start', label: 'Start', value: () => (this.landings[this.land] ? `Elevator to ${this.landings[this.land]}` : 'Roof door'), onSide: (d) => { this.land = (this.land + d + this.landings.length) % this.landings.length; }, act: () => { this.land = (this.land + 1) % this.landings.length; }, disabled: this.landings.length < 2 },
       { id: 'card', label: 'Crew card', act: () => this.card() },
       { id: 'workshop', label: 'Workshop', act: () => this.app.open('workshop'), hasBadge: affordable(this.app.slot) },
+      { id: 'rack', label: 'Gun Rack', act: () => this.app.open('gunRack'), newBadge: (this.app.slot.rackNew || []).length > 0 },
       { id: 'map', label: 'Map', act: () => this.app.openMap() },
       { id: 'stats', label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
       { id: 'quit', label: 'Save and quit', act: () => this.app.saveAndQuit() },
@@ -220,7 +221,7 @@ export class RoofScreen {
       const h = TAP(), g = 4, cw = 84, left = Math.round(W - 92 - (2 * cw + g) / 2), tw = 2 * cw + g;
       let row = 0, col = 0;
       for (const d of defs) {
-        const wide = d.id === 'send' || d.id === 'start' || d.id === 'quit';
+        const wide = d.id === 'send' || d.id === 'start';
         if (wide) { if (col) { row++; col = 0; } Object.assign(d, { x: left, y: 22 + row * (h + g), w: tw, h }); row++; continue; }
         Object.assign(d, { x: left + col * (cw + g), y: 22 + row * (h + g), w: cw, h });
         if (++col === 2) { col = 0; row++; }
@@ -386,6 +387,9 @@ export class RoofScreen {
     // a badge on Workshop when something's affordable
     const wr = items.find((i) => i.id === 'workshop');
     if (wr?.hasBadge) { const r = wr; rect(r.x + r.w - 7, r.y - 2, 8, 8, PAL.ink); rect(r.x + r.w - 6, r.y - 1, 6, 6, PAL.green); rect(r.x + r.w - 4, r.y, 2, 4, PAL.ink); rect(r.x + r.w - 5, r.y + 1, 4, 2, PAL.ink); }
+    // "New!" on the Gun Rack when a weapon was found this life (until the rack is opened)
+    const gr = items.find((i) => i.id === 'rack');
+    if (gr?.newBadge) { const s2 = 'NEW!', bw = textWidth(s2) + 4, on = Math.floor(this.t * 3) % 2; rect(gr.x + gr.w - bw + 2, gr.y - 4, bw, 9, PAL.ink); rect(gr.x + gr.w - bw + 3, gr.y - 3, bw - 2, 7, on ? PAL.green : PAL.yellow); text(s2, gr.x + gr.w - bw + 4, gr.y - 2, PAL.ink, 'left', null); }
     if (this.stats) this.drawStats();
     const sup = `${this.app.wallet()} supplies banked`;
     rect(view.W - textWidth(sup) - 18, 4, textWidth(sup) + 12, 12, 'rgba(10,13,22,0.8)');

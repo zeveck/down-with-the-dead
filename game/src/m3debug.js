@@ -3,6 +3,7 @@
 // hooks.floor and window.__game / window.__app (main.js).
 import { hooks } from './floor.js';
 import { progress, HEROES, HEAVY } from './crew.js';
+import { ARSENAL } from './arsenal.js';
 import { blackbox } from './blackbox.js';
 
 function T() { return hooks.tower; }
@@ -55,7 +56,7 @@ const api = {
   deadMans(on) { progress.deadMansOn = !!on; return on; },
   give(kind, type) {
     const c = crewOut(); if (!c) return null;
-    if (kind === 'heavy') c.heavy = { type, ammo: HEAVY[type].ammo };
+    if (kind === 'heavy') { c.heavy = { type, ammo: (ARSENAL[type] || HEAVY[type]).ammo }; c.hand = 'found'; }
     if (kind === 'key') c.keys.push(type);
     if (kind === 'medkit') c.medkit = true;
     if (kind === 'charges') c.charges = type ?? 2;
