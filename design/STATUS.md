@@ -58,6 +58,8 @@
 52. (typed) Hrm. You're right about making the Overload have value. Unless you just gain XP from all kills that translates into loot.
 53. (typed) so you just get some supplies from killing zombies. we just need to keep the prices reasonable so you don't just get so much to buy everything instantly but not make stuff annoyingly expensive, though, better things cost more, of course
 54. (typed) Could we have respawn be a toggle in settings for now? So whether a run re-spawns enemies can be turned on/off? Maybe also a restock toggle that determines whether supplies stay empty, restock half, or restock full?
+55. (typed) This way I could try the game different ways.
+56. (typed) With respawns on, is there also a "deepest floor" checkbox or toggle? / sure
 
 ## Settings
 
