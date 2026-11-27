@@ -2,7 +2,7 @@
 // play, and a yes/no prompt. Every one works by mouse, touch, keys and pad.
 import { text, rect, frame, PAL, view, ctx2d, textWidth, img, wrap, ring } from '../render.js';
 import { input } from '../input.js';
-import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, beginFrame } from '../ui.js';
+import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, beginFrame, tapH, touchUI, TAP } from '../ui.js';
 import { bg, ui as uiArt, item, tile } from '../assets.js';
 import { drawFrame, portrait } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
@@ -37,10 +37,10 @@ export class ConfirmScreen {
     this.board = new Board({ armAfter: 0.2, focus: 'no' });
   }
   items() {
-    const cx = view.W / 2;
+    const cx = view.W / 2, h = tapH(18), y = 174 - h;
     return [
-      { id: 'yes', label: this.yesL, x: cx - 84, y: 150, w: 80, h: 18, act: () => this.onYes() },
-      { id: 'no', label: this.noL, x: cx + 4, y: 150, w: 80, h: 18, act: () => this.back() },
+      { id: 'yes', label: this.yesL, x: cx - 84, y, w: 80, h, act: () => this.onYes() },
+      { id: 'no', label: this.noL, x: cx + 4, y, w: 80, h, act: () => this.back() },
     ];
   }
   update(dt) { if (backPressed()) { this.back(); return; } this.board.update(dt, this.items()); }
@@ -69,14 +69,16 @@ export class LoadScreen {
       const R = this.rowRect(i);
       const bx = R.x + R.w - 86;
       const id = r.id;
-      if (r.broken) out.push({ id: `del${id}`, label: 'Delete', x: bx, y: R.y + 30, w: 78, h: 18, act: () => this.askDelete(r) });
-      else if (r.empty) out.push({ id: `play${id}`, label: 'New game', x: bx, y: R.y + 19, w: 78, h: 18, act: () => this.app.freshSlot(id) });
+      // on touch the two buttons sit side by side, tap-sized
+      const T = touchUI(), h = tapH(18), ty = R.y + Math.round((R.h - h) / 2);
+      if (r.broken) out.push({ id: `del${id}`, label: 'Delete', x: bx, y: T ? ty : R.y + 30, w: 78, h, act: () => this.askDelete(r) });
+      else if (r.empty) out.push({ id: `play${id}`, label: 'New game', x: bx, y: T ? ty : R.y + 19, w: 78, h, act: () => this.app.freshSlot(id) });
       else {
-        out.push({ id: `play${id}`, label: this.replace ? 'Replace' : 'Play', x: bx, y: R.y + 7, w: 78, h: 18, act: () => (this.replace ? this.askReplace(r) : this.app.resumeSlot(id)) });
-        out.push({ id: `del${id}`, label: 'Delete', x: bx, y: R.y + 31, w: 78, h: 18, act: () => this.askDelete(r) });
+        out.push({ id: `play${id}`, label: this.replace ? 'Replace' : 'Play', x: T ? bx - 70 : bx, y: T ? ty : R.y + 7, w: T ? 66 : 78, h, act: () => (this.replace ? this.askReplace(r) : this.app.resumeSlot(id)) });
+        out.push({ id: `del${id}`, label: 'Delete', x: bx, y: T ? ty : R.y + 31, w: 78, h, act: () => this.askDelete(r) });
       }
     });
-    out.push({ id: 'back', label: 'Back', x: view.W / 2 - 50, y: 226, w: 100, h: 16, act: () => this.back() });
+    out.push({ id: 'back', label: 'Back', x: view.W / 2 - 50, y: 226, w: 100, h: tapH(16), act: () => this.back() });
     return out;
   }
   askDelete(r) {
@@ -133,9 +135,9 @@ export class TowerSelectScreen {
       const x = Math.round(cx + (i - 1) * gap);
       return { id: `t-${T.k}`, label: `${T.name}: ${T.n} floors`, x: x - 40, y: BASE - T.h - 16, w: 80, h: T.h + 44, tower: T, act: () => this.app.startTower(T.k, this.crew), draw: (r, f, d) => this.drawTower(r, f, d) };
     });
-    const n = this.crew.length, cw = 66;
-    this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(cx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 228, w: cw, h: 28, act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
-    out.push({ id: 'back', label: 'Back', x: 8, y: 6, w: 60, h: 16, act: () => this.app.toTitle() });
+    const n = this.crew.length, cw = 78;
+    this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(cx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 228, w: cw, h: tapH(28), act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
+    out.push({ id: 'back', label: 'Back', x: 6, y: touchUI() ? 3 : 6, w: 60, h: tapH(16), act: () => this.app.toTitle() });
     return out;
   }
   cycle(i) {
@@ -206,10 +208,19 @@ export class SettingsScreen {
     this.board = new Board({ armAfter: 0.2 });
   }
   items() {
-    const w = 200, x = Math.round(view.W / 2 - w / 2);
-    let y = 34;
+    const T = touchUI();
+    const w = T ? 300 : 200, x = Math.round(view.W / 2 - w / 2);
+    let y = T ? 30 : 34;
     const out = [];
-    const row = (o, h = 15) => { out.push({ x, y, w, h, ...o }); y += h + 3; };
+    // desktop: one column; touch: a grid of tap-sized halves (long ones full width)
+    let col = 0;
+    const row = (o, h = 15) => {
+      if (!T) { out.push({ x, y, w, h, ...o }); y += h + 3; return; }
+      const hh = TAP(), half = (w - 4) / 2, wide = o.id === 'shake';
+      if (wide && col) { y += hh + 4; col = 0; }
+      out.push({ x: wide ? x : Math.round(x + col * (half + 4)), y, w: wide ? w : Math.floor(half), h: hh, ...o });
+      if (wide || col === 1) { y += hh + 4; col = 0; } else col = 1;
+    };
     const vol = (id, label, get, set) => row({ id, label, onSide: (d) => set(Math.round(get() * 10 + d) / 10), onDrag: (px) => set(Math.round(Math.max(0, Math.min(1, (px - x - 4) / (w - 8))) * 10) / 10), act: () => set(get() >= 1 ? 0 : Math.round(get() * 10 + 1) / 10), draw: (r, f) => drawSlider(r, get(), f, label) }, 18);
     vol('music', 'Music volume', () => audio.musicVol, (v) => audio.setMusicVol(v));
     vol('sfx', 'Effects volume', () => audio.sfxVol, (v) => { audio.setSfxVol(v); audio.sfx('ui-select'); });
@@ -221,6 +232,7 @@ export class SettingsScreen {
     if (window.gameReport?.shown?.()) row({ id: 'report', label: 'Report a bug', act: () => window.gameReport.open() });
     row({ id: 'credits', label: 'Credits', act: () => this.app.open('credits') });
     row({ id: 'back', label: 'Back', act: () => this.back() });
+    if (col) y += TAP() + 4;
     this.bottom = y;
     return out;
   }
@@ -232,7 +244,8 @@ export class SettingsScreen {
   draw() {
     backdrop(this.under);
     const its = this.board.items.length ? this.board.items : this.items();
-    drawPanel(view.W / 2 - 112, 6, 224, (this.bottom || 230) - 6 + 6);
+    const pw = touchUI() ? 316 : 224;
+    drawPanel(view.W / 2 - pw / 2, 4, pw, (this.bottom || 230) - 4 + (touchUI() ? 2 : 6));
     heading('SETTINGS', 14);
     this.board.draw(its);
     if (input.padConnected && !/standard/i.test(navigator.getGamepads?.()?.[0]?.mapping || 'standard')) text('Controllers work best in Chrome or Edge', view.W / 2, 262, PAL.grey, 'center');
@@ -242,7 +255,7 @@ export class SettingsScreen {
 // ------------------------------------------------------------ Credits
 export class CreditsScreen {
   constructor(app, { back, under }) { this.app = app; this.name = 'credits'; this.back = back; this.under = under; this.t = 0; this.board = new Board({ armAfter: 0.2 }); }
-  update(dt) { this.t += dt; if (backPressed()) { this.back(); return; } this.board.update(dt, [{ id: 'back', label: 'Back', x: view.W / 2 - 50, y: 238, w: 100, h: 16, act: () => this.back() }]); }
+  update(dt) { this.t += dt; if (backPressed()) { this.back(); return; } this.board.update(dt, [{ id: 'back', label: 'Back', x: view.W / 2 - 50, y: touchUI() ? 266 - TAP() : 238, w: 100, h: tapH(16), act: () => this.back() }]); }
   draw() {
     painting('title', 0.75);
     logo(10, this.t);
@@ -269,7 +282,7 @@ export class CreditsScreen {
 // ------------------------------------------------------------ How to play
 export class HowToScreen {
   constructor(app, { back, under }) { this.app = app; this.name = 'howto'; this.back = back; this.under = under; this.t = 0; this.board = new Board({ armAfter: 0.2 }); }
-  update(dt) { this.t += dt; if (backPressed() || input.pressed('pause')) { this.back(); return; } this.board.update(dt, [{ id: 'back', label: 'Got it', x: view.W - 78, y: 250, w: 70, h: 15, act: () => this.back() }]); }
+  update(dt) { this.t += dt; if (backPressed() || input.pressed('pause')) { this.back(); return; } this.board.update(dt, [{ id: 'back', label: 'Got it', x: view.W - 88, y: touchUI() ? 268 - TAP() : 250, w: 80, h: tapH(15), act: () => this.back() }]); }
   vignette(i, x, y, w, h) {
     const t = this.t, g = ctx2d();
     drawPanel(x, y, w, h, 0.95);
@@ -355,7 +368,7 @@ export class HowToScreen {
     const cw = 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
     for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 3), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
     const cx = view.W - cw - 8;
-    drawPanel(cx, gy, cw, 214, 0.95);
+    drawPanel(cx, gy, cw, touchUI() ? 268 - TAP() - 4 - gy : 214, 0.95);
     text('CONTROLS', cx + cw / 2, gy + 8, PAL.yellow, 'center');
     let y = gy + 20;
     for (const [a, b] of this.controls()) {
@@ -366,7 +379,7 @@ export class HowToScreen {
       } else { const ls = wrap(b, 80); ls.forEach((l, k) => text(l, cx + cw - 8, y + k * 8, PAL.white, 'right')); y += (ls.length - 1) * 8; }
       y += 13;
     }
-    if (fam === 'touch') text('Tip: dying is how you scout', cx + cw / 2, gy + 196, PAL.cyan, 'center');
+    if (fam === 'touch') text('Tip: dying is how you scout', cx + cw / 2, Math.max(y + 2, 268 - TAP() - 16), PAL.cyan, 'center');
     this.board.draw();
   }
 }

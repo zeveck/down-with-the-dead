@@ -4,6 +4,7 @@ import { text, rect, frame, PAL, view, ZONE_THEME } from '../render.js';
 import { input } from '../input.js';
 import { FLOOR_W } from '../consts.js';
 import { Menu, buttonsShown, drawPanel } from '../ui.js';
+import { TAP } from '../ui.js';
 import { bg } from '../assets.js';
 import { img } from '../render.js';
 import { zkind } from '../floor.js';
@@ -86,7 +87,7 @@ export class MapScreen {
     const T = app.tower;
     const cur = scrollTo || (app.play && app.play.floor ? app.play.floor.n : Math.max(1, T.deepest));
     this.top = Math.max(1, Math.min(T.height - 9, cur - 4));
-    this.menu = new Menu([{ label: 'Back', act: () => this.close() }], { x: () => view.W - 46, y: 252, w: 80, h: 14 });
+    this.menu = new Menu([{ label: 'Back', act: () => this.close() }], { x: () => view.W - 46, y: 252, w: 80, h: 14, touch: { cols: 1, w: 84, x: () => view.W - 48, y: () => 268 - TAP() } });
   }
   close() { input.block(); this.onClose?.(); }
   update(dt) {

@@ -7,7 +7,11 @@
 // banner with one-press unmute, volume sliders. Debug: window.soundCheck.
 import { text, rect, frame, PAL, view, ctx2d, textWidth, img, wrap, ring, disc } from '../render.js';
 import { input } from '../input.js';
-import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, buttonsShownPush } from '../ui.js';
+import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, buttonsShownPush, touchUI, TAP } from '../ui.js';
+
+// Layout: desktop as drawn; on touch every tap target is TAP tall, so the
+// tabs, desk row and pads grow and the stage gives up its top strip.
+const LY = () => { const T = touchUI(), h = T ? TAP() : 0; return T ? { tabH: h, top: h + 2, rowH: h, deskY: 151, musicY: 152 + h + 2, padsY: 152 + h + 3, padH: h, metersTop: 152 + h + 3 } : { tabH: 14, top: 20, rowH: 16, deskY: 151, musicY: 172, padsY: 170, padH: 30, metersTop: 170 }; };
 import { A, im, item, tile, bg, ui as uiArt } from '../assets.js';
 import { drawFrame, anim, frameAt, portrait, handPoint, charDef } from '../sprites.js';
 import { audio } from '../audio.js';
@@ -126,7 +130,7 @@ class Stage {
     const g = ctx2d();
     const off = this.fx.camOffset();
     g.save();
-    g.beginPath(); g.rect(0, TOP, view.W, 128); g.clip();
+    const ct = LY().top; g.beginPath(); g.rect(0, ct, view.W, 148 - ct); g.clip();
     g.translate(off.x, TOP + off.y); g.scale(S2, S2);
     // stage lamp pool
     g.fillStyle = 'rgba(255,190,110,0.08)'; g.beginPath(); g.ellipse(this.cx, FY + 1, (this.x1 - this.x0) / 2 + 10, 4, 0, 0, Math.PI * 2); g.fill();
@@ -503,13 +507,13 @@ export class SoundCheckScreen {
   get padsHere() { return pads().filter((p) => p.tab === TABS[this.tab]); }
   setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.board.focus = null; audio.sfx('ui-move', { vary: false }); }
   // pad area geometry
-  get area() { return { x: 30, y: this.tab === 0 ? 192 : 170, w: view.W - 38, h: this.tab === 0 ? 76 : 98 }; }
+  get area() { const L = LY(), y = this.tab === 0 ? L.musicY + L.rowH + 4 : L.padsY; return { x: 30, y, w: view.W - 38, h: 268 - y }; }
   get cols() { return view.W >= 560 ? 5 : 4; }
   padRect(i) {
-    const a = this.area, c = this.cols, pw = Math.floor((a.w - (c - 1) * 3) / c), ph = 30;
+    const a = this.area, c = this.cols, pw = Math.floor((a.w - (c - 1) * 3) / c), ph = LY().padH;
     return { x: a.x + (i % c) * (pw + 3), y: a.y + Math.floor(i / c) * (ph + 3) - this.scroll[this.tab], w: pw, h: ph };
   }
-  maxScroll() { const n = this.padsHere.length, rows = Math.ceil(n / this.cols); return Math.max(0, rows * 33 - 3 - this.area.h); }
+  maxScroll() { const n = this.padsHere.length, rows = Math.ceil(n / this.cols); return Math.max(0, rows * (LY().padH + 3) - 3 - this.area.h); }
   keepVisible(it) {
     if (!it?.pad) return;
     const a = this.area, r = this.padRect(it.idx);
@@ -525,22 +529,22 @@ export class SoundCheckScreen {
     const tws = labels.map((l) => textWidth(l) + 6);
     const spare = Math.max(0, (W - 8 - (TABS.length - 1) * 2) - tws.reduce((a, b) => a + b, 0));
     let tx = 4;
-    TABS.forEach((n, i) => { const w = tws[i] + Math.floor(spare / TABS.length); const x = tx; tx += w + 2; out.push({ id: `tab${i}`, label: labels[i], x, y: 3, w, h: 14, silent: true, act: () => this.setTab(i), draw: (r, f) => this.drawTab(r, f, i) }); });
+    TABS.forEach((n, i) => { const w = tws[i] + Math.floor(spare / TABS.length); const x = tx; tx += w + 2; out.push({ id: `tab${i}`, label: labels[i], x, y: touchUI() ? 1 : 3, w, h: LY().tabH, silent: true, act: () => this.setTab(i), draw: (r, f) => this.drawTab(r, f, i) }); });
     // the desk's top row
-    const y = 151;
-    out.push({ id: 'shuffle', label: this.shuffle ? 'Shuffle: on' : 'Shuffle', x: 4, y, w: 62, h: 16, act: () => { this.shuffle = !this.shuffle; this.shuffleT = 0; } });
-    out.push({ id: 'chain', label: 'Chain reaction', x: 70, y, w: 86, h: 16, act: () => this.chainReaction() });
+    const L = LY(), y = L.deskY, rh = L.rowH;
+    out.push({ id: 'shuffle', label: this.shuffle ? 'Shuffle: on' : 'Shuffle', x: 4, y, w: 62, h: rh, act: () => { this.shuffle = !this.shuffle; this.shuffleT = 0; } });
+    out.push({ id: 'chain', label: 'Chain reaction', x: 70, y, w: 86, h: rh, act: () => this.chainReaction() });
     const sw = Math.max(70, Math.floor((W - 160 - 70) / 2) - 4);
-    const sl = (id, label, get, set, x) => out.push({ id, label, x, y, w: sw, h: 16, onSide: (d) => set(Math.round(get() * 10 + d) / 10), onDrag: (px) => set(Math.round(Math.max(0, Math.min(1, (px - x - 4) / (sw - 8))) * 10) / 10), act: () => set(get() >= 1 ? 0 : Math.round(get() * 10 + 1) / 10), draw: (r, f) => drawSlider(r, get(), f, label) });
+    const sl = (id, label, get, set, x) => out.push({ id, label, x, y, w: sw, h: rh, onSide: (d) => set(Math.round(get() * 10 + d) / 10), onDrag: (px) => set(Math.round(Math.max(0, Math.min(1, (px - x - 4) / (sw - 8))) * 10) / 10), act: () => set(get() >= 1 ? 0 : Math.round(get() * 10 + 1) / 10), draw: (r, f) => drawSlider(r, get(), f, label) });
     sl('vmusic', 'Music', () => audio.musicVol, (v) => audio.setMusicVol(v), 160);
     sl('vfx', 'Effects', () => audio.sfxVol, (v) => audio.setSfxVol(v), 164 + sw);
-    out.push({ id: 'back', label: 'Back', x: W - 62, y, w: 58, h: 16, act: () => this.leave() });
-    if (audio.muted) out.push({ id: 'unmute', label: 'Unmute', x: Math.round(W / 2 - 30 + 52), y: 24, w: 60, h: 14, act: () => audio.setMuted(false) });
+    out.push({ id: 'back', label: 'Back', x: W - 62, y, w: 58, h: rh, act: () => this.leave() });
+    if (audio.muted) out.push({ id: 'unmute', label: 'Unmute', x: Math.round(W / 2 - 30 + 52), y: L.top + 4, w: 60, h: touchUI() ? rh : 14, act: () => audio.setMuted(false) });
     if (this.tab === 0) {
       const ps = audio.previewState();
-      out.push({ id: 'play', label: ps.playing ? 'Stop' : 'Play', x: 30, y: 172, w: 50, h: 16, act: () => this.playStop() });
+      out.push({ id: 'play', label: ps.playing ? 'Stop' : 'Play', x: 30, y: L.musicY, w: 50, h: rh, act: () => this.playStop() });
       const sx = 86, sw2 = W - 86 - 66;
-      out.push({ id: 'scrub', label: 'Scrub', x: sx, y: 172, w: sw2, h: 16, onSide: (d) => this.seek(audio.previewState().pos + d * 10), onDrag: (px) => this.seekFrac((px - sx) / sw2), act: () => this.playStop(), draw: (r, f) => this.drawScrub(r, f) });
+      out.push({ id: 'scrub', label: 'Scrub', x: sx, y: L.musicY, w: sw2, h: rh, onSide: (d) => this.seek(audio.previewState().pos + d * 10), onDrag: (px) => this.seekFrac((px - sx) / sw2), act: () => this.playStop(), draw: (r, f) => this.drawScrub(r, f) });
     }
     const a = this.area;
     this.padsHere.forEach((p, i) => {
@@ -634,7 +638,7 @@ export class SoundCheckScreen {
     const name = TABS[i];
     const full = `${name} ${n}`;
     const s = textWidth(full) <= r.w - 4 ? full : textWidth(name) <= r.w - 4 ? name : name.split(' ')[0];
-    text(s, r.x + r.w / 2, r.y + 5, on || f ? PAL.yellow : PAL.white, 'center', PAL.ink);
+    text(s, r.x + r.w / 2, r.y + Math.round((r.h - 5) / 2), on || f ? PAL.yellow : PAL.white, 'center', PAL.ink);
   }
   drawPad(r, f, d, p) {
     const a = this.area;
@@ -664,6 +668,7 @@ export class SoundCheckScreen {
     rect(r.x, r.y, r.w, r.h, f ? 'rgba(255,138,42,0.2)' : 'rgba(10,13,22,0.8)');
     frame(r.x, r.y, r.w, r.h, f ? PAL.yellow : '#3a4258');
     const k = ps.dur ? Math.min(1, ps.pos / ps.dur) : 0;
+    r = { ...r, y: r.y + Math.round((r.h - 16) / 2) };
     rect(r.x + 3, r.y + 7, r.w - 6, 2, '#2a3048'); rect(r.x + 3, r.y + 7, Math.round((r.w - 6) * k), 2, PAL.orange);
     rect(r.x + 3 + Math.round((r.w - 6) * k) - 1, r.y + 4, 3, 8, f ? PAL.yellow : PAL.white);
     const tm = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -672,7 +677,7 @@ export class SoundCheckScreen {
   drawMusic() {
     // the stage becomes a spectrum display over the zone's cutaway mock
     const p = this.musicPad || this.padsHere[0];
-    const x = 8, y = 22, w = view.W - 156, h = 122;
+    const x = 8, y = LY().top + 2, w = view.W - 156, h = 144 - y;
     const g = ctx2d();
     rect(x - 2, y - 2, w + 4, h + 4, '#05070c'); frame(x - 2, y - 2, w + 4, h + 4, '#5a606e');
     const mock = MOCK[p.id];
@@ -695,7 +700,7 @@ export class SoundCheckScreen {
   drawMonitor() {
     const m = uiArt('radio-monitor');
     if (!m?.img) return;
-    const [mw, mh] = m.size, mx = view.W - mw - 10, my = 24;
+    const [mw, mh] = m.size, mx = view.W - mw - 10, my = Math.max(24, LY().top + 4);
     const g = ctx2d();
     g.drawImage(m.img, mx, my);
     const sc = m.screen, sx = mx + sc.x, sy = my + sc.y;
@@ -714,7 +719,7 @@ export class SoundCheckScreen {
   drawMeters() {
     // two VU meters (music, effects) at the left of the desk
     const a = this.area;
-    const top = 170, h = 96;
+    const top = LY().metersTop, h = 266 - top;
     for (const [i, k, pk, lbl] of [[0, 'music', 'mp', 'M'], [1, 'sfx', 'sp', 'F']]) {
       const x = 5 + i * 12;
       rect(x - 1, top - 1, 10, h + 2, '#05070c'); frame(x - 1, top - 1, 10, h + 2, '#3a4258');
@@ -750,14 +755,15 @@ export class SoundCheckScreen {
     rect(0, 148, W, 122, '#2a1e16');
     rect(0, 148, W, 2, '#6a4a30'); rect(0, 150, W, 1, '#140c08');
     for (let x = 6; x < W; x += 40) { rect(x, 268, 20, 2, '#140c08'); }
-    rect(28, 169, W - 32, 100, 'rgba(5,7,12,0.55)');
+    rect(28, LY().padsY - 1, W - 32, 270 - LY().padsY, 'rgba(5,7,12,0.55)');
     this.drawMeters();
     // the muted banner: the meters still move, one press unmutes
     if (audio.muted) {
       const bw = 190, bx = Math.round(W / 2 - bw / 2 - 30);
-      rect(bx, 22, bw + 60, 18, 'rgba(168,34,44,0.92)'); frame(bx, 22, bw + 60, 18, PAL.yellow);
-      text('Sound is off', bx + 8, 28, PAL.white, 'left', PAL.ink);
-      text(input.family() === 'keyboard' ? '(M)' : '', bx + 80, 28, PAL.grey, 'left', PAL.ink);
+      const L = LY(), by = L.top + 2, bh = touchUI() ? L.rowH + 4 : 18;
+      rect(bx, by, bw + 60, bh, 'rgba(168,34,44,0.92)'); frame(bx, by, bw + 60, bh, PAL.yellow);
+      text('Sound is off', bx + 8, by + Math.round((bh - 5) / 2), PAL.white, 'left', PAL.ink);
+      text(input.family() === 'keyboard' ? '(M)' : '', bx + 80, by + Math.round((bh - 5) / 2), PAL.grey, 'left', PAL.ink);
     }
     this.board.draw();
     // scroll bar

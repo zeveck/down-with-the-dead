@@ -1,6 +1,6 @@
 // ui.js: canvas menus that work by mouse, touch, keyboard and controller.
 // A menu's buttons are listed for the debug hook (__game.buttons()).
-import { text, rect, frame, PAL, textWidth, ring, nine } from './render.js';
+import { text, rect, frame, PAL, textWidth, ring, nine, view } from './render.js';
 import { ui } from './assets.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
@@ -9,17 +9,61 @@ export const pointer = { down: null, up: null, x: -1, y: -1, held: false, wheel:
 let shown = []; // buttons drawn this frame
 export const buttonsShown = () => shown.map((b) => ({ label: b.label, x: b.x, y: b.y, w: b.w, h: b.h, ...(b.id != null ? { id: b.id } : {}), ...(b.focus ? { focus: true } : {}) }));
 export function beginFrame() { shown = []; }
+
+// Touch screens get tap targets at least 44 CSS px tall (in logical px).
+export const touchUI = () => input.touchSeen;
+export const TAP = () => Math.ceil(44 * (view.dpr || 1) / (view.scale || 1) - 0.05);
+export const tapH = (h) => (touchUI() ? Math.max(h, TAP()) : h);
+
+// The nearest pressable thing from cur in direction d ('left'|'right'|'up'|'down').
+export function nearest(items, cur, d) {
+  const pool = items.filter((i) => !i.disabled && !i.noNav && i !== cur);
+  if (!cur) return pool[0] || null;
+  const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
+  const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[d];
+  let best = null, bs = Infinity;
+  for (const it of pool) {
+    const ix = it.x + it.w / 2, iy = it.y + it.h / 2;
+    // edge gaps, so a wide button next to small ones is still "right of" them
+    const gx = dx ? (dx > 0 ? it.x - (cur.x + cur.w) : cur.x - (it.x + it.w)) : 0;
+    const gy = dy ? (dy > 0 ? it.y - (cur.y + cur.h) : cur.y - (it.y + it.h)) : 0;
+    const along = dx ? ix - cx : iy - cy;
+    if (along * (dx || dy) <= 2) continue;
+    if ((dx && gx < -cur.w / 2) || (dy && gy < -cur.h / 2)) continue;
+    const ortho = dx ? Math.abs(iy - cy) : Math.abs(ix - cx);
+    const sc = Math.max(0, dx ? gx : gy) + Math.abs(along) * 0.1 + ortho * 2;
+    if (sc < bs) { bs = sc; best = it; }
+  }
+  return best;
+}
 export function buttonsShownPush(label, x, y, w, h) { shown.push({ label, x, y, w, h }); }
 
 export class Menu {
   // items: [{ label, act, hold: seconds?, disabled?, value?: () => string }]
-  constructor(items, { x, y, w = 150, h = 16, gap = 4, align = 'center', armAfter = 0 } = {}) {
-    this.items = items; this.focus = 0; this.x = x; this.y = y; this.w = w; this.h = h; this.gap = gap; this.align = align;
+  // touch: { cols, w (column width), x?, y, gap, wide: [labels] } lays the
+  // menu out as a grid of tap-sized buttons on touch screens.
+  constructor(items, { x, y, w = 150, h = 16, gap = 4, align = 'center', armAfter = 0, touch = null } = {}) {
+    this.items = items; this.focus = 0; this.x = x; this.y = y; this.w = w; this.h = h; this.gap = gap; this.align = align; this.touch = touch;
     this.age = 0; this.armAfter = armAfter; this.holdT = 0; this.pressedItem = null;
     while (this.items[this.focus]?.disabled) this.focus++;
   }
+  get grid() { return !!(this.touch && touchUI()); }
   rects() {
     const X = typeof this.x === 'function' ? this.x() : this.x; // follows the screen's width
+    if (this.grid) {
+      const T = this.touch, h = TAP(), gap = T.gap ?? 4, cols = T.cols ?? 2, cw = T.w ?? this.w;
+      const tx = T.x ? (typeof T.x === 'function' ? T.x() : T.x) : X;
+      const tw = cols * cw + (cols - 1) * gap, left = Math.round(tx - tw / 2);
+      const Y = typeof T.y === 'function' ? T.y() : (T.y ?? this.y);
+      const out = []; let col = 0, row = 0;
+      this.items.forEach((it, i) => {
+        const wide = (T.wide || []).some((l) => it.label.startsWith(l));
+        if (wide) { if (col) { row++; col = 0; } out.push({ it, i, x: left, y: Y + row * (h + gap), w: tw, h }); row++; return; }
+        out.push({ it, i, x: left + col * (cw + gap), y: Y + row * (h + gap), w: cw, h });
+        if (++col === cols) { col = 0; row++; }
+      });
+      return out;
+    }
     return this.items.map((it, i) => ({ it, i, x: this.align === 'center' ? X - this.w / 2 : X, y: this.y + i * (this.h + this.gap), w: this.w, h: this.h }));
   }
   move(d) {
@@ -30,8 +74,15 @@ export class Menu {
   update(dt) {
     this.age += dt;
     const nav = input.nav();
-    if (nav === 'up') this.move(-1);
-    if (nav === 'down') this.move(1);
+    const it0 = this.items[this.focus];
+    if (this.grid && nav && !(it0?.onSide && (nav === 'left' || nav === 'right'))) {
+      const rs = this.rects().map((r) => ({ ...r, disabled: r.it.disabled }));
+      const nx = nearest(rs, rs[this.focus], nav);
+      if (nx) { this.focus = nx.i; audio.play('ui'); }
+    } else {
+      if (nav === 'up') this.move(-1);
+      if (nav === 'down') this.move(1);
+    }
     const it = this.items[this.focus];
     if (it?.onSide && (nav === 'left' || nav === 'right')) { it.onSide(nav === 'left' ? -1 : 1); audio.play('ui'); }
     const armed = this.age >= this.armAfter;
@@ -106,23 +157,7 @@ export class Board {
   setFocus(id) { if (this.get(id) && !this.get(id).disabled) this.focus = id; }
   nav(d) {
     const cur = this.focused();
-    const pool = this.items.filter((i) => !i.disabled && !i.noNav && i !== cur);
-    if (!cur) { if (pool[0]) this.focus = pool[0].id; return !!pool[0]; }
-    const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
-    const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[d];
-    let best = null, bs = Infinity;
-    for (const it of pool) {
-      const ix = it.x + it.w / 2, iy = it.y + it.h / 2;
-      // edge gaps, so a wide button next to small ones is still "right of" them
-      const gx = dx ? (dx > 0 ? it.x - (cur.x + cur.w) : cur.x - (it.x + it.w)) : 0;
-      const gy = dy ? (dy > 0 ? it.y - (cur.y + cur.h) : cur.y - (it.y + it.h)) : 0;
-      const along = dx ? ix - cx : iy - cy;
-      if (along * (dx || dy) <= 2) continue;
-      if ((dx && gx < -cur.w / 2) || (dy && gy < -cur.h / 2)) continue;
-      const ortho = dx ? Math.abs(iy - cy) : Math.abs(ix - cx);
-      const s = Math.max(0, dx ? gx : gy) + Math.abs(along) * 0.1 + ortho * 2;
-      if (s < bs) { bs = s; best = it; }
-    }
+    const best = nearest(this.items, cur, d);
     if (best) { this.focus = best.id; return true; }
     return false;
   }

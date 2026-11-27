@@ -2,7 +2,7 @@
 // crew card (weapon choice, Dead Man's Switch).
 import { text, rect, frame, PAL, view, ctx2d, textWidth, img, wrap } from '../render.js';
 import { input } from '../input.js';
-import { Board, drawPanel, drawButton, promptLine, keycap } from '../ui.js';
+import { Board, drawPanel, drawButton, promptLine, keycap, tapH, touchUI, TAP } from '../ui.js';
 import { item, ui as uiArt, A, im } from '../assets.js';
 import { portrait } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
@@ -25,23 +25,25 @@ export class WorkshopScreen {
     this.board.onMove = (it) => { if (it?.cat) this.sel = it.cat; };
   }
   get slot() { return this.app.slot; }
+  get infoY() { return touchUI() ? 160 : 146; }
   list() { return CATALOGUE.filter((c) => c.tab === TABS[this.tab]); }
   setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.sel = null; this.board.focus = null; audio.play('ui'); }
   items() {
     const out = [];
     const W = view.W, tw = Math.floor((W - 16) / TABS.length);
-    TABS.forEach((n, i) => out.push({ id: `tab${i}`, label: n, x: 8 + i * tw, y: 22, w: tw - 3, h: 15, act: () => this.setTab(i), draw: (r, f) => this.drawTab(r, f, i), silent: true }));
+    const T = touchUI(), th = tapH(15);
+    TABS.forEach((n, i) => out.push({ id: `tab${i}`, label: n, x: 8 + i * tw, y: 22, w: tw - 3, h: th, act: () => this.setTab(i), draw: (r, f) => this.drawTab(r, f, i), silent: true }));
     const list = this.list();
     const cols = Math.min(4, list.length), cw = Math.min(112, Math.floor((W - 20) / Math.max(cols, 3)) - 4), ch = 46;
     const x0 = Math.round(W / 2 - (cols * (cw + 4)) / 2);
     list.forEach((c, i) => {
-      const x = x0 + (i % cols) * (cw + 4), y = 44 + Math.floor(i / cols) * (ch + 4);
+      const x = x0 + (i % cols) * (cw + 4), y = 26 + th + Math.floor(i / cols) * (ch + 4);
       out.push({ id: c.id, label: visible(this.slot, c) ? c.name : 'Secret', cat: c, x, y, w: cw, h: ch, act: () => { this.sel = c; this.board.setFocus('buy'); }, draw: (r, f, d) => this.drawCard(r, f, d), silent: false });
     });
     const s = this.sel || this.board.focused()?.cat || list[0];
     const why = s ? (visible(this.slot, s) ? blocker(this.slot, s, this.app.wallet()) : 'Find this hero in a tower first') : 'Owned';
-    out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: 158, w: 100, h: 18, disabled: !!why, act: () => this.purchase(s) });
-    out.push({ id: 'back', label: 'Back', x: 10, y: 248, w: 70, h: 16, act: () => this.back() });
+    out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: T ? this.infoY + 10 : 158, w: 100, h: tapH(18), disabled: !!why, act: () => this.purchase(s) });
+    out.push({ id: 'back', label: 'Back', x: 10, y: T ? 268 - TAP() : 248, w: 70, h: tapH(16), act: () => this.back() });
     return out;
   }
   purchase(c) {
@@ -111,19 +113,20 @@ export class WorkshopScreen {
     // the info bar: what the focused/selected thing does
     const s = this.sel || this.board.focused()?.cat || this.list()[0];
     const W = view.W;
-    drawPanel(10, 146, W - 130, 50, 0.95);
+    const iy = this.infoY, dy = iy - 146;
+    drawPanel(10, iy, W - 130, 50, 0.95);
     if (s) {
       const vis = visible(this.slot, s);
-      text(vis ? s.name : 'A secret hero\'s weapon', 18, 154, PAL.yellow);
+      text(vis ? s.name : 'A secret hero\'s weapon', 18, 154 + dy, PAL.yellow);
       const desc = vis ? s.text : `Appears once you find ${HERO_INFO[s.hero]?.name} in a tower.`;
-      wrap(desc, W - 150).slice(0, 2).forEach((l, k) => text(l, 18, 165 + k * 9, PAL.white));
+      wrap(desc, W - 150).slice(0, 2).forEach((l, k) => text(l, 18, 165 + dy + k * 9, PAL.white));
       const why = vis ? blocker(this.slot, s, this.app.wallet()) : null;
-      if (why && why !== 'Owned') text(why, 18, 185, '#c86a5a');
-      else if (s.tab === 'Weapons' && owned(this.slot, s)) text('Pick it on the crew card', 18, 185, PAL.green);
+      if (why && why !== 'Owned') text(why, 18, 185 + dy, '#c86a5a');
+      else if (s.tab === 'Weapons' && owned(this.slot, s)) text('Pick it on the crew card', 18, 185 + dy, PAL.green);
     }
     this.board.draw();
     for (const p of this.sparks) rect(p.x, p.y, 1, 1, p.c);
-    if (this.msg) { const mw = textWidth(this.msg.s) + 14; rect(W / 2 - mw / 2, 200, mw, 13, 'rgba(10,13,22,0.92)'); frame(W / 2 - mw / 2, 200, mw, 13, PAL.green); text(this.msg.s, W / 2, 204, PAL.green, 'center', null); }
+    if (this.msg) { const mw = textWidth(this.msg.s) + 14; const my = this.infoY + 54; rect(W / 2 - mw / 2, my, mw, 13, 'rgba(10,13,22,0.92)'); frame(W / 2 - mw / 2, my, mw, 13, PAL.green); text(this.msg.s, W / 2, my + 4, PAL.green, 'center', null); }
   }
 }
 
@@ -139,10 +142,11 @@ export class CrewCardScreen {
     const x = Math.round(view.W / 2 - 40), out = [];
     const altOwned = u.weapons.includes(c.hero);
     const info = HERO_INFO[c.hero];
-    out.push({ id: 'weapon', label: 'Weapon', value: () => (c.weapon === 'alt' ? info.alt : info.sig), x, y: 150, w: 200, h: 16, disabled: !altOwned,
+    const T = touchUI(), h = tapH(16), step = T ? h + 4 : 20;
+    out.push({ id: 'weapon', label: 'Weapon', value: () => (c.weapon === 'alt' ? info.alt : info.sig), x, y: T ? 148 : 150, w: 200, h, disabled: !altOwned,
       onSide: () => this.toggleWeapon(), act: () => this.toggleWeapon() });
-    if (u.overload >= 3) out.push({ id: 'dms', label: "Dead Man's Switch", value: () => (c.deadMansOff ? 'off' : 'on'), x, y: 170, w: 200, h: 16, act: () => { c.deadMansOff = !c.deadMansOff; c.deadMans = !c.deadMansOff; setDeadMans(c.deadMans); this.app.save(); } });
-    out.push({ id: 'back', label: 'Back', x, y: 234, w: 90, h: 16, act: () => this.back() });
+    if (u.overload >= 3) out.push({ id: 'dms', label: "Dead Man's Switch", value: () => (c.deadMansOff ? 'off' : 'on'), x, y: (T ? 148 : 150) + step, w: 200, h, act: () => { c.deadMansOff = !c.deadMansOff; c.deadMans = !c.deadMansOff; setDeadMans(c.deadMans); this.app.save(); } });
+    out.push({ id: 'back', label: 'Back', x, y: T ? 254 - h : 234, w: 90, h, act: () => this.back() });
     return out;
   }
   toggleWeapon() {
@@ -176,7 +180,7 @@ export class CrewCardScreen {
     line('Bio', info.bio);
     const say = def?.lines?.out;
     if (say) line('Setting out', `"${say}"`, PAL.cyan);
-    if (!this.app.slot.unlocks.weapons.includes(c.hero)) text(`Alternate (${info.alt}): buy it in the Workshop`, tx, 140, '#8a8f9c');
+    if (!this.app.slot.unlocks.weapons.includes(c.hero)) { const full = `Alternate: ${info.alt}, in the Workshop`; text(textWidth(full) <= px + 392 - tx ? full : `Alternate: ${info.alt}`, tx, 140, '#8a8f9c'); }
     else text(c.weapon === 'alt' ? info.altText : 'Signature weapon', tx, 140, PAL.green);
     this.board.draw();
   }

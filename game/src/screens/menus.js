@@ -58,7 +58,7 @@ export class TitleScreen {
     items.push({ label: 'New Game', act: () => app.newGame() });
     items.push({ label: 'Sound Check', act: () => app.open('soundCheck') });
     items.push({ label: 'Settings', act: () => app.open('settings') });
-    this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3 });
+    this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3, touch: { cols: 2, w: 150, y: items.length > 4 ? 110 : 128, wide: ['Continue'] } });
   }
   update(dt) {
     this.t += dt;
@@ -111,7 +111,7 @@ export class RoofScreen {
       { label: 'Map', act: () => app.openMap() },
       { label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
       { label: 'Save and quit', act: () => app.saveAndQuit() },
-    ], { x: () => view.W - 90, y: 112, w: 160, h: 17, gap: 2, armAfter: 0.3 });
+    ], { x: () => view.W - 90, y: 112, w: 160, h: 17, gap: 2, armAfter: 0.3, touch: { cols: 2, w: 84, x: () => view.W - 92, y: 22, gap: 4, wide: ['Send next', 'Start', 'Save and quit'] } });
     this.flash = new Set(T.lastSummary ? T.lastSummary.newRooms : []);
   }
   get ready() { return this.app.tower.ready(); }
@@ -193,9 +193,11 @@ export class RoofScreen {
     if (c) {
       const out = HEROES[c.hero]?.lines?.out || '';
       const lines = wrap(`"${out}"`, 168).slice(0, 2);
-      rect(rx - 4, 74, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
-      text(`Next: ${c.name}${c.weapon === 'alt' ? ' (alt weapon)' : ''}`, rx, 78, PAL.yellow, 'left');
-      lines.forEach((ln, i) => text(ln, rx, 88 + i * 9, PAL.white, 'left'));
+      // on touch the menu fills the right side, so the line sits under it
+      const ny = this.menu.grid ? 266 - (14 + lines.length * 9) : 74;
+      rect(rx - 4, ny, 176, 14 + lines.length * 9, 'rgba(10,13,22,0.8)');
+      text(`Next: ${c.name}${c.weapon === 'alt' ? ' (alt weapon)' : ''}`, rx, ny + 4, PAL.yellow, 'left');
+      lines.forEach((ln, i) => text(ln, rx, ny + 14 + i * 9, PAL.white, 'left'));
     }
     this.menu.draw();
     // a badge on Workshop when something's affordable
@@ -275,7 +277,7 @@ export class PauseScreen {
     if (window.gameReport?.shown?.()) items.push({ label: 'Report a bug', act: () => window.gameReport.open() });
     items.push({ label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.overload(); } });
     items.push({ label: 'Save and quit', act: () => app.saveAndQuit() });
-    this.menu = new Menu(items, { x: () => view.W / 2, y: 72, w: 160, h: 16, armAfter: 0.15 });
+    this.menu = new Menu(items, { x: () => view.W / 2, y: 72, w: 160, h: 16, armAfter: 0.15, touch: { cols: 2, w: 132, y: 78, gap: 4 } });
   }
   update(dt) {
     if (window.gameReport?.isOpen?.()) return;
@@ -286,7 +288,8 @@ export class PauseScreen {
     this.under.draw();
     rect(0, 0, view.W, 270, 'rgba(5,7,12,0.62)');
     const n = this.menu.items.length;
-    drawPanel(view.W / 2 - 100, 40, 200, 40 + n * 20);
+    if (this.menu.grid) { const rs = this.menu.rects(), b = rs[rs.length - 1]; drawPanel(view.W / 2 - 146, 40, 292, b.y + b.h + 8 - 40); }
+    else drawPanel(view.W / 2 - 100, 40, 200, 40 + n * 20);
     text('PAUSED', view.W / 2, 50, PAL.orange, 'center', PAL.ink, 2);
     if (this.app.padLost) text('Controller disconnected', view.W / 2, 66, PAL.red, 'center');
     else text(`Floor ${this.under.floor.n} of ${this.app.tower.height}`, view.W / 2, 66, PAL.grey, 'center');
@@ -356,7 +359,7 @@ export class RideScreen {
 export class EndScreen {
   constructor(app, won) {
     this.app = app; this.name = won ? 'street' : 'fallen'; this.won = won; this.t = 0;
-    this.menu = new Menu([{ label: 'New tower', act: () => app.towerSelect() }, { label: 'Title', act: () => app.toTitle() }], won ? { x: () => view.W - 90, y: 140, w: 140, h: 16, armAfter: 1 } : { x: () => view.W / 2, y: 214, w: 140, h: 16, armAfter: 1 });
+    this.menu = new Menu([{ label: 'New tower', act: () => app.towerSelect() }, { label: 'Title', act: () => app.toTitle() }], won ? { x: () => view.W - 90, y: 140, w: 140, h: 16, armAfter: 1, touch: { cols: 1, w: 140, y: 140 } } : { x: () => view.W / 2, y: 214, w: 140, h: 16, armAfter: 1, touch: { cols: 2, w: 110, y: 200 } });
   }
   update(dt) { this.t += dt; this.menu.update(dt); }
   draw() {
