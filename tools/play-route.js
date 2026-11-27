@@ -21,6 +21,9 @@ async (page) => {
     for (const a of [...held]) if (!want.has(a)) { await page.keyboard.up(KEY[a]); held.delete(a); }
     for (const a of want) if (!held.has(a) && KEY[a]) { await page.keyboard.down(KEY[a]); held.add(a); }
   };
+  // a key left down by the last call (a run-code ends mid-hold) would stay
+  // blocked through the floor change: let go of everything first
+  for (const k of Object.values(KEY)) await page.keyboard.up(k);
   const log = (line) => page.evaluate((l) => { (window.__runLog ||= []).push(l); }, line);
   const click = async (label) => {
     const b = await page.evaluate((l) => { const q = window.__game.buttons().find((x) => x.label === l) || window.__game.buttons().find((x) => x.label.startsWith(l)); return q ? window.__game.cssOf(q.x + q.w / 2, q.y + q.h / 2) : null; }, label);
@@ -51,7 +54,7 @@ async (page) => {
         const t = ((Date.now() - r.started) / 60000).toFixed(1);
         if (r.floor !== null && r.life === s.life) await log(`floor ${r.floor} life ${r.life} ${r.hero}: cleared at ${t} min (${((Date.now() - r.floorT0) / 1000).toFixed(0)} s on the floor)`);
         await page.evaluate(([f, l, h]) => Object.assign(window.__route, { floor: f, life: l, hero: h, floorT0: Date.now() }), [s.floor, s.life, s.hero]);
-        if (r.floor !== null && r.life === s.life) return `floor ${r.floor} done`;
+        if (r.floor !== null && r.life === s.life) { await setKeys([]); return `floor ${r.floor} done`; }
       }
       const d = await page.evaluate(() => {
         const app = window.__app, f = app.play && app.play.floor;
