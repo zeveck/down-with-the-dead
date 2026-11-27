@@ -30,6 +30,17 @@ export const LAYOUT_ACTIONS = ['left', 'right', 'use', 'down', 'jump', 'fire', '
 export const controls = (typeof window !== 'undefined' && window.gameControls)
   ? window.gameControls.setup({ key: 'dwtd', actions: BINDINGS })
   : null;
+// Ctrl and Alt are never game keys (Ctrl+W would close the tab): the Controls
+// screen refuses them, and one saved by an older build is dropped here (the
+// action keeps its other key, or gets its default back).
+if (controls) for (const [a, b] of Object.entries(BINDINGS)) {
+  if (b.fixed) continue;
+  const ks = controls.keys(a);
+  for (let i = ks.length - 1; i >= 0; i--) {
+    if (!/^(Control|Alt)(Left|Right)$/.test(ks[i])) continue;
+    if (!controls.clear(a, i)) controls.bindKey(a, i, b.keys[0]);
+  }
+}
 // The presets: both layouts (the default), or one of them alone.
 export const PRESETS = ['WASD', 'Arrows', 'Both'];
 function presetKeys(p) {

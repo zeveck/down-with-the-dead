@@ -12,6 +12,7 @@ import { backdrop } from './front.js';
 const ORDER = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special', 'overload', 'map', 'hints', 'mute', 'pause'];
 const NAME = (a) => BINDINGS[a].name;
 const PS = ['✕', '○', '□', '△'];
+const MODIFIERS = ['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight'];
 
 export class ControlsScreen {
   constructor(app, { back, under }) {
@@ -80,7 +81,9 @@ export class ControlsScreen {
     const byPointer = !!pointer.up;
     const viaPad = input.last === 'gamepad' && !byPointer;
     this.listen = { a, kind, slot, armed: byPointer, viaPad, down: null };
-    this.say(kind === 'pad' ? `${NAME(a)}: press a button (hold ${padName(this.padFam(), 1)} or Esc to cancel)` : `${NAME(a)}: press a key${slot === 1 ? ' (Delete: none)' : ''}, Esc to cancel`, PAL.yellow);
+    const B = padName(this.padFam(), 1);
+    this.say(kind === 'pad' ? `${NAME(a)}: press a button (hold ${B} or Esc to cancel)`
+      : `${NAME(a)}: press a key${slot === 1 ? ' (Delete: none)' : ''}, ${viaPad || input.padConnected ? `Esc or ${B} to cancel` : 'Esc to cancel'}`, PAL.yellow);
     input.releaseAll();
     input.capture = { key: (code, down) => this.onKey(code, down), pad: (i, down) => this.onPad(i, down) };
   }
@@ -94,6 +97,8 @@ export class ControlsScreen {
     if (code === 'Escape') { this.stop('Cancelled', PAL.grey); return; }
     if (!L.armed) return;
     if (L.kind === 'pad') return; // a key while waiting for a button: ignored (Esc cancels)
+    // Ctrl and Alt would turn game keys into browser shortcuts (Ctrl+W closes the tab)
+    if (MODIFIERS.includes(code)) { this.stop(`${keyLabel(code)} can't be a game key (browser shortcuts)`, PAL.red); audio.play('ui'); return; }
     if (code === 'Delete' && L.slot === 1) {
       const ok = controls.clear(L.a, 1);
       this.stop(ok ? `${NAME(L.a)}: one key now` : `${NAME(L.a)} keeps its only key`, ok ? PAL.green : PAL.red);
@@ -107,7 +112,8 @@ export class ControlsScreen {
     if (!L.armed) { L.armed = true; L.down = null; return; } // the button that chose it is let go
     if (!L.down || L.down.i !== i) return;
     if (i === 1 && this.t - L.down.t >= 1) { this.stop('Cancelled', PAL.grey); return; }
-    if (L.kind === 'keys') return;
+    // waiting for a key: the controller's back button (a tap) cancels; no other button does anything
+    if (L.kind === 'keys') { if (i === 1) this.stop('Cancelled', PAL.grey); return; }
     this.bind('pad', i);
   }
   bind(kind, value) {
