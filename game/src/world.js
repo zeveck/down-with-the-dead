@@ -618,6 +618,27 @@ function drawCracked(d, X, oy, floor) {
   void g;
 }
 
+// Breach holes blown through the floor above show in this floor's ceiling:
+// a ragged gap through the slab, a little light, dust sifting down.
+export function drawCeilingHoles(breaches, floor, cam, oy) {
+  const fd = floor.fd, t = floor.t;
+  for (const b of breaches || []) {
+    const x = typeof b === 'string' ? Number(b.split('@')[1]) : b;
+    const X = sx(x, cam);
+    if (X < -20 || X > view.W + 20) continue;
+    const r = fd.rooms.find((q) => x >= q.x0 && x < q.x1);
+    if (!r || (floor.rooms[r.i]?.fade ?? 1) < 0.3) continue;
+    const top = oy + (r.vent ? DUCT_H : 0);
+    rect(X - 8, oy - SLAB, 16, top - oy + SLAB + 2, '#05070c');
+    for (const [dx, h] of [[-10, 3], [-8, 5], [-5, 2], [3, 4], [6, 6], [9, 3]]) rect(X + dx, top + 1, 2, h, '#4a4e58');
+    rect(X - 9, top + 2, 1, 1, '#8a8f9c'); rect(X + 8, top + 3, 1, 1, '#8a8f9c');
+    // a dangling wire and a thin shaft of light from above
+    rect(X + 4, top + 2, 1, 7, '#2a2a30'); if (Math.floor(t * 9 + x) % 7 === 0) rect(X + 4, top + 9, 1, 1, PAL.yellow);
+    const g = ctx2d(); g.fillStyle = 'rgba(255,220,160,0.06)'; g.beginPath(); g.moveTo(X - 6, top + 2); g.lineTo(X + 6, top + 2); g.lineTo(X + 14, oy + ROOM_H); g.lineTo(X - 14, oy + ROOM_H); g.fill();
+    for (let k = 0; k < 3; k++) { const ph = (t * (22 + k * 7) + k * 31 + x) % 70; rect(X - 5 + k * 5, top + 3 + ph, 1, 1, 'rgba(200,190,170,0.6)'); }
+  }
+}
+
 // Floors above and below: dark slices, with what the map knows dimly.
 export function drawSlice(fd, map, cam, oy, above = false) {
   if (!fd && !above) { rect(0, oy, view.W, ROOM_H, '#07090f'); return; }

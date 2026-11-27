@@ -8,7 +8,7 @@ import { input } from '../input.js';
 import { promptLine } from '../ui.js';
 import { HEROES } from '../crew.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine } from '../render.js';
-import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie } from '../world.js';
+import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
 import { handPoint, portrait } from '../sprites.js';
 import { ui } from '../assets.js';
 import { FLOOR_W, ROOM_H, FLOOR_PITCH, DUCT_H } from '../consts.js';
@@ -231,6 +231,7 @@ export class PlayScreen {
     drawSlice(T.fd(f.n + 2), T.map[f.n + 2], cam, oy + FLOOR_PITCH * 2);
     drawSlab(oy + ROOM_H + FLOOR_PITCH, zn);
     drawFloor(f, { x: cam.x }, this.fx, { oy, signText: (s) => this.app.signText(s) });
+    drawCeilingHoles(T.floors[f.n - 1]?.breaches, f, cam, oy);
     // zombies (only in lit rooms)
     for (const z of f.zombies) {
       const r = f.rooms[f.roomAt(z.x)];

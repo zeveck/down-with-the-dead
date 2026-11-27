@@ -97,7 +97,7 @@ const app = {
   wallet() { this.syncBank(); return this.slot.supplies; },
   // secret heroes found in this tower stay found on the slot
   mergeFound() { const f = this.tower?.found; if (f) for (const k of ['nick', 'unit9', 'vesper']) if (f[k]) this.slot.found[k] = true; },
-  found(k) { this.slot.found[k] = true; this.save(); },
+  found(k) { this.slot.found[k] = true; applyUnlocks(this.slot); this.save(); }, // found secrets can turn up as rescues from now on
   save() {
     if (!this.slotId) return false;
     const T = this.tower;

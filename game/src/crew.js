@@ -124,7 +124,7 @@ export const progress = {
   },
   // Every hero type a rescue may be: starting three, bought types, found secrets.
   rescueTypes() {
-    return [...STARTING_CREW, ...['kaboom', 'patch'].filter((h) => this.crewTypes.includes(h))];
+    return [...STARTING_CREW, ...['kaboom', 'patch'].filter((h) => this.crewTypes.includes(h)), ...['nick', 'unit9', 'vesper'].filter((h) => this.found[h])];
   },
   maxHearts(hero) { return (HEROES[hero].hearts + (this.kit.heart ? 1 : 0)) * 2; },
 };
