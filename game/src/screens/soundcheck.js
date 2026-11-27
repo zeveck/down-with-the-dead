@@ -714,7 +714,7 @@ export class SoundCheckScreen {
       const ls = wrap(L.label, sc.w - 4).slice(0, 2);
       ls.forEach((l, i) => text(l, sx + 2, sy + 3 + i * 8, '#9af0a8', 'left', null));
       if (L.of > 1) text(`take ${L.take} of ${L.of}`, sx + 2, sy + sc.h - 8, PAL.yellow, 'left', null);
-    } else text('TUNE IN', sx + sc.w / 2, sy + sc.h / 2 - 2, '#4a9a5a', 'center', null);
+    } else text('TUNE IN', sx + sc.w / 2, sy + sc.h / 2 - 10, '#4a9a5a', 'center', null);
   }
   drawMeters() {
     // two VU meters (music, effects) at the left of the desk
