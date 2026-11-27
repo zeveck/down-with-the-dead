@@ -31,11 +31,16 @@ export function buildGraph(fd, kind) {
       if (f.t === 'stairsUp') entries.add(n);
       if (f.t === 'shaft' && f.landing) entries.add(n); // shaft bottom: you land here from above
       if (f.t === 'elevator') entries.add(n);
+      // atrium pair: the escalator joins both floors; the balcony drop lands
+      // on the lower floor's landing span (entry places, like a shaft bottom)
+      if (f.t === 'escTop' || f.t === 'escBottom') entries.add(n);
+      if (f.t === 'atrLanding') for (const g of room.regions) if (g.x1 > f.x0 && g.x0 < f.x1) entries.add(nodeId(room, g.id));
     }
   }
   for (const d of fd.doors) {
     if (d.kind === 'wall') continue;
-    if (d.kind === 'locked') continue; // needs a key: never counts
+    if (d.kind === 'locked' || d.kind === 'vault') continue; // needs a key: never counts
+    // 'lockdown' (trap rooms) is passable: a wall switch outside, Use inside
     const L = fd.rooms[d.rooms[0]], R = fd.rooms[d.rooms[1]];
     const a = nodeId(L, L.regions[L.regions.length - 1].id), b = nodeId(R, R.regions[0].id);
     if (d.kind === 'oneway') { add(a, b); continue; }
@@ -106,4 +111,15 @@ export function route(fd, kind, fromRoom, fromX) {
   const path = [];
   for (let n = 'down'; n !== null; n = prev.get(n)) path.unshift(n);
   return path;
+}
+
+// Does this spot reach the stairs down? (breach charges: the room below must
+// have a way out). Cached per floor data and kind.
+const exitCache = new WeakMap();
+export function reachesExit(fd, kind, roomI, x) {
+  let c = exitCache.get(fd);
+  if (!c) { c = {}; exitCache.set(fd, c); }
+  if (!c[kind]) { const { edges } = buildGraph(fd, kind); c[kind] = reach(reverse(edges), ['down']); }
+  const room = fd.rooms[roomI];
+  return c[kind].has(nodeId(room, regionAt(room, x)));
 }

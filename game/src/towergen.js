@@ -16,7 +16,7 @@ import {
   FLOOR_W, GRID, ROOM_MIN, ROOM_MAX, ROOMS_MIN, ROOMS_MAX, STAIR_MIN_APART,
   COL_SPANS, DOOR_SPACING, FEATURE_HALF, WALL_W, SLEEP_CHANCE,
 } from './consts.js';
-import { checkFloor } from './graph.js';
+import { checkFloor, buildGraph, regionAt } from './graph.js';
 
 export const FLOOR_REROLLS = 20;
 export const SPINE_REROLLS = 12;
@@ -48,11 +48,11 @@ export function layoutRoom(tpl, x0, w, flip) {
   const P = (it) => L(it, 0);
   const props = (tpl.props || []).map((p) => {
     const px = L(p, p.w);
-    return { t: p.t, x0: px, x1: px + p.w, h: p.h, solid: !!p.solid, decor: !!p.decor, plat: !p.solid && !p.decor, art: p.art || null, y: p.y ?? null };
+    return { t: p.t, x0: px, x1: px + p.w, h: p.h, solid: !!p.solid, decor: !!p.decor, plat: !p.solid && !p.decor, art: p.art || null, y: p.y ?? null, spansAbove: !!p.spansAbove };
   });
   const grates = (tpl.grates || []).map(P);
   const spawns = (tpl.spawns || []).map(P);
-  const loot = (tpl.loot || []).map((l) => ({ x: P(l), k: l.k }));
+  const loot = (tpl.loot || []).map((l) => ({ x: P(l), k: l.k, always: !!l.always, heal: l.heal ?? null }));
   const drums = (tpl.drums || []).map(P);
   let regions = [{ id: 'm', x0, x1: x0 + w }];
   if (tpl.split) {
@@ -80,7 +80,34 @@ export function layoutRoom(tpl, x0, w, flip) {
   for (const pin of tpl.pins || []) cut(P(pin) - 40, P(pin) + 40);
   const edges = (tpl.edges || []).map(([a, b, kinds, dir]) => ({ a, b, kinds: kinds.split(','), oneWay: dir === 'one' }));
   const pins = (tpl.pins || []).map((p) => ({ t: p.t, x: P(p) }));
-  return { props, grates, spawns, loot, drums, regions, free, edges, pins };
+  // Milestone 3 items (README "New fields"); all in absolute floor x.
+  const span = (it) => { const a = L(it, it.w); return { x0: a, x1: a + it.w }; };
+  const extra = {
+    keySpot: tpl.keySpot ? { x: P(tpl.keySpot), k: tpl.keySpot.k } : null,
+    heavy: tpl.heavy ? { x: P(tpl.heavy), pool: tpl.heavy.pool, always: !!tpl.heavy.always } : null,
+    gunLocker: tpl.gunLocker ? { x: P(tpl.gunLocker), pool: tpl.gunLocker.pool, chance: tpl.gunLocker.chance ?? 0.5 } : null,
+    survivor: tpl.survivor ? { x: P(tpl.survivor) } : null,
+    lasers: (tpl.lasers || []).map((q) => ({ x: P(q), beam: q.beam })),
+    lockdowns: (tpl.lockdowns || []).map((q) => ({ x: P(q), switches: (q.switches || []).map(P) })),
+    turrets: (tpl.turrets || []).map((q) => ({ x: P(q), y: q.y ?? 18, box: P(q.box) })),
+    uvLamps: (tpl.uvLamps || []).map((q) => ({ x: P(q), cone: q.cone || 40, switches: (q.switches || []).map(P), zones: q.zones || null })),
+    cameras: tpl.cameras ? { x: P(tpl.cameras), floors: tpl.cameras.floors || 3 } : null,
+    blueprints: tpl.blueprints ? { x: P(tpl.blueprints) } : null,
+    glassShards: (tpl.glassShards || []).map(span),
+    trap: tpl.trap ? { survivor: P(tpl.trap.survivor), switchOutside: tpl.trap.switchOutside || 20 } : null,
+    chargingBay: tpl.chargingBay ? { x: P(tpl.chargingBay), needs: tpl.chargingBay.needs, hero: tpl.chargingBay.hero } : null,
+    coffin: tpl.coffin ? { x: P(tpl.coffin), hero: tpl.coffin.hero } : null,
+    siege: tpl.siege ? { ...tpl.siege, waveFrom: (tpl.siege.waveFrom || []).map(P) } : null,
+    tanks: (tpl.tanks || []).map(P),
+    horde: tpl.horde ? { count: tpl.horde.count, spawnAt: (tpl.horde.spawnAt || []).map(P) } : null,
+    atrium: tpl.atrium ? {
+      part: tpl.atrium.part,
+      balcony: tpl.atrium.balcony ? span(tpl.atrium.balcony) : null,
+      landing: tpl.atrium.landing ? span(tpl.atrium.landing) : null,
+      esc: tpl.atrium.escalator ? { x: P(tpl.atrium.escalator), end: tpl.atrium.escalator.end } : null,
+    } : null,
+  };
+  return { props, grates, spawns, loot, drums, regions, free, edges, pins, extra };
 }
 
 const inFree = (lay, x) => lay.free.some(([a, b]) => x >= a && x <= b);
@@ -95,9 +122,12 @@ function makeRoom(i, tpl, x0, w, flip, floorN) {
   return {
     i, id: `${floorN}-${i}`, tpl: tpl.id, kind: tpl.kind || 'office', x0, x1: x0 + w, w, flip,
     vent: !!tpl.vent, ceil: tpl.vent ? 16 : 0, glass: !!tpl.glass, setPiece: tpl.setPiece || null,
-    props: lay.props, grateXs: lay.grates, spawnXs: lay.spawns, lootSpots: lay.loot, drumSpots: lay.drums,
+    props: lay.props, grateXs: lay.grates, spawnXs: lay.spawns, spawnK: (tpl.spawns || []).map((q) => q.k || null), lootSpots: lay.loot, drumSpots: lay.drums,
     regions: lay.regions, edges: lay.edges, features: lay.pins.slice(), free: lay.free,
-    safe: !!tpl.safe, noSpawns: !!tpl.safe, signs: [], theme: tpl.theme || null,
+    safe: !!tpl.safe, noSpawns: !!tpl.safe || !!tpl.noSpawns, signs: [], theme: tpl.theme || null,
+    rare: !!tpl.rare, door: tpl.door || null, x: lay.extra,
+    // a breach charge is refused over (and in) these rooms
+    noBreach: !!(tpl.safe || tpl.door || tpl.atrium || tpl.setPiece),
   };
 }
 
@@ -106,7 +136,9 @@ function dropNear(room) {
   const near = (x) => room.features.some((f) => Math.abs(f.x - x) < 22);
   room.lootSpots = room.lootSpots.filter((l) => !near(l.x));
   room.drumSpots = room.drumSpots.filter((x) => !near(x));
-  room.spawnXs = room.spawnXs.filter((x) => !near(x) || room.spawnXs.length === 1);
+  const keep = room.spawnXs.map((x) => !near(x) || room.spawnXs.length === 1);
+  room.spawnK = room.spawnK.filter((_, k) => keep[k]);
+  room.spawnXs = room.spawnXs.filter((_, k) => keep[k]);
 }
 
 // Fill [a, b) left to right. feats: [{t, x, ...}] that must land in a room's
@@ -177,12 +209,12 @@ const COLS = colCandidates();
 
 function handFeature(def, mirror, key) { return mirror ? FLOOR_W - def[key] : def[key]; }
 
-function buildSpine(ctx, z, reroll, prevDown) {
-  const { seed, height: H, firstTower, elevatorX: E, handFloors } = ctx;
-  const rng = streams.spine(seed, z, reroll);
-  const f0 = zoneFirst(z, H), f1 = f0 + H / 5 - 1;
-  const floors = [];
-  for (let f = f0; f <= f1; f++) {
+// The floors' kinds come from the height alone (no random draw), so the
+// tower-level placements can be made before any spine or floor is built.
+export function skeleton(H, firstTower) {
+  const out = [null];
+  for (let f = 1; f <= H; f++) {
+    const z = zoneOf(f, H), f0 = zoneFirst(z, H);
     let kind = 'gen', setPiece = null;
     if (firstTower && f === 1) kind = 'teach1';
     else if (firstTower && f === 2) kind = 'teach2';
@@ -191,7 +223,19 @@ function buildSpine(ctx, z, reroll, prevDown) {
       const spFloor = firstTower && z === 0 ? 3 : f0;
       if (f === spFloor) setPiece = SET_PIECES[z];
     }
-    floors.push({ n: f, kind, setPiece, landing: isLanding(f, H), arrivalX: null, downX: null, mirror: false, shaft: null, specials: [] });
+    out.push({ n: f, kind, setPiece, landing: isLanding(f, H), specials: [], atrium: null });
+  }
+  return out;
+}
+
+function buildSpine(ctx, z, reroll, prevDown) {
+  const { seed, height: H, elevatorX: E, handFloors, skel } = ctx;
+  const rng = streams.spine(seed, z, reroll);
+  const f0 = zoneFirst(z, H), f1 = f0 + H / 5 - 1;
+  const floors = [];
+  for (let f = f0; f <= f1; f++) {
+    const k = skel[f];
+    floors.push({ n: f, kind: k.kind, setPiece: k.setPiece, landing: k.landing, arrivalX: null, downX: null, mirror: false, shaft: null, specials: k.specials.slice(), atrium: null, wantAtrium: k.atrium });
   }
   const at = (f) => floors[f - f0];
   // Elevator shaft: one column through part of the zone.
@@ -242,11 +286,32 @@ function buildSpine(ctx, z, reroll, prevDown) {
       if ((fl.landing || next?.landing) && Math.abs(x - E) < 112) return true;
       if (fl.shaft && Math.abs(x - fl.shaft.x) < 64) return true;
       if (next && f + 1 <= f1 && at(f + 1).shaft && Math.abs(x - at(f + 1).shaft.x) < 64) return true;
+      // the vault sits at a floor end: keep one end clear of stairs and shafts
+      if (fl.specials.includes('vault')) {
+        const fs = [fl.arrivalX, x, fl.shaft?.x].filter((q) => q != null);
+        const VW = 144 + WALL_MARGIN;
+        if (!fs.every((q) => q > VW) && !fs.every((q) => q < FLOOR_W - VW)) return true;
+      }
       return false;
     };
     const xs = COLS.filter((x) => !bad(x));
     if (!xs.length) { ctx.why = `cols f${f} arr ${fl.arrivalX} E ${E} shaft ${fl.shaft?.x} next ${next?.n}`; return null; }
     fl.downX = rng.pick(xs);
+  }
+  // Atrium pairs: an upper room and the lower one straight below it at the
+  // same x, clear of both floors' stairs and shafts. If no x fits, the pair
+  // is dropped (the set piece falls back to the one-floor concourse).
+  for (const fl of floors) {
+    const want = fl.wantAtrium;
+    if (!want || want.part !== 'upper') continue;
+    const lo = at(fl.n + 1);
+    const ok = (x0) => [fl, lo].every((q) => [q.arrivalX, q.downX, q.shaft?.x].every((fx) => fx == null || fx <= x0 - WALL_MARGIN || fx >= x0 + 240 + WALL_MARGIN));
+    const xs = [];
+    for (let x0 = 0; x0 + 240 <= FLOOR_W; x0 += GRID) if (ok(x0) && (x0 === 0 || x0 >= 96) && (x0 + 240 === FLOOR_W || x0 + 240 <= FLOOR_W - 96)) xs.push(x0);
+    if (!lo || !xs.length) continue;
+    const x0 = rng.pick(xs);
+    fl.atrium = { part: 'upper', x0, setPiece: !!want.setPiece };
+    lo.atrium = { part: 'lower', x0, setPiece: !!want.setPiece };
   }
   return { z, reroll, f0, f1, floors, shaft };
 }
@@ -254,13 +319,13 @@ function buildSpine(ctx, z, reroll, prevDown) {
 // Tower-level placements across zones: rescues (one per block of 4 floors),
 // Nick (zone 1 or 2), the robot lab and its keycard (zone 3), the vault and
 // its key in a zone-4 records room. Plus a survivor at every second landing.
-function placeSpecials(ctx, spines) {
+function placeSpecials(ctx, skel) {
   const { seed, height: H } = ctx;
   const rng = streams.tower(seed, 7);
-  const all = spines.flatMap((s) => s.floors);
-  const byN = (n) => all[n - 1];
+  const all = skel.slice(1);
+  const byN = (n) => skel[n];
   const plain = (fl) => fl.kind === 'gen' && !fl.landing && !fl.setPiece;
-  const placements = { rescues: [], landingRescues: [], nick: null, robotLab: null, keycard: null, vault: null, vaultKey: null };
+  const placements = { rescues: [], landingRescues: [], nick: null, robotLab: null, keycard: null, vault: null, vaultKey: null, atriums: [] };
   for (let b = 1; b <= H; b += 4) {
     const elig = [];
     for (let f = b; f < b + 4 && f <= H; f++) if (plain(byN(f))) elig.push(f);
@@ -271,7 +336,7 @@ function placeSpecials(ctx, spines) {
   }
   const landings = all.filter((fl) => fl.landing).map((fl) => fl.n);
   landings.forEach((n, k) => { if (k % 2 === 1) { placements.landingRescues.push(n); byN(n).specials.push('landingRescue'); } });
-  const zoneFloors = (z) => spines[z].floors.filter(plain).map((fl) => fl.n);
+  const zoneFloors = (z) => all.filter((fl) => zoneOf(fl.n, H) === z && plain(fl)).map((fl) => fl.n);
   const nickOpts = [...zoneFloors(0), ...zoneFloors(1)];
   placements.nick = rng.pick(nickOpts);
   byN(placements.nick).specials.push('nick');
@@ -285,6 +350,22 @@ function placeSpecials(ctx, spines) {
   placements.vaultKey = rng.pick(z4.filter((n) => n <= placements.vault));
   byN(placements.vault).specials.push('vault');
   byN(placements.vaultKey).specials.push('vaultKey');
+  // The Mall Atrium set piece is a two-floor pair: the zone's first floor and
+  // the one below it. Taller towers get one more (quiet) pair in zone 4.
+  const a0 = zoneFirst(3, H);
+  if (byN(a0 + 1) && plain(byN(a0 + 1)) && zoneOf(a0 + 1, H) === 3) {
+    byN(a0).atrium = { part: 'upper', setPiece: true }; byN(a0 + 1).atrium = { part: 'lower', setPiece: true };
+    placements.atriums.push(a0);
+  }
+  if (H >= 50) {
+    const free = (n) => byN(n) && plain(byN(n)) && zoneOf(n, H) === 3 && !byN(n).atrium && !byN(n).specials.length;
+    const opts = z4.filter((n) => free(n) && free(n + 1));
+    if (opts.length) {
+      const n = rng.pick(opts);
+      byN(n).atrium = { part: 'upper', setPiece: false }; byN(n + 1).atrium = { part: 'lower', setPiece: false };
+      placements.atriums.push(n);
+    }
+  }
   return placements;
 }
 
@@ -305,10 +386,13 @@ export function fillFloor(ctx, fl, reroll) {
   if (fl.shaft) feats.push({ t: 'shaft', x: fl.shaft.x, drop: fl.shaft.drop, landing: fl.shaft.landing });
   const pool = poolFor(templates, z);
   const minW = Math.min(...pool.map((t) => t.w[0]));
-  // Pinned rooms: the landing (its elevator on the elevator column) and the
-  // set piece. Each has several possible placements; try a few in seeded order.
+  // Pinned rooms: the landing (its elevator on the elevator column), the set
+  // piece, the atrium halves (fixed x from the spine) and the rooms the
+  // tower's placements need on this floor (README "pinFor"). Each has a
+  // list of possible placements in seeded order; combos of non-overlapping
+  // placements are tried in turn, the gaps filled from the zone's pool.
   const byId = (id) => templates.find((t) => t.id === id);
-  const pinnedOpts = [];
+  const groups = [];
   if (fl.landing) {
     const t = byId('landing');
     const pin = t.pins.find((p) => p.t === 'elevator'); // anchored 'l'
@@ -317,31 +401,66 @@ export function fillFloor(ctx, fl, reroll) {
       const x0 = flip ? E + pin.x - w : E - pin.x;
       opts.push({ tpl: t, x0, w, flip });
     }
-    pinnedOpts.push(rng.shuffle(opts));
+    groups.push(rng.shuffle(opts));
   }
-  if (fl.setPiece && fl.setPiece !== 'street') {
-    const t = byId(`set-${fl.setPiece}`);
-    if (t) {
-      const opts = [];
-      for (const w of widthsOf(t)) for (let x0 = 0; x0 + w <= FLOOR_W; x0 += GRID) {
-        if (feats.some((f) => f.x > x0 - WALL_MARGIN && f.x < x0 + w + WALL_MARGIN)) continue;
-        opts.push({ tpl: t, x0, w, flip: rng.chance(0.5) });
+  const optsFor = (t, fixedX0 = null) => {
+    const ends = [], mid = [];
+    for (const w of widthsOf(t)) {
+      const xs = fixedX0 !== null ? [fixedX0] : [];
+      if (fixedX0 === null) for (let x0 = 0; x0 + w <= FLOOR_W; x0 += GRID) xs.push(x0);
+      for (const x0 of xs) {
+        if (x0 < 0 || x0 + w > FLOOR_W) continue;
+        const atEnd = x0 === 0 || x0 + w === FLOOR_W;
+        if (t.floorEnd === 'require' && !atEnd) continue;
+        const flip = t.noFlip || t.atrium ? false : rng.chance(0.5);
+        const inside = feats.filter((f) => f.x >= x0 && f.x < x0 + w);
+        if (t.noFeatures && feats.some((f) => f.x > x0 - WALL_MARGIN && f.x < x0 + w + WALL_MARGIN)) continue;
+        if (!t.noFeatures) {
+          if (feats.some((f) => (f.x >= x0 + w && f.x < x0 + w + WALL_MARGIN) || (f.x < x0 && f.x > x0 - WALL_MARGIN))) continue;
+          if (inside.length) { const lay = layoutRoom(t, x0, w, flip); if (!inside.every((f) => inFree(lay, f.x))) continue; }
+        }
+        (atEnd && t.floorEnd ? ends : mid).push({ tpl: t, x0, w, flip });
       }
-      pinnedOpts.push(rng.shuffle(opts));
     }
+    return [...rng.shuffle(ends), ...rng.shuffle(mid)].slice(0, 36);
+  };
+  if (fl.setPiece && fl.setPiece !== 'street') {
+    if (fl.setPiece === 'atrium' && fl.atrium) groups.push(optsFor(byId('atrium-upper'), fl.atrium.x0));
+    else { const t = byId(`set-${fl.setPiece}`); if (t) groups.push(optsFor(t)); }
+  } else if (fl.atrium) {
+    groups.push(optsFor(byId(fl.atrium.part === 'upper' ? 'atrium-upper' : 'atrium-lower'), fl.atrium.x0));
   }
+  if (fl.atrium && fl.atrium.part === 'lower' && fl.setPiece) groups.push(optsFor(byId('atrium-lower'), fl.atrium.x0));
+  const PIN = { rescue: 'trap-room', nick: 'trap-room', robotLab: 'robot-lab', keycard: 'lab-office', vault: 'vampire-vault', vaultKey: 'records-room' };
+  const pinned = [];
+  for (const sp of fl.specials) {
+    const id = PIN[sp];
+    if (!id) continue;
+    if (id === 'trap-room' || !pinned.includes(id)) { pinned.push(id); const t = byId(id); if (t) groups.push(optsFor(t).map((o) => ({ ...o, for: sp }))); }
+  }
+  if (groups.some((g) => !g.length)) return { ok: false, reason: 'a pinned room has no place' };
   const okGap = (g) => g === 0 || g >= minW;
   const combos = [];
-  const A = pinnedOpts[0] || [null], B = pinnedOpts[1] || [null];
-  for (const p of A) for (const q of B) {
-    const fixed = [p, q].filter(Boolean).sort((u, v) => u.x0 - v.x0);
-    if (fixed.some((f) => f.x0 < 0 || f.x0 + f.w > FLOOR_W)) continue;
-    let pos = 0, ok = true;
-    for (const f of fixed) { if (f.x0 < pos || !okGap(f.x0 - pos)) { ok = false; break; } pos = f.x0 + f.w; }
-    if (!ok || !okGap(FLOOR_W - pos)) continue;
-    combos.push(fixed);
-    if (combos.length >= 6) break;
-  }
+  let budget = 3000;
+  const order = groups.map((g, i) => i).sort((p, q) => groups[p].length - groups[q].length);
+  const pick = (k, chosen) => {
+    if (combos.length >= 6 || --budget < 0) return;
+    if (k === order.length) {
+      const fixed = chosen.slice().sort((u, v) => u.x0 - v.x0);
+      let pos = 0;
+      for (const f of fixed) { if (f.x0 < pos || !okGap(f.x0 - pos)) return; pos = f.x0 + f.w; }
+      if (!okGap(FLOOR_W - pos)) return;
+      combos.push(fixed);
+      return;
+    }
+    for (const o of groups[order[k]]) {
+      if (chosen.some((c) => o.x0 < c.x0 + c.w && c.x0 < o.x0 + o.w)) continue;
+      if (chosen.some((c) => { const g = o.x0 >= c.x0 + c.w ? o.x0 - c.x0 - c.w : c.x0 - o.x0 - o.w; return g > 0 && g < minW; })) continue;
+      chosen.push(o); pick(k + 1, chosen); chosen.pop();
+      if (combos.length >= 6 || budget < 0) return;
+    }
+  };
+  pick(0, []);
   if (!combos.length) return { ok: false, reason: 'no place for pinned rooms' };
   let lastReason = '';
   for (const fixed of combos) {
@@ -350,6 +469,7 @@ export function fillFloor(ctx, fl, reroll) {
     for (const fx of fixed) {
       if (!fillSegment(rng, pos, fx.x0, pool, feats, rooms, fl.n)) { ok = false; lastReason = 'stuck filling'; break; }
       const room = makeRoom(rooms.length, fx.tpl, fx.x0, fx.w, fx.flip, fl.n);
+      room.pinFor = fx.for || null;
       for (const f of feats) if (f.x >= fx.x0 && f.x < fx.x0 + fx.w) {
         // a stairs column inside a pinned room must still be in its free span
         if (!room.free.some(([a, b]) => f.x >= a && f.x <= b)) { ok = false; lastReason = 'feature in pinned room'; }
@@ -365,6 +485,8 @@ export function fillFloor(ctx, fl, reroll) {
     if (rooms.length < ROOMS_MIN || rooms.length > ROOMS_MAX) { lastReason = `rooms ${rooms.length}`; continue; }
     const fd = assemble(ctx, fl, z, rooms);
     populate(ctx, fd, rng);
+    const why = secretsReachable(fd);
+    if (why) { lastReason = why; continue; }
     return { ok: true, fd };
   }
   return { ok: false, reason: lastReason };
@@ -375,9 +497,24 @@ function assemble(ctx, fl, z, rooms, doorKinds = {}) {
     n: fl.n, zone: z, kind: fl.kind, setPiece: fl.setPiece, landing: fl.landing, specials: fl.specials.slice(),
     arrivalX: fl.arrivalX, downX: fl.downX, travel: Math.sign(fl.downX - fl.arrivalX) || 1,
     rooms, doors: [], vents: [], zombies: [], drums: [], loot: [], turrets: [], signs: [],
+    lasers: [], lockdowns: [], uvLamps: [], cameras: [], blueprints: [], glass: [], lockers: [], items: [],
+    survivors: [], traps: [], bays: [], coffins: [], tanks: [], siege: null,
   };
+  fd.atrium = fl.atrium || null;
   for (let i = 0; i + 1 < rooms.length; i++) {
-    fd.doors.push({ i, id: `${fl.n}-d${i}`, x: rooms[i].x1, rooms: [i, i + 1], kind: doorKinds[i] || 'door' });
+    // a trap room's door is a lockdown door; the vault's is the vault door
+    const special = rooms[i].door || rooms[i + 1].door;
+    const kind = rooms[i].door === 'vault' || rooms[i + 1].door === 'vault' ? 'vault' : special || doorKinds[i] || 'door';
+    fd.doors.push({ i, id: `${fl.n}-d${i}`, x: rooms[i].x1, rooms: [i, i + 1], kind });
+  }
+  // Atrium halves: the balcony edge and escalator top above, the landing span
+  // and escalator foot below (entry places for the floor graph).
+  for (const r of rooms) {
+    const at = r.x.atrium;
+    if (!at || at.part === 'concourse') continue;
+    if (at.balcony) r.features.push({ t: 'balcony', x: (at.balcony.x0 + at.balcony.x1) / 2, x0: at.balcony.x0, x1: at.balcony.x1 });
+    if (at.landing) r.features.push({ t: 'atrLanding', x: (at.landing.x0 + at.landing.x1) / 2, x0: at.landing.x0, x1: at.landing.x1 });
+    if (at.esc) r.features.push({ t: at.esc.end === 'top' ? 'escTop' : 'escBottom', x: at.esc.x });
   }
   // Vents: runs of adjacent vent rooms share one duct.
   let run = null;
@@ -395,39 +532,131 @@ function assemble(ctx, fl, z, rooms, doorKinds = {}) {
   return fd;
 }
 
+export const HEAVY_TYPES = ['flamethrower', 'rocket'];
+
 function populate(ctx, fd, rng) {
   const z = fd.zone;
   const [dmin, dmax] = DENSITY[z];
   const away = fd.travel;
+  const kinds = KIND_TABLE[z];
+  const hasKind = (k) => kinds.some((e) => e[0] === k);
+  const sp = new Set(fd.specials);
   for (const r of fd.rooms) {
     if (r.start || r.safe || r.noSpawns) continue;
     const forced = r.setPiece === 'party';
     let n = forced ? r.spawnXs.length : rng.int(dmin, dmax);
     n = Math.min(n, r.spawnXs.length * 2);
-    const spots = rng.shuffle(r.spawnXs.slice());
+    const idx = rng.shuffle(r.spawnXs.map((_, k) => k));
     for (let k = 0; k < n; k++) {
-      const base = spots[k % spots.length];
-      const x = base + (k >= spots.length ? 14 : 0) + rng.int(-6, 6);
-      const type = forced ? 'shambler' : rng.weighted(KIND_TABLE[z], (e) => e[1])[0];
+      const si = idx[k % idx.length];
+      const base = r.spawnXs[si];
+      const x = base + (k >= idx.length ? 14 : 0) + rng.int(-6, 6);
+      const pref = r.spawnK[si];
+      let type = forced ? 'shambler' : rng.weighted(kinds, (e) => e[1])[0];
+      if (pref && hasKind(pref)) type = pref;
       const asleep = forced ? true : rng.chance(SLEEP_CHANCE[z]);
       const face = asleep ? (rng.chance(0.5) ? 1 : -1) : (rng.chance(0.5) ? away : -away);
       fd.zombies.push({ id: `${r.id}-${k}`, type, room: r.i, x: Math.max(r.x0 + 12, Math.min(r.x1 - 12, x)), asleep, face, party: forced });
     }
+    // The Mall Atrium's horde on the concourse (the one-floor fallback, or the
+    // lower half of the set-piece pair): ordinary zombies, just many.
+    const hd = r.x.horde || (r.x.atrium && r.x.atrium.part === 'lower' && fd.atrium && fd.atrium.setPiece ? { count: 10, spawnAt: [-70, -30, 10, 50].map((o) => r.x0 + r.w / 2 + o) } : null);
+    if (hd) for (let k = 0; k < hd.count; k++) {
+      const x = hd.spawnAt[k % hd.spawnAt.length] + rng.int(-18, 18);
+      const type = rng.weighted(kinds, (e) => e[1])[0];
+      const asleep = rng.chance(0.35);
+      fd.zombies.push({ id: `${r.id}-h${k}`, type: type === 'crawler' ? 'shambler' : type, room: r.i, x: Math.max(r.x0 + 12, Math.min(r.x1 - 12, x)), asleep, face: rng.chance(0.5) ? 1 : -1, party: false });
+    }
+  }
+  // Crawlers in vents (zone 4 on): one now and then in a duct.
+  if (hasKind('crawler')) for (const v of fd.vents) {
+    if (!rng.chance(0.35) || v.x1 - v.x0 < 160) continue;
+    const x = rng.range(v.x0 + 40, v.x1 - 40);
+    fd.zombies.push({ id: `${fd.n}-v${v.i}-c`, type: 'crawler', room: fd.rooms.findIndex((q) => x < q.x1), x: Math.round(x), asleep: rng.chance(0.4), face: rng.chance(0.5) ? 1 : -1, party: false, vent: v.i });
   }
   // Fuel drums: 2-4 a floor (the party floor's bar drum is pinned).
   const drumSpots = [];
-  for (const r of fd.rooms) if (!r.start && !r.safe) r.drumSpots.forEach((x, k) => drumSpots.push({ r, x, k, pinned: r.setPiece === 'party' }));
-  const pinned = drumSpots.filter((d) => d.pinned);
-  const pickD = rng.shuffle(drumSpots.filter((d) => !d.pinned)).slice(0, Math.max(0, rng.int(2, 4) - pinned.length));
-  for (const d of [...pinned, ...pickD]) fd.drums.push({ id: `${d.r.id}-d${d.k}`, x: d.x, room: d.r.i });
-  // Loot: supplies crates and snacks at the templates' loot spots.
+  for (const r of fd.rooms) if (!r.start && !r.safe && r.door !== 'vault') r.drumSpots.forEach((x, k) => drumSpots.push({ r, x, k, pinned: r.setPiece === 'party' }));
+  const pinnedD = drumSpots.filter((d) => d.pinned);
+  const pickD = rng.shuffle(drumSpots.filter((d) => !d.pinned)).slice(0, Math.max(0, rng.int(2, 4) - pinnedD.length));
+  for (const d of [...pinnedD, ...pickD]) fd.drums.push({ id: `${d.r.id}-d${d.k}`, x: d.x, room: d.r.i });
+  // Loot: supplies crates, snacks and medkits at the templates' loot spots.
   for (const r of fd.rooms) {
     if (r.safe) continue;
     r.lootSpots.forEach((l, k) => {
-      if (l.k === 'crate' && rng.chance(0.45)) fd.loot.push({ id: `${r.id}-l${k}`, kind: 'crate', x: l.x, room: r.i, amount: rng.int(2, 5) });
-      if (l.k === 'snack' && rng.chance(0.7)) fd.loot.push({ id: `${r.id}-l${k}`, kind: 'snack', x: l.x, room: r.i, heal: 2 });
+      const id = `${r.id}-l${k}`;
+      if (l.k === 'crate' && (l.always || rng.chance(0.45))) fd.loot.push({ id, kind: 'crate', x: l.x, room: r.i, amount: rng.int(2, 5) + (r.rare ? 4 : 0) });
+      if (l.k === 'snack' && (l.always || rng.chance(0.7))) fd.loot.push({ id, kind: 'snack', x: l.x, room: r.i, heal: l.heal ?? 2 });
+      if (l.k === 'medkit' && (l.always || rng.chance(0.5))) fd.loot.push({ id, kind: 'medkit', x: l.x, room: r.i });
     });
   }
+  // Security and the rooms with a mechanic. Ids are stable from the seed.
+  for (const r of fd.rooms) {
+    const X = r.x;
+    X.lasers.forEach((q, k) => fd.lasers.push({ id: `${r.id}-z${k}`, x: q.x, beam: q.beam, room: r.i }));
+    X.lockdowns.forEach((q, k) => fd.lockdowns.push({ id: `${r.id}-k${k}`, x: q.x, switches: q.switches, room: r.i }));
+    X.turrets.forEach((q, k) => fd.turrets.push({ id: `${r.id}-t${k}`, x: q.x, y: q.y, box: q.box, room: r.i }));
+    X.uvLamps.forEach((q, k) => { if (!q.zones || q.zones.includes(z + 1)) fd.uvLamps.push({ id: `${r.id}-u${k}`, x: q.x, cone: q.cone, switches: q.switches, room: r.i }); });
+    if (X.cameras) fd.cameras.push({ id: `${r.id}-cam`, x: X.cameras.x, floors: X.cameras.floors, room: r.i });
+    if (X.blueprints) fd.blueprints.push({ id: `${r.id}-bp`, x: X.blueprints.x, room: r.i });
+    X.glassShards.forEach((q, k) => { if (z <= 1) fd.glass.push({ id: `${r.id}-g${k}`, x0: q.x0, x1: q.x1, room: r.i }); });
+    // a glass-walled room in zones 1-2 sometimes has a patch of broken glass
+    if (z <= 1 && r.glass && !X.glassShards.length && !r.setPiece && rng.chance(0.3)) {
+      const w = rng.pick([16, 20, 24]);
+      const cx = rng.range(r.x0 + 30, r.x1 - 30 - w);
+      const clear = !r.features.some((f) => Math.abs(f.x - cx - w / 2) < 30);
+      if (clear) fd.glass.push({ id: `${r.id}-gx`, x0: Math.round(cx), x1: Math.round(cx) + w, room: r.i });
+    }
+    if (X.gunLocker) {
+      const heavy = rng.chance(X.gunLocker.chance) ? rng.pick(X.gunLocker.pool) : null;
+      fd.lockers.push({ id: `${r.id}-gl`, x: X.gunLocker.x, room: r.i, heavy, amount: rng.int(4, 8) });
+    }
+    if (X.heavy && (X.heavy.always || rng.chance(0.5))) fd.items.push({ id: `${r.id}-hv`, kind: 'heavy', type: rng.pick(X.heavy.pool), x: X.heavy.x, room: r.i });
+    if (X.keySpot && ((X.keySpot.k === 'keycard' && sp.has('keycard')) || (X.keySpot.k === 'vaultKey' && sp.has('vaultKey'))) && !fd.items.some((q) => q.kind === 'key')) {
+      fd.items.push({ id: `${fd.n}-key-${X.keySpot.k}`, kind: 'key', type: X.keySpot.k, x: X.keySpot.x, room: r.i });
+    }
+    if (X.survivor) fd.survivors.push({ id: `${r.id}-sv`, x: X.survivor.x, room: r.i, why: 'suite' });
+    if (X.trap) {
+      const why = r.pinFor || 'rescue';
+      fd.survivors.push({ id: `${r.id}-sv`, x: X.trap.survivor, room: r.i, why, trap: true });
+      // the wall switch: outside the trap room's door(s), on the neighbour's side
+      for (const d of fd.doors) {
+        if (d.rooms[0] !== r.i && d.rooms[1] !== r.i) continue;
+        const outside = d.rooms[0] === r.i ? 1 : -1;
+        fd.traps.push({ id: `${r.id}-sw${d.rooms[0] === r.i ? 'r' : 'l'}`, door: d.id, room: r.i, x: d.x + outside * X.trap.switchOutside });
+      }
+    }
+    if (X.chargingBay) fd.bays.push({ id: `${r.id}-bay`, x: X.chargingBay.x, room: r.i, needs: X.chargingBay.needs, hero: X.chargingBay.hero });
+    if (X.coffin) fd.coffins.push({ id: `${r.id}-cof`, x: X.coffin.x, room: r.i, hero: X.coffin.hero });
+    X.tanks.forEach((x, k) => fd.tanks.push({ id: `${r.id}-k${k}`, x, room: r.i }));
+    if (X.siege) fd.siege = { room: r.i, waves: X.siege.waves, perWave: X.siege.perWave, liftAt: X.siege.liftAt, waveFrom: X.siege.waveFrom };
+  }
+  // A survivor waits in every second relay landing (joins when it's powered).
+  if (sp.has('landingRescue')) {
+    const lr = fd.rooms.find((q) => q.tpl === 'landing');
+    if (lr) { const fz = lr.features.find((f) => f.t === 'fuse'); fd.survivors.push({ id: `${lr.id}-sv`, x: Math.round((fz ? fz.x : lr.x0 + lr.w / 2) + (lr.flip ? -24 : 24)), room: lr.i, why: 'landing' }); }
+  }
+}
+
+// Everything a survivor has to reach on this floor (trap switches, keys, the
+// charging bay, the atrium's escalator and balcony) is reachable from the
+// floor's entry places, for both movement kinds. Returns a reason or null.
+export function secretsReachable(fd) {
+  const sets = {};
+  for (const kind of ['std', 'u9']) {
+    const { edges, entries } = buildGraph(fd, kind);
+    const seen = new Set([...entries].filter((n) => edges.has(n)));
+    const q = [...seen];
+    while (q.length) { const n = q.pop(); for (const m of edges.get(n) || []) if (!seen.has(m)) { seen.add(m); q.push(m); } }
+    sets[kind] = seen;
+  }
+  const at = (x) => { const rm = fd.rooms.find((q) => x >= q.x0 && x < q.x1); return rm ? `r${rm.i}:${regionAt(rm, x)}` : null; };
+  const ok = (x) => sets.std.has(at(x)) && sets.u9.has(at(x));
+  for (const t of fd.traps) if (!ok(t.x)) return 'trap switch unreachable';
+  for (const k of fd.items) if (k.kind === 'key' && !ok(k.x)) return 'key unreachable';
+  for (const b of fd.bays) if (!ok(b.x)) return 'bay unreachable';
+  for (const r of fd.rooms) for (const f of r.features) if ((f.t === 'escTop' || f.t === 'balcony') && !ok(f.x)) return 'atrium unreachable';
+  return null;
 }
 
 // Hand-built floors (teaching floors, the Street Doors): rooms in order with
@@ -485,7 +714,9 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
   const H = height;
   const trng = streams.tower(seed, 0);
   const elevatorX = onGrid(trng.range(320, 1120)) ;
-  const ctx = { seed, height: H, templates, handFloors, firstTower, elevatorX };
+  const skel = skeleton(H, firstTower);
+  const ctx = { seed, height: H, templates, handFloors, firstTower, elevatorX, skel };
+  const placements = placeSpecials(ctx, skel);
   const spines = [];
   const floors = [null];
   const stats = { maxFloorRerolls: 0, maxSpineRerolls: 0, floorRerollsTotal: 0, spineRerollsTotal: 0, failures: [] };
@@ -524,8 +755,8 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
     }
     if (!done) throw new Error(`tower ${seed}/${H}: zone ${z + 1} could not be built (${JSON.stringify(stats.failures.slice(-3))})`);
   }
-  const placements = placeSpecials(ctx, spines);
-  for (const fd of floors) if (fd) fd.specials = spines.flatMap((s) => s.floors).find((fl) => fl.n === fd.n).specials.slice();
+  // the atrium pairs that found a place on their spine
+  placements.atriums = floors.filter((fd) => fd && fd.atrium && fd.atrium.part === 'upper').map((fd) => fd.n);
   if (stats.failures.length > 50) stats.failures.length = 50;
   return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats };
 }

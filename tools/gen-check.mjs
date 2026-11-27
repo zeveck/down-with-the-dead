@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { generateTower, zoneOf, zoneFirst, isLanding, SET_PIECES, SPINE_REROLLS } from '../game/src/towergen.js';
-import { checkFloor, buildGraph } from '../game/src/graph.js';
+import { checkFloor, buildGraph, regionAt } from '../game/src/graph.js';
 import { FLOOR_W, STAIR_MIN_APART, ROOMS_MIN, ROOMS_MAX, DOOR_SPACING, WALL_W, FEATURE_HALF, ROOM_H } from '../game/src/consts.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'game', 'data');
@@ -96,8 +96,93 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         if (!below || !below.rooms.some((b) => b.features.some((g) => g.t === 'shaft' && g.landing && g.x === ft.x))) fail(`${hname} seed ${s} floor ${f}: shaft drops nowhere`);
       }
     }
-    // placements
+    // ---- milestone 3: secrets, rescues, atriums, the new door kinds
     const P = tw.placements;
+    const reachSet = (fd, kind) => {
+      const { edges, entries } = buildGraph(fd, kind);
+      const seen = new Set([...entries].filter((n) => edges.has(n)));
+      const q = [...seen];
+      while (q.length) { const n = q.pop(); for (const m of edges.get(n) || []) if (!seen.has(m)) { seen.add(m); q.push(m); } }
+      return seen;
+    };
+    const nodeAt = (fd, x) => { const rm = fd.rooms.find((q) => x >= q.x0 && x < q.x1); return rm ? `r${rm.i}:${regionAt(rm, x)}` : null; };
+    const reachable = (fd, x, kind = 'std') => reachSet(fd, kind).has(nodeAt(fd, x));
+    for (let f = 1; f <= H; f++) {
+      const fd = F[f];
+      const sp = new Set(fd.specials);
+      for (const d of fd.doors) {
+        if (d.kind !== 'lockdown' && d.kind !== 'vault') continue;
+        r[d.kind + 'Doors'] = (r[d.kind + 'Doors'] || 0) + 1;
+        for (const i of d.rooms) if (fd.rooms[i].door && fd.rooms[i].vent) fail(`${hname} seed ${s} floor ${f}: sealed-able room ${fd.rooms[i].tpl} has a vent`);
+      }
+      // the vault: at a floor end, never an entry, and with its door open the floor still passes
+      const vr = fd.rooms.find((q) => q.door === 'vault');
+      if (vr) {
+        if (vr.x0 !== 0 && vr.x1 !== FLOOR_W) fail(`${hname} seed ${s} floor ${f}: vault not at a floor end`);
+        if (vr.features.length) fail(`${hname} seed ${s} floor ${f}: feature inside the vault`);
+        if (reachSet(fd, 'std').has(`r${vr.i}:${vr.regions[0].id}`)) fail(`${hname} seed ${s} floor ${f}: the vault is reachable without its key`);
+        const open = { ...fd, doors: fd.doors.map((d) => (d.kind === 'vault' ? { ...d, kind: 'door' } : d)) };
+        const chk = checkFloor(open);
+        if (!chk.ok) fail(`${hname} seed ${s} floor ${f}: with the vault open: ${chk.kind} ${chk.reason}`);
+      }
+      // trap rooms: a survivor inside, a wall switch outside each door, reachable for both kinds
+      for (const rm of fd.rooms.filter((q) => q.tpl === 'trap-room')) {
+        if (!fd.survivors.some((v) => v.room === rm.i && v.trap)) fail(`${hname} seed ${s} floor ${f}: trap room with no survivor`);
+        const sws = fd.traps.filter((t) => t.room === rm.i);
+        const doors = fd.doors.filter((d) => d.rooms.includes(rm.i));
+        if (!sws.length || sws.length !== doors.length) fail(`${hname} seed ${s} floor ${f}: trap room switches ${sws.length} for ${doors.length} doors`);
+        for (const sw of sws) {
+          const nb = fd.rooms.find((q) => sw.x >= q.x0 && sw.x < q.x1);
+          if (!nb || nb.i === rm.i || sw.x - nb.x0 < 8 || nb.x1 - sw.x < 8) fail(`${hname} seed ${s} floor ${f}: trap switch not on the outside wall`);
+          else for (const k of ['std', 'u9']) if (!reachable(fd, sw.x, k)) fail(`${hname} seed ${s} floor ${f}: trap switch unreachable (${k})`);
+        }
+        r.trapRooms = (r.trapRooms || 0) + 1;
+        if (rm.x0 === 0 || rm.x1 === FLOOR_W) r.trapAtEnd = (r.trapAtEnd || 0) + 1;
+      }
+      if ((sp.has('rescue') || sp.has('nick')) && fd.rooms.filter((q) => q.tpl === 'trap-room').length !== (sp.has('rescue') ? 1 : 0) + (sp.has('nick') ? 1 : 0)) fail(`${hname} seed ${s} floor ${f}: trap rooms don't match the placements`);
+      if (sp.has('landingRescue') && !fd.survivors.some((v) => v.why === 'landing')) fail(`${hname} seed ${s} floor ${f}: no survivor waiting in the landing`);
+      // keys: on their floor, reachable without the door they open
+      if (sp.has('keycard')) {
+        const k = fd.items.find((q) => q.kind === 'key' && q.type === 'keycard');
+        if (!k) fail(`${hname} seed ${s} floor ${f}: no keycard`);
+        else for (const kind of ['std', 'u9']) if (!reachable(fd, k.x, kind)) fail(`${hname} seed ${s} floor ${f}: keycard unreachable (${kind})`);
+      }
+      if (sp.has('robotLab')) {
+        const b = fd.bays[0];
+        if (!b || fd.rooms[b.room].tpl !== 'robot-lab') fail(`${hname} seed ${s} floor ${f}: no charging bay`);
+        else if (!reachable(fd, b.x)) fail(`${hname} seed ${s} floor ${f}: charging bay unreachable`);
+      }
+      if (sp.has('vaultKey')) {
+        const k = fd.items.find((q) => q.kind === 'key' && q.type === 'vaultKey');
+        if (!k) fail(`${hname} seed ${s} floor ${f}: no vault key`);
+        else if (!reachable(fd, k.x)) fail(`${hname} seed ${s} floor ${f}: vault key unreachable`);
+        else if (fd.rooms[k.room].door) fail(`${hname} seed ${s} floor ${f}: vault key behind a special door`);
+      }
+      if (sp.has('vault') && (!vr || !fd.coffins.some((c) => c.room === vr.i))) fail(`${hname} seed ${s} floor ${f}: no vault with a coffin`);
+      // set pieces' rooms
+      if (fd.setPiece === 'siege' && !(fd.siege && fd.rooms[fd.siege.room].tpl === 'set-siege')) fail(`${hname} seed ${s} floor ${f}: no siege room`);
+      if (fd.setPiece === 'breach' && fd.tanks.length < 3) fail(`${hname} seed ${s} floor ${f}: breach without its tanks`);
+      if (fd.setPiece === 'atrium' && !fd.rooms.some((q) => q.tpl === 'atrium-upper' || q.tpl === 'set-atrium')) fail(`${hname} seed ${s} floor ${f}: no atrium`);
+      if (fd.setPiece === 'atrium' && !fd.atrium) r.atriumFallbacks = (r.atriumFallbacks || 0) + 1;
+      // atrium pairs: same x on both floors, escalator both ways, balcony lands on the landing span
+      if (fd.atrium && fd.atrium.part === 'upper') {
+        const lo = F[f + 1];
+        const up = fd.rooms.find((q) => q.tpl === 'atrium-upper'), dn = lo && lo.rooms.find((q) => q.tpl === 'atrium-lower');
+        if (!up || !dn || up.x0 !== dn.x0 || !lo.atrium || lo.atrium.part !== 'lower') { fail(`${hname} seed ${s} floor ${f}: atrium pair misaligned`); continue; }
+        const ft = (rm, t) => rm.features.find((q) => q.t === t);
+        const top = ft(up, 'escTop'), bot = ft(dn, 'escBottom'), bal = ft(up, 'balcony'), land = ft(dn, 'atrLanding');
+        if (!top || !bot || top.x !== bot.x) fail(`${hname} seed ${s} floor ${f}: escalator ends don't meet`);
+        if (!bal || !land || bal.x0 !== land.x0 || bal.x1 !== land.x1) fail(`${hname} seed ${s} floor ${f}: balcony doesn't drop onto the landing span`);
+        for (const kind of ['std', 'u9']) {
+          if (top && !reachable(fd, top.x, kind)) fail(`${hname} seed ${s} floor ${f}: escalator top unreachable (${kind})`);
+          if (bal && !reachable(fd, bal.x, kind)) fail(`${hname} seed ${s} floor ${f}: balcony unreachable (${kind})`);
+          if (bot && !reachable(lo, bot.x, kind)) fail(`${hname} seed ${s} floor ${f + 1}: escalator foot isn't an entry (${kind})`);
+          if (land && !reachable(lo, land.x, kind)) fail(`${hname} seed ${s} floor ${f + 1}: balcony landing isn't an entry (${kind})`);
+        }
+        r.atriumPairs = (r.atriumPairs || 0) + 1;
+      }
+    }
+
     for (let b = 1; b <= H; b += 4) {
       const elig = [];
       for (let f = b; f < b + 4 && f <= H; f++) { const fd = F[f]; if (fd.kind === 'gen' && !fd.landing && !fd.setPiece) elig.push(f); }
@@ -117,6 +202,6 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
   if (!quiet) console.log(hname.padEnd(6), JSON.stringify(r));
 }
 console.log(`\n${N} seeds per height in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-console.log('Not yet checked (later milestones): recorded traversals for every claimed edge (design/solutions/); trap rooms, siege/breach/atrium rooms, secrets as rooms.');
+console.log('Not yet checked (later milestones): recorded traversals for every claimed edge (design/solutions/).');
 if (problems.length) { console.log(`\nFAILED (${problems.length}${problems.length > 40 ? '+' : ''}):`); for (const p of problems) console.log('  ' + p); process.exit(1); }
-console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice.');
+console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries.');
