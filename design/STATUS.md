@@ -75,7 +75,18 @@
 
 ## Bug check (2026-11-27)
 
-Full list in .gamegen/review/bugcheck/findings.md (L1, BH1–8, PO1–10, PT1–10). Must-fix: PT1 risen crew rise on the arrival stairs. Should-fix: Overload whine after pause, pause during death → 0-heart survivor, dropped presses in slow-mo, controller stuck on a key slot, Roof radio forgets last report, phone Settings/Title clipping, Overload text layering, Signal Lost overlap, door prompt width, "Show controls" naming, text past frames, focus rings, map label overlap, scorch dome, W tap back to the Roof, hint-strip layout switching, Overload missing in the strip, touch Overload hold feedback. Plus nice ones. Status: fixing all (person pre-approved).
+Full list in .gamegen/review/bugcheck/findings.md (L1, BH1–8, PO1–10, PT1–10). Must-fix: PT1 risen crew rise on the arrival stairs. Should-fix: Overload whine after pause, pause during death → 0-heart survivor, dropped presses in slow-mo, controller stuck on a key slot, Roof radio forgets last report, phone Settings/Title clipping, Overload text layering, Signal Lost overlap, door prompt width, "Show controls" naming, text past frames, focus rings, map label overlap, scorch dome, W tap back to the Roof, hint-strip layout switching, Overload missing in the strip, touch Overload hold feedback. Plus nice ones. Status: **all fixed** (person pre-approved), 2026-11-27, commits 6cf96fc..HEAD.
+
+fixed:
+- PT1 risen crew rise ≥48 px from stairs, lifts, shafts, grates and ways in (old saves: moved on entry); 1.2 s arrival grace with something awake within 64 px (6cf96fc)
+- BH1 Overload whine stops on leaving play (081c5dd); BH2 no pause mid-death / scan / outro, old 0-heart saves load at half a heart (74a4226, 0d173e6); BH3 presses carry through hit-stop / slow-mo / scan (c775be8)
+- PT5 W/↑ tap never goes back up: stairs up, Roof, lifts, escalators up need the 0.3 s hold, prompt "hold [W] Roof" (413de18); grates stay a tap (some are only reachable mid-jump)
+- BH4 B tap cancels a key slot, BH8 Ctrl/Alt refused in the game's Controls screen (template unchanged) (157e31b); BH5 Roof report saved (fc29e22); BH6 phone Settings fit (8fbb90f)
+- L1/PO1/PO2/PT-also words and bubbles on top of the blast, chain plate after the big word, Overload line during the charge, clean Signal Lost frame (6fe0183); BH7/PT8 pause Overload hold fills + whine (eb2f6d9)
+- PO3 phone title (7d6fa96); PO4/PT3 door box (0ad6162); PT6 strip layout only from play presses (8600882); PO5/PT7 "Show controls" everywhere, How to play names, Overload kept in the strip (e0cad05); PO6/PT4 text in frames, PO7 focus ring (a652989); PO8 map labels (7d11115); PT2 scorch splash (ec71daa)
+- PT9 wording (52d991a); PO9 Sound Check words (0cd219f); PO10 Controls scroll cue (62fdc8a), crew cards (b2c21eb), HTML loader + SPECIAL label (59d99ab); PT10 How to play, Tower Select, pause gap, Roof report 2x on phones; PT-also Roof tap-again (f97c26e)
+- PO10 "↑ ROOF" sign: left as is: feature signs are the same on every device (place names); the control is in the prompt ("Hold: Roof" on touch, "hold [W] Roof" with keys)
+- Proof: gen-check 1000 PASS, save-roundtrip PASS, an old-build save loads, 736 traversal cases replayed twice (0 failed), seed 555 floors 1-6 by real keys (design/solutions/route-run-fixes3-seed555-floors1-6.txt), screen tour at 1280×720, 844×390, 667×375 (+ portrait) clean
 
 ## Phases
 

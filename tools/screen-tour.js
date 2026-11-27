@@ -75,7 +75,7 @@ async (page) => {
   await press('How to play', 800); await shot('pause-howto'); await press('Got it');
   await press('Settings', 600); await shot('pause-settings'); await back();
   // the controls hint toggles from the pause menu (and with H)
-  await press('Controls hint', 400); await shot('pause-hint-toggled'); await press('Controls hint', 400);
+  await press('Show controls', 400); await shot('pause-hint-toggled'); await press('Show controls', 400);
   await press('Resume', 600);
   await wait(500); await shot('hint-strip');
   // ---- a death: Signal Lost, the first-death map tip, the Roof
