@@ -534,7 +534,10 @@ export class PlayScreen {
       const list = intel.rooms.get(beyond);
       if (!list) continue;
       const s = intelText(list, intel.heard[beyond]);
-      const w = textWidth(s) + 8, X = Math.round(d.x - cam.x), Y = oy + DOOR_TOP - 14;
+      const w = textWidth(s) + 8, X = Math.round(d.x - cam.x);
+      // above the door, and above the hero's own prompt when the two would meet
+      const hx = Math.round(h.x - cam.x), ptop = oy + Math.round(h.y - h.h) - 21;
+      const Y = Math.abs(X - hx) < w / 2 + 70 ? Math.min(oy + DOOR_TOP - 14, ptop - 14) : oy + DOOR_TOP - 14;
       rect(X - w / 2, Y, w, 11, 'rgba(10,13,22,0.85)'); frame(X - w / 2, Y, w, 11, '#5a606e');
       text(s, X, Y + 3, intel.heard[beyond] != null ? PAL.cyan : '#c8ccd8', 'center', null);
     }

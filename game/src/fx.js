@@ -25,7 +25,7 @@ export const settings = { shake: true };
 export class Fx {
   constructor() { this.reset(); }
   reset() {
-    this.parts = []; this.puffs = []; this.later = []; this.texts = []; this.corpses = []; this.doorsFlying = [];
+    this.parts = []; this.puffs = []; this.later = []; this.texts = []; this.pays = []; this.corpses = []; this.doorsFlying = [];
     this.flash = 0; this.flashColor = '255,138,42'; this.white = 0; this.trauma = 0; this.kick = { x: 0, y: 0 };
     this.rings = []; this.muzzle = []; this.listenRing = null; this.words = []; this.bubbles = []; this.waves = []; this.chargeSaid = false;
     this.beams = []; this.bolts = []; this.slides = []; this.floor = null; this.decals = []; this.glows = [];
@@ -85,7 +85,9 @@ export class Fx {
         case 'killPay': {
           // kill pay: a small green "+1" / "+½" rising from the kill; a bonus label bigger
           const txt = e.label || `+${fmtSupplies(e.amt)}`;
-          this.texts.push({ x: e.x, y: e.y, s: txt, c: e.label ? PAL.yellow : PAL.green, life: e.label ? 1.4 : 0.9, max: e.label ? 1.4 : 0.9, sc: 1 });
+          // stacked a line apart when kills come close together, drawn over the comic words
+          const near = this.pays.filter((p) => Math.abs(p.x - e.x) < 24 && p.age < 0.4).length;
+          this.pays.push({ x: e.x, y: e.y - 6 - near * 8, s: txt, c: e.label ? PAL.yellow : e.chain >= 3 ? PAL.orange : PAL.green, life: e.label ? 1.4 : 1, age: 0 });
           if (e.chain >= 3) this.payChain = { n: e.chain, t: 1.6 };
           this.payTick = 0.25;
           break;
@@ -270,7 +272,7 @@ export class Fx {
     this.words.push({ x, y, s, c, scale, t: 0, life: 0.75, tilt: cr.range(-3, 3) });
   }
   // the frozen frame after a death: no bubbles, words or plates left in it
-  calm() { this.bubbles = []; this.words = []; this.chainShow = null; this.banner = null; }
+  calm() { this.bubbles = []; this.words = []; this.chainShow = null; this.banner = null; this.pays = []; }
   // a full-width movie banner across the middle of the screen (set-piece beats)
   // o: { life, subScale (2: the sub line big too), small (a third, small line) }; sub may be a function of the banner (a countdown)
   showBanner(s, sub = '', c = PAL.yellow, o = {}) { this.banner = { s, sub, c, t: 0, life: o.life || 1.6, subScale: o.subScale || 1, small: o.small || '' }; }
@@ -684,6 +686,8 @@ export class Fx {
     this.muzzle = this.muzzle.filter((m) => m.life > 0);
     for (const t of this.texts) { t.life -= dt; t.y -= dt * 14; }
     this.texts = this.texts.filter((t) => t.life > 0);
+    for (const p of this.pays) { p.life -= dt; p.age += dt; p.y -= dt * 16; }
+    this.pays = this.pays.filter((p) => p.life > 0);
     if (this.payChain && (this.payChain.t -= dt) <= 0) this.payChain = null;
     if (this.payTick > 0) this.payTick -= dt;
     for (const c of this.corpses) {
@@ -896,6 +900,8 @@ export class Fx {
       text(w.s, X(w.x), Y(w.y) - Math.round(k * 8), w.c, 'center', PAL.red, sc, true);
     }
     for (const b of this.bubbles) this.drawBubble(b, X, Y);
+    // kill pay: small "+1" / "+½" pops (and the bonus labels) over everything
+    for (const p of this.pays) { if (p.life < 0.25 && Math.floor(p.life * 20) % 2) continue; text(p.s, X(p.x), Y(p.y), p.c, 'center', PAL.ink); }
   }
   drawBubble(b, X, Y) {
     const h = b.who;

@@ -115,7 +115,7 @@ export class WorkshopScreen {
     text(w, view.W - 10, 8, this.flashT > 0 && Math.floor(this.t * 20) % 2 ? PAL.yellow : PAL.green, 'right');
     // the next thing within reach: the cheapest one not owned yet
     const nb = nextBuy(this.slot);
-    if (nb) { const short = nb.cost - this.app.wallet(); text(`Next: ${nb.name}, ${nb.cost}${short > 0 ? ` (${short} more)` : ''}`, view.W - 10, 16, short > 0 ? PAL.grey : PAL.green, 'right'); }
+    if (nb) { const short = nb.cost - this.app.wallet(); const ns = `Next: ${nb.name}, ${nb.cost}${short > 0 ? ` (${short} more)` : ''}`, nw = textWidth(ns) + 10; rect(view.W - 8 - nw, 249, nw, 13, 'rgba(10,13,22,0.85)'); text(ns, view.W - 13, 253, short > 0 ? PAL.grey : PAL.green, 'right', null); }
     if (input.family() !== 'touch') promptLine('{tabL} {tabR} change tab', 88, 254, PAL.grey);
     // the info bar: what the focused/selected thing does
     const s = this.sel || this.board.focused()?.cat || this.list()[0];
