@@ -364,17 +364,17 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     warmTint(fd, r, sx(r.x0, cam), oy, cam, lit.fade, t);
     if (lit.fade > 0.02) drawWire(r, cam, oy, t);
   }
-  // scorch marks that stay (dithered soot on the floor and the wall)
+  // scorch marks that stay: an irregular soot splash (a ragged floor band,
+  // streaks licking up the wall, specks), never a round edge or dome
   for (const [x, big] of floor.scorch) {
     const X = sx(x, cam);
     if (X < -60 || X > W + 60) continue;
-    const g = ctx2d(); g.fillStyle = 'rgba(12,8,10,0.6)';
-    const w = Math.round(18 * big);
-    for (let dy = 0; dy < 16 * big; dy++) for (let dx = -w; dx <= w; dx++) {
-      const d = (dx * dx) / (w * w) + (dy * dy) / (256 * big * big);
-      if (d < 1 && ((dx + dy) % 2 === 0 || d < 0.35)) g.fillRect(X + dx, oy + ROOM_H - 1 - dy, 1, 1);
+    const g = ctx2d();
+    const pat = scorchPattern(x, big);
+    for (let a = 0; a < 3; a++) {
+      g.fillStyle = SOOT[a];
+      for (const [dx, dy, k] of pat) if (k === a) g.fillRect(X + dx, oy + ROOM_H - 1 - dy, 1, 1);
     }
-    rect(X - w - 4, oy + ROOM_H - 1, w * 2 + 8, 1, 'rgba(12,8,10,0.7)');
   }
   // signs (drawn in code, naming the key for the device)
   for (const s of fd.signs) {
@@ -955,4 +955,43 @@ export function auditSigns(fd) {
   }
   for (const s of fd.signs) { const ls = s.text.split('\n'); const w = Math.max(...ls.map((l) => textWidth(l))) + 8; chk(s.text, s.room, signSpot(fd, s.room, `t:${s.text}@${s.x}`, s.x, s.y - 6, w, 14 + (ls.length - 1) * 10)); }
   return out;
+}
+
+// A scorch's soot, worked out once per mark from its spot (a hash, look only:
+// no game stream is touched): [dx, dy, shade 0 dark .. 2 light] pixels.
+const SOOT = ['rgba(12,8,10,0.72)', 'rgba(12,8,10,0.55)', 'rgba(12,8,10,0.36)'];
+const SCORCH = new Map();
+function scorchPattern(x, big) {
+  const key = `${x}:${big}`;
+  let p = SCORCH.get(key);
+  if (p) return p;
+  let st = (Math.imul(x | 0, 2654435761) ^ Math.round(big * 977)) >>> 0;
+  const rnd = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
+  const w = Math.round(18 * big), seen = new Set();
+  p = [];
+  const put = (dx, dy, k) => { const id = `${dx},${dy}`; if (dy < 0 || seen.has(id)) return; seen.add(id); p.push([dx, dy, k]); };
+  // the floor band: ragged, thickest under the blast, broken at the ends
+  for (let dx = -w - 5; dx <= w + 5; dx++) {
+    const e = Math.abs(dx) / (w + 5);
+    if (e > 0.75 && rnd() < (e - 0.75) * 3) continue;
+    const hgt = 1 + Math.floor((1 - e) * 3 * big * rnd());
+    for (let dy = 0; dy < hgt; dy++) put(dx, dy, dy === 0 ? 0 : rnd() < 0.5 ? 1 : 2);
+  }
+  // streaks up the wall: thin tongues of uneven height leaning out from the middle
+  const n = Math.max(3, Math.round((4 + rnd() * 4) * big));
+  for (let i = 0; i < n; i++) {
+    const bx = Math.round((rnd() * 2 - 1) * w * 0.9);
+    const len = Math.round((5 + rnd() * 16) * big * (1 - 0.45 * Math.abs(bx) / Math.max(1, w)));
+    const lean = (bx / Math.max(1, w)) * (0.2 + rnd() * 0.5), wid = rnd() < 0.35 ? 2 : 1;
+    for (let dy = 1; dy < len; dy++) {
+      const f = dy / len;
+      if (rnd() < f * 0.6) continue; // breaks up toward the tip
+      const xx = Math.round(bx + lean * dy) + (rnd() < 0.15 ? (rnd() < 0.5 ? -1 : 1) : 0);
+      for (let q = 0; q < wid; q++) put(xx + q, dy, f < 0.35 ? 0 : f < 0.7 ? 1 : 2);
+    }
+  }
+  // soot specks thrown about
+  for (let i = 0; i < Math.round(12 * big); i++) put(Math.round((rnd() * 2 - 1) * (w + 8)), Math.round(rnd() * rnd() * 22 * big), 2);
+  SCORCH.set(key, p);
+  return p;
 }
