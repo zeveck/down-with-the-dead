@@ -55,6 +55,11 @@
       const d = [Math.sign(h.x - gr.x) || 1, -(Math.sign(h.x - gr.x) || 1)].find((q) => okAt(h.x + q * 20));
       if (d) return { keys: [d > 0 ? 'right' : 'left'], why: 'clear of the grenade' };
     }
+    // standing in acid (not our own): step out of it
+    if (h.onGround && h.y > ROOM_H - 2) {
+      const ac = (f.acid || []).find((q) => !q.own && Math.abs(q.x - h.x) < 18);
+      if (ac) { const d = [Math.sign(h.x - ac.x) || 1, -(Math.sign(h.x - ac.x) || 1)].find((q) => okAt(h.x + q * 24)); if (d) return { keys: [d > 0 ? 'right' : 'left'], why: 'out of the acid' }; }
+    }
     // an add close by on the floor: deal with it first (not from up on a ledge)
     if (!onTop) {
       const add = f.zombies.filter((z) => z.add && !z.asleep && Math.abs(z.x - h.x) < 46 && Math.abs(z.y - h.y) < 30).sort((p, q) => Math.abs(p.x - h.x) - Math.abs(q.x - h.x))[0];
@@ -72,10 +77,12 @@
       case 'specimen': {
         if (!cat) { fire(); return { keys: [...faceTo(h, B.x), ...keys], why: 'no catwalk' }; }
         const sb = box(B), mid = (cat.x0 + cat.x1) / 2;
-        const spot = B.x < mid ? Math.min(cat.x1 - 7, sb.x1 + (melee ? 6 : 10)) : Math.max(cat.x0 + 7, sb.x0 - (melee ? 6 : 10));
+        const spot = B.x < mid ? Math.min(cat.x1 - 7, sb.x1 + (melee ? 7 : 13)) : Math.max(cat.x0 + 7, sb.x0 - (melee ? 7 : 13));
         if (lob) { // grenades from the floor, lobbed up into the sacs
-          const stand = B.x + (Math.sign(h.x - B.x) || 1) * 58;
-          const sx = Math.min(a.x1 - 14, Math.max(a.x0 + 14, stand));
+          // a spot 58-72 px off either side of it, in the arena, out of any acid; the nearest
+          const dry = (x) => !(f.acid || []).some((q) => !q.own && Math.abs(q.x - x) < 20);
+          const cands = [58, -58, 66, -66, 72, -72].map((o) => B.x + o).filter((x) => x > a.x0 + 14 && x < a.x1 - 14 && dry(x));
+          const sx = cands.length ? cands.sort((p, q) => Math.abs(p - h.x) - Math.abs(q - h.x))[0] : Math.min(a.x1 - 14, Math.max(a.x0 + 14, B.x + 58));
           if (onTop) return { keys: toward(h, sx, 2), why: 'down to lob' };
           if (Math.abs(h.x - sx) > 4) return { keys: toward(h, sx, 2), why: 'lob spot' };
           const fk = faceTo(h, B.x); if (fk.length) return { keys: fk, why: 'face' };
@@ -95,6 +102,7 @@
         const dk = f.desk;
         if (!dk) { // the desk is down: plain fight
           if (adx < 40 && !melee) return { keys: toward(h, B.x - Math.sign(dx) * 80, 2), why: 'back off' };
+          if (adx > (melee ? 26 : lob ? 85 : 120)) return { keys: toward(h, B.x - Math.sign(dx) * (melee ? 20 : 70), 3), why: 'close in' };
           const fk = faceTo(h, B.x); if (fk.length) return { keys: fk, why: 'face' };
           fire(); return { keys, why: 'fire' };
         }
@@ -102,13 +110,13 @@
         const away = Math.sign(dk.x - B.x) || 1;
         const spot = melee ? B.x + away * 31 : dk.x + away * 8;
         const onDesk = onTop && Math.abs(h.x - dk.x) <= dk.w / 2 + 3 && h.y <= ROOM_H - dk.h + 1;
-        if (onTop && !onDesk) return { keys: [...toward(h, dk.x, 2), ...jump(h, mem)], why: 'ledge to desk' };
         if (lob) { // grenades lobbed over the desk from out front
           const sx = Math.min(a.x1 - 14, Math.max(a.x0 + 14, B.x + away * 70));
-          if (onTop || Math.abs(h.x - sx) > 4) return { keys: toward(h, sx, 2), why: 'lob spot' };
+          if (Math.abs(h.x - sx) > 4) return { keys: toward(h, sx, 2), why: 'lob spot' };
           const fk = faceTo(h, B.x); if (fk.length) return { keys: fk, why: 'face' };
           fire(); return { keys, why: 'lob over the desk' };
         }
+        if (onTop && !onDesk) return { keys: [...toward(h, dk.x, 2), ...jump(h, mem)], why: 'ledge to desk' };
         if (!onTop) {
           if (B.act && B.act.k === 'swipe' && adx < 34) return { keys: toward(h, B.x + away * 60, 2), why: 'swipe: back off' };
           const foot = dk.x + away * (dk.w / 2 + 10);
@@ -156,7 +164,9 @@
         if (adx > want + 45 || (melee && adx > want + 6)) return { keys: toward(h, B.x - Math.sign(dx) * want, 3), why: 'close' };
         if (!melee && adx < want - 25) {
           const back = Math.min(a.x1 - 16, Math.max(a.x0 + 16, B.x - Math.sign(dx) * want));
-          if (Math.abs(back - (B.x - Math.sign(dx) * want)) > 30 && !B.act && B.cd > 0.3) return { keys: toward(h, B.x + Math.sign(dx) * want, 3), why: 'slip past' };
+          const cornered = Math.abs(back - (B.x - Math.sign(dx) * want)) > 30;
+          if (cornered && (lob ? !(B.act && B.act.k === 'swipe' && B.act.t < 0.3) : !B.act && B.cd > 0.3)) return { keys: toward(h, B.x + Math.sign(dx) * want, 3), why: 'slip past' };
+          if (lob && adx < 50) return { keys: toward(h, back, 3), why: 'too close to lob' };
           if (Math.abs(back - h.x) > 8) return { keys: toward(h, back, 3), why: 'back off' };
         }
         const fk = faceTo(h, B.x); if (fk.length) return { keys: fk, why: 'face' };

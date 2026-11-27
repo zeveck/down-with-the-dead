@@ -296,7 +296,7 @@ export const mobsMethods = {
       if (p) { p.x0 = Math.min(p.x0, x); p.x1 = Math.min(p.x0 + WET_W, Math.max(p.x1, x)); p.t = WET_S; continue; }
       if (this.wet.some((w) => x >= w.x0 && x <= w.x1)) continue;
       if (this.wet.length >= 8) this.wet.shift();
-      this.wet.push({ x0: x, x1: x + 1, t: WET_S });
+      this.wet.push({ x0: x, x1: x, t: WET_S });
     }
   },
   // a thrown thing on an arc that lands near tx in about T s

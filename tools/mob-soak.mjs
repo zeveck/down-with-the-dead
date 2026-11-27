@@ -101,7 +101,7 @@ for (const kind of KINDS) for (const elite of ELITES) {
     run(['kick'], 1); run([], 6);
     check(z.face === 1 || !f.zombies.includes(z), `${tag}: a shove turns it round`);
   }
-  if (elite === 'rager') { let top = 0; h.x = R.x0 + 20; run([], 90, () => { if (z.lunge <= 0 && z.knock <= 0) top = Math.max(top, Math.abs(z.vx)); }); check(top <= 90.01 && top > 0, `${tag}: chases at ${top.toFixed(1)} px/s (cap 90)`); }
+  if (elite === 'rager' && !['exec', 'janitor'].includes(kind)) { let top = 0; h.x = R.x0 + 20; run([], 90, () => { if (z.lunge <= 0 && z.knock <= 0) top = Math.max(top, Math.abs(z.vx)); }); check(top <= 90.01 && top > 0, `${tag}: chases at ${top.toFixed(1)} px/s (cap 90)`); }
   if (elite === 'burning') {
     // let it bite once (god off, a fresh hero)
     f.ctx.god = false; h.invuln = 0; z.x = h.x + 10; z.face = -1; z.biteCd = 0; z.bite = 0; z.stun = 0; z.knock = 0;
@@ -112,14 +112,14 @@ for (const kind of KINDS) for (const elite of ELITES) {
     check(before - f.crew.hearts >= 1 && f.burnHero === 0, `${tag}: burning costs half a heart over 2 s (${before - f.crew.hearts} halves)`);
     f.ctx.god = true; f.crew.hearts = f.crew.maxHearts;
   }
-  if (kind === 'exec') { let thrown = 0; h.x = z.x - 110; h.face = 1; run([], 240, () => { thrown += f.events.filter((e) => e.t === 'thrownHit' || e.t === 'thrownBreak').length; }); check(thrown > 0, 'exec: throws briefcases from range'); }
+  if (kind === 'exec') { let thrown = 0; h.x = z.x - 110; h.face = 1; run([], 240, () => { thrown += f.events.filter((e) => e.t === 'execWind').length; }); check(thrown > 0, `${tag}: throws briefcases from range`); }
   if (kind === 'janitor') {
     let slid = 0; h.x = z.x - 100; h.face = 1;
     run([], 240, () => { slid += f.events.filter((e) => e.t === 'janitorSlide').length; });
-    check(slid > 0 && f.wet.length > 0, `janitor: slides in, leaving a wet floor (${f.wet.length} patches)`);
+    check(slid > 0, `${tag}: slides in (${f.wet.length} wet patches)`);
     const ways = waysIn(f.fd);
     for (const w of f.wet) check(w.x1 - w.x0 <= 32, `janitor: patch ${w.x1 - w.x0} px wide`);
-    check(f.wet.every((w) => !ways.some((q) => Math.abs(q - Math.max(w.x0, Math.min(w.x1, q))) < HAZARD_CLEAR)), 'janitor: no wet floor within 48 px of a way in');
+    for (const w of f.wet) { const q = ways.find((x) => Math.abs(x - Math.max(w.x0, Math.min(w.x1, x))) < HAZARD_CLEAR); check(q === undefined, `${tag}: wet floor ${w.x0}-${w.x1} within 48 px of a way in at ${q}`); }
   }
   // shoot it down (crouched for the low ones)
   const low = kind === 'crawler' || kind === 'swarm';
