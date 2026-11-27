@@ -291,11 +291,12 @@ export class HowToScreen {
     rect(x + 4, fy, w - 8, 3, '#1a1210');
     const door = item('common/door')?.img, ajar = item('common/door-ajar')?.img;
     const dx = x + w / 2 + 6;
+    const touch = input.family() === 'touch';
     const cap = [
-      ['LISTEN', 'Hold {down}: listen'],
-      ['EASE IT OPEN', '{use}: quiet, a peek'],
-      ['KICK IT IN', '{kick}: stuns. Loud!'],
-      ['SILENT FINISH', '{kick} a sleeper'],
+      ['LISTEN', touch ? 'Stick down: listen' : 'Hold {down}: listen'],
+      ['EASE IT OPEN', touch ? 'Use: quiet, a peek' : '{use}: quiet, a peek'],
+      ['KICK IT IN', touch ? 'Kick: stuns. Loud!' : '{kick}: stuns. Loud!'],
+      ['SILENT FINISH', touch ? 'Kick a sleeper' : '{kick} a sleeper'],
       ['BLACK BOX', 'Deaths map rooms'],
       ['RELAY LANDINGS', 'Flip the fuse box'],
     ][i];
@@ -371,6 +372,13 @@ export class HowToScreen {
     drawPanel(cx, gy, cw, touchUI() ? 268 - TAP() - 4 - gy : 214, 0.95);
     text('CONTROLS', cx + cw / 2, gy + 8, PAL.yellow, 'center');
     let y = gy + 20;
+    // touch: each control's name over what to do, both left-aligned (the words are long)
+    if (fam === 'touch') {
+      for (const [a, b] of this.controls()) { text(a, cx + 8, y, PAL.grey); text(b, cx + 8, y + 8, PAL.white); y += 19; }
+      this.board.draw();
+      text('Dying is how you scout', cx + cw / 2, Math.max(y + 2, 268 - TAP() - 16), PAL.cyan, 'center');
+      return;
+    }
     for (const [a, b] of this.controls()) {
       text(a, cx + 8, y, PAL.grey);
       if (b.includes('{') || /^[A-Z]$|Ctrl/.test(b)) {
@@ -379,7 +387,7 @@ export class HowToScreen {
       } else { const ls = wrap(b, 80); ls.forEach((l, k) => text(l, cx + cw - 8, y + k * 8, PAL.white, 'right')); y += (ls.length - 1) * 8; }
       y += 13;
     }
-    if (fam === 'touch') text('Tip: dying is how you scout', cx + cw / 2, Math.max(y + 2, 268 - TAP() - 16), PAL.cyan, 'center');
+    if (fam === 'touch') text('Dying is how you scout', cx + cw / 2, Math.max(y + 2, 268 - TAP() - 16), PAL.cyan, 'center');
     this.board.draw();
   }
 }

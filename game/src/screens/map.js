@@ -136,9 +136,14 @@ export class MapScreen {
     }
     for (const l of deathLabels) { const lw = textWidth(l.s), lx = Math.min(view.W - 8 - lw, Math.max(x, l.x - lw / 2)); rect(lx - 2, l.y - 2, lw + 4, 9, 'rgba(10,13,22,0.85)'); text(l.s, lx, l.y, PAL.white, 'left'); }
     // legend
-    let lx = 8;
-    const ly = 246;
-    for (const [c, s] of [[PAL.red, 'awake'], ['#6a8ad8', 'asleep'], ['#c070ff', 'risen'], [PAL.orange, 'drum'], [PAL.green, 'loot, stairs down'], [PAL.white, 'death'], [PAL.cyan, 'listen count']]) {
+    // the legend, wrapped to a second row when the screen is narrow (and clear of Back)
+    let lx = 8, ly = 247;
+    const lim = view.W - (this.menu.grid ? 100 : 8);
+    const items = [[PAL.red, 'awake'], ['#6a8ad8', 'asleep'], ['#c070ff', 'risen'], [PAL.orange, 'drum'], [PAL.green, 'loot, stairs down'], [PAL.white, 'death'], [PAL.cyan, 'listen count']];
+    const total = items.reduce((t, [, s]) => t + 17 + textWidth(s), 0);
+    if (total > lim - 8) ly = 246;
+    for (const [c, s] of items) {
+      if (lx + 7 + textWidth(s) > lim) { lx = 8; ly += 10; }
       rect(lx, ly + 1, 4, 4, c); lx += 7; lx += text(s, lx, ly, PAL.grey) + 10;
     }
     if (this.tip) {
