@@ -54,9 +54,10 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
     if (f.t === 'elevator') rect(fx - 1, y + 1, 3, h - 2, PAL.cyan);
     if (f.t === 'shaft') rect(fx - 1, y + 1, 2, h - 2, '#8a8f9c');
   }
-  for (const dx of v.drums) rect(x + dx * k - 1, Y(1), 2, 2, PAL.orange);
-  for (const l of v.loot) rect(x + l.x * k - 1, Y(1), 2, 2, l.k === 'crate' ? PAL.green : '#ff7aa0');
-  for (const z of v.zombies) rect(x + z.x * k - 1, Y(4), 2, 3, z.risen ? '#c070ff' : z.asleep ? '#6a8ad8' : PAL.red);
+  const big = opts.small ? 0 : 1;
+  for (const dx of v.drums) rect(x + dx * k - 1, Y(1 + big), 2 + big, 2 + big, PAL.orange);
+  for (const l of v.loot) rect(x + l.x * k - 1, Y(1 + big), 2 + big, 2 + big, l.k === 'crate' ? PAL.green : '#ff7aa0');
+  for (const z of v.zombies) rect(x + z.x * k - 1, Y(4 + big * 2), 2 + big, 3 + big * 2, z.risen ? '#c070ff' : z.asleep ? '#6a8ad8' : PAL.red);
   for (const [id, [c, a]] of Object.entries(v.heard)) {
     const dd = v.fd.doors.find((q) => q.id === id);
     if (dd && !opts.small) text(String(c), x + dd.x * k, y - 8, a ? PAL.red : PAL.cyan, 'center');
@@ -79,7 +80,7 @@ export class MapScreen {
     const T = app.tower;
     const cur = scrollTo || (app.play && app.play.floor ? app.play.floor.n : Math.max(1, T.deepest));
     this.top = Math.max(1, Math.min(T.height - 9, cur - 4));
-    this.menu = new Menu([{ label: 'Back', act: () => this.close() }], { x: view.W - 46, y: 252, w: 80, h: 14 });
+    this.menu = new Menu([{ label: 'Back', act: () => this.close() }], { x: () => view.W - 46, y: 252, w: 80, h: 14 });
   }
   close() { input.block(); this.onClose?.(); }
   update(dt) {
@@ -116,12 +117,11 @@ export class MapScreen {
     }
     for (const l of deathLabels) text(l.s, Math.min(view.W - 4 - l.s.length * 6, Math.max(4, l.x - l.s.length * 3)), l.y, PAL.white, 'left');
     // legend
+    let lx = 8;
     const ly = 246;
-    rect(8, ly + 2, 3, 3, PAL.red); text('awake', 13, ly, PAL.grey);
-    rect(48, ly + 2, 3, 3, '#6a8ad8'); text('asleep', 53, ly, PAL.grey);
-    rect(94, ly + 2, 3, 3, PAL.orange); text('drum', 99, ly, PAL.grey);
-    rect(128, ly + 2, 3, 3, PAL.green); text('loot / stairs', 133, ly, PAL.grey);
-    text('X death   number: listen', 214, ly, PAL.grey);
+    for (const [c, s] of [[PAL.red, 'awake'], ['#6a8ad8', 'asleep'], ['#c070ff', 'risen'], [PAL.orange, 'drum'], [PAL.green, 'loot, stairs down'], [PAL.white, 'death'], [PAL.cyan, 'listen count']]) {
+      rect(lx, ly + 1, 4, 4, c); lx += 7; lx += text(s, lx, ly, PAL.grey) + 10;
+    }
     if (this.tip) {
       rect(20, 108, view.W - 40, 40, 'rgba(10,13,22,0.94)');
       frame(20, 108, view.W - 40, 40, PAL.orange);

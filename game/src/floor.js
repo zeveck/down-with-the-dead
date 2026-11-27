@@ -587,6 +587,7 @@ export class Floor {
 
   killZombie(z, how, dir = 1) {
     this.zombies = this.zombies.filter((q) => q !== z);
+    if (how === 'shot') this.hitStop = Math.max(this.hitStop, 0.035); // a beat on every kill
     if (z.horde) { this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero }); return; }
     if (z.risenOf) z.risenOf.dead = true;
     else this.d.dead.push(z.id);

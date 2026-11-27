@@ -17,7 +17,8 @@ export class Menu {
     while (this.items[this.focus]?.disabled) this.focus++;
   }
   rects() {
-    return this.items.map((it, i) => ({ it, i, x: this.align === 'center' ? this.x - this.w / 2 : this.x, y: this.y + i * (this.h + this.gap), w: this.w, h: this.h }));
+    const X = typeof this.x === 'function' ? this.x() : this.x; // follows the screen's width
+    return this.items.map((it, i) => ({ it, i, x: this.align === 'center' ? X - this.w / 2 : X, y: this.y + i * (this.h + this.gap), w: this.w, h: this.h }));
   }
   move(d) {
     const n = this.items.length;

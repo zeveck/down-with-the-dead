@@ -95,6 +95,7 @@ export class PlayScreen {
     if (f.hero.overloadT > 0 && Math.floor(f.hero.overloadT * 10) !== Math.floor((f.hero.overloadT - dt) * 10)) audio.play('whine', { p: f.hero.overloadT / 1.5 });
     if (f.hero.walkT > 0 && Math.floor(f.hero.walkT * 4) !== Math.floor((f.hero.walkT - dt * 1) * 4) && f.hero.onGround) audio.play('step');
     f.events.length = 0;
+    this.ambience(dt);
     this.fx.update(dt);
     for (const t of this.toasts) t.life -= dt;
     this.toasts = this.toasts.filter((t) => t.life > 0);
@@ -107,6 +108,20 @@ export class PlayScreen {
     const ut = h.useTarget;
     input.setUse(ut && !h.dead ? ut.label : null);
     if (f.request) this.handle(f.request);
+  }
+
+  // Muffled groans through a closed door you're standing near, if anything
+  // is behind it. Cosmetic only (it tells no more than a listen would).
+  ambience(dt) {
+    const f = this.floor, h = f.hero;
+    this.groanT = (this.groanT ?? 1.5) - dt;
+    if (this.groanT > 0 || h.dead || h.state === 'vent') return;
+    this.groanT = 2.2 + Math.random() * 2.5;
+    const d = f.doors.find((q) => q.state === 'closed' && Math.abs(q.x - h.x) < 70);
+    if (!d) return;
+    const beyond = f.beyond(d);
+    const awake = f.zombies.filter((z) => f.roomAt(z.x) === beyond && !z.asleep).length;
+    if (awake) audio.play('groan', { muffled: true, f: 70 + Math.random() * 40, vol: 0.7 });
   }
 
   handle(req) {
@@ -227,7 +242,12 @@ export class PlayScreen {
     }
     if (h.state === 'creak') {
       const DX = Math.round(h.creakDoor.x - cam.x);
-      ring(DX, oy + 40, 5, PAL.yellow, h.stateT / 0.6, 2);
+      const dir = Math.sign(h.creakDoor.x - h.x) || 1;
+      const k = h.stateT / 0.6;
+      const g = this.app.g;
+      g.fillStyle = `rgba(255,226,160,${(0.10 + 0.18 * k).toFixed(3)})`;
+      g.beginPath(); g.moveTo(DX, oy + 50); g.lineTo(DX + dir * (20 + 70 * k), oy + 90); g.lineTo(DX, oy + 90); g.fill();
+      ring(DX, oy + 40, 5, PAL.yellow, k, 2);
     }
   }
 
@@ -248,7 +268,7 @@ export class PlayScreen {
     rect(22 + (max / 2) * 10 + 4, 15, Math.round(22 * cdFrac), 5, cdFrac >= 1 ? PAL.cyan : '#3a6a7a');
     text(def.special.toUpperCase(), 22 + (max / 2) * 10 + 30, 14, cdFrac >= 1 ? PAL.cyan : PAL.grey);
     // top-right: floor, supplies (pause/map buttons are HTML on touch)
-    const right = view.W - (this.app.touch ? 60 : 6);
+    const right = view.W - (this.app.touch ? 96 : 6); // clear of the HTML Map and Pause buttons
     text(`Floor ${f.n} / ${T.height}`, right, 5, PAL.white, 'right');
     text(`${T.out ? T.out.supplies : 0} supplies`, right, 15, PAL.green, 'right');
     if (f.isClear()) text('CLEAR: sprint', right, 25, PAL.green, 'right');
@@ -269,9 +289,10 @@ export class PlayScreen {
       const g = this.app.g;
       g.globalAlpha = Math.min(1, this.stripT);
       const k = (n) => this.app.keyName(n);
-      const s = this.app.touch
+      let s = this.app.touch
         ? 'Stick: move   Jump   Fire   Kick   Use pops up at doors'
         : `${k('move')}: move  ${k('jump')}: jump  ${k('fire')}: fire  ${k('kick')}: kick  ${k('use')}: use  ${k('down')}: crouch/listen`;
+      if (textWidth(s) > view.W - 8) s = `${k('jump')}: jump  ${k('fire')}: fire  ${k('kick')}: kick  ${k('use')}: use  ${k('down')}: listen`;
       rect(0, 256, view.W, 14, 'rgba(10,13,22,0.85)');
       text(s, view.W / 2, 259, PAL.white, 'center', null);
       g.globalAlpha = 1;

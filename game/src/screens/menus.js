@@ -45,7 +45,7 @@ export class TitleScreen {
     const items = [{ label: 'New Game', act: () => app.newGame(H[this.h]) }];
     if (app.slot.firstGameDone) items.push({ label: 'Tower', value: () => HEIGHT_NAMES[{ short: 25, tall: 50, sky: 100 }[H[this.h]]], onSide: (d) => { this.h = (this.h + d + 3) % 3; }, act: () => { this.h = (this.h + 1) % 3; } });
     if (app.tower && !app.tower.fallen && !app.tower.won) items.unshift({ label: 'Continue', act: () => app.toRoof() });
-    this.menu = new Menu(items, { x: view.W / 2, y: 150, w: 150, h: 16, armAfter: 0.3 });
+    this.menu = new Menu(items, { x: () => view.W / 2, y: 150, w: 150, h: 16, armAfter: 0.3 });
   }
   update(dt) {
     this.t += dt;
@@ -79,7 +79,7 @@ export class RoofScreen {
       { label: 'Send next', act: () => this.send() },
       { label: 'Start', value: () => (this.landings[this.land] ? `Elevator to ${this.landings[this.land]}` : 'Roof door'), onSide: (d) => { this.land = (this.land + d + this.landings.length) % this.landings.length; }, act: () => { this.land = (this.land + 1) % this.landings.length; }, disabled: this.landings.length < 2 },
       { label: 'Map', act: () => app.openMap() },
-    ], { x: view.W - 92, y: 150, w: 160, h: 16, armAfter: 0.3 });
+    ], { x: () => view.W - 92, y: 150, w: 160, h: 16, armAfter: 0.3 });
     this.flash = new Set(T.lastSummary ? T.lastSummary.newRooms : []);
   }
   get ready() { return this.app.tower.ready(); }
@@ -178,7 +178,7 @@ export class PauseScreen {
       { label: `Mute: ${audio.muted ? 'on' : 'off'}`, act: () => { audio.toggleMute(); this.menu.items[2].label = `Mute: ${audio.muted ? 'on' : 'off'}`; } },
       { label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.overload(); } },
       { label: 'Quit to title', act: () => app.toTitle() },
-    ], { x: view.W / 2, y: 92, w: 160, h: 16, armAfter: 0.15 });
+    ], { x: () => view.W / 2, y: 92, w: 160, h: 16, armAfter: 0.15 });
   }
   update(dt) {
     if (input.pressed('pause') || input.pressed('back')) { this.app.resume(); return; }
@@ -187,8 +187,8 @@ export class PauseScreen {
   draw() {
     this.under.draw();
     rect(0, 0, view.W, 270, 'rgba(5,7,12,0.7)');
-    text('PAUSED', view.W / 2, 66, PAL.orange, 'center', PAL.ink, 2);
-    if (this.app.padLost) text('Controller disconnected', view.W / 2, 82, PAL.red, 'center');
+    text('PAUSED', view.W / 2, 56, PAL.orange, 'center', PAL.ink, 2);
+    if (this.app.padLost) text('Controller disconnected', view.W / 2, 76, PAL.red, 'center');
     this.menu.draw();
     text('Overload: hold to blow the black box (a full scan, then a blast)', view.W / 2, 200, PAL.grey, 'center');
   }
@@ -225,7 +225,7 @@ export class RideScreen {
 export class EndScreen {
   constructor(app, won) {
     this.app = app; this.name = won ? 'street' : 'fallen'; this.won = won; this.t = 0;
-    this.menu = new Menu([{ label: 'New tower', act: () => app.toTitle() }], { x: view.W / 2, y: 214, w: 140, h: 16, armAfter: 1 });
+    this.menu = new Menu([{ label: 'New tower', act: () => app.toTitle() }], { x: () => view.W / 2, y: 214, w: 140, h: 16, armAfter: 1 });
   }
   update(dt) { this.t += dt; this.menu.update(dt); }
   draw() {

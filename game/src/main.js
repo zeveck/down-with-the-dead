@@ -116,7 +116,8 @@ function boot() {
   input.onDisconnect = () => { if (app.screen && app.screen.name === 'play') { app.padLost = true; app.pause(); } };
   const cv = document.getElementById('screen');
   cv.addEventListener('pointerdown', (e) => { audio.start(); pointer.down = toLogical(e.clientX, e.clientY); });
-  cv.addEventListener('pointerup', (e) => { pointer.up = toLogical(e.clientX, e.clientY); });
+  cv.addEventListener('pointerup', (e) => { audio.start(); pointer.up = toLogical(e.clientX, e.clientY); });
+  addEventListener('touchend', () => audio.start());
   addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat) audio.toggleMute(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && app.screen?.name === 'play') app.pause(); });
   addEventListener('blur', () => { if (app.screen?.name === 'play') app.pause(); });
@@ -190,11 +191,15 @@ window.__game = {
   kill() { const f = app.play?.floor; if (!f) return false; const g0 = f.ctx.god; f.ctx.god = false; f.hero.invuln = 0; f.hurtHero(99, 'Debug'); f.ctx.god = g0; return true; },
   reveal(floor) { need(); const T = app.tower; const n = floor ?? app.play?.floor?.n; const m = T.mapOf(n); T.fd(n).rooms.forEach((r) => m.seen.add(r.i)); if (app.play?.floor?.n === n) app.play.floor.rooms.forEach((r) => { r.lit = true; r.fade = 1; }); return [...m.seen]; },
   give(n = 50) { app.slot.supplies += n; return app.slot.supplies; },
-  spawn(type = 'shambler', dx = 40) { const f = app.play?.floor; if (!f) return null; const z = f.makeZombie({ id: `dbg-${f.t.toFixed(2)}`, type, x: f.hero.x + dx * f.hero.face, room: f.roomAt(f.hero.x), asleep: false, awake: true, face: -f.hero.face, horde: true }); f.zombies.push(z); return z.id; },
+  spawn(type = 'shambler', dx = 40) { const f = app.play?.floor; if (!f) return null;
+    if (type === 'drum') { const d = { id: `dbg-d${f.drums.length}-${f.t.toFixed(2)}`, x: f.hero.x + dx * f.hero.face, room: f.roomAt(f.hero.x), y: 90, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 }; f.drums.push(d); return d.id; } const z = f.makeZombie({ id: `dbg-${f.t.toFixed(2)}`, type, x: f.hero.x + dx * f.hero.face, room: f.roomAt(f.hero.x), asleep: false, awake: true, face: -f.hero.face, horde: true }); f.zombies.push(z); return z.id; },
   step(n = 1) { for (let i = 0; i < n; i++) tick(); draw(); return this.state(); },
   route() { const f = app.play?.floor; if (!f) return null; return graphRoute(f.fd, f.hero.def.noVents ? 'u9' : 'std', f.roomAt(f.hero.x), f.hero.x); },
   floorGraph(n) { need(); const fd = app.tower.fd(n); const g = buildGraph(fd, 'std'); return { check: checkFloor(fd), entries: [...g.entries], edges: [...g.edges].map(([a, b]) => [a, [...b]]), rooms: fd.rooms.map((r) => ({ i: r.i, tpl: r.tpl, x0: r.x0, x1: r.x1, features: r.features.map((q) => q.t + '@' + q.x) })) }; },
   floorData(n) { need(); return app.tower.fd(n); },
+  // logical canvas point -> CSS pixel (for tapping canvas buttons in tests)
+  cssOf(x, y) { return { x: (x * view.scale + view.ox) / view.dpr, y: (y * view.scale + view.oy) / view.dpr }; },
+  view: () => ({ ...view }),
 };
 
 boot();
