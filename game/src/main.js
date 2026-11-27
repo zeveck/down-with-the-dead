@@ -288,6 +288,11 @@ function boot() {
       else { const el = d.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' })?.catch?.(() => {}); try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch {} }
     });
   }
+  // turning the phone upright covers the game ("Turn your phone sideways"): pause it
+  const upright = matchMedia('(orientation: portrait) and (pointer: coarse)');
+  const onTurn = () => { if (upright.matches && app.screen?.name === 'play') app.pause(); };
+  upright.addEventListener?.('change', onTurn);
+  addEventListener('resize', onTurn);
   document.addEventListener('visibilitychange', () => { if (document.hidden && app.screen?.name === 'play') app.pause(); });
   addEventListener('blur', () => { if (app.screen?.name === 'play') app.pause(); });
   // the loading bar: art, effects, voices and the title music, then the title
