@@ -236,9 +236,9 @@ export function psShape(ch, cx, cy, col = PS[ch] || PAL.white) {
   else if (ch === '△') { for (let i = 0; i < 6; i++) { rect(cx - Math.floor(i / 2) - 0, cy - 3 + i, 1, 1, col); rect(cx + Math.floor(i / 2), cy - 3 + i, 1, 1, col); } rect(cx - 3, cy + 2, 7, 1, col); }
 }
 // Draws the cap for action `a` at (x, y) (top-left, 9 px tall); returns its width.
-export function keycap(a, x, y) {
-  const name = input.label(a);
-  const fam = input.family();
+export function keycap(a, x, y) { return keycapName(input.label(a), x, y, input.family()); }
+// A cap for a given name ("W", "←", "✕") in a family's style.
+export function keycapName(name, x, y, fam = 'keyboard') {
   if (fam === 'ps' && PS[name]) {
     rect(x + 1, y, 7, 9, '#0a0d16'); rect(x, y + 1, 9, 7, '#0a0d16');
     psShape(name, x + 4, y + 4);

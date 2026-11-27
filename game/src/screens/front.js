@@ -2,12 +2,13 @@
 // play, and a yes/no prompt. Every one works by mouse, touch, keys and pad.
 import { text, rect, frame, PAL, view, ctx2d, textWidth, img, wrap, ring } from '../render.js';
 import { input } from '../input.js';
-import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, beginFrame, tapH, touchUI, TAP } from '../ui.js';
+import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, keycapName, beginFrame, tapH, touchUI, TAP } from '../ui.js';
+import { controls, keyLabel, currentPreset } from '../input.js';
 import { bg, ui as uiArt, item, tile } from '../assets.js';
-import { drawFrame, portrait } from '../sprites.js';
+import { drawFrame, portrait, anim } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
-import { prefs, saveSettings, HKEY } from '../settings.js';
+import { prefs, saveSettings, HKEY, hintsOn, setHints } from '../settings.js';
 import { painting, logo } from './menus.js';
 import { HERO_INFO, unlockedHeroes } from '../workshop.js';
 import { slotLine } from '../main.js';
@@ -234,6 +235,8 @@ export class SettingsScreen {
     // rumble is a controller's: the toggle shows while one is plugged in
     if (input.padConnected) row({ id: 'vib', label: T ? 'Pad rumble' : 'Controller vibration', value: () => (prefs.vibration ? 'on' : 'off'), act: () => { prefs.vibration = !prefs.vibration; saveSettings(); if (prefs.vibration) input.rumble(0.5, 0.3, 120); } });
     row({ id: 'shake', label: 'Screen shake and flashes', value: () => (prefs.shake ? 'on' : 'off'), act: () => { prefs.shake = !prefs.shake; saveSettings(); } });
+    row({ id: 'controls', label: 'Controls', act: () => this.app.open('controls') });
+    row({ id: 'hints', label: 'Show controls', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) });
     row({ id: 'howto', label: 'How to play', act: () => this.app.open('howto') });
     row({ id: 'sound', label: 'Sound Check', act: () => this.app.open('soundCheck') });
     if (window.gameReport?.shown?.()) row({ id: 'report', label: 'Report a bug', act: () => window.gameReport.open() });
@@ -305,7 +308,7 @@ export class HowToScreen {
       ['LISTEN', touch ? 'Stick down: listen' : 'Hold {down}: listen'],
       ['EASE IT OPEN', touch ? 'Use: quiet, a peek' : '{use}: quiet, a peek'],
       ['KICK IT IN', touch ? 'Kick: stuns. Loud!' : '{kick}: stuns. Loud!'],
-      ['SILENT FINISH', touch ? 'Kick a sleeper' : '{kick} a sleeper'],
+      ['TAKEDOWN', touch ? 'Use on a sleeper' : '{use} a sleeper'],
       ['BLACK BOX', 'Deaths map rooms'],
       ['RELAY LANDINGS', 'Flip the fuse box'],
     ][i];
@@ -327,11 +330,16 @@ export class HowToScreen {
       else if (door) { g.save(); g.translate(dx + (k - 0.2) * 60, fy - 18 - Math.sin((k - 0.2) * 4) * 10); g.rotate((k - 0.2) * 8); g.drawImage(door, -11, -18); g.restore(); }
       if (k > 0.2 && k < 0.6) text('WHAM!', dx + 14, y + 10, PAL.white, 'center', PAL.red, 1);
       drawFrame('shambler', 'idle', 0, dx + 34, fy, -1, { rot: k > 0.25 ? Math.sin(t * 14) * 0.12 : 0 });
-    } else if (i === 3) { // a sleeper, Zzz, the finish
+    } else if (i === 3) { // a sleeper, Zzz, the takedown: a stomp from above (Deuce's heel-drop)
       const k = (t % 2.2) / 2.2;
-      if (k < 0.6) { drawFrame('shambler', 'idle', 0, dx + 6, fy, -1, { sy: 0.8, rot: 0.22, sx: 1.05 }); text('z', dx + 10 + k * 6, y + 14 - k * 6, '#c8d8ff'); text('Z', dx + 15, y + 9, '#c8d8ff'); }
-      drawFrame('whisper', k > 0.45 && k < 0.65 ? 'kick' : 'idle', k > 0.5 ? 2 : 0, dx - 12 + Math.min(k, 0.45) * 20, fy, 1);
-      if (k >= 0.6) text('crunch', dx + 10, y + 10, '#7a8a6a', 'center');
+      const zx = dx + 8;
+      if (k < 0.62) { drawFrame('shambler', 'idle', 0, zx, fy, -1, { sy: 0.8, rot: 0.22, sx: 1.05 }); text('z', zx + 4 + k * 6, y + 14 - k * 6, '#c8d8ff'); text('Z', zx + 9, y + 9, '#c8d8ff'); }
+      else drawFrame('shambler', 'idle', 0, zx, fy + 2, -1, { sy: 0.45, rot: 0.5, sx: 1.1 });
+      const hasTd = !!anim('deuce', 'takedown');
+      if (k < 0.35) drawFrame('deuce', 'run', Math.floor(t * 10) % 4, dx - 22 + k * 40, fy, 1);
+      else if (k < 0.62 && hasTd) { const fr = k < 0.45 ? 0 : k < 0.55 ? 1 : 2; drawFrame('deuce', 'takedown', fr, zx - 8, fy - (fr === 1 ? 4 : 0), 1); }
+      else drawFrame('deuce', k < 0.62 ? 'kick' : 'idle', 2, zx - 10, fy, 1);
+      if (k >= 0.55 && k < 0.75) { text('THUD', zx, y + 10, PAL.white, 'center', '#3a4a2a'); for (let q = 0; q < 4; q++) rect(zx - 8 + q * 5 + Math.round((k - 0.55) * 20) * (q < 2 ? -1 : 1), fy - 1 - q % 2, 2, 1, '#8a7a6a'); }
     } else if (i === 4) { // the radio monitor with a map strip
       const m = uiArt('radio-monitor');
       if (m?.img) { const S = m.size[0] >= 128 ? 0.5 : 1; g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, x + w / 2 - m.size[0] * S / 2, y + 6, m.size[0] * S, m.size[1] * S); g.restore();
@@ -364,19 +372,46 @@ export class HowToScreen {
       ['Use', 'Pops up at the left'], ['Way up', 'Hold the stick up'], ['Crouch', 'Stick down'],
       ['Overload', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
     ];
-    const rows = [
-      ['Move', '{left}{right}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
+    if (fam === 'keyboard') return [
+      ['Move', ['left', 'right']], ['Use, door, stairs', ['use']], ['Crouch / listen', ['down']], ['Jump', ['jump']], ['Fire', ['fire']], ['Kick / takedown', ['kick']],
+      ['Special', ['special']], ['Overload (hold)', ['overload']], ['Map', ['map']], ['Controls hint', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
+    ];
+    return [
+      ['Move', '{move}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
       ['Crouch', 'hold {down}'], ['Way up', 'hold {up}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
     ];
-    if (fam === 'keyboard') rows.push(['Mute', '{M}'], ['Bug report', '{Ctrl}{Shift}{F}']);
-    return rows;
+  }
+  // The keyboard: the two layouts side by side, from the live bindings.
+  drawKeys(cx, y, cw) {
+    const p = currentPreset();
+    const heads = p === 'Both' ? ['WASD', 'ARROWS'] : p === 'WASD' ? ['WASD', ''] : p === 'Arrows' ? ['ARROWS', ''] : ['KEYS', ''];
+    const c1 = cx + cw - 62, c2 = cx + cw - 22;
+    text(heads[0], c1, y, PAL.cyan, 'center'); text(heads[1], c2, y, PAL.cyan, 'center');
+    y += 10;
+    const cap = (codes, x) => {
+      const names = codes.filter(Boolean).map(keyLabel);
+      if (!names.length) return;
+      const ws = names.map((n) => textWidth(n) + 6), W = ws.reduce((a, b) => a + b, 0) + (names.length - 1);
+      let xx = Math.round(x - W / 2);
+      names.forEach((n, i) => { keycapName(n, xx, y - 2, 'keyboard'); xx += ws[i] + 1; });
+    };
+    for (const [name, acts] of this.controls()) {
+      text(name, cx + 6, y, PAL.grey);
+      const k0 = acts.map((a) => controls.keys(a)[0]), k1 = acts.map((a) => controls.keys(a)[1]);
+      const single = acts.every((a) => controls.keys(a).length === 1);
+      if (single && p === 'Both') cap(k0, (c1 + c2) / 2); // B, M, H: the same in both
+      else { cap(k0, c1); if (k1.every(Boolean)) cap(k1, c2); }
+      y += 12;
+    }
+    text('E uses and Space jumps in both', cx + cw / 2, y + 1, '#8a90a0', 'center');
+    text('Change keys: Settings > Controls', cx + cw / 2, y + 10, '#8a90a0', 'center');
   }
   draw() {
     backdrop(this.under, 0.96); // the HUD's bright words must not ghost through
     text('HOW TO PLAY', 12, 10, PAL.orange, 'left', PAL.ink, 2);
     const fam = input.family();
     text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : fam === 'xbox' ? 'Xbox controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');
-    const cw = 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
+    const cw = fam === 'keyboard' ? 170 : 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
     for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 3), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
     const cx = view.W - cw - 8;
     drawPanel(cx, gy, cw, touchUI() ? 268 - TAP() - 4 - gy : 214, 0.95);
@@ -389,6 +424,7 @@ export class HowToScreen {
       text('Dying is how you scout', cx + cw / 2, Math.max(y + 2, 268 - TAP() - 16), PAL.cyan, 'center');
       return;
     }
+    if (fam === 'keyboard') { this.drawKeys(cx, y - 6, cw); this.board.draw(); return; }
     for (const [a, b] of this.controls()) {
       text(a, cx + 8, y, PAL.grey);
       if (b.includes('{') || /^[A-Z]$|Ctrl/.test(b)) {

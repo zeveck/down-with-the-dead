@@ -4,13 +4,17 @@ import { settings as fxSettings } from './fx.js';
 import { input } from './input.js';
 
 const KEY = 'dwtd-settings';
-const base = () => ({ vibration: true, shake: true, records: { deepest: { short: 0, tall: 0, sky: 0 }, fastestShort: null } });
+const base = () => ({ vibration: true, shake: true, hints: null, records: { deepest: { short: 0, tall: 0, sky: 0 }, fastestShort: null } });
 export const prefs = (() => {
   try { const p = JSON.parse(localStorage.getItem(KEY) || '{}'); const b = base(); return { ...b, ...p, records: { ...b.records, ...(p.records || {}), deepest: { ...b.records.deepest, ...(p.records?.deepest || {}) } } }; }
   catch { return base(); }
 })();
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} apply(); }
 export function apply() { fxSettings.shake = !!prefs.shake; input.vibration = !!prefs.vibration; }
+// The on-screen controls hint: on by default on keyboard and controller, off
+// on touch (the buttons are labelled), until the player sets it (H, pause, Settings).
+export const hintsOn = () => (prefs.hints ?? !input.touchSeen);
+export function setHints(v) { prefs.hints = !!v; saveSettings(); }
 export const HKEY = { 25: 'short', 50: 'tall', 100: 'sky' };
 export function noteDeepest(height, floor) {
   const k = HKEY[height]; if (!k) return;

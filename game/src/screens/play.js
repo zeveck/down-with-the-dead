@@ -5,7 +5,8 @@ import { Floor } from '../floor.js';
 import { Fx } from '../fx.js';
 import { soundEvents, audio } from '../audio.js';
 import { input } from '../input.js';
-import { promptLine, pointer } from '../ui.js';
+import { promptLine, pointer, keycap } from '../ui.js';
+import { hintsOn, setHints } from '../settings.js';
 import { HEROES } from '../crew.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
 import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
@@ -88,6 +89,7 @@ export class PlayScreen {
     }
     if (input.pressed('pause')) { this.app.pause(); return; }
     if (input.pressed('map')) { this.app.openMap(); return; }
+    if (input.pressed('hints')) { setHints(!hintsOn()); this.toast(hintsOn() ? 'Controls hint on' : `Controls hint off: ${input.label('hints')} shows it`, 'info'); }
     this.stripT = Math.max(0, this.stripT - dt);
     // slow motion on the biggest blasts (gameplay steps slow down with it)
     if (f.slowmo) {
@@ -131,6 +133,9 @@ export class PlayScreen {
     // touch Use button label
     const ut = h.useTarget;
     input.setUse(ut && !h.dead ? ut.label : null);
+    // standing still at a closed door ~0.4 s opens up its three choices (look only)
+    if (ut && ut.k === 'door' && ut.label === 'Open' && Math.abs(h.vx) < 5 && h.state === 'normal') { if (this.doorAt !== ut.door) { this.doorAt = ut.door; this.doorStand = 0; } this.doorStand += dt; }
+    else { this.doorAt = null; this.doorStand = 0; }
     if (f.request) this.handle(f.request);
   }
 
@@ -420,7 +425,9 @@ export class PlayScreen {
     if (h.dead || this.outro || this.intro) return;
     const X = Math.round(h.x - cam.x), top = oy + Math.round(h.y - h.h);
     const ut = h.useTarget;
-    if (ut && h.state !== 'creak') {
+    if (ut && h.state !== 'creak' && ut.k === 'door' && ut.label === 'Open' && !this.app.touch && this.doorStand >= 0.4 && h.listenT <= 0) {
+      this.drawDoorChoices(X, top - 21);
+    } else if (ut && h.state !== 'creak') {
       const s = this.app.touch ? ut.label : `{use} ${ut.label}`;
       const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8;
       rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
@@ -443,6 +450,55 @@ export class PlayScreen {
       g.beginPath(); g.moveTo(DX, oy + 50); g.lineTo(DX + dir * (20 + 70 * k), oy + 90); g.lineTo(DX, oy + 90); g.fill();
       ring(DX, oy + 40, 5, PAL.yellow, k, 2);
     }
+  }
+
+  // At a closed door, held still: the three choices as key caps with tiny
+  // icons, from the live bindings ("[W] ease open · [S] listen · [K] kick").
+  drawDoorChoices(X, y) {
+    const parts = [['use', 'door', 'ease open', PAL.yellow], ['down', 'ear', 'listen', PAL.cyan], ['kick', 'boot', 'kick', PAL.orange]];
+    const capW = (a) => promptLine(`{${a}}`, 0, 0, PAL.white, 'left', true);
+    const dot = textWidth('·') + 6;
+    const W = parts.reduce((t, [a, , w]) => t + capW(a) + 6 + textWidth(w) + 1, 0) + dot * 2 + 8;
+    const x0 = Math.max(2, Math.min(view.W - W - 2, Math.round(X - W / 2)));
+    rect(x0, y, W, 13, 'rgba(10,13,22,0.85)');
+    frame(x0, y, W, 13, PAL.orange);
+    let cx = x0 + 4;
+    parts.forEach(([a, icon, word, col], i) => {
+      if (i) { text('·', cx + 3, y + 5, PAL.grey, 'left', null); cx += dot; }
+      cx += keycap(a, cx, y + 2) + 1;
+      tinyIcon(icon, cx + 1, y + 4, col); cx += 8;
+      text(word, cx, y + 5, PAL.white, 'left', PAL.ink); cx += textWidth(word) + 1;
+    });
+  }
+
+  // The controls hint: a slim strip along the bottom from the live bindings.
+  hintText(full) {
+    const fam = input.family();
+    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold stick up: way up', 'Use pops up', 'Overload: in Pause'];
+    const L = ['{move} move', '{use} use', '{down} crouch', '{jump} jump', '{fire} fire', '{kick} kick', '{special} special', '{overload} overload'];
+    if (fam === 'keyboard') { if (full) L.push('{map} map'); L.push('{hints} hide'); }
+    else L.push('{map} map');
+    return L;
+  }
+  drawHintStrip(alpha = 1, bright = false) {
+    const g = this.app.g;
+    const W = view.W - 8;
+    let L = this.hintText(true);
+    const join = (l) => l.join(input.family() === 'touch' ? '  ·  ' : ' · ');
+    // drop the least needed until it fits
+    while (L.length > 4 && promptLine(join(L), 0, 0, PAL.white, 'left', true) > W) {
+      const drop = ['{map} map', '{hints} hide', '{overload} overload', '{special} special'].find((d) => L.includes(d));
+      if (!drop) { L = L.slice(0, -1); continue; }
+      L = L.filter((d) => d !== drop);
+    }
+    if (promptLine(join(L), 0, 0, PAL.white, 'left', true) > W) L = L.map((d) => d.replace(/ (crouch|special|overload)$/, ''));
+    // on touch, just under the floor line: the low button row owns the bottom
+    const sy = this.app.touch ? Math.round((this.floorY() + ROOM_H) * this.zoom()) + 3 : 259;
+    g.globalAlpha = alpha;
+    rect(0, sy, view.W, 11, bright ? 'rgba(10,13,22,0.9)' : 'rgba(10,13,22,0.72)');
+    rect(0, sy, view.W, 1, bright ? PAL.orange : 'rgba(255,255,255,0.08)');
+    promptLine(join(L), view.W / 2, sy + 4, bright ? PAL.white : '#c8ccd8', 'center');
+    g.globalAlpha = 1;
   }
 
   // A rack too tall to jump with a crate beside it (server rows): two faint
@@ -518,23 +574,26 @@ export class PlayScreen {
       text(t.text, view.W / 2, y + 4, col, 'center', null);
       g.globalAlpha = 1;
     });
-    // the controls strip, first 4 s of the first life
+    // the controls hint strip (H / pause / Settings), and the first life's
+    // first 4 s: the same strip, brighter (it was the only reminder before)
     // (only on the live screen: never under the pause menu, How to play, or a death's frozen frame)
-    if (this.stripT > 0 && this.app.screen === this && !this.dying) {
-      const g = this.app.g;
-      g.globalAlpha = Math.min(1, this.stripT);
-      let s = this.app.touch
-        ? 'Stick: move   Jump   Fire   Kick   Use pops up at doors'
-        : `{move} move  {jump} jump  {fire} fire  {kick} kick  {use} use  {down} crouch/listen`;
-      if (promptLine(s, 0, 0, PAL.white, 'left', true) > view.W - 8) s = `{jump} jump  {fire} fire  {kick} kick  {use} use  {down} listen`;
-      // on touch, just under the floor line: the low button row owns the bottom
-      const sy = this.app.touch ? Math.round((this.floorY() + ROOM_H) * this.zoom()) + 3 : 253;
-      rect(0, sy, view.W, 17, 'rgba(10,13,22,0.88)');
-      promptLine(s, view.W / 2, sy + 6, PAL.white, 'center');
-      g.globalAlpha = 1;
+    if (this.app.screen === this && !this.dying && !this.outro) {
+      if (hintsOn()) this.drawHintStrip(1, this.stripT > 0);
+      else if (this.stripT > 0) {
+        this.drawHintStrip(Math.min(1, this.stripT), true);
+        if (!this.app.touch) { const s = `{hints} keeps this on`; const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8; const sy = 247; this.app.g.globalAlpha = Math.min(1, this.stripT); rect(view.W / 2 - w / 2, sy, w, 11, 'rgba(10,13,22,0.88)'); promptLine(s, view.W / 2, sy + 4, PAL.yellow, 'center'); this.app.g.globalAlpha = 1; }
+      }
     }
   }
 }
+
+// 5x5 icons for the door choices
+const ICONS = {
+  door: ['####.', '#..#.', '#..#.', '#.##.', '####.'],
+  ear: ['.##..', '#..#.', '..#..', '.#...', '.#...'],
+  boot: ['.##..', '.##..', '.##..', '.###.', '####.'],
+};
+function tinyIcon(k, x, y, col) { ICONS[k].forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') rect(x + i, y + j - 1, 1, 1, col); }); }
 
 function heart(x, y, v) {
   // a pixel heart: v = 2 full, 1 half, 0 empty

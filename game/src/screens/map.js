@@ -148,10 +148,10 @@ export class MapScreen {
     this.t += dt;
     if (this.top === null) { this.top = this.cur - (this.tip ? 1 : Math.floor((this.rows - 1) / 2)); this.clampTop(); }
     if (this.duration) { if (this.t >= this.duration || (this.t > 0.5 && (input.pressed('confirm') || input.pressed('back')))) this.close(); return; }
-    // the key: Use (E / RB / R1), or the Key button on touch
+    // the key: E / RB / R1 (fixed menu keys), or the Key button on touch
     const kr = this.keyRect();
     if (pointer.down) this.downAt = { ...pointer.down };
-    if (input.pressed('use') || (kr && pointer.up && hit(kr, pointer.up) && hit(kr, this.downAt || {}))) { this.showKey = !this.showKey; audio.play('ui'); }
+    if (input.pressed('tabR') || (kr && pointer.up && hit(kr, pointer.up) && hit(kr, this.downAt || {}))) { this.showKey = !this.showKey; audio.play('ui'); }
     if (this.showKey) {
       if (input.pressed('back') || input.pressed('map') || input.pressed('pause') || (pointer.up && !(kr && hit(kr, pointer.up)) && !hitBack(pointer.up))) { this.showKey = false; input.block(); return; }
       this.menu.update(dt);
@@ -224,7 +224,7 @@ export class MapScreen {
       let lx = 8; const ly = 250;
       const items = [[(a, b) => icon('shambler', a, b, 1, COL.awake), 'awake'], [(a, b) => icon('shambler', a, b, 1, COL.asleep), 'asleep'], [(a, b) => icon('crate', a, b, 1, COL.crate), 'supplies'], [(a, b) => icon('death', a, b, 1, COL.death), 'death']];
       for (const [d, l] of items) { d(lx + 3, ly + 6); lx += 9; lx += text(l, lx, ly, PAL.grey) + 9; }
-      promptLine(`{use} ${this.showKey ? 'hide the key' : 'map key: every icon'}`, lx + 4, ly, PAL.yellow);
+      promptLine(`{tabR} ${this.showKey ? 'hide the key' : 'map key: every icon'}`, lx + 4, ly, PAL.yellow);
     }
     if (this.showKey) this.drawKey(s);
     this.menu.draw();

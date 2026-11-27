@@ -11,6 +11,7 @@ import { TitleScreen, RoofScreen, SignalLostScreen, PauseScreen, RideScreen, End
 import { LoadScreen, TowerSelectScreen, SettingsScreen, CreditsScreen, HowToScreen, ConfirmScreen } from './screens/front.js';
 import { WorkshopScreen, CrewCardScreen } from './screens/workshop.js';
 import { SoundCheckScreen, soundCheckHook } from './screens/soundcheck.js';
+import { ControlsScreen } from './screens/controls.js';
 import { pointer, beginFrame, buttonsShown } from './ui.js';
 import { HEROES } from './crew.js';
 import { prefs as settingsPrefs, noteDeepest, noteWin, HKEY } from './settings.js';
@@ -262,7 +263,7 @@ const app = {
   open(kind, opts = {}) {
     const back = this.screen;
     const ret = () => this.setScreen(back);
-    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen }[kind];
+    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen, controls: ControlsScreen }[kind];
     this.setScreen(new S(this, { back: ret, under: back, ...opts }));
   },
 };
@@ -278,7 +279,7 @@ function boot() {
   cv.addEventListener('pointerdown', (e) => { if (window.gameReport?.isOpen?.()) return; audio.start(); pointer.down = toLogical(e.clientX, e.clientY); pointer.x = pointer.down.x; pointer.y = pointer.down.y; pointer.held = true; input.last = e.pointerType === 'touch' ? 'touch' : (input.last === 'gamepad' ? 'keyboard' : input.last); });
   cv.addEventListener('pointerup', (e) => { if (window.gameReport?.isOpen?.()) return; audio.start(); pointer.up = toLogical(e.clientX, e.clientY); pointer.held = false; });
   addEventListener('touchend', () => audio.start());
-  addEventListener('keydown', (e) => { if (window.gameReport?.isOpen?.()) return; if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey) audio.toggleMute(); });
+  input.onMute = () => audio.toggleMute(); // M, or the key the player chose
   cv.addEventListener('pointermove', (e) => { const p = toLogical(e.clientX, e.clientY); pointer.x = p.x; pointer.y = p.y; });
   cv.addEventListener('wheel', (e) => { pointer.wheel += e.deltaY; e.preventDefault(); }, { passive: false });
   addEventListener('pointerup', () => { pointer.held = false; });

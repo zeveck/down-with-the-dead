@@ -5,33 +5,105 @@
 //   released (a button held through a death or a screen change does nothing).
 // - Up (stick): counts only within 30 degrees of straight up with more than
 //   0.6 tilt, and only after the stick came back below 0.3 since last time.
-export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'overload', 'map', 'pause', 'mute', 'confirm', 'back', 'tabL', 'tabR'];
+// Gameplay keys and buttons come from the player's bindings (controls.js,
+// gamegen's references/controls.md; Settings > Controls). Menus keep their
+// own fixed keys (arrows/WASD, Enter/Space, Esc) and read them directly.
+export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'overload', 'map', 'pause', 'mute', 'hints', 'confirm', 'back', 'tabL', 'tabR', 'navU', 'navD', 'navL', 'navR'];
 
-const KEYS = {
-  ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'],
-  ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
-  Space: ['jump', 'confirm'], Enter: ['confirm'], NumpadEnter: ['confirm'],
-  KeyJ: ['fire'], KeyX: ['fire'], KeyK: ['kick'], KeyC: ['kick'], KeyL: ['special'], KeyV: ['special'],
-  KeyE: ['use', 'tabR'], KeyQ: ['tabL'], BracketLeft: ['tabL'], BracketRight: ['tabR'], PageUp: ['tabL'], PageDown: ['tabR'], KeyB: ['overload'], Tab: ['map'], KeyN: ['map'],
-  Escape: ['pause', 'back'], KeyP: ['pause'], KeyM: ['mute'], Backspace: ['back'],
+// Both layouts on by default: slot 0 is the WASD layout, slot 1 the Arrows one.
+export const BINDINGS = {
+  left: { name: 'Move left', keys: ['KeyA', 'ArrowLeft'], pad: [14] },
+  right: { name: 'Move right', keys: ['KeyD', 'ArrowRight'], pad: [15] },
+  use: { name: 'Use', keys: ['KeyW', 'ArrowUp'], pad: [5] },
+  down: { name: 'Crouch / listen', keys: ['KeyS', 'ArrowDown'], pad: [13] },
+  jump: { name: 'Jump', keys: ['Space', 'KeyZ'], pad: [0] },
+  fire: { name: 'Fire', keys: ['KeyJ', 'KeyX'], pad: [2] },
+  kick: { name: 'Kick / Takedown', keys: ['KeyK', 'KeyC'], pad: [1] },
+  special: { name: 'Special', keys: ['KeyL', 'KeyV'], pad: [3] },
+  overload: { name: 'Overload (hold)', keys: ['KeyB'], pad: [4] },
+  map: { name: 'Map', keys: ['Tab', 'KeyN'], pad: [8] },
+  hints: { name: 'Show controls', keys: ['KeyH'], pad: [] },
+  mute: { name: 'Mute', keys: ['KeyM'], pad: [] },
+  pause: { name: 'Pause', keys: ['Escape', 'KeyP'], pad: [9], fixed: true },
 };
-// Standard-mapping gamepad buttons.
-const PAD = {
-  0: ['jump', 'confirm'], 1: ['kick', 'back'], 2: ['fire'], 3: ['special'], 4: ['overload', 'tabL'], 5: ['use', 'tabR'],
-  6: ['special'], 7: ['fire'], 8: ['map'], 9: ['pause'], 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'],
-};
+export const LAYOUT_ACTIONS = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special'];
+export const controls = (typeof window !== 'undefined' && window.gameControls)
+  ? window.gameControls.setup({ key: 'dwtd', actions: BINDINGS })
+  : null;
+// The presets: both layouts (the default), or one of them alone.
+export const PRESETS = ['WASD', 'Arrows', 'Both'];
+function presetKeys(p) {
+  const out = {};
+  for (const [a, b] of Object.entries(BINDINGS)) {
+    if (b.fixed) continue;
+    out[a] = LAYOUT_ACTIONS.includes(a) && p !== 'Both' ? [b.keys[p === 'WASD' ? 0 : 1]] : b.keys.slice();
+  }
+  return out;
+}
+export function currentPreset() {
+  if (!controls) return 'Both';
+  for (const p of PRESETS) {
+    const k = presetKeys(p);
+    if (Object.keys(k).every((a) => controls.keys(a).join() === k[a].join())) return p;
+  }
+  return 'Custom';
+}
+export function applyPreset(p) {
+  const pads = Object.fromEntries(Object.keys(BINDINGS).map((a) => [a, controls.pad(a)]));
+  controls.reset();
+  if (p !== 'Both') for (const a of LAYOUT_ACTIONS) controls.clear(a, p === 'WASD' ? 1 : 0);
+  // a preset changes keys only: the controller's buttons stay as chosen
+  for (const [a, list] of Object.entries(pads)) if (list.length && list[0] !== controls.pad(a)[0]) controls.bindPad(a, 0, list[0]);
+  kbSlot = 0;
+}
 
-const src = { key: {}, touch: {}, pad: {} };   // raw held, per source
+// Always-on extras, unless the player gave that key or button to another action.
+const KEY_EXTRA = { KeyE: 'use', Space: 'jump' };
+const PAD_EXTRA = { 7: 'fire', 6: 'special', 12: 'up' };
+// Menu keys (fixed).
+const MENU_KEYS = {
+  ArrowUp: ['navU'], KeyW: ['navU'], ArrowDown: ['navD'], KeyS: ['navD'], ArrowLeft: ['navL'], KeyA: ['navL'], ArrowRight: ['navR'], KeyD: ['navR'],
+  Space: ['confirm'], Enter: ['confirm'], NumpadEnter: ['confirm'], Escape: ['back'], Backspace: ['back'],
+  KeyQ: ['tabL'], BracketLeft: ['tabL'], PageUp: ['tabL'], KeyE: ['tabR'], BracketRight: ['tabR'], PageDown: ['tabR'],
+};
+const MENU_PAD = { 0: ['confirm'], 1: ['back'], 4: ['tabL'], 5: ['tabR'], 12: ['navU'], 13: ['navD'], 14: ['navL'], 15: ['navR'] };
+// A gameplay action's keyboard name: which layout's key to show follows the
+// movement keys the player last used (so with both on, the prompts match the hand).
+let kbSlot = 0;
+function keyActs(code) {
+  const out = [];
+  const a = controls ? controls.keyAction(code) : null;
+  if (a) {
+    out.push(a);
+    if (a === 'use') out.push('up'); // Use, held 0.3 s, also takes an upward way
+  } else if (KEY_EXTRA[code]) { out.push(KEY_EXTRA[code]); if (KEY_EXTRA[code] === 'use') out.push('up'); }
+  for (const m of MENU_KEYS[code] || []) out.push(m);
+  return out;
+}
+function padActs(i) {
+  const out = [];
+  const a = controls ? controls.padAction(i) : null;
+  if (a) out.push(a);
+  else if (PAD_EXTRA[i]) out.push(PAD_EXTRA[i]);
+  for (const m of MENU_PAD[i] || []) out.push(m);
+  return out;
+}
+
+const src = { key: {}, touch: {}, pad: {} };
+const keyHeld = {}; // code -> the actions it pressed   // raw held, per source
 const queue = new Set();                          // presses since last update
 const held = {}, pressed = {}, prevHeld = {}, blocked = {};
 let stick = { x: 0, y: 0 }, padStick = { x: 0, y: 0 }, touchStick = { x: 0, y: 0, on: false };
 let upArmed = true;
 let navRepeat = { dir: null, t: 0 };
 let navOut = null;
+let padPrev = [];
 
 export const input = {
   last: 'keyboard', padId: '', padConnected: false, touchSeen: false,
-  onDisconnect: null, onAnyInput: null,
+  onDisconnect: null, onAnyInput: null, onMute: null,
+  capture: null, // the Controls screen listening for a key or button: { key(code, down), pad(i, down) }
+  get kbSlot() { return kbSlot; },
   held: (a) => !!held[a],
   pressed: (a) => !!pressed[a],
   stick: () => stick,
@@ -73,21 +145,29 @@ function init({ touchRoot }) {
   addEventListener('keydown', (e) => {
     if (reportOpen()) return; // the player is typing a bug report
     if (e.ctrlKey && e.shiftKey) return; // Ctrl+Shift+F is the bug report
-    const acts = KEYS[e.code];
     mark('keyboard');
-    if (!acts) return;
+    if (input.capture) { e.preventDefault(); if (!e.repeat) input.capture.key?.(e.code, true); return; }
+    const acts = keyActs(e.code);
+    if (!acts.length) return;
     e.preventDefault();
     if (e.repeat) return;
-    for (const a of acts) { src.key[a] = true; queue.add(a); }
+    // the movement keys say which layout is in the player's hands
+    const a = controls?.keyAction(e.code);
+    if (a && ['left', 'right', 'use', 'down'].includes(a)) { const i = controls.keys(a).indexOf(e.code); if (i >= 0) kbSlot = i; }
+    keyHeld[e.code] = acts;
+    for (const a2 of acts) { src.key[a2] = true; queue.add(a2); }
+    if (acts.includes('mute')) input.onMute?.();
   });
   addEventListener('keyup', (e) => {
-    const acts = KEYS[e.code];
-    if (!acts) return;
+    if (input.capture) { e.preventDefault(); input.capture.key?.(e.code, false); return; }
+    // let go of whatever this key does now, and whatever it did before a rebind
+    const acts = [...keyActs(e.code), ...(keyHeld[e.code] || [])];
+    delete keyHeld[e.code];
+    if (!acts.length) return;
     if (!reportOpen()) e.preventDefault(); // a key let go while typing still lets go
-
     for (const a of acts) src.key[a] = false;
   });
-  addEventListener('blur', () => { src.key = {}; src.touch = {}; });
+  addEventListener('blur', () => { src.key = {}; src.touch = {}; for (const k in keyHeld) delete keyHeld[k]; });
   addEventListener('gamepadconnected', (e) => { input.padConnected = true; input.padId = e.gamepad.id; });
   addEventListener('gamepaddisconnected', () => { input.padConnected = false; src.pad = {}; input.onDisconnect?.(); });
   if (touchRoot) initTouch(touchRoot);
@@ -165,14 +245,22 @@ function readPad() {
     if (open && b1 && !readPad.b1) window.gameReport.close();
     readPad.b1 = b1;
     // keep the states (so the closing press does nothing else) but act on none
-    pad.buttons.forEach((b, i) => { if ((b.pressed || b.value > 0.5) && PAD[i]) for (const a of PAD[i]) { src.pad[a] = true; blocked[a] = true; } });
+    pad.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) for (const a of padActs(i)) { src.pad[a] = true; blocked[a] = true; } });
     return;
   }
   readPad.b1 = !!(pad.buttons[1] && pad.buttons[1].pressed);
   let any = false;
-  pad.buttons.forEach((b, i) => {
-    const on = b.pressed || b.value > 0.5;
-    if (on && PAD[i]) { for (const a of PAD[i]) src.pad[a] = true; any = true; }
+  const now = pad.buttons.map((b) => !!(b.pressed || b.value > 0.5));
+  if (input.capture) { // the Controls screen is listening: raw edges, no actions
+    now.forEach((on, i) => { if (on !== !!padPrev[i]) input.capture.pad?.(i, on); });
+    padPrev = now;
+    if (now.some(Boolean) && input.last !== 'gamepad') mark('gamepad'); else if (now.some(Boolean)) input.last = 'gamepad';
+    return;
+  }
+  padPrev = now;
+  now.forEach((on, i) => {
+    const acts = on ? padActs(i) : [];
+    if (acts.length) { for (const a of acts) src.pad[a] = true; any = true; } else if (on) any = true;
   });
   const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
   if (Math.hypot(x, y) > 0.25) { padStick = { x, y }; any = true; }
@@ -198,6 +286,10 @@ function update(dt) {
   if (m > 0.6 && ang <= 30 && (upArmed || prevHeld.upStick)) { stickUp = true; upArmed = false; }
   prevHeld.upStick = stickUp;
   if (stickUp) stickActs.up = true;
+  if (stickActs.left) stickActs.navL = true;
+  if (stickActs.right) stickActs.navR = true;
+  if (stickActs.down) stickActs.navD = true;
+  if (stickActs.up) stickActs.navU = true;
 
   for (const a of ACTIONS) {
     const raw = rawHeld(a) || !!stickActs[a];
@@ -215,28 +307,62 @@ function update(dt) {
   // Menu navigation: a fresh press, or a held direction repeating
   // after 350 ms, every 120 ms.
   navOut = null;
-  for (const d of ['up', 'down', 'left', 'right']) if (pressed[d]) { navOut = d; navRepeat = { dir: d, t: 0.35 }; }
+  const NAV = { up: 'navU', down: 'navD', left: 'navL', right: 'navR' };
+  for (const d of ['up', 'down', 'left', 'right']) if (pressed[NAV[d]]) { navOut = d; navRepeat = { dir: d, t: 0.35 }; }
   if (!navOut && navRepeat.dir) {
-    if (!held[navRepeat.dir] && !(navRepeat.dir === 'up' && m > 0.6 && ang <= 45)) navRepeat.dir = null;
+    if (!held[NAV[navRepeat.dir]] && !(navRepeat.dir === 'up' && m > 0.6 && ang <= 45)) navRepeat.dir = null;
     else if ((navRepeat.t -= dt) <= 0) { navOut = navRepeat.dir; navRepeat.t = 0.12; }
   }
 }
 
-// The right name for a control on the device in use.
-const NAMES = {
-  keyboard: { use: 'E', kick: 'K', fire: 'J', jump: 'Space', down: 'S', up: 'W', special: 'L', overload: 'hold B', map: 'Tab', pause: 'Esc', move: 'A/D', confirm: 'Enter', back: 'Esc', tabL: 'Q', tabR: 'E' },
-  touch: { use: 'Use', kick: 'Kick', fire: 'Fire', jump: 'Jump', down: 'stick down', up: 'stick up', special: 'Special', overload: 'Pause > Overload', map: 'Map', pause: 'Pause', move: 'stick', confirm: 'Tap', back: 'Back', tabL: '<', tabR: '>' },
-  ps: { use: 'R1', kick: '\u25cb', fire: '\u25a1', jump: '\u2715', down: 'Down', up: 'Up', special: '\u25b3', overload: 'hold L1', map: 'Create', pause: 'Options', move: 'stick', confirm: '\u2715', back: '\u25cb', tabL: 'L1', tabR: 'R1' },
-  xbox: { use: 'RB', kick: 'B', fire: 'X', jump: 'A', down: 'Down', up: 'Up', special: 'Y', overload: 'hold LB', map: 'View', pause: 'Menu', move: 'stick', confirm: 'A', back: 'B', tabL: 'LB', tabR: 'RB' },
+// The right name for a control on the device in use: every prompt, sign,
+// key cap and list asks here, and keys come from the live bindings.
+const FIXED = {
+  keyboard: { confirm: 'Enter', back: 'Esc', tabL: 'Q', tabR: 'E', pause: 'Esc' },
+  touch: { use: 'Use', kick: 'Kick', fire: 'Fire', jump: 'Jump', down: 'stick down', up: 'stick up', special: 'Special', overload: 'Pause > Overload', map: 'Map', pause: 'Pause', move: 'stick', confirm: 'Tap', back: 'Back', tabL: '<', tabR: '>', hints: 'Settings', mute: 'Pause menu' },
 };
+// Pad button names by family and standard index.
+const PADN = {
+  ps: ['\u2715', '\u25cb', '\u25a1', '\u25b3', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right'],
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'],
+  nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '-', '+', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'],
+};
+const PAD_MENU = { confirm: 0, back: 1, tabL: 4, tabR: 5 };
+export function padName(fam, i) { return (PADN[fam] || PADN.xbox)[i] ?? `B${i}`; }
 export function padFamily(id) {
   if (/045e|xbox|xinput/i.test(id)) return 'xbox'; // "Xbox Wireless Controller" also says "wireless controller"
   if (/054c|dualsense|dualshock|playstation|wireless controller/i.test(id)) return 'ps';
   if (/057e|pro controller|joy-con/i.test(id)) return 'nintendo';
   return 'xbox';
 }
+// The key for an action in the layout in use ('' if none).
+export function keyFor(a, slot = kbSlot) {
+  if (!controls) return '';
+  const ks = controls.keys(a);
+  const code = ks[slot] ?? ks[0];
+  return code ? controls.label(code) : '';
+}
+export function keyLabel(code) { return controls ? controls.label(code) : code; }
 function label(name) {
   const fam = input.last === 'gamepad' ? padFamily(input.padId) : input.last;
-  return (NAMES[fam] || (fam === 'nintendo' ? NINTENDO : NAMES.keyboard))[name] || name;
+  if (fam === 'touch') return FIXED.touch[name] || name;
+  if (fam === 'keyboard') {
+    if (FIXED.keyboard[name] && !BINDINGS[name]?.keys?.length) return FIXED.keyboard[name];
+    if (name === 'move') { const l = keyFor('left'), r = keyFor('right'); return `${l}/${r}`; }
+    if (name === 'up') return keyFor('use');
+    if (name === 'pause') return 'Esc';
+    if (BINDINGS[name]) { const k = keyFor(name) || '-'; return name === 'overload' ? `hold ${k}` : k; }
+    return FIXED.keyboard[name] || name;
+  }
+  // a controller
+  if (name === 'move') return 'stick';
+  if (name === 'up') return 'Up';
+  if (PAD_MENU[name] != null) return padName(fam, PAD_MENU[name]);
+  if (BINDINGS[name]) {
+    const p = controls ? controls.pad(name)[0] : BINDINGS[name].pad[0];
+    if (p == null) return '-';
+    const n = padName(fam, p);
+    return name === 'overload' ? `hold ${n}` : n;
+  }
+  return name;
 }
-const NINTENDO = { ...NAMES.xbox, kick: 'A', fire: 'Y', jump: 'B', special: 'X', confirm: 'B', back: 'A', use: 'R', overload: 'hold L', tabL: 'L', tabR: 'R', map: '-', pause: '+' };

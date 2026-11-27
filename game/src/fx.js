@@ -622,14 +622,14 @@ export class Fx {
         // the last five: the number alone, big, punching in each second
         const fr = h.siege.left - Math.floor(h.siege.left), sc = fr > 0.85 ? 6 : 5;
         const w = 64;
-        rect(view.W / 2 - w / 2, 214, w, 38, 'rgba(40,6,10,0.88)'); frame(view.W / 2 - w / 2, 214, w, 38, PAL.red);
-        text(String(left), view.W / 2, 220 - (sc - 5) * 3, left <= 2 ? PAL.white : PAL.yellow, 'center', PAL.red, sc, true);
-        text('HOLD OUT', view.W / 2, 255, PAL.red, 'center', PAL.ink, 1, true);
+        rect(view.W / 2 - w / 2, 206, w, 38, 'rgba(40,6,10,0.88)'); frame(view.W / 2 - w / 2, 206, w, 38, PAL.red);
+        text(String(left), view.W / 2, 212 - (sc - 5) * 3, left <= 2 ? PAL.white : PAL.yellow, 'center', PAL.red, sc, true);
+        text('HOLD OUT', view.W / 2, 247, PAL.red, 'center', PAL.ink, 1, true);
       } else {
         const s = `HOLD OUT ${left}`;
         const w = textWidth(s, 2, true) + 10;
-        rect(view.W / 2 - w / 2, 232, w, 18, 'rgba(40,6,10,0.85)'); frame(view.W / 2 - w / 2, 232, w, 18, PAL.red);
-        text(s, view.W / 2, 235, Math.floor(h.siege.left * 2) % 2 ? PAL.white : PAL.red, 'center', PAL.ink, 2, true);
+        rect(view.W / 2 - w / 2, 224, w, 18, 'rgba(40,6,10,0.85)'); frame(view.W / 2 - w / 2, 224, w, 18, PAL.red);
+        text(s, view.W / 2, 227, Math.floor(h.siege.left * 2) % 2 ? PAL.white : PAL.red, 'center', PAL.ink, 2, true);
       }
     }
   }

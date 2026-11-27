@@ -45,7 +45,7 @@ const LABEL = {
   'empty-click': 'Empty click', 'rocket-launch': 'Rocket launcher', 'turret-shot': 'Turret shot', 'turret-beep': 'Turret beep', 'zombie-hit': 'Bullet hits',
   explosion: 'Explosion', 'overload-blast': 'Overload blast', 'breach-beep': 'Breach charge', 'scan-pulse': 'Scan pulse', 'overload-whine': 'Overload whine',
   'zombie-groan': 'Groan', 'zombie-bite': 'Bite', 'runner-screech': 'Runner screech', 'screamer-shriek': 'Screamer shriek', 'bloater-pop': 'Bloater pop', 'acid-sizzle': 'Acid sizzle', 'brute-roar': 'Brute roar',
-  'crawler-skitter': 'Crawler skitter', 'wake-sting': 'Wake up!', 'horde-loop': 'The horde', 'zombie-splat': 'Splat', 'silent-crunch': 'Silent finish',
+  'crawler-skitter': 'Crawler skitter', 'wake-sting': 'Wake up!', 'horde-loop': 'The horde', 'zombie-splat': 'Splat', 'silent-crunch': 'Takedown',
   hurt: 'Ouch', 'death-male': 'Death grunt (m)', 'death-female': 'Death grunt (f)', 'robot-shutdown': 'Robot shutdown', 'roll-whoosh': 'Roll', 'shoulder-slam': 'Shoulder slam', 'smoke-puff': 'Smoke',
   'heal-chime': 'Patch up', 'elbow-drop': 'Elbow drop', 'shield-hum': 'Overcharge', 'mist-whoosh': 'Mist dash', jump: 'Jump', land: 'Land', 'steps-shoes': 'Footsteps', 'steps-bare': 'Bare feet',
   'door-creak': 'Door creak', 'door-kick': 'Door kick', 'door-kick-shove': 'Shove', 'door-smash': 'Brute smash', 'lockdown-slam': 'Lockdown', 'vault-door': 'Vault door', 'revolving-door': 'Revolving door',
@@ -769,7 +769,7 @@ export class SoundCheckScreen {
       const L = LY(), by = L.top + 2, bh = touchUI() ? L.rowH + 4 : 18;
       rect(bx, by, bw + 60, bh, 'rgba(168,34,44,0.92)'); frame(bx, by, bw + 60, bh, PAL.yellow);
       text('Sound is off', bx + 8, by + Math.round((bh - 5) / 2), PAL.white, 'left', PAL.ink);
-      text(input.family() === 'keyboard' ? '(M)' : '', bx + 80, by + Math.round((bh - 5) / 2), PAL.grey, 'left', PAL.ink);
+      text(input.family() === 'keyboard' ? `(${input.label('mute')})` : '', bx + 80, by + Math.round((bh - 5) / 2), PAL.grey, 'left', PAL.ink);
     }
     this.board.draw();
     // scroll bar

@@ -12,6 +12,7 @@ import { audio } from '../audio.js';
 import { HEROES } from '../crew.js';
 import { HEIGHT_NAMES } from '../consts.js';
 import { drawFloorStrip } from './map.js';
+import { hintsOn, setHints } from '../settings.js';
 import { cosmetic as cr } from '../rng.js';
 
 // Paintings are 600x270 with the important part in the centre 480.
@@ -46,7 +47,7 @@ function staticNoise(x, y, w, h, n, a = 0.5) {
   for (let i = 0; i < n; i++) rect(x + cr.int(0, w - 1), y + cr.int(0, h - 1), cr.int(1, 3), 1, cr.chance(0.5) ? `rgba(200,210,230,${a})` : `rgba(20,26,46,${a + 0.1})`);
 }
 const ARM_AFTER = 0.6, ARM_QUIET = 0.3; // the Roof takes a pick only after this
-const ACTIONS_ANY = () => ['confirm', 'jump', 'fire', 'kick', 'use', 'left', 'right', 'up', 'down', 'special', 'back', 'pause'].some((a) => input.pressed(a));
+const ACTIONS_ANY = () => ['confirm', 'jump', 'fire', 'kick', 'use', 'left', 'right', 'up', 'down', 'special', 'back', 'pause', 'navU', 'navD', 'navL', 'navR'].some((a) => input.pressed(a));
 
 export class TitleScreen {
   constructor(app) {
@@ -407,11 +408,12 @@ export class PauseScreen {
       { label: 'Map', act: () => app.openMap(true) },
       { label: 'How to play', act: () => app.open('howto') },
       { label: 'Settings', act: () => app.open('settings') },
+      { label: 'Controls hint', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) },
     ];
     if (window.gameReport?.shown?.()) items.push({ label: 'Report a bug', act: () => window.gameReport.open() });
     items.push({ label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.overload(); } });
     items.push({ label: 'Save and quit', act: () => app.saveAndQuit() });
-    this.menu = new Menu(items, { x: () => view.W / 2, y: 72, w: 160, h: 16, armAfter: 0.15, touch: { cols: 2, w: 132, y: 78, gap: 4 } });
+    this.menu = new Menu(items, { x: () => view.W / 2, y: 72, w: 160, h: 15, gap: 3, armAfter: 0.15, touch: { cols: 3, w: 126, y: 78, gap: 4 } });
   }
   update(dt) {
     if (window.gameReport?.isOpen?.()) return;
@@ -422,8 +424,8 @@ export class PauseScreen {
     this.under.draw();
     rect(0, 0, view.W, 270, 'rgba(5,7,12,0.62)');
     const n = this.menu.items.length;
-    if (this.menu.grid) { const rs = this.menu.rects(), b = rs[rs.length - 1]; drawPanel(view.W / 2 - 146, 40, 292, b.y + b.h + 8 - 40); }
-    else drawPanel(view.W / 2 - 100, 40, 200, 40 + n * 20);
+    if (this.menu.grid) { const rs = this.menu.rects(), b = rs[rs.length - 1], pw = 3 * 126 + 8 + 20; drawPanel(view.W / 2 - pw / 2, 40, pw, b.y + b.h + 8 - 40); }
+    else drawPanel(view.W / 2 - 100, 40, 200, 38 + n * 18);
     text('PAUSED', view.W / 2, 50, PAL.orange, 'center', PAL.ink, 2);
     if (this.app.padLost) text('Controller disconnected', view.W / 2, 66, PAL.red, 'center');
     else text(`Floor ${this.under.floor.n} of ${this.app.tower.height}`, view.W / 2, 66, PAL.grey, 'center');
