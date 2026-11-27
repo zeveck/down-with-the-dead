@@ -74,7 +74,7 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 | Overload (hold 1.5 s) | B | B |
 | Map / Pause / Mute | Tab / Esc / M | Tab / Esc / M |
 
-E (Use) and Space (Jump) also keep working. W/↑ counts as Use only on a fresh press (and, held 0.3 s, takes an upward way as before), so running never triggers it. How to play shows the two layouts side by side.
+E (Use) and Space (Jump) also keep working. W/↑ is Use, so a tap at the stairs down takes them (as at any door, switch or upward way); it counts only on a fresh press (and, held 0.3 s, takes an upward way as before), so running never triggers it. How to play shows the two layouts side by side.
 
 **On-screen controls hint** (request 33): a slim, unobtrusive strip along the bottom of the play screen listing the current bindings for the device in use (e.g. "← → move · ↑ use · Z jump · X fire · C kick · V special · hold B overload"), drawn from the live bindings, so it always matches the chosen layout or remap; on a controller it shows the button symbols. **On by default**, toggled any time with **H** on the keyboard, or from the pause menu and Settings → "Show controls" (on a controller, View/Create stays the Map), remembered with the settings. Context prompts (Open, Takedown, Stairs) keep working as before. On touch it's off by default (the buttons are labelled) but can be turned on in Settings.
 
