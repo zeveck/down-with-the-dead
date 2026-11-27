@@ -16,3 +16,23 @@ Budget: $50 (up to $20 for design mockups; unspent mockup money returns to the p
 | roof-hub | mockups/roof-hub.jpg (+ -600x270) | nanogen pro 21:9 | empty rooftop, radio, mast | 1 | $0.13 |
 
 Running total: $1.92 (mockups). Notes: palette has 40 colours (added dark suit grey, olive, pale blue); mocks show real guns, not magenta, so weapon masks of base sprites are marked by hand; roof-hub radio display has a few text-like squiggles to paint out in production.
+
+## Audio (done 2026-11-27)
+
+Music: 6 tracks × 120 s + 2 stings (game/assets/audio/music/). Sound effects: 92 files incl. variants (audio/sfx/). Voice: 25 files, one premade voice per hero by role (audio/vo/). All in game/assets/audio/manifest.json, loudness evened, no clipping. Not yet heard by a person.
+
+Cost: ElevenLabs credits 193,258 → 181,695 (≈11,560 used ≈ $4.20 real). At gamegen's flat estimate rates: music $3.68 + 97 sfx tries $11.64 + 24 voice $0.24 = $15.56. Budget is tracked at the flat rate (the cautious figure).
+
+Running total (flat rates): mockups $1.92 + audio $15.56 = $17.48
+
+## Scenery, props and UI (done 2026-11-27)
+
+209 PNGs in game/assets/{tiles,items,bg,ui}, listed in game/assets/env-manifest.json: tiles for 5 zones, every named prop and two-state prop, weapons, radio monitor, skyline (2 layers), title, street-dawn, roof-hub, UI panel/buttons, 20 Workshop icons, app icon. nanogen 10 × $0.134 = $1.34; imagegen2 23 calls ≈ $1.27. **$2.61.** Notes: shared tiles across some zones (z3 vent = z2; z1/2/5 shaft = z4); palette flattens textures, so add warm room light as a code tint; door sprite drawn behind its frame.
+
+Running total (flat rates): $20.09
+
+## Characters (done 2026-11-27)
+
+8 heroes (idle, run 4, shoot 2, kick 3, crouch-shoot 2, crawl 2 [not UNIT-9], special 2), 6 zombies (idle, walk 4, attack 2), 8 portraits, 7 risen sets in code. 167 imagegen2 images (via anim8gen) for 161 accepted frames and portraits, ≈ $0.063 per accepted frame. **$10.10.** Files: game/assets/sprites/ (+ manifest.json), game/assets/ui/portraits/. Contact sheets: .gamegen/candidates/chars/sheets/.
+
+Running total (flat rates): $30.19 of $50

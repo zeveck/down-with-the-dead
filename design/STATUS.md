@@ -51,8 +51,8 @@
 - [x] 3 Design review (2 rounds): round 1 (29 findings) and round 2 (22) refined; converged, nothing open. Overload + upgrades added by the person. Est. ~$39 of $50.
 - [x] Mockups: all 8 heroes, 6 zombies, risen, Nick portrait, lineup, 5 zone cutaways, roof-hub; $1.92 (design/mockups/)
 - [x] Design page on the plans site (approved): https://synapticnoise.com/plans/down-with-the-dead/ (card on https://synapticnoise.com/plans/, status Planned). Design shared there instead of claude.ai, per plans.md. Music discussion section added.
-- [ ] 4 Art, animation and audio (+ art sheet on the plans site)
-- [ ] 5 Build (milestones: core, art+sound, content, whole game, polish)
+- [x] 4 Art, animation and audio: characters $10.10, scenery/UI $2.61, audio $15.56 (flat rate; ≈$4.20 real credits); total with mockups $30.19 of $50. Art sheet: in progress.
+- [ ] 5 Build (milestones: core, art+sound, content, whole game, polish): milestone 1 (playable core with shapes) in progress. Game folder is now a git repo (local only).
 - [ ] 6 Play-test
 - [ ] 7 Final review
 - [ ] 8 Polish pass
