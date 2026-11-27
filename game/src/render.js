@@ -50,6 +50,12 @@ export function resize() {
   buf.width = W; buf.height = H;
   g.imageSmoothingEnabled = false;
 }
+// A size change the browser didn't announce (a phone settling its viewport
+// as the page loads): checked before each frame is drawn.
+export function checkSize() {
+  const dpr = window.devicePixelRatio || 1;
+  if (Math.round(innerWidth * dpr) !== view.devW || Math.round(innerHeight * dpr) !== view.devH || dpr !== view.dpr) resize();
+}
 export function present() {
   sctx.imageSmoothingEnabled = false;
   sctx.fillStyle = PAL.navy;

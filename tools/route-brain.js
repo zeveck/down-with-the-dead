@@ -52,6 +52,11 @@
   }
 
   function brain(f, path, mem, clips) {
+    const out = decide(f, path, mem, clips);
+    mem.jumpHeld = out.keys.includes('jump');
+    return out;
+  }
+  function decide(f, path, mem, clips) {
     const h = f.hero;
     if (h.dead) return { keys: [], why: 'dead' };
     // up on a prop and walking into a lintel or wall: step off the other way
@@ -66,6 +71,19 @@
     // ---- a lit drum (its fuse is short): away from it, before anything else
     const lit = (f.drums || []).find((d) => d.state === 'fuse' && Math.abs(d.x - h.x) < 90);
     if (lit && h.state !== 'vent') return { keys: [lit.x > h.x ? 'left' : 'right'], why: 'run from a lit drum' };
+    // ---- a brute's charge, whatever else is near: stand and jump it at 46-60 px
+    for (const z of f.zombies) {
+      if (z.type !== 'brute' || !z.charge || z.vent !== null || Math.abs(z.y - h.y) > 20) continue;
+      const dx = z.x - h.x, ad = Math.abs(dx);
+      if (z.vx && Math.sign(z.vx) === Math.sign(-dx) && ad < 120) {
+        // a jump needs a fresh press: let go first if it's still held from the last one
+        if (h.onGround && mem.jumpHeld && ad < 60) { mem.jumpHeld = false; return { keys: [], why: 'release jump' }; }
+        const k = ad < 60 || !h.onGround ? ['jump'] : [];
+        mem.jumpHeld = k.length > 0;
+        return { keys: k, why: ad < 60 ? 'jump the brute' : 'wait for the charge' };
+      }
+      if (!z.vx && ad < 75 && h.onGround) return { keys: [dx > 0 ? 'left' : 'right'], why: 'make room: brute winding up' };
+    }
     // ---- fight first
     const th = threat(f);
     if (th && h.state !== 'creak' && (h.onGround || h.state === 'vent' || th.ad < 40)) {
@@ -75,8 +93,14 @@
       if (dir !== h.face) keys.push(dir > 0 ? 'right' : 'left');
       if (z.type === 'brute') {
         // jump the charge once it's coming (not during the wind-up); never shove it
-        if (z.charge && z.vx && Math.sign(z.vx) === Math.sign(-dx) && ad < 58) return { keys: h.onGround ? ['jump'] : ['jump'], why: 'jump the brute' };
-        if (!z.charge && ad < 30 && h.onGround) return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off the brute' };
+        // the wind-up: get room to jump (a charge from close can't be cleared)
+        if (z.charge && !z.vx && ad < 75 && h.onGround) return { keys: [dir > 0 ? 'left' : 'right'], why: 'make room: brute winding up' };
+        // the charge coming: stand, and jump when it's 44-60 px off (clears its head-down box)
+        if (z.charge && z.vx && Math.sign(z.vx) === Math.sign(-dx)) {
+          if (ad < 60 || !h.onGround) return { keys: ['jump'], why: 'jump the brute' };
+          return { keys: [], why: 'wait for the charge' };
+        }
+        if (!z.charge && ad < 40 && h.onGround) return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off the brute' };
       }
       const level = Math.abs(z.y - h.y) < 10;
       if (!level && h.state !== 'vent' && h.y < 89 && ad < 60) {

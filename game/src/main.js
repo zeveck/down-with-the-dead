@@ -1,5 +1,5 @@
 // main.js: boot, the 60 Hz fixed-step loop, the screen manager, the debug hook.
-import { initCanvas, present, snapshot, view, toLogical, text, PAL, rect, frame as box } from './render.js';
+import { initCanvas, checkSize, present, snapshot, view, toLogical, text, PAL, rect, frame as box } from './render.js';
 import { input } from './input.js';
 import { audio, preloadAudio, loadRestOfAudio } from './audio.js';
 import { loadAssets, ui as uiArt } from './assets.js';
@@ -341,6 +341,7 @@ function tick() {
   pointer.down = null; pointer.up = null; pointer.wheel = 0;
 }
 function draw() {
+  checkSize();
   beginFrame();
   app.screen.draw();
   present();

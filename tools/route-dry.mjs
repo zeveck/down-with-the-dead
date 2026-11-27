@@ -49,7 +49,7 @@ while (t < LIMIT) {
   t += STEP;
   if (clip) { keys = ACT[clip[ci++]] || []; if (ci >= clip.length) clip = null; }
   else if ((decideT -= STEP) <= 0) {
-    decideT = 3 * STEP;
+    decideT = 2 * STEP;
     const h = f.hero;
     const p = h.state === 'normal' || h.state === 'vent' ? route(f.fd, h.def.noVents ? 'u9' : 'std', f.roomAt(h.x), h.x) : null;
     let path = p;
@@ -72,7 +72,7 @@ while (t < LIMIT) {
   if (f.hitStop > 0) { f.hitStop -= STEP; continue; }
   f.update(inp, STEP);
   if (process.env.BOOM) for (const e of f.events) if (e.t === 'boom' && Math.abs(e.x - f.hero.x) < 70) console.log(`  BOOM f${f.n} hero ${Math.round(f.hero.x)} boom ${Math.round(e.x)} cause ${e.cause} chain ${e.chain} whys ${(mem.whys || []).slice(-6).join(' / ')} bullets ${f.bullets.map((b) => b.from).join(',')} turrets ${f.turrets.filter((t) => t.on).length}`);
-  if (process.env.HURT) for (const e of f.events) if (e.t === 'hurt') { const h = f.hero; const zs = f.zombies.filter((z) => Math.abs(z.x - h.x) < 40).map((z) => z.type + (z.lunge > 0 ? '(lunge)' : '') + (z.asleep ? '(zzz)' : '') + JSON.stringify({ dx: Math.round(z.x - h.x), dy: Math.round(z.y - h.y), aw: z.aware, cb: f.clearBetween(h.x, z.x), st: +z.stun.toFixed(2), og: h.onGround })); console.log(`  hurt f${f.n} x${Math.round(h.x)} hearts ${f.crew.hearts / 2} near [${zs}] why=${mem.lastWhy}`); }
+  if (process.env.HURT) for (const e of f.events) if (e.t === 'hurt') { const h = f.hero; const zs = f.zombies.filter((z) => Math.abs(z.x - h.x) < 40).map((z) => z.type + (z.lunge > 0 ? '(lunge)' : '') + (z.asleep ? '(zzz)' : '') + JSON.stringify({ dx: Math.round(z.x - h.x), dy: Math.round(z.y - h.y), aw: z.aware, cb: f.clearBetween(h.x, z.x), st: +z.stun.toFixed(2), og: h.onGround, hy: Math.round(h.y), hvx: Math.round(h.vx), zvx: Math.round(z.vx), ch: z.charge ? +z.charge.t.toFixed(2) : null })); console.log(`  hurt f${f.n} x${Math.round(h.x)} hearts ${f.crew.hearts / 2} near [${zs}] why=${mem.lastWhy}`); }
   f.events.length = 0;
   const r = f.request; f.request = null;
   if (!r) continue;
