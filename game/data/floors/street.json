@@ -156,13 +156,7 @@
     "kind": "exit",
     "props": []
    },
-   "signs": [
-    {
-     "x": 72,
-     "y": 26,
-     "text": "Revolving doors: {use}"
-    }
-   ]
+   "signs": []
   }
  ]
 }

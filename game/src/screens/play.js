@@ -89,7 +89,7 @@ export class PlayScreen {
     }
     f.update(input, dt);
     for (const e of f.events) if (e.t === 'toast') this.toast(e.text, e.kind);
-    for (const e of f.events) if (e.t === 'overload') this.toast(`"${e.line}"`, 'line');
+
     this.fx.consume(f.events, f);
     soundEvents(f.events, f);
     if (f.hero.overloadT > 0 && Math.floor(f.hero.overloadT * 10) !== Math.floor((f.hero.overloadT - dt) * 10)) audio.play('whine', { p: f.hero.overloadT / 1.5 });

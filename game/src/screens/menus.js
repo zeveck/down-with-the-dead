@@ -97,12 +97,12 @@ export class RoofScreen {
     this.menu.update(dt);
     if (input.pressed('map')) this.app.openMap();
   }
-  cards() { return this.ready.map((c, i) => ({ x: 12 + i * 54, y: 212, w: 50, h: 46 })); }
+  cards() { return this.ready.map((c, i) => ({ x: 12 + i * 54, y: 210, w: 50, h: 50 })); }
   summaryLine() {
     const s = this.app.tower.lastSummary;
     if (!s) return ['Radio check. Nobody has gone down yet.', 'Pick who goes first and send them.'];
     if (s.alive) return [`${s.name} is back on the roof.`, `${s.rooms} rooms on the box${s.banked ? `, ${s.banked} supplies banked` : ''}.`];
-    return [`${s.name}'s black box: ${s.rooms} rooms, ${s.killer} marked on floor ${s.floor}.`, s.banked ? `${s.banked} supplies banked.` : 'Nothing carried home.'];
+    return [`${s.name}'s black box: ${s.rooms} rooms seen.`, `${s.killer} marked on floor ${s.floor}.${s.banked ? ` ${s.banked} supplies banked.` : ''}`];
   }
   draw() {
     const T = this.app.tower;
@@ -116,7 +116,7 @@ export class RoofScreen {
     rect(70, 28, view.W - 202, 106, '#08140e');
     const [l1, l2] = this.summaryLine();
     text(l1, 76, 33, PAL.green); text(l2, 76, 44, PAL.green);
-    text(`Floor ${Math.max(1, T.deepest)} of ${T.height} reached`, 76, 56, '#4a9a5a');
+    text(T.deepest ? `Deepest: floor ${T.deepest} of ${T.height}` : `${T.height} floors to the street`, 76, 56, '#4a9a5a');
     const deepest = Math.max(1, T.deepest);
     const top = Math.max(1, Math.min(T.height - 4, deepest - 3));
     for (let i = 0; i < 5 && top + i <= T.height; i++) {
@@ -134,12 +134,12 @@ export class RoofScreen {
       rect(r.x, r.y, r.w, r.h, sel ? 'rgba(255,138,42,0.3)' : 'rgba(18,26,46,0.9)'); frame(r.x, r.y, r.w, r.h, sel ? PAL.yellow : '#3a4258');
       rect(r.x + 19, r.y + 6, 12, 20, d.color); rect(r.x + 21, r.y + 2, 8, 7, d.skin); rect(r.x + 21, r.y + 2, 8, 2, d.hair);
       text(c.name, r.x + r.w / 2, r.y + 29, PAL.white, 'center');
-      text(`${c.hearts / 2} hp`, r.x + r.w / 2, r.y + 37, PAL.red, 'center');
+      text(`${c.hearts / 2} hearts`, r.x + r.w / 2, r.y + 37, PAL.red, 'center');
     });
     const dead = T.crew.filter((c) => c.status === 'dead');
     dead.forEach((c, i) => { const x = 12 + (rd.length + i) * 54; rect(x, 212, 50, 46, 'rgba(10,10,14,0.8)'); frame(x, 212, 50, 46, '#2a2030'); text(c.name, x + 25, 228, '#5a5060', 'center'); text('lost', x + 25, 238, '#5a5060', 'center'); });
     const c = rd[this.choice];
-    if (c) text(`Next: ${c.name}, ${HEROES[c.hero].lines.out}`, view.W - 172, 132, PAL.yellow, 'left');
+    if (c) { text(`Next: ${c.name}`, view.W - 172, 126, PAL.yellow, 'left'); text(`"${HEROES[c.hero].lines.out}"`, view.W - 172, 137, PAL.white, 'left'); }
     this.menu.draw();
     text(`${this.app.slot.supplies + T.stats.banked} supplies banked`, view.W - 12, 8, PAL.green, 'right');
   }
@@ -233,7 +233,7 @@ export class EndScreen {
     if (this.won) {
       skyline(this.t, { tower: false, dawn: true });
       rect(0, 200, view.W, 70, '#3a3036');
-      T.alive().forEach((c, i) => { const d = HEROES[c.hero]; const x = view.W / 2 - 60 + i * 30 + this.t * 8; rect(x, 176, 10, 24, d.color); rect(x + 2, 170, 7, 7, d.skin); });
+      T.alive().forEach((c, i) => { const d = HEROES[c.hero]; const x = view.W / 2 - 60 + i * 30 + this.t * 8; rect(x, 178, 10, 22, d.color); rect(x + 2, 172, 7, 7, d.skin); rect(x + 2, 172, 7, 2, d.hair); });
       text('THE STREET', view.W / 2, 40, PAL.yellow, 'center', PAL.red, 3);
     } else {
       skyline(this.t, { tower: false });
@@ -245,7 +245,7 @@ export class EndScreen {
       ['Deepest floor', `${T.deepest} / ${T.height}`], ['Zombies killed', T.stats.kills], ['Rescues', T.stats.rescues],
       ['Supplies banked', T.stats.banked + (this.won ? 50 : 0)], ['Time', fmt(T.stats.timeMs)], ['Lives', T.lifeNo],
     ];
-    rows.forEach(([a, b], i) => { text(a, view.W / 2 - 80, 96 + i * 14, PAL.grey); text(String(b), view.W / 2 + 80, 96 + i * 14, PAL.white, 'right'); });
+    rows.forEach(([a, b], i) => { text(a, view.W / 2 - 80, 76 + i * 13, PAL.grey); text(String(b), view.W / 2 + 80, 76 + i * 13, PAL.white, 'right'); });
     this.menu.draw();
   }
 }

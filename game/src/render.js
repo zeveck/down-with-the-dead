@@ -240,18 +240,19 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     rect(X - 5, oy + top, 1, ROOM_H - top, '#2a2228'); rect(X + 4, oy + top, 1, ROOM_H - top, '#2a2228');
     if (d.state === 'closed' || d.state === 'ajar') {
       const sw = d.state === 'ajar' ? d.swing : 0;
-      const pw = Math.max(1, Math.round(6 * (1 - sw * 0.75)));
+      const pw = Math.max(2, Math.round(8 * (1 - sw * 0.75)));
       const hinge = floor.hero.x < d.x ? 1 : -1; // swings away from you
-      const px = sw > 0 ? (hinge > 0 ? X - 3 : X + 3 - pw) : X - 3;
-      rect(px, oy + DOOR_TOP, pw, DOOR_H(), '#6a4428');
-      rect(px, oy + DOOR_TOP, pw, 2, '#8a5a34');
-      if (pw >= 4) rect(px + (hinge > 0 ? pw - 2 : 1), oy + DOOR_TOP + 20, 1, 3, PAL.yellow);
+      const px = sw > 0 ? (hinge > 0 ? X - 4 : X + 4 - pw) : X - 4;
+      rect(px - 1, oy + DOOR_TOP - 1, pw + 2, DOOR_H() + 1, '#1a1210');
+      rect(px, oy + DOOR_TOP, pw, DOOR_H(), sw > 0 ? '#9a6a3a' : '#7a4e2c');
+      rect(px, oy + DOOR_TOP, pw, 2, '#b07a44');
+      if (pw >= 4) { rect(px + 1, oy + DOOR_TOP + 5, pw - 2, 10, '#5a3a22'); rect(px + 1, oy + DOOR_TOP + 22, pw - 2, 12, '#5a3a22'); rect(px + (hinge > 0 ? pw - 2 : 1), oy + DOOR_TOP + 18, 1, 3, PAL.yellow); }
       // listen count recorded on the door
       const heard = floor.map.heard[d.id];
       if (heard && d.state === 'closed') text(`${heard[0]}`, X, oy + DOOR_TOP - 9, heard[1] ? PAL.red : PAL.cyan, 'center');
     } else if (d.state === 'open') {
       const hinge = (d.openSide || 1);
-      rect(X - 3 + (hinge > 0 ? 0 : 0), oy + DOOR_TOP, 2, DOOR_H(), '#5a3a22');
+      rect(X - 1, oy + DOOR_TOP, 3, DOOR_H(), '#9a6a3a'); rect(X - 1, oy + DOOR_TOP, 3, 1, '#b07a44');
     }
   }
   // the darkness: dimmed rooms show their layout only
@@ -317,9 +318,14 @@ export function drawSlice(fd, map, cam, oy) {
     const x = sx(r.x0, cam);
     if (x > view.W || x + r.w < 0) continue;
     const seen = map && map.seen.has(r.i);
-    rect(x + 1, oy, r.w - 2, ROOM_H, seen ? theme.dim : '#10141f');
-    for (const p of r.props) rect(sx(p.x0, cam), oy + ROOM_H - p.h, p.x1 - p.x0, p.h, seen ? '#1a1828' : '#141826');
-    rect(x - 1, oy, 3, ROOM_H, '#07090f');
+    rect(x, oy, r.w, ROOM_H, theme.wall);
+    rect(x, oy + ROOM_H - 22, r.w, 22, theme.wall2);
+    if (r.glass || r.kind === 'lobby') for (let k = 10; k < r.w - 18; k += 34) rect(x + k, oy + (r.vent ? 22 : 10), 26, 36, '#0e1630');
+    if (r.vent) rect(x, oy, r.w, DUCT_H, '#4a505a');
+    for (const p of r.props) rect(sx(p.x0, cam), oy + ROOM_H - p.h, p.x1 - p.x0, p.h, '#3a2a24');
+    for (const f of r.features) if (f.t === 'stairsUp' || f.t === 'stairsDown' || f.t === 'shaft' || f.t === 'elevator') rect(sx(f.x, cam) - 12, oy + ROOM_H - 40, 24, 40, '#1a1a22');
+    rect(x, oy, r.w, ROOM_H, seen ? 'rgba(8,10,22,0.72)' : 'rgba(8,10,22,0.86)');
+    rect(x - 4, oy, 8, ROOM_H, '#07090f');
   }
 }
 export function drawSlab(oy) { rect(0, oy, view.W, SLAB, '#2a2e38'); rect(0, oy, view.W, 1, '#3e4452'); }
@@ -391,11 +397,13 @@ export function drawZombie(z, cam, oy, t, heroes) {
   if (z.flash > 0) { skin = cloth = cloth2 = skinD = PAL.white; }
   if (z.asleep) {
     // slumped
-    rect(X - 7, Y - 9, 14, 9, cloth); rect(X + f * 5 - 3, Y - 12, 6, 6, skin); rect(X - 7, Y - 2, 14, 2, cloth2);
-    const zt = (t * 1.2 + (z.x % 7) / 7) % 1;
+    rect(X - 6, Y - 14, 12, 12, cloth); rect(X - 7, Y - 3, 16, 3, cloth2);
+    rect(X + f * 4 - 3, Y - 19, 7, 7, skin); rect(X + f * 4 - 3, Y - 13, 7, 1, skinD);
+    rect(X + f * 6 - 2, Y - 8, 6, 2, skin);
+    const zt = (t * 0.8 + (z.x % 7) / 7) % 1;
     const agit = z.wakeT > 1.5;
-    text(agit ? 'z!' : 'z', X + 4 + zt * 4, Y - 18 - zt * 8, agit ? PAL.yellow : '#c8d8ff', 'left', PAL.ink);
-    if (zt > 0.5) text('Z', X + 8 + zt * 3, Y - 26 - zt * 6, '#c8d8ff', 'left', PAL.ink);
+    text(agit ? 'Z!' : 'z', X + 5 + zt * 5, Y - 26 - zt * 8, agit ? PAL.yellow : '#c8d8ff', 'left', PAL.ink);
+    if (zt > 0.35) text('Z', X + 10 + zt * 4, Y - 34 - zt * 7, '#c8d8ff', 'left', PAL.ink);
     return;
   }
   const hunch = z.type === 'runner' ? 3 : 2;
@@ -408,7 +416,9 @@ export function drawZombie(z, cam, oy, t, heroes) {
   const reach = z.bite > 0 ? 9 : 6;
   rect(f > 0 ? X + 2 : X - 2 - reach, Y - z.h + 9, reach, 2, skin);
   rect(f > 0 ? X + 1 : X - 1 - reach, Y - z.h + 12, reach - 1, 2, skinD);
-  if (z.alert > 0) text('!', X, Y - z.h - 12, PAL.yellow, 'center', PAL.red);
+  if (z.alert > 0) text('!', X, Y - z.h - 16, PAL.yellow, 'center', PAL.red, 2);
+  // a 1-px green glow outline so zombies read on any wall
+  if (!z.flash) { rect(X - 6 + f, Y - z.h + 6, 1, z.h - 14, 'rgba(123,216,74,0.55)'); rect(X + 5 + f, Y - z.h + 6, 1, z.h - 14, 'rgba(123,216,74,0.55)'); }
   if (z.stun > 0) for (let k = 0; k < 3; k++) { const a = t * 8 + k * 2.1; rect(X + Math.cos(a) * 6, Y - z.h - 4 + Math.sin(a) * 2, 2, 2, PAL.yellow); }
   if (!z.aware && z.notice > 0) text('?', X, Y - z.h - 12, PAL.grey, 'center');
 }

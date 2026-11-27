@@ -374,7 +374,7 @@ export class Floor {
     const out = [];
     if (h.state === 'vent') {
       const v = this.fd.vents[h.ventIdx];
-      for (const g of v.grates) if (Math.abs(g.x - h.x) < 10) out.push({ k: 'ventOut', x: g.x, label: 'Drop out', d: Math.abs(g.x - h.x), g });
+      for (const g of v.grates) if (Math.abs(g.x - h.x) < 12) out.push({ k: 'ventOut', x: g.x, label: 'Drop out', d: Math.abs(g.x - h.x), g });
       return out;
     }
     for (const d of this.doors) {
@@ -410,7 +410,7 @@ export class Floor {
 
   updateUse(inp, dt) {
     const h = this.hero;
-    if (h.state !== 'normal') { h.useTarget = null; h.upHoldT = 0; return; }
+    if (h.state !== 'normal' && h.state !== 'vent') { h.useTarget = null; h.upHoldT = 0; return; }
     const ts = this.useTargets();
     h.useTarget = ts[0] || null;
     if (inp.pressed('use') && h.useTarget) { this.doUse(h.useTarget); return; }
