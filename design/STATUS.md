@@ -18,6 +18,7 @@
 12. (typed) /gamegen --change The game should offer easy access to some kind of sound check interface that let's them play all the sounds from the game in a fun way, ideally showing accompanying graphics where sensible. This could deserve some spend of its own to make it fun. Add $10 to budget.
 13. (typed) The credits should attribute game idea to Derek Z, with contributions from Dennis C, Sera G, and Rich C.
 14. (typed) We should also play-test a full tower and there should be another fun and polish pass. Add $10 to budget.
+15. (typed) Then --publish --no-confirm
 
 ## Settings
 
