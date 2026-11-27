@@ -2,6 +2,7 @@
 .gamegen/
 .anim8gen/
 assets/anim8gen/
+**/assets/anim8gen/
 .playwright/
 .playwright-cli/
 .*-history.jsonl
