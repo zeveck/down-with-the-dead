@@ -1,0 +1,59 @@
+{
+ "id": "vampire-vault",
+ "kind": "vault",
+ "special": true,
+ "pinFor": [
+  "vault"
+ ],
+ "zones": [
+  4
+ ],
+ "w": [
+  144,
+  192
+ ],
+ "noFeatures": true,
+ "noSpawns": true,
+ "floorEnd": "require",
+ "door": "vault",
+ "props": [
+  {
+   "t": "coffin",
+   "a": "c",
+   "x": 12,
+   "w": 36,
+   "h": 17,
+   "art": "zone4/coffin"
+  },
+  {
+   "t": "winerack",
+   "a": "l",
+   "x": 10,
+   "w": 24,
+   "h": 32,
+   "art": "zone1/wine-rack",
+   "decor": true
+  }
+ ],
+ "vault": {
+  "door": "inner",
+  "needs": "vaultKey",
+  "art": "common/vault-door",
+  "artOpen": "common/vault-door-open"
+ },
+ "coffin": {
+  "a": "c",
+  "x": 12,
+  "hero": "vesper",
+  "art": "zone4/coffin",
+  "artOpen": "zone4/coffin-open"
+ },
+ "loot": [
+  {
+   "a": "l",
+   "x": 44,
+   "k": "medkit",
+   "always": true
+  }
+ ]
+}

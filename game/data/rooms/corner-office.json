@@ -1,0 +1,70 @@
+{
+ "id": "corner-office",
+ "kind": "office",
+ "zones": [
+  1
+ ],
+ "weight": 3,
+ "w": [
+  160,
+  224
+ ],
+ "vent": true,
+ "glass": true,
+ "props": [
+  {
+   "t": "desk",
+   "a": "l",
+   "x": 16,
+   "w": 36,
+   "h": 22,
+   "art": "zone1/executive-desk"
+  },
+  {
+   "t": "bookshelf",
+   "a": "r",
+   "x": 10,
+   "w": 33,
+   "h": 40,
+   "art": "zone1/bookshelf"
+  },
+  {
+   "t": "coatrack",
+   "a": "c",
+   "x": 6,
+   "w": 14,
+   "h": 30,
+   "art": "zone1/coat-rack",
+   "decor": true
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 34
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -22
+  },
+  {
+   "a": "r",
+   "x": 56
+  }
+ ],
+ "loot": [
+  {
+   "a": "r",
+   "x": 26,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 28
+  }
+ ]
+}

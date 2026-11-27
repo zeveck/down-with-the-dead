@@ -1,0 +1,68 @@
+{
+ "id": "lab-office",
+ "kind": "office",
+ "zones": [
+  3
+ ],
+ "weight": 2.5,
+ "w": [
+  144,
+  208
+ ],
+ "vent": true,
+ "pinFor": [
+  "keycard"
+ ],
+ "props": [
+  {
+   "t": "labdesk",
+   "a": "l",
+   "x": 16,
+   "w": 30,
+   "h": 24,
+   "art": "zone3/lab-desk"
+  },
+  {
+   "t": "rack",
+   "a": "r",
+   "x": 12,
+   "w": 27,
+   "h": 28,
+   "art": "zone3/server-rack-lab"
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 31
+  }
+ ],
+ "keySpot": {
+  "a": "l",
+  "x": 31,
+  "k": "keycard"
+ },
+ "spawns": [
+  {
+   "a": "c",
+   "x": 6
+  },
+  {
+   "a": "r",
+   "x": 54
+  }
+ ],
+ "loot": [
+  {
+   "a": "r",
+   "x": 50,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -14
+  }
+ ]
+}

@@ -1,0 +1,69 @@
+{
+ "id": "penthouse-kitchen",
+ "kind": "break",
+ "zones": [
+  1
+ ],
+ "weight": 2,
+ "w": [
+  128,
+  176
+ ],
+ "glass": true,
+ "props": [
+  {
+   "t": "table",
+   "a": "c",
+   "x": 0,
+   "w": 32,
+   "h": 18,
+   "art": "zone1/snack-table"
+  },
+  {
+   "t": "champagne",
+   "a": "l",
+   "x": 14,
+   "w": 14,
+   "h": 20,
+   "art": "zone1/champagne-tower",
+   "decor": true
+  },
+  {
+   "t": "palm",
+   "a": "r",
+   "x": 8,
+   "w": 25,
+   "h": 30,
+   "art": "zone1/potted-palm",
+   "decor": true
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -30
+  },
+  {
+   "a": "r",
+   "x": 40
+  }
+ ],
+ "loot": [
+  {
+   "a": "c",
+   "x": 0,
+   "k": "snack"
+  },
+  {
+   "a": "l",
+   "x": 40,
+   "k": "snack"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 26
+  }
+ ]
+}

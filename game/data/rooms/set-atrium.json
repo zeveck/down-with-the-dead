@@ -1,0 +1,88 @@
+{
+ "id": "set-atrium",
+ "kind": "concourse",
+ "special": true,
+ "setPiece": "atrium",
+ "w": [
+  240,
+  240
+ ],
+ "noFeatures": true,
+ "glass": true,
+ "props": [
+  {
+   "t": "fountain",
+   "a": "c",
+   "x": 0,
+   "w": 44,
+   "h": 36,
+   "art": "zone4/fountain"
+  },
+  {
+   "t": "rail",
+   "a": "l",
+   "x": 8,
+   "w": 48,
+   "h": 18,
+   "art": "zone4/balcony-rail"
+  },
+  {
+   "t": "counter",
+   "a": "r",
+   "x": 12,
+   "w": 36,
+   "h": 24,
+   "art": "zone4/shop-counter"
+  }
+ ],
+ "horde": {
+  "count": 10,
+  "spawnAt": [
+   {
+    "a": "c",
+    "x": -30
+   },
+   {
+    "a": "c",
+    "x": 30
+   },
+   {
+    "a": "c",
+    "x": 0
+   }
+  ]
+ },
+ "atrium": {
+  "part": "concourse",
+  "balcony": {
+   "a": "l",
+   "x": 8,
+   "w": 48
+  },
+  "escalator": {
+   "a": "r",
+   "x": 12,
+   "end": "both"
+  }
+ },
+ "spawns": [
+  {
+   "a": "c",
+   "x": -40
+  },
+  {
+   "a": "c",
+   "x": 40
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -60
+  },
+  {
+   "a": "r",
+   "x": 60
+  }
+ ]
+}

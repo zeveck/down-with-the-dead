@@ -1,0 +1,73 @@
+{
+ "id": "robot-lab",
+ "kind": "robotLab",
+ "special": true,
+ "pinFor": [
+  "robotLab"
+ ],
+ "zones": [
+  3
+ ],
+ "w": [
+  208,
+  240
+ ],
+ "vent": true,
+ "props": [
+  {
+   "t": "workbench",
+   "a": "l",
+   "x": 14,
+   "w": 48,
+   "h": 31,
+   "art": "common/workbench"
+  },
+  {
+   "t": "bay",
+   "a": "c",
+   "x": 20,
+   "w": 39,
+   "h": 44,
+   "art": "zone3/charging-bay",
+   "decor": true
+  },
+  {
+   "t": "rack",
+   "a": "r",
+   "x": 12,
+   "w": 27,
+   "h": 28,
+   "art": "zone3/server-rack-lab"
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 38
+  }
+ ],
+ "chargingBay": {
+  "a": "c",
+  "x": 20,
+  "needs": "keycard",
+  "hero": "unit9",
+  "art": "zone3/charging-bay",
+  "artOn": "zone3/charging-bay-powered"
+ },
+ "spawns": [
+  {
+   "a": "c",
+   "x": -40
+  },
+  {
+   "a": "r",
+   "x": 56
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 70
+  }
+ ]
+}

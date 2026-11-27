@@ -1,0 +1,76 @@
+{
+ "id": "wine-cellar",
+ "kind": "cellar",
+ "rare": true,
+ "zones": [
+  1
+ ],
+ "weight": 0.6,
+ "w": [
+  128,
+  176
+ ],
+ "props": [
+  {
+   "t": "winerack",
+   "a": "l",
+   "x": 10,
+   "w": 24,
+   "h": 32,
+   "art": "zone1/wine-rack"
+  },
+  {
+   "t": "winerack",
+   "a": "r",
+   "x": 10,
+   "w": 24,
+   "h": 32,
+   "art": "zone1/wine-rack"
+  },
+  {
+   "t": "crates",
+   "a": "c",
+   "x": 0,
+   "w": 26,
+   "h": 20,
+   "art": "common/crate"
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -30
+  },
+  {
+   "a": "c",
+   "x": 30
+  }
+ ],
+ "loot": [
+  {
+   "a": "c",
+   "x": -22,
+   "k": "snack",
+   "heal": 4
+  },
+  {
+   "a": "c",
+   "x": 22,
+   "k": "snack",
+   "heal": 4
+  },
+  {
+   "a": "c",
+   "x": 0,
+   "k": "snack",
+   "heal": 4,
+   "always": true
+  }
+ ],
+ "drums": [
+  {
+   "a": "l",
+   "x": 42
+  }
+ ]
+}

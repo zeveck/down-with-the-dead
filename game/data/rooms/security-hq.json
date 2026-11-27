@@ -1,0 +1,101 @@
+{
+ "id": "security-hq",
+ "kind": "securityHQ",
+ "rare": true,
+ "zones": [
+  5
+ ],
+ "weight": 1.1,
+ "w": [
+  208,
+  240
+ ],
+ "vent": true,
+ "props": [
+  {
+   "t": "desk",
+   "a": "l",
+   "x": 14,
+   "w": 48,
+   "h": 26,
+   "art": "zone5/lobby-desk"
+  },
+  {
+   "t": "monitorwall",
+   "a": "c",
+   "x": 8,
+   "w": 64,
+   "h": 50,
+   "art": "zone5/monitor-wall",
+   "decor": true
+  },
+  {
+   "t": "locker",
+   "a": "r",
+   "x": 12,
+   "w": 17,
+   "h": 36,
+   "art": "common/gun-locker",
+   "decor": true
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 38
+  }
+ ],
+ "cameras": {
+  "a": "c",
+  "x": 8,
+  "floors": 10
+ },
+ "gunLocker": {
+  "a": "r",
+  "x": 20,
+  "pool": [
+   "flamethrower",
+   "rocket"
+  ],
+  "chance": 1
+ },
+ "turrets": [
+  {
+   "a": "r",
+   "x": 50,
+   "y": 18,
+   "art": "common/turret",
+   "box": {
+    "a": "l",
+    "x": 72
+   }
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -40
+  },
+  {
+   "a": "c",
+   "x": 56
+  },
+  {
+   "a": "r",
+   "x": 48
+  }
+ ],
+ "loot": [
+  {
+   "a": "r",
+   "x": 40,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -60
+  }
+ ]
+}

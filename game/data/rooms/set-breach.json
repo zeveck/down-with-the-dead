@@ -1,0 +1,102 @@
+{
+ "id": "set-breach",
+ "kind": "lab",
+ "special": true,
+ "setPiece": "breach",
+ "w": [
+  240,
+  240
+ ],
+ "noFeatures": true,
+ "props": [
+  {
+   "t": "tank",
+   "a": "l",
+   "x": 18,
+   "w": 22,
+   "h": 40,
+   "art": "zone3/lab-tank",
+   "decor": true
+  },
+  {
+   "t": "tank",
+   "a": "c",
+   "x": 0,
+   "w": 22,
+   "h": 40,
+   "art": "zone3/lab-tank",
+   "decor": true
+  },
+  {
+   "t": "tank",
+   "a": "r",
+   "x": 18,
+   "w": 22,
+   "h": 40,
+   "art": "zone3/lab-tank",
+   "decor": true
+  },
+  {
+   "t": "bench",
+   "a": "c",
+   "x": -56,
+   "w": 40,
+   "h": 24,
+   "art": "zone3/lab-bench"
+  }
+ ],
+ "tanks": [
+  {
+   "a": "l",
+   "x": 29
+  },
+  {
+   "a": "c",
+   "x": 0
+  },
+  {
+   "a": "r",
+   "x": 29
+  }
+ ],
+ "turrets": [
+  {
+   "a": "l",
+   "x": 60,
+   "y": 18,
+   "art": "common/turret",
+   "box": {
+    "a": "l",
+    "x": 8
+   }
+  },
+  {
+   "a": "r",
+   "x": 60,
+   "y": 18,
+   "art": "common/turret",
+   "box": {
+    "a": "r",
+    "x": 8
+   }
+  }
+ ],
+ "spawns": [],
+ "loot": [
+  {
+   "a": "c",
+   "x": 56,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 36
+  },
+  {
+   "a": "c",
+   "x": -30
+  }
+ ]
+}

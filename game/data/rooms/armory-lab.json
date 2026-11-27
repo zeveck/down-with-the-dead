@@ -1,0 +1,78 @@
+{
+ "id": "armory-lab",
+ "kind": "armory",
+ "rare": true,
+ "zones": [
+  3
+ ],
+ "weight": 0.85,
+ "w": [
+  176,
+  224
+ ],
+ "props": [
+  {
+   "t": "locker",
+   "a": "l",
+   "x": 12,
+   "w": 17,
+   "h": 36,
+   "art": "common/gun-locker",
+   "decor": true
+  },
+  {
+   "t": "workbench",
+   "a": "c",
+   "x": 0,
+   "w": 48,
+   "h": 31,
+   "art": "common/workbench"
+  },
+  {
+   "t": "locker",
+   "a": "r",
+   "x": 12,
+   "w": 17,
+   "h": 36,
+   "art": "common/gun-locker",
+   "decor": true
+  }
+ ],
+ "heavy": {
+  "a": "c",
+  "x": 0,
+  "pool": [
+   "flamethrower",
+   "rocket"
+  ],
+  "always": true
+ },
+ "turrets": [
+  {
+   "a": "l",
+   "x": 42,
+   "y": 18,
+   "art": "common/turret",
+   "box": {
+    "a": "r",
+    "x": 40
+   }
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -50
+  },
+  {
+   "a": "c",
+   "x": 50
+  }
+ ],
+ "drums": [
+  {
+   "a": "r",
+   "x": 52
+  }
+ ]
+}

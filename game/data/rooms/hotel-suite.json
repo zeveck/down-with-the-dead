@@ -1,0 +1,72 @@
+{
+ "id": "hotel-suite",
+ "kind": "suite",
+ "rare": true,
+ "zones": [
+  4
+ ],
+ "weight": 0.75,
+ "w": [
+  176,
+  224
+ ],
+ "props": [
+  {
+   "t": "bed",
+   "a": "l",
+   "x": 14,
+   "w": 44,
+   "h": 27,
+   "art": "zone4/hotel-bed"
+  },
+  {
+   "t": "dresser",
+   "a": "r",
+   "x": 14,
+   "w": 24,
+   "h": 26
+  },
+  {
+   "t": "luggage",
+   "a": "c",
+   "x": 18,
+   "w": 20,
+   "h": 30,
+   "art": "zone4/luggage-cart",
+   "decor": true
+  }
+ ],
+ "survivor": {
+  "a": "c",
+  "x": -14
+ },
+ "spawns": [
+  {
+   "a": "c",
+   "x": 46
+  },
+  {
+   "a": "r",
+   "x": 56
+  }
+ ],
+ "loot": [
+  {
+   "a": "r",
+   "x": 26,
+   "k": "medkit",
+   "always": true
+  },
+  {
+   "a": "l",
+   "x": 36,
+   "k": "snack"
+  }
+ ],
+ "drums": [
+  {
+   "a": "l",
+   "x": 70
+  }
+ ]
+}

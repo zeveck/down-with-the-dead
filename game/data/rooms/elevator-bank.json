@@ -1,0 +1,77 @@
+{
+ "id": "elevator-bank",
+ "kind": "lobby",
+ "zones": [
+  5
+ ],
+ "weight": 2,
+ "w": [
+  192,
+  240
+ ],
+ "props": [
+  {
+   "t": "sofa",
+   "a": "l",
+   "x": 24,
+   "w": 40,
+   "h": 17,
+   "art": "zone5/lobby-sofa"
+  },
+  {
+   "t": "planter",
+   "a": "r",
+   "x": 18,
+   "w": 20,
+   "h": 24,
+   "art": "zone5/planter"
+  },
+  {
+   "t": "liftsign",
+   "a": "c",
+   "x": 0,
+   "w": 24,
+   "h": 16,
+   "art": "zone5/elevator-sign",
+   "decor": true,
+   "y": 40
+  }
+ ],
+ "uvLamps": [
+  {
+   "a": "c",
+   "x": -30,
+   "cone": 40,
+   "switches": [
+    {
+     "a": "l",
+     "x": 6
+    },
+    {
+     "a": "r",
+     "x": 6
+    }
+   ]
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -38
+  },
+  {
+   "a": "c",
+   "x": 40
+  },
+  {
+   "a": "r",
+   "x": 60
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 22
+  }
+ ]
+}

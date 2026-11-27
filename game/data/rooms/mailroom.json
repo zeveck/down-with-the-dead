@@ -1,0 +1,74 @@
+{
+ "id": "mailroom",
+ "kind": "mailroom",
+ "rare": true,
+ "zones": [
+  2
+ ],
+ "weight": 0.95,
+ "w": [
+  144,
+  192
+ ],
+ "props": [
+  {
+   "t": "sorter",
+   "a": "l",
+   "x": 12,
+   "w": 24,
+   "h": 24,
+   "art": "zone2/mail-sorter"
+  },
+  {
+   "t": "shelf",
+   "a": "r",
+   "x": 10,
+   "w": 31,
+   "h": 36,
+   "art": "common/shelves"
+  },
+  {
+   "t": "crates",
+   "a": "c",
+   "x": 0,
+   "w": 26,
+   "h": 20,
+   "art": "common/crate"
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -26
+  },
+  {
+   "a": "c",
+   "x": 30
+  }
+ ],
+ "loot": [
+  {
+   "a": "l",
+   "x": 46,
+   "k": "crate",
+   "always": true
+  },
+  {
+   "a": "c",
+   "x": 0,
+   "k": "crate",
+   "always": true
+  },
+  {
+   "a": "r",
+   "x": 52,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 22
+  }
+ ]
+}

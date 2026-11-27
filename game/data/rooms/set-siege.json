@@ -1,0 +1,90 @@
+{
+ "id": "set-siege",
+ "kind": "copy",
+ "special": true,
+ "setPiece": "siege",
+ "w": [
+  240,
+  240
+ ],
+ "noFeatures": true,
+ "props": [
+  {
+   "t": "copier",
+   "a": "l",
+   "x": 20,
+   "w": 20,
+   "h": 20,
+   "art": "zone2/copy-machine"
+  },
+  {
+   "t": "copier",
+   "a": "c",
+   "x": 0,
+   "w": 20,
+   "h": 20,
+   "art": "zone2/copy-machine"
+  },
+  {
+   "t": "cabinet",
+   "a": "r",
+   "x": 16,
+   "w": 11,
+   "h": 20,
+   "art": "zone2/filing-cabinet"
+  },
+  {
+   "t": "desk",
+   "a": "r",
+   "x": 40,
+   "w": 32,
+   "h": 25,
+   "art": "zone2/office-desk"
+  }
+ ],
+ "siege": {
+  "seal": "both",
+  "waves": [
+   0,
+   15,
+   30
+  ],
+  "perWave": 4,
+  "liftAt": 45,
+  "waveFrom": [
+   {
+    "a": "l",
+    "x": 14
+   },
+   {
+    "a": "r",
+    "x": 14
+   },
+   {
+    "a": "c",
+    "x": 0
+   }
+  ]
+ },
+ "spawns": [],
+ "loot": [
+  {
+   "a": "c",
+   "x": -40,
+   "k": "crate",
+   "always": true
+  },
+  {
+   "a": "c",
+   "x": 40,
+   "k": "crate",
+   "always": true
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 22
+  }
+ ]
+}

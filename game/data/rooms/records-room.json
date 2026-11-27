@@ -1,0 +1,84 @@
+{
+ "id": "records-room",
+ "kind": "records",
+ "zones": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "weight": 1,
+ "w": [
+  144,
+  192
+ ],
+ "vent": true,
+ "pinFor": [
+  "vaultKey"
+ ],
+ "props": [
+  {
+   "t": "shelf",
+   "a": "l",
+   "x": 10,
+   "w": 31,
+   "h": 36,
+   "art": "common/shelves"
+  },
+  {
+   "t": "blueprints",
+   "a": "c",
+   "x": 4,
+   "w": 32,
+   "h": 25,
+   "art": "common/blueprint-table"
+  },
+  {
+   "t": "cabinet",
+   "a": "r",
+   "x": 12,
+   "w": 11,
+   "h": 20,
+   "art": "zone2/filing-cabinet"
+  }
+ ],
+ "grates": [
+  {
+   "a": "c",
+   "x": 4
+  }
+ ],
+ "blueprints": {
+  "a": "c",
+  "x": 4
+ },
+ "keySpot": {
+  "a": "r",
+  "x": 36,
+  "k": "vaultKey"
+ },
+ "spawns": [
+  {
+   "a": "c",
+   "x": -34
+  },
+  {
+   "a": "r",
+   "x": 44
+  }
+ ],
+ "loot": [
+  {
+   "a": "r",
+   "x": 30,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 40
+  }
+ ]
+}

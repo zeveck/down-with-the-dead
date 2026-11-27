@@ -1,0 +1,83 @@
+{
+ "id": "decon-hall",
+ "kind": "hallway",
+ "zones": [
+  3
+ ],
+ "weight": 2,
+ "w": [
+  208,
+  240
+ ],
+ "vent": true,
+ "props": [
+  {
+   "t": "labdesk",
+   "a": "l",
+   "x": 20,
+   "w": 30,
+   "h": 24,
+   "art": "zone3/lab-desk"
+  },
+  {
+   "t": "decon",
+   "a": "c",
+   "x": 6,
+   "w": 24,
+   "h": 40,
+   "art": "zone3/decon-shower",
+   "decor": true
+  },
+  {
+   "t": "chemshelf",
+   "a": "r",
+   "x": 18,
+   "w": 26,
+   "h": 32,
+   "art": "zone3/chemical-shelf"
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 35
+  }
+ ],
+ "uvLamps": [
+  {
+   "a": "c",
+   "x": 52,
+   "cone": 40,
+   "switches": [
+    {
+     "a": "l",
+     "x": 6
+    },
+    {
+     "a": "r",
+     "x": 6
+    }
+   ]
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -36
+  },
+  {
+   "a": "c",
+   "x": 40
+  },
+  {
+   "a": "r",
+   "x": 62
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -60
+  }
+ ]
+}

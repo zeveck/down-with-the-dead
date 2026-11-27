@@ -1,0 +1,67 @@
+{
+ "id": "server-lasers",
+ "kind": "server",
+ "zones": [
+  2,
+  3
+ ],
+ "weight": 1.5,
+ "w": [
+  176,
+  224
+ ],
+ "props": [
+  {
+   "t": "rack",
+   "a": "l",
+   "x": 14,
+   "w": 21,
+   "h": 36,
+   "art": "zone2/server-rack"
+  },
+  {
+   "t": "rack",
+   "a": "c",
+   "x": 0,
+   "w": 21,
+   "h": 36,
+   "art": "zone2/server-rack"
+  },
+  {
+   "t": "rack",
+   "a": "r",
+   "x": 14,
+   "w": 21,
+   "h": 36,
+   "art": "zone2/server-rack"
+  }
+ ],
+ "lasers": [
+  {
+   "a": "c",
+   "x": -38,
+   "beam": "low"
+  },
+  {
+   "a": "c",
+   "x": 38,
+   "beam": "high"
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -54
+  },
+  {
+   "a": "c",
+   "x": 54
+  }
+ ],
+ "drums": [
+  {
+   "a": "l",
+   "x": 48
+  }
+ ]
+}

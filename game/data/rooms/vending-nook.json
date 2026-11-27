@@ -1,0 +1,56 @@
+{
+ "id": "vending-nook",
+ "kind": "break",
+ "zones": [
+  4,
+  5
+ ],
+ "weight": 2,
+ "w": [
+  112,
+  160
+ ],
+ "props": [
+  {
+   "t": "vending",
+   "a": "l",
+   "x": 10,
+   "w": 23,
+   "h": 34,
+   "art": "zone4/vending-machine"
+  },
+  {
+   "t": "vending",
+   "a": "r",
+   "x": 10,
+   "w": 23,
+   "h": 34,
+   "art": "zone4/vending-machine",
+   "decor": true
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": 6
+  }
+ ],
+ "loot": [
+  {
+   "a": "l",
+   "x": 40,
+   "k": "snack"
+  },
+  {
+   "a": "r",
+   "x": 40,
+   "k": "snack"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -8
+  }
+ ]
+}

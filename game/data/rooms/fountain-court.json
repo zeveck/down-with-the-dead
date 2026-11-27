@@ -1,0 +1,71 @@
+{
+ "id": "fountain-court",
+ "kind": "court",
+ "zones": [
+  4,
+  5
+ ],
+ "weight": 2,
+ "w": [
+  208,
+  240
+ ],
+ "glass": true,
+ "props": [
+  {
+   "t": "fountain",
+   "a": "c",
+   "x": 0,
+   "w": 44,
+   "h": 36,
+   "art": "zone4/fountain"
+  },
+  {
+   "t": "planter",
+   "a": "l",
+   "x": 16,
+   "w": 20,
+   "h": 24,
+   "art": "zone5/planter"
+  },
+  {
+   "t": "planter",
+   "a": "r",
+   "x": 16,
+   "w": 20,
+   "h": 24,
+   "art": "zone5/planter"
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -50
+  },
+  {
+   "a": "c",
+   "x": 50
+  },
+  {
+   "a": "l",
+   "x": 52
+  },
+  {
+   "a": "r",
+   "x": 52
+  }
+ ],
+ "loot": [
+  {
+   "a": "c",
+   "x": 0,
+   "k": "snack"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -70
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+{
+ "id": "open-plan",
+ "kind": "office",
+ "zones": [
+  2
+ ],
+ "weight": 3,
+ "w": [
+  192,
+  240
+ ],
+ "vent": true,
+ "props": [
+  {
+   "t": "desk",
+   "a": "l",
+   "x": 18,
+   "w": 32,
+   "h": 25,
+   "art": "zone2/office-desk"
+  },
+  {
+   "t": "desk",
+   "a": "c",
+   "x": 16,
+   "w": 32,
+   "h": 25,
+   "art": "zone2/office-desk"
+  },
+  {
+   "t": "cooler",
+   "a": "r",
+   "x": 12,
+   "w": 8,
+   "h": 22,
+   "art": "zone2/water-cooler"
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 34
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -34
+  },
+  {
+   "a": "c",
+   "x": 54
+  },
+  {
+   "a": "r",
+   "x": 40
+  }
+ ],
+ "loot": [
+  {
+   "a": "c",
+   "x": 16,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "l",
+   "x": 62
+  }
+ ]
+}

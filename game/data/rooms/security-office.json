@@ -1,0 +1,108 @@
+{
+ "id": "security-office",
+ "kind": "security",
+ "zones": [
+  2,
+  3,
+  4,
+  5
+ ],
+ "weight": 1.2,
+ "w": [
+  160,
+  208
+ ],
+ "vent": true,
+ "props": [
+  {
+   "t": "desk",
+   "a": "l",
+   "x": 14,
+   "w": 32,
+   "h": 25,
+   "art": "zone2/office-desk"
+  },
+  {
+   "t": "monitors",
+   "a": "r",
+   "x": 10,
+   "w": 40,
+   "h": 23,
+   "art": "common/monitor-bank"
+  },
+  {
+   "t": "locker",
+   "a": "l",
+   "x": 58,
+   "w": 17,
+   "h": 36,
+   "art": "common/gun-locker",
+   "decor": true
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 30
+  }
+ ],
+ "cameras": {
+  "a": "r",
+  "x": 30,
+  "floors": 3
+ },
+ "gunLocker": {
+  "a": "l",
+  "x": 66,
+  "pool": [
+   "flamethrower",
+   "rocket"
+  ],
+  "chance": 0.5
+ },
+ "uvLamps": [
+  {
+   "a": "c",
+   "x": 6,
+   "cone": 40,
+   "zones": [
+    3,
+    4,
+    5
+   ],
+   "switches": [
+    {
+     "a": "l",
+     "x": 6
+    },
+    {
+     "a": "r",
+     "x": 6
+    }
+   ]
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": 14
+  },
+  {
+   "a": "r",
+   "x": 62
+  }
+ ],
+ "loot": [
+  {
+   "a": "l",
+   "x": 44,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "r",
+   "x": 58
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "id": "loading-dock",
+ "kind": "storage",
+ "zones": [
+  5
+ ],
+ "weight": 2,
+ "w": [
+  160,
+  224
+ ],
+ "vent": true,
+ "props": [
+  {
+   "t": "crates",
+   "a": "l",
+   "x": 10,
+   "w": 26,
+   "h": 20,
+   "art": "common/crate"
+  },
+  {
+   "t": "luggage",
+   "a": "c",
+   "x": -6,
+   "w": 20,
+   "h": 30,
+   "art": "zone4/luggage-cart"
+  },
+  {
+   "t": "shelf",
+   "a": "r",
+   "x": 10,
+   "w": 31,
+   "h": 36,
+   "art": "common/shelves"
+  }
+ ],
+ "grates": [
+  {
+   "a": "r",
+   "x": 26
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": 22
+  },
+  {
+   "a": "l",
+   "x": 56
+  }
+ ],
+ "loot": [
+  {
+   "a": "l",
+   "x": 40,
+   "k": "crate"
+  },
+  {
+   "a": "r",
+   "x": 52,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 36
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+{
+ "id": "glass-walkway",
+ "kind": "hallway",
+ "zones": [
+  1,
+  2
+ ],
+ "weight": 2,
+ "w": [
+  208,
+  240
+ ],
+ "glass": true,
+ "props": [
+  {
+   "t": "palm",
+   "a": "l",
+   "x": 14,
+   "w": 25,
+   "h": 30,
+   "art": "zone1/potted-palm",
+   "decor": true
+  },
+  {
+   "t": "sofa",
+   "a": "r",
+   "x": 20,
+   "w": 36,
+   "h": 14,
+   "art": "zone1/party-sofa"
+  }
+ ],
+ "glassShards": [
+  {
+   "a": "c",
+   "x": -40,
+   "w": 24
+  },
+  {
+   "a": "c",
+   "x": 38,
+   "w": 16
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -8
+  },
+  {
+   "a": "c",
+   "x": 66
+  },
+  {
+   "a": "l",
+   "x": 64
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 14
+  }
+ ]
+}

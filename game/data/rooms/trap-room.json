@@ -1,0 +1,58 @@
+{
+ "id": "trap-room",
+ "kind": "trap",
+ "special": true,
+ "pinFor": [
+  "rescue",
+  "nick"
+ ],
+ "zones": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "w": [
+  96,
+  144
+ ],
+ "noFeatures": true,
+ "noSpawns": true,
+ "floorEnd": "prefer",
+ "door": "lockdown",
+ "props": [
+  {
+   "t": "shelf",
+   "a": "l",
+   "x": 8,
+   "w": 31,
+   "h": 36,
+   "art": "common/shelves"
+  },
+  {
+   "t": "crates",
+   "a": "r",
+   "x": 8,
+   "w": 26,
+   "h": 20,
+   "art": "common/crate"
+  }
+ ],
+ "trap": {
+  "survivor": {
+   "a": "c",
+   "x": 4
+  },
+  "switchOutside": 20,
+  "art": "common/lockdown-door",
+  "switchArt": "common/wall-switch"
+ },
+ "loot": [
+  {
+   "a": "r",
+   "x": 30,
+   "k": "snack"
+  }
+ ]
+}

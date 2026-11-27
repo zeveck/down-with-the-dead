@@ -1,0 +1,82 @@
+{
+ "id": "atrium-lower",
+ "kind": "atrium",
+ "special": true,
+ "pinFor": [
+  "atriumPair"
+ ],
+ "zones": [
+  4
+ ],
+ "w": [
+  240,
+  240
+ ],
+ "noFeatures": true,
+ "glass": true,
+ "props": [
+  {
+   "t": "fountain",
+   "a": "c",
+   "x": -20,
+   "w": 44,
+   "h": 36,
+   "art": "zone4/fountain"
+  },
+  {
+   "t": "escalator",
+   "a": "r",
+   "x": 4,
+   "w": 129,
+   "h": 100,
+   "art": "zone4/escalator",
+   "decor": true,
+   "spansAbove": true
+  }
+ ],
+ "atrium": {
+  "part": "lower",
+  "pair": "atrium-upper",
+  "landing": {
+   "a": "c",
+   "x": 0,
+   "w": 112
+  },
+  "escalator": {
+   "a": "r",
+   "x": 20,
+   "end": "bottom"
+  }
+ },
+ "spawns": [
+  {
+   "a": "c",
+   "x": -60
+  },
+  {
+   "a": "c",
+   "x": -10
+  },
+  {
+   "a": "c",
+   "x": 30
+  },
+  {
+   "a": "l",
+   "x": 30
+  }
+ ],
+ "loot": [
+  {
+   "a": "c",
+   "x": -20,
+   "k": "snack"
+  }
+ ],
+ "drums": [
+  {
+   "a": "l",
+   "x": 60
+  }
+ ]
+}

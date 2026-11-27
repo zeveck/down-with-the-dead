@@ -1,0 +1,69 @@
+{
+ "id": "luggage-room",
+ "kind": "storage",
+ "zones": [
+  4
+ ],
+ "weight": 2,
+ "w": [
+  128,
+  176
+ ],
+ "vent": true,
+ "props": [
+  {
+   "t": "shelf",
+   "a": "l",
+   "x": 10,
+   "w": 31,
+   "h": 36,
+   "art": "common/shelves"
+  },
+  {
+   "t": "luggage",
+   "a": "c",
+   "x": 4,
+   "w": 20,
+   "h": 30,
+   "art": "zone4/luggage-cart"
+  },
+  {
+   "t": "crates",
+   "a": "r",
+   "x": 10,
+   "w": 26,
+   "h": 20,
+   "art": "common/crate"
+  }
+ ],
+ "grates": [
+  {
+   "a": "l",
+   "x": 25
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": 30
+  }
+ ],
+ "loot": [
+  {
+   "a": "l",
+   "x": 48,
+   "k": "crate"
+  },
+  {
+   "a": "r",
+   "x": 44,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -22
+  }
+ ]
+}

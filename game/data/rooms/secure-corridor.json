@@ -1,0 +1,98 @@
+{
+ "id": "secure-corridor",
+ "kind": "hallway",
+ "zones": [
+  2,
+  5
+ ],
+ "weight": 1.5,
+ "w": [
+  208,
+  240
+ ],
+ "props": [
+  {
+   "t": "planter",
+   "a": "l",
+   "x": 16,
+   "w": 20,
+   "h": 24,
+   "art": "zone5/planter",
+   "decor": true
+  },
+  {
+   "t": "planter",
+   "a": "r",
+   "x": 16,
+   "w": 20,
+   "h": 24,
+   "art": "zone5/planter",
+   "decor": true
+  }
+ ],
+ "split": {
+  "a": "c",
+  "x": 0
+ },
+ "regions": [
+  "a",
+  "b"
+ ],
+ "edges": [
+  [
+   "a",
+   "b",
+   "std,u9",
+   "two"
+  ]
+ ],
+ "lockdowns": [
+  {
+   "a": "c",
+   "x": 0,
+   "art": "common/lockdown-door",
+   "switches": [
+    {
+     "a": "c",
+     "x": -22
+    },
+    {
+     "a": "c",
+     "x": 22
+    }
+   ]
+  }
+ ],
+ "lasers": [
+  {
+   "a": "c",
+   "x": -56,
+   "beam": "low"
+  },
+  {
+   "a": "c",
+   "x": 56,
+   "beam": "high"
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -80
+  },
+  {
+   "a": "c",
+   "x": 80
+  },
+  {
+   "a": "l",
+   "x": 54
+  }
+ ],
+ "drums": [
+  {
+   "a": "r",
+   "x": 52
+  }
+ ]
+}

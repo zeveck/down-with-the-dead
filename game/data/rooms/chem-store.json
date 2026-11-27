@@ -1,0 +1,67 @@
+{
+ "id": "chem-store",
+ "kind": "storage",
+ "zones": [
+  3
+ ],
+ "weight": 2,
+ "w": [
+  128,
+  176
+ ],
+ "props": [
+  {
+   "t": "chemshelf",
+   "a": "l",
+   "x": 10,
+   "w": 26,
+   "h": 32,
+   "art": "zone3/chemical-shelf"
+  },
+  {
+   "t": "fridge",
+   "a": "r",
+   "x": 10,
+   "w": 19,
+   "h": 34,
+   "art": "zone3/specimen-fridge"
+  },
+  {
+   "t": "crates",
+   "a": "c",
+   "x": 0,
+   "w": 26,
+   "h": 20,
+   "art": "common/crate"
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": 28
+  }
+ ],
+ "loot": [
+  {
+   "a": "l",
+   "x": 44,
+   "k": "crate"
+  },
+  {
+   "a": "r",
+   "x": 38,
+   "k": "crate"
+  },
+  {
+   "a": "c",
+   "x": 0,
+   "k": "crate"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": -26
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "id": "lobby-cafe",
+ "kind": "break",
+ "zones": [
+  5
+ ],
+ "weight": 2,
+ "w": [
+  144,
+  192
+ ],
+ "props": [
+  {
+   "t": "table",
+   "a": "l",
+   "x": 14,
+   "w": 32,
+   "h": 18,
+   "art": "zone1/snack-table"
+  },
+  {
+   "t": "table",
+   "a": "r",
+   "x": 14,
+   "w": 32,
+   "h": 18,
+   "art": "zone1/snack-table"
+  },
+  {
+   "t": "vending",
+   "a": "c",
+   "x": 0,
+   "w": 23,
+   "h": 34,
+   "art": "zone4/vending-machine",
+   "decor": true
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": -28
+  },
+  {
+   "a": "c",
+   "x": 30
+  }
+ ],
+ "loot": [
+  {
+   "a": "l",
+   "x": 30,
+   "k": "snack"
+  },
+  {
+   "a": "r",
+   "x": 30,
+   "k": "snack"
+  }
+ ],
+ "drums": [
+  {
+   "a": "c",
+   "x": 24
+  }
+ ]
+}

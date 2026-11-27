@@ -1,0 +1,67 @@
+{
+ "id": "atrium-upper",
+ "kind": "atrium",
+ "special": true,
+ "pinFor": [
+  "atriumPair"
+ ],
+ "zones": [
+  4
+ ],
+ "w": [
+  240,
+  240
+ ],
+ "noFeatures": true,
+ "glass": true,
+ "props": [
+  {
+   "t": "rail",
+   "a": "l",
+   "x": 8,
+   "w": 48,
+   "h": 18,
+   "art": "zone4/balcony-rail",
+   "decor": true
+  },
+  {
+   "t": "rail",
+   "a": "r",
+   "x": 8,
+   "w": 48,
+   "h": 18,
+   "art": "zone4/balcony-rail",
+   "decor": true
+  }
+ ],
+ "atrium": {
+  "part": "upper",
+  "pair": "atrium-lower",
+  "balcony": {
+   "a": "c",
+   "x": 0,
+   "w": 112
+  },
+  "escalator": {
+   "a": "r",
+   "x": 20,
+   "end": "top"
+  }
+ },
+ "spawns": [
+  {
+   "a": "l",
+   "x": 40
+  },
+  {
+   "a": "r",
+   "x": 70
+  }
+ ],
+ "drums": [
+  {
+   "a": "l",
+   "x": 70
+  }
+ ]
+}

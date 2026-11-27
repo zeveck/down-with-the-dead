@@ -1,0 +1,43 @@
+{
+ "id": "restroom-crawlers",
+ "kind": "restroom",
+ "zones": [
+  4,
+  5
+ ],
+ "weight": 1,
+ "w": [
+  112,
+  144
+ ],
+ "props": [
+  {
+   "t": "stalls",
+   "a": "l",
+   "x": 6,
+   "w": 48,
+   "h": 38,
+   "art": "common/restroom-stalls",
+   "decor": true
+  },
+  {
+   "t": "sink",
+   "a": "r",
+   "x": 8,
+   "w": 16,
+   "h": 18
+  }
+ ],
+ "spawns": [
+  {
+   "a": "c",
+   "x": 8,
+   "k": "crawler"
+  },
+  {
+   "a": "l",
+   "x": 24,
+   "k": "crawler"
+  }
+ ]
+}
