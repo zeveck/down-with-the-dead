@@ -1,33 +1,51 @@
 // floor.js: one live floor: geometry, the hero on it, zombies, doors, drums,
-// loot, turrets, bullets. DOM-free and deterministic: gameplay randomness
-// comes from the life stream; cosmetic effects are only *described* in
-// `events`, which fx.js and audio.js turn into pixels and sound.
+// loot, security (turrets, lasers, lockdowns, UV lamps), rescues, keys,
+// heavy weapons, set pieces, bullets. DOM-free and deterministic: gameplay
+// randomness comes from the life stream (and the set-piece stream); cosmetic
+// effects are only *described* in `events`, which fx.js and audio.js turn
+// into pixels and sound.
 import {
   FLOOR_W, ROOM_H, DOOR_TOP, WALL_W, DUCT_H, RUN, JUMP_V, HERO_W, HERO_H, HERO_CROUCH_H,
   VENT_SPEED, SPRINT, STEP,
 } from './consts.js';
 import { stepBody, aabb, overlap } from './physics.js';
 import { Rng, hash } from './rng.js';
-import { WEAPONS, HEROES } from './crew.js';
+import { WEAPONS, HEROES, HEAVY, progress, weaponIdOf, maxHeartsOf } from './crew.js';
+import { blackbox, onSeen, onVisit, ensure, revealAll, revealPlans } from './blackbox.js';
+import { reachesExit } from './graph.js';
+
+// The live tower and floor, for the parts of a floor that reach past it
+// (rescues join the crew, cameras light other floors). Tower sets `tower`.
+export const hooks = { tower: null, floor: null };
 
 const ZT = {
   shambler: { hp: 3, w: 10, h: 24, speed: 22, wander: 9 },
   runner: { hp: 2, w: 9, h: 23, speed: 112, wander: 14 },
+  screamer: { hp: 2, w: 9, h: 24, speed: 42, wander: 10 },
+  bloater: { hp: 5, w: 14, h: 26, speed: 14, wander: 6 },
+  brute: { hp: 12, w: 16, h: 36, speed: 24, wander: 8 },
+  crawler: { hp: 2, w: 16, h: 10, speed: 50, wander: 12 },
   risen: { hp: 4, w: 10, h: 24, speed: 30, wander: 10 },
 };
-// Kinds not built yet stand in as their nearest built kind (milestone 3 adds them).
-const STAND_IN = { screamer: 'runner', bloater: 'shambler', brute: 'shambler', crawler: 'runner' };
-export const zkind = (t) => (ZT[t] ? t : STAND_IN[t] || 'shambler');
+export const zkind = (t) => (ZT[t] ? t : 'shambler');
+export const ZOMBIE_NAMES = { shambler: 'Shambler', runner: 'Runner', screamer: 'Screamer', bloater: 'Bloater', brute: 'Brute', crawler: 'Crawler', risen: 'Risen crew' };
 
-const DRUM_R = 64, OVERLOAD_R = 64;
+const DRUM_R = 64;
 const KICK_STUN_R = 48;
+const LOCKDOWN_S = 20;
+const LASER_Y = { low: 82, high: 68 };
+const ACID_W = 28, ACID_S = 4;
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export class Floor {
   // fd: floor data from towergen; delta: the saved changes (or null);
-  // ctx: { seed, lifeNo, crew (the crew entry out), heroDef, map (blackbox
-  //        floor record), entryX, entryKind, god, sensor }
+  // ctx: { seed, lifeNo, crew (the crew entry out), heroDef, map (black box
+  //        floor record), entryX, entryKind, god, landingPowered, ... }
   constructor(fd, delta, ctx) {
     this.fd = fd; this.n = fd.n; this.ctx = ctx;
+    this.tower = ctx.tower || hooks.tower;
+    hooks.floor = this;
+    if (this.tower) this.tower.liveFloor = this;
     this.rng = new Rng(hash(ctx.seed, 'life', ctx.lifeNo, fd.n, ctx.visit || 0));
     this.events = [];
     this.t = 0;
@@ -35,14 +53,20 @@ export class Floor {
     this.hitStop = 0;
     this.slowmo = null;
     this.toasts = [];
-    this.d = delta || emptyDelta();
+    this.d = { ...emptyDelta(), ...(delta || {}) };
+    if (delta) Object.assign(delta, this.d), (this.d = delta);
     this.map = ctx.map;
+    ensure(this.map, this.d);
+    onVisit(this.map, fd);
     this.buildGeometry();
     this.buildEntities();
     this.hero = this.makeHero(ctx);
     this.revealRoom(this.roomAt(this.hero.x), 'soft', true);
     if (ctx.entryKind === 'vent') this.hero.state = 'vent';
+    if (ctx.entryKind === 'balcony') { this.hero.y = ROOM_H - 60; this.hero.vy = 60; this.hero.onGround = false; }
   }
+  get crew() { return this.ctx.crew; }
+  get H() { return this.tower ? this.tower.height : 999; }
 
   // ------------------------------------------------------------ geometry
   buildGeometry() {
@@ -65,7 +89,14 @@ export class Floor {
       const state = d.kind === 'arch' ? 'arch' : saved === 'kicked' ? 'kicked' : saved === 'open' ? 'open' : 'closed';
       const panel = { x0: d.x - 3, y0: DOOR_TOP, x1: d.x + 3, y1: ROOM_H, k: 'door', off: state !== 'closed' };
       if (d.kind !== 'arch') solids.push(panel);
-      return { ...d, state, panel, creak: 0, swing: state === 'closed' ? 0 : 1 };
+      return { ...d, state, panel, creak: 0, swing: state === 'closed' ? 0 : 1, sealed: false };
+    });
+    // lockdown doors inside a room: open, shut for 20 s on an alarm
+    const lopen = new Set(this.d.lockdownsOpen);
+    this.lockdowns = (fd.lockdowns || []).map((q) => {
+      const panel = { x0: q.x - 3, y0: 0, x1: q.x + 3, y1: ROOM_H, k: 'lockdown', off: true };
+      solids.push(panel);
+      return { ...q, panel, shut: 0, wasOpened: lopen.has(q.id) };
     });
     this.world = { solids, plats };
     this.rooms = fd.rooms.map((r) => ({
@@ -83,12 +114,13 @@ export class Floor {
   // Is the way along the floor between two x's open (no closed door)?
   clearBetween(xa, xb) {
     const lo = Math.min(xa, xb), hi = Math.max(xa, xb);
+    if (this.lockdowns.some((q) => !q.panel.off && q.x > lo && q.x < hi)) return false;
     return !this.doors.some((d) => d.x > lo && d.x < hi && d.state === 'closed');
   }
 
   // ------------------------------------------------------------ entities
   buildEntities() {
-    const fd = this.fd, d = this.d;
+    const fd = this.fd, d = this.d, T = this.tower;
     const dead = new Set(d.dead), woken = new Set(d.woken);
     this.zombies = [];
     for (const z of fd.zombies) {
@@ -100,6 +132,13 @@ export class Floor {
       if (rz.dead) continue;
       this.zombies.push(this.makeZombie({ id: rz.id, type: 'risen', x: rz.x, room: rz.roomId, asleep: false, face: 1, hero: rz.hero, risenOf: rz }));
     }
+    // drift-ins and burst-tank bloaters: zombies made after the seed, saved as they are
+    for (const q of d.drift) {
+      if (q.dead) continue;
+      const z = this.makeZombie({ id: q.id, type: q.type, x: q.x, room: q.roomId, asleep: false, awake: q.src === 'tank', face: q.face || 1 });
+      z.driftOf = q;
+      this.zombies.push(z);
+    }
     const blown = new Set(d.drums || []);
     this.drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => ({ ...q, y: ROOM_H, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 }));
     const taken = new Set(d.loot);
@@ -107,24 +146,61 @@ export class Floor {
     const off = new Set(d.turretsOff);
     this.turrets = fd.turrets.map((t) => ({ ...t, on: !off.has(t.id), ang: 0, sweep: 1, cd: 1, lock: 0, target: null }));
     this.bullets = [];
+    this.grenades = [];
+    this.acid = [];
+    this.zaps = [];
     this.scorch = (d.scorch || []).slice();
     this.horde = fd.horde ? { ...fd.horde, started: false, left: fd.horde.count, t: 0, k: 0 } : null;
     this.smoke = null;
     this.features = [];
     for (const r of fd.rooms) for (const f of r.features) this.features.push({ ...f, room: r.i });
     this.landingRoom = fd.rooms.find((r) => r.tpl === 'landing') || null;
+    const sw = new Set(d.switches);
+    this.switchesUsed = sw;
+    this.lasers = (fd.lasers || []).map((q) => ({ ...q, y: LASER_Y[q.beam] || 82, cd: 0, flash: 0 }));
+    const uvOff = new Set(d.uvOff);
+    this.uvLamps = (fd.uvLamps || []).map((q) => ({ ...q, on: !uvOff.has(q.id) }));
+    this.cameras = fd.cameras || [];
+    this.blueprints = fd.blueprints || [];
+    this.glass = fd.glass || [];
+    this.lockers = (fd.lockers || []).map((q) => ({ ...q, open: sw.has(q.id) }));
+    this.items = [...(fd.items || []).filter((q) => !taken.has(q.id)), ...d.items.map((q) => ({ ...q, room: q.roomId, dropped: true }))];
+    const rescued = new Set(d.rescued);
+    this.survivors = (fd.survivors || []).filter((v) => !rescued.has(v.id)).map((v) => ({ ...v, hero: this.survivorHero(v) }));
+    this.traps = fd.traps || [];
+    this.bays = (fd.bays || []).map((q) => ({ ...q, on: sw.has(q.id) }));
+    this.coffins = (fd.coffins || []).map((q) => ({ ...q, open: sw.has(q.id) }));
+    const burst = new Set(d.burst);
+    this.tanks = (fd.tanks || []).map((q) => ({ ...q, burst: burst.has(q.id) }));
+    this.holes = (d.breaches || []).map((b) => ({ x: typeof b === 'string' ? Number(b.split('@')[1]) : b }));
+    this.charges = [];
+    this.siege = fd.siege ? { ...fd.siege, state: d.setPiece === 'done' ? 'done' : 'idle', t: 0, wave: 0 } : null;
+    this.alarmT = 0;
+    this.breachX = null;
+    void T;
+  }
+
+  // Who a survivor is: Nick on his floor, the right secret in its spot,
+  // else a seeded pick from the unlocked types.
+  survivorHero(v) {
+    if (v.why === 'nick') return 'nick';
+    const types = progress.rescueTypes();
+    return types[hash(this.ctx.seed, 'rescue', v.id) % types.length];
   }
 
   makeZombie(z) {
     const k = zkind(z.type);
     const T = ZT[k];
-    return {
+    const out = {
       id: z.id, type: k, shownType: z.type, party: !!z.party, hero: z.hero || null, risenOf: z.risenOf || null,
       x: z.x, y: ROOM_H, w: T.w, h: T.h, vx: 0, vy: 0, onGround: true,
       hp: T.hp, maxHp: T.hp, face: z.face || 1, room: z.room,
       asleep: !!z.asleep, aware: !!z.awake, alert: 0, notice: 0, wakeT: 0, stun: 0, bite: 0, biteCd: 0,
       lunge: 0, lungeCd: 0, turnT: 2 + this.rng.next() * 4, wanderT: 0, wanderDir: 0, lost: 0, flash: 0, knock: 0, horde: !!z.horde,
+      wave: !!z.wave, vent: z.vent ?? null, shriek: 0, shrieked: false, charge: null, chargeCd: 1, seen: false,
     };
+    if (out.vent !== null) out.y = DUCT_H - 1;
+    return out;
   }
 
   makeHero(ctx) {
@@ -134,7 +210,7 @@ export class Floor {
       crouch: false, state: 'normal', stateT: 0, invuln: 0.6, fireCd: 0, hand: 0, kickT: 0, kickHit: false,
       useT: 0, creakDoor: null, listenT: 0, listenDoor: null, upHoldT: 0, coyote: 0, jumpBuf: 0, jumpHeld: false,
       specialCd: 0, overloadT: 0, dead: false, recoil: 0, squash: 0, ventIdx: -1, walkT: 0, sprint: false,
-      useTarget: null, killer: null, lastRoom: -1,
+      useTarget: null, killer: null, lastRoom: -1, shield: 0, uvT: 0, acidT: 0, glassT: 0, burst: 0, burstT: 0, mistDoor: null,
     };
     if (ctx.entryKind === 'vent') {
       const v = this.fd.vents.find((q) => ctx.entryX >= q.x0 && ctx.entryX <= q.x1);
@@ -146,6 +222,7 @@ export class Floor {
 
   emit(e) { this.events.push(e); }
   toast(text, kind = 'info') { this.emit({ t: 'toast', text, kind }); }
+  sfx(id, opts) { this.emit({ t: 'sfx', id, opts }); }
 
   // ------------------------------------------------------------ reveal / noise
   revealRoom(i, how = 'soft', silent = false, dir = 1) {
@@ -156,10 +233,12 @@ export class Floor {
     if (how === 'peel') { r.peel = 0.001; r.peelDir = dir; }
     this.map.seen.add(i);
     this.map.newThisLife.add(`${this.n}:${i}`);
+    onSeen(this.map, this.fd, i);
     if (!silent) this.emit({ t: 'reveal', room: i, how });
   }
-  noise(roomI, spread = 1, cause = 'noise', x = null) {
+  noise(roomI, spread = 1, cause = 'noise') {
     for (const z of this.zombies) {
+      if (z.vent !== null) continue;
       if (Math.abs(this.roomAt(z.x) - roomI) > spread) continue;
       this.wake(z, cause);
     }
@@ -170,6 +249,22 @@ export class Floor {
     else if (!z.aware) { z.aware = true; z.alert = 0.4; this.emit({ t: 'notice', x: z.x, y: z.y - z.h, id: z.id }); }
     z.lost = 0;
   }
+  // The alarm: wakes the floor, shuts its lockdown doors for 20 s.
+  alarm(x) {
+    if (this.alarmT > 0) return;
+    this.alarmT = 2;
+    this.toast('ALARM! Lockdown doors shut', 'alarm');
+    this.sfx('tripwire-alarm');
+    this.emit({ t: 'alarm', x });
+    for (const z of this.zombies) if (z.vent === null) this.wake(z, 'alarm');
+    for (const q of this.lockdowns) {
+      if (!q.panel.off) continue;
+      if (this.heroInside(q.panel)) continue;
+      q.panel.off = false; q.shut = LOCKDOWN_S;
+      this.sfx('lockdown-slam', { vol: 0.8 });
+    }
+  }
+  heroInside(s) { const b = aabb(this.hero); return overlap(b, s); }
 
   // ------------------------------------------------------------ update
   update(inp, dt = STEP) {
@@ -181,10 +276,15 @@ export class Floor {
     this.updateDrums(dt);
     this.updateTurrets(dt);
     this.updateBullets(dt);
+    this.updateGrenades(dt);
     this.updateHorde(dt);
+    this.updateSiege(dt);
+    this.updateSecurity(dt);
     this.updateRooms(dt);
     if (this.smoke && (this.smoke.t -= dt) <= 0) this.smoke = null;
     for (const d of this.doors) d.swing = Math.min(1, d.swing + (d.state === 'closed' ? 0 : dt * (d.state === 'ajar' ? 1.4 : 6)));
+    if (this.breachX && (this.breachX.t -= dt) <= 0) this.breachX = null;
+    this.zaps = this.zaps.filter((z) => (z.t -= dt) > 0);
   }
 
   updateRooms(dt) {
@@ -205,11 +305,12 @@ export class Floor {
     h.invuln = Math.max(0, h.invuln - dt);
     h.fireCd = Math.max(0, h.fireCd - dt);
     h.specialCd = Math.max(0, h.specialCd - dt);
+    h.shield = Math.max(0, h.shield - dt);
     h.recoil = Math.max(0, h.recoil - dt * 8);
     h.squash *= 0.85;
     h.stateT += dt;
 
-    // Overload: hold 1.5 s (not in a landing room or in a vent shaft... vents are fine)
+    // Overload: hold 1.5 s (not in a landing room)
     if (H('overload') && h.state !== 'dead' && !this.inLanding(h.x)) {
       h.overloadT += dt;
       if (h.overloadT >= 1.5) { this.overload(); return; }
@@ -225,19 +326,19 @@ export class Floor {
     }
 
     // Movement
-    const busy = h.state === 'kick' || h.state === 'roll' || h.state === 'slam';
+    const busy = h.state === 'kick' || h.state === 'roll' || h.state === 'slam' || h.state === 'mist' || h.state === 'elbow' || h.state === 'plant';
     h.crouch = H('down') && h.onGround && !busy;
     const wantH = h.crouch ? HERO_CROUCH_H : HERO_H;
     if (wantH !== h.h) h.h = wantH;
     const sprint = this.isClear() ? SPRINT : 1;
     h.sprint = sprint > 1;
     let mv = 0;
-    if (!busy) {
+    if (!busy || h.state === 'elbow') {
       if (H('left')) mv -= 1;
       if (H('right')) mv += 1;
-      if (h.crouch) mv = 0;
       if (mv) h.face = mv;
-      const target = mv * RUN * sprint;
+      // crouched: a slow shuffle (under high laser beams)
+      const target = mv * (h.crouch ? RUN * 0.4 : RUN * sprint);
       const acc = h.onGround ? 1400 : 900;
       if (h.vx < target) h.vx = Math.min(target, h.vx + acc * dt);
       else if (h.vx > target) h.vx = Math.max(target, h.vx - acc * dt);
@@ -245,6 +346,7 @@ export class Floor {
     if (h.state === 'roll') { h.vx = h.face * 170; if (h.stateT >= 0.36) this.endState(); }
     if (h.state === 'slam') { h.vx = h.face * 210; this.slamHits(); if (h.stateT >= 0.34) this.endState(); }
     if (h.state === 'kick') { h.vx *= 0.7; this.kickStep(); if (h.stateT >= 0.25) this.endState(); }
+    if (h.state === 'plant') { h.vx = 0; if (h.stateT >= 0.3) this.endState(); }
 
     // Jump: coyote time and a jump buffer; a released jump falls sooner.
     h.coyote = h.onGround ? 0.08 : Math.max(0, h.coyote - dt);
@@ -255,8 +357,12 @@ export class Floor {
     }
     if (!H('jump')) h.jumpHeld = false;
     const wasAir = !h.onGround, vyBefore = h.vy;
-    stepBody(h, this.world, dt, { cutJump: !h.jumpHeld && h.vy < 0 });
-    if (h.landed && wasAir) { h.squash = Math.min(0.5, vyBefore / 600); this.emit({ t: 'land', x: h.x, y: h.y, v: vyBefore }); }
+    if (h.state === 'mist') this.mistStep(dt);
+    else stepBody(h, this.world, dt, { cutJump: !h.jumpHeld && h.vy < 0 && h.state !== 'elbow' });
+    if (h.landed && wasAir) {
+      h.squash = Math.min(0.5, vyBefore / 600); this.emit({ t: 'land', x: h.x, y: h.y, v: vyBefore });
+      if (h.state === 'elbow') this.elbowLand();
+    }
     if (Math.abs(h.vx) > 5 && h.onGround) h.walkT += dt * Math.abs(h.vx) / RUN; else h.walkT = 0;
 
     // Entering a room you haven't seen (from a vent drop, say) lights it.
@@ -266,51 +372,207 @@ export class Floor {
       if (h.lastRoom >= 0) this.rooms[ri].entered = true;
       h.lastRoom = ri;
     }
+    this.heroHazards(dt);
 
     // Actions
     if (!busy) {
-      if (H('fire') && h.fireCd <= 0 && !h.crouch && true) this.fire();
-      else if (H('fire') && h.fireCd <= 0 && h.crouch) this.fire();
+      if (H('fire') && h.fireCd <= 0) this.fire(P('fire'));
+      else if (P('fire') && this.crew.heavy && this.crew.heavy.ammo <= 0) this.fire(true);
+      if (h.burst > 0) this.burstStep(dt);
       if (P('kick')) this.startKick();
-      if (P('special') && h.specialCd <= 0) this.special();
-    }
+      if (P('special')) this.special();
+    } else if (h.burst > 0) this.burstStep(dt);
+    if (!H('fire') && this.flameOn) { this.flameOn = false; this.emit({ t: 'flameStop' }); }
     this.updateUse(inp, dt);
     this.updateListen(inp, dt);
-    if (h.state === 'normal') {
-      for (const l of this.loot) { /* picked by Use */ }
+    // the Workshop medkit: used at the last heart
+    if (this.crew.medkit && this.crew.hearts <= 2 && this.crew.hearts > 0) {
+      this.crew.medkit = false;
+      this.heal(4, 'Medkit');
     }
   }
 
   endState() { const h = this.hero; h.state = 'normal'; h.stateT = 0; }
   inLanding(x) { const r = this.landingRoom; return !!r && x >= r.x0 && x < r.x1; }
+  heal(halves, why = null) {
+    const c = this.crew, max = maxHeartsOf(c);
+    const before = c.hearts;
+    c.hearts = Math.min(max, c.hearts + halves);
+    const got = (c.hearts - before) / 2;
+    this.sfx('heal-chime');
+    this.emit({ t: 'heal', x: this.hero.x, y: this.hero.y - 20, halves: c.hearts - before });
+    this.toast(`${why ? why + ': ' : ''}+${got} ${got === 1 ? 'heart' : 'hearts'}`, 'good');
+  }
 
-  // Clear floor: every room seen and no known living enemy.
+  // Broken glass (Nick), acid puddles, UV lamps (Vesper), laser beams.
+  heroHazards(dt) {
+    const h = this.hero, def = h.def;
+    if (h.state === 'vent' || h.dead) return;
+    const mist = h.state === 'mist';
+    h.glassT = Math.max(0, h.glassT - dt);
+    if (def.barefoot && h.onGround && h.glassT <= 0) {
+      for (const g of this.glass) if (h.x + 3 > g.x0 && h.x - 3 < g.x1) { h.glassT = 1; this.hurtHero(1, 'Broken glass', null, { glass: true, soft: true }); break; }
+    }
+    // acid: half a heart a second (UNIT-9 is immune)
+    h.acidT = Math.max(0, h.acidT - dt);
+    if (!def.acidProof && !mist && h.onGround && h.acidT <= 0) {
+      for (const a of this.acid) if (Math.abs(h.x - a.x) < ACID_W / 2) { h.acidT = 1; this.hurtHero(1, 'Acid', null, { soft: true, acid: true }); this.sfx('acid-sizzle', { max: 1 }); break; }
+    }
+    // UV lamps burn Vesper: half a heart a second in the cone
+    if (def.uvWeak && !mist) {
+      const lamp = this.uvLamps.find((u) => u.on && Math.abs(h.x - u.x) < u.cone / 2 && this.roomAt(h.x) === u.room);
+      if (lamp) {
+        h.uvT += dt;
+        if (h.uvT >= 0.5 && !h.uvHurt) { h.uvHurt = true; this.hurtHero(1, 'UV lamp', null, { soft: true, uv: true }); this.sfx('uv-burn', { max: 1 }); this.emit({ t: 'uvBurn', x: h.x, y: h.y - 14 }); }
+        if (h.uvT >= 1) { h.uvT = 0; h.uvHurt = false; }
+        if (Math.floor(this.t * 10) !== Math.floor((this.t - dt) * 10)) this.emit({ t: 'uvSmoke', x: h.x, y: h.y - 20 });
+      } else { h.uvT = 0; h.uvHurt = false; }
+    }
+    // laser tripwires: a low beam hits the legs (jump it), a high one the
+    // head (crouch under it); zombies never trip them
+    if (!mist) for (const l of this.lasers) {
+      l.cd = Math.max(0, l.cd - dt); l.flash = Math.max(0, l.flash - dt);
+      const b = aabb(h);
+      if (b.x1 > l.x - 8 && b.x0 < l.x + 8 && b.y0 < l.y && b.y1 > l.y + 1 && l.cd <= 0) {
+        l.cd = 3; l.flash = 0.6;
+        this.alarm(l.x);
+      }
+    }
+  }
+
+  // Clear floor: every room seen and no known living enemy (a drift-in or a
+  // risen body only counts once a survivor has seen it).
   isClear() {
     if (this._clearT === this.t) return this._clear;
     this._clearT = this.t;
-    this._clear = this.rooms.every((r) => r.lit) && this.zombies.length === 0 && !(this.horde && this.horde.left > 0);
+    this._clear = this.rooms.every((r) => r.lit) && !this.zombies.some((z) => !(z.driftOf && !z.driftOf.seen && z.driftOf.src !== 'tank') && !(z.risenOf && !z.risenOf.seen)) && !(this.horde && this.horde.left > 0)
+      && !(this.siege && this.siege.state === 'on');
     return this._clear;
   }
 
-  fire() {
-    const h = this.hero;
-    const w = WEAPONS[h.def.weapon];
+  // ------------------------------------------------------------ weapons
+  weapon() { return WEAPONS[weaponIdOf(this.crew)] || WEAPONS[this.hero.def.weapon]; }
+
+  fire(fresh = false) {
+    const h = this.hero, c = this.crew;
+    if (c.heavy) return this.fireHeavy(fresh);
+    const w = this.weapon();
     h.fireCd = w.cd;
     h.recoil = 1;
-    const y = h.y - (h.crouch ? 9 : 17);
+    if (w.burst) { h.burst = w.burst - 1; h.burstT = w.burstGap; }
+    this.shoot(w);
+  }
+  burstStep(dt) {
+    const h = this.hero;
+    h.burstT -= dt;
+    if (h.burstT > 0) return;
+    const w = this.weapon();
+    h.burst--; h.burstT = w.burstGap || 0.08;
+    this.shoot(w);
+  }
+  shoot(w) {
+    const h = this.hero;
+    const inVent = h.state === 'vent';
+    const y = inVent ? DUCT_H - 6 : h.y - (h.crouch ? 9 : 17);
     h.hand ^= 1;
     const x = h.x + h.face * 7;
-    for (let k = 0; k < w.pellets; k++) {
-      const spread = w.pellets > 1 ? ((k / (w.pellets - 1)) - 0.5) * 2 * w.spread : 0;
-      this.bullets.push({ x, y: y + (w.alternate ? (h.hand ? -1 : 1) : 0), vx: h.face * w.speed, vy: spread * w.speed, dmg: w.dmg, range: w.range, travelled: 0, silent: w.silent, unawareX2: !!w.unawareX2, knock: w.knock, from: 'hero', weapon: h.def.weapon });
-    }
-    this.emit({ t: 'shot', x, y, face: h.face, weapon: h.def.weapon, shake: w.shake });
+    const wid = weaponIdOf(this.crew);
+    this.emit({ t: 'shot', x, y, face: h.face, weapon: wid, sfx: w.sfx, shake: w.shake, laser: !!w.laser });
     if (!w.silent) this.noise(this.roomAt(h.x), 1, 'shot');
+    if (inVent && (w.lob || w.chain)) w = { ...w, pellets: 1, speed: 300, range: 160, lob: null, chain: 0 };
+    if (w.melee) return this.melee(w, x, y);
+    if (w.chain) return this.arc(w, x, y);
+    if (w.lob) {
+      this.grenades.push({ x, y: y - 2, vx: h.face * w.speed, vy: w.lob.vy, t: w.lob.fuse, r: w.lob.r, dmg: w.dmg, cluster: w.lob.cluster || 0, rest: false });
+      return;
+    }
+    for (let k = 0; k < w.pellets; k++) {
+      const spread = w.pellets > 1 ? ((k / (w.pellets - 1)) - 0.5) * 2 * w.spread : (w.spread ? this.rng.range(-w.spread, w.spread) : 0);
+      this.bullets.push({
+        x, y: y + (w.alternate ? (h.hand ? -1 : 1) : 0), vx: h.face * w.speed, vy: spread * w.speed, dmg: w.dmg, range: w.range, travelled: 0,
+        silent: w.silent, unawareX2: !!w.unawareX2, knock: w.knock, from: 'hero', weapon: wid, pierce: w.pierce || 0, hitSet: w.pierce ? new Set() : null,
+        homing: !!w.homing, heal: w.heal || 0, vent: inVent, laser: !!w.laser,
+      });
+    }
+  }
+  // Vesper's claw: the first zombie in reach; kills heal half a heart.
+  melee(w, x, y) {
+    const h = this.hero;
+    let best = null, bd = 1e9;
+    for (const z of this.zombies) {
+      if ((z.vent !== null) !== (h.state === 'vent')) continue;
+      const dx = (z.x - h.x) * h.face;
+      if (dx < -4 || dx > w.melee + z.w / 2 || Math.abs((z.y - z.h / 2) - y) > 22) continue;
+      if (dx < bd) { bd = dx; best = z; }
+    }
+    this.emit({ t: 'swipe', x: h.x + h.face * 12, y, face: h.face });
+    if (!best) return;
+    const unaware = best.asleep || !best.aware;
+    best.vx += h.face * w.knock; best.knock = Math.max(best.knock, 0.12);
+    this.damageZombie(best, w.dmg * (unaware ? 2 : 1), h.face, false, unaware, w.heal);
+  }
+  // UNIT-9's arc zapper: the nearest zombie in front, then chains on.
+  arc(w, x, y) {
+    const h = this.hero;
+    const pts = [[x, y]];
+    const hit = new Set();
+    let from = { x, y }, reach = w.range;
+    for (let k = 0; k < w.chain; k++) {
+      let best = null, bd = 1e9;
+      for (const z of this.zombies) {
+        if (hit.has(z) || z.vent !== null) continue;
+        const zx = z.x, zy = z.y - z.h / 2;
+        const dx = zx - from.x;
+        if (k === 0 && dx * h.face < 0) continue;
+        const dist = Math.hypot(dx, zy - from.y);
+        if (dist > reach || !this.clearBetween(from.x, zx)) continue;
+        if (dist < bd) { bd = dist; best = z; }
+      }
+      if (!best) break;
+      hit.add(best);
+      from = { x: best.x, y: best.y - best.h / 2 };
+      pts.push([from.x, from.y]);
+      reach = 60;
+    }
+    this.zaps.push({ pts, t: 0.12 });
+    this.emit({ t: 'zap', pts });
+    for (const z of hit) this.damageZombie(z, w.dmg, Math.sign(z.x - h.x) || 1, true);
+  }
+
+  // Found heavy weapons: flamethrower (seconds of fuel) or rockets.
+  fireHeavy(fresh) {
+    const h = this.hero, c = this.crew, hv = c.heavy, def = HEAVY[hv.type];
+    if (hv.ammo <= 0) {
+      if (fresh) { this.sfx('empty-click'); this.toast(`${def.name}: empty`, 'bad'); c.heavy = null; h.fireCd = 0.3; this.emit({ t: 'heavyGone' }); }
+      return;
+    }
+    const y = h.y - (h.crouch ? 9 : 17), x = h.x + h.face * 9;
+    if (hv.type === 'flamethrower') {
+      hv.ammo = Math.max(0, +(hv.ammo - 0.1).toFixed(2));
+      h.fireCd = 0.1;
+      if (!this.flameOn) { this.flameOn = true; this.sfx('flamethrower', { max: 1 }); }
+      this.emit({ t: 'flame', x, y, face: h.face, reach: def.reach });
+      this.noise(this.roomAt(h.x), 1, 'flame');
+      for (const z of this.zombies.slice()) {
+        const dx = (z.x - h.x) * h.face;
+        if (dx < 0 || dx > def.reach || Math.abs((z.y - z.h / 2) - y) > 20 || z.vent !== null || !this.clearBetween(h.x, z.x)) continue;
+        this.damageZombie(z, def.dps * 0.1, h.face, true);
+      }
+      for (const d of this.drums) if (d.state === 'ok' && (d.x - h.x) * h.face > 0 && Math.abs(d.x - h.x) < def.reach) this.lightDrum(d, 0.2, 0);
+      for (const u of this.uvLamps) if (u.on && Math.abs(u.x - (h.x + h.face * 30)) < 26) this.breakUv(u);
+      if (hv.ammo <= 0) this.toast('Out of fuel', 'bad');
+    } else {
+      hv.ammo -= 1;
+      h.fireCd = def.cd; h.recoil = 1;
+      this.bullets.push({ x, y, vx: h.face * def.speed, vy: 0, dmg: 0, range: 400, travelled: 0, from: 'hero', rocket: true, r: def.r, knock: 0 });
+      this.emit({ t: 'shot', x, y, face: h.face, weapon: 'rocket', sfx: def.sfx, shake: 3, heavy: true });
+      this.noise(this.roomAt(h.x), 1, 'shot');
+      if (hv.ammo <= 0) this.toast('Last rocket', 'bad');
+    }
   }
 
   startKick() {
     const h = this.hero;
-    if (!h.onGround && h.vy < -50) { /* air kick is fine too */ }
     h.state = 'kick'; h.stateT = 0; h.kickHit = false; h.crouch = false; h.h = HERO_H;
     this.emit({ t: 'kickSwing', x: h.x, y: h.y, face: h.face });
   }
@@ -324,20 +586,36 @@ export class Floor {
     for (const d of this.doors) {
       if (d.state !== 'closed') continue;
       const dx = (d.x - h.x) * h.face;
-      if (dx > 0 && dx < 28 && h.y > DOOR_TOP + 10) { this.kickDoor(d, h.face); return; }
+      if (dx > 0 && dx < 28 && h.y > DOOR_TOP + 10) {
+        if (d.kind === 'door' && !d.sealed) { this.kickDoor(d, h.face); return; }
+        this.emit({ t: 'clang', x: d.x, y: ROOM_H - 20 });
+        this.sfx('door-kick-shove', { rate: 0.7 });
+        this.toast(d.sealed ? 'Sealed tight. Hold out!' : d.kind === 'vault' ? 'A vault door. It needs the key' : 'A lockdown door: find its switch', 'bad');
+        return;
+      }
     }
     // a turret's control box
     for (const t of this.turrets) if (t.on && Math.abs(t.box - reach) < 12) { this.turretOff(t); return; }
     // a zombie in front
     let best = null, bd = 99;
     for (const z of this.zombies) {
+      if (z.vent !== null) continue;
       const dx = (z.x - h.x) * h.face;
-      if (dx < -2 || dx > 20 || Math.abs(z.y - h.y) > 20) continue;
+      if (dx < -2 || dx > 20 + (z.w - 10) / 2 || Math.abs(z.y - h.y) > 20) continue;
       if (dx < bd) { bd = dx; best = z; }
     }
     if (!best) return;
     const z = best;
-    const fromBehind = !z.aware && z.face === h.face;
+    const fromBehind = (!z.aware || z.type === 'brute') && z.face === h.face;
+    if (z.type === 'brute' && (z.asleep || fromBehind)) {
+      // a brute is too big to finish: a kick to the back stuns it 2 s
+      this.hitStop = 0.06;
+      z.stun = 2; z.asleep = false; z.aware = true; z.charge = null;
+      this.damageZombie(z, 1, h.face, false);
+      this.emit({ t: 'stun', x: z.x, y: z.y - z.h, id: z.id });
+      this.emit({ t: 'shove', x: z.x, y: z.y - 16, face: h.face });
+      return;
+    }
     if (z.asleep || fromBehind) {
       // Silent finish: no noise, no "!" anywhere.
       this.emit({ t: 'finish', x: z.x, y: z.y - 10, type: z.type });
@@ -345,21 +623,21 @@ export class Floor {
       this.killZombie(z, 'finish', h.face);
       return;
     }
-    // Shove
+    // Shove (brutes don't budge)
     this.hitStop = 0.04;
-    z.vx = h.face * 160; z.knock = 0.25; z.stun = Math.max(z.stun, 0.35);
+    if (z.type !== 'brute') { z.vx = h.face * 160; z.knock = 0.25; z.stun = Math.max(z.stun, 0.35); }
     this.damageZombie(z, 1, h.face, false);
     this.emit({ t: 'shove', x: z.x, y: z.y - 12, face: h.face });
   }
 
-  kickDoor(d, dir) {
+  kickDoor(d, dir, cause = 'kick') {
     d.state = 'kicked'; d.panel.off = true; d.swing = 1;
     this.d.doors[d.id] = 'kicked';
-    this.hitStop = 0.06;
+    if (cause === 'kick') this.hitStop = 0.06;
     const beyond = dir > 0 ? d.rooms[1] : d.rooms[0];
-    this.emit({ t: 'doorKick', x: d.x, dir, id: d.id });
-    for (const z of this.zombies) if (Math.abs(z.x - d.x) <= KICK_STUN_R && Math.abs(z.y - ROOM_H) < 30) {
-      z.stun = 1; z.asleep = false; z.aware = true; z.alert = 0;
+    this.emit({ t: 'doorKick', x: d.x, dir, id: d.id, smash: cause === 'brute' });
+    if (cause !== 'brute') for (const z of this.zombies) if (z.vent === null && Math.abs(z.x - d.x) <= KICK_STUN_R && Math.abs(z.y - ROOM_H) < 30) {
+      z.stun = 1; z.asleep = false; z.aware = true; z.alert = 0; z.charge = null;
       z.vx = dir * 60;
       this.emit({ t: 'stun', x: z.x, y: z.y - z.h, id: z.id });
     }
@@ -370,29 +648,39 @@ export class Floor {
 
   // ------------------------------------------------------------ use / up
   useTargets() {
-    const h = this.hero;
+    const h = this.hero, c = this.crew;
     const out = [];
     if (h.state === 'vent') {
       const v = this.fd.vents[h.ventIdx];
       for (const g of v.grates) if (Math.abs(g.x - h.x) < 12) out.push({ k: 'ventOut', x: g.x, label: 'Drop out', d: Math.abs(g.x - h.x), g });
       return out;
     }
+    const low = h.y > DOOR_TOP + 10;
     for (const d of this.doors) {
       if (d.state !== 'closed') continue;
       const dist = Math.abs(d.x - h.x);
-      if (dist < 22 && h.y > DOOR_TOP + 10) out.push({ k: 'door', door: d, label: 'Open', d: dist, door1: true });
+      if (dist >= 22 || !low) continue;
+      const inside = this.roomAt(h.x);
+      const label = d.sealed ? 'Sealed' : d.kind === 'lockdown' ? (this.fd.rooms[inside].door === 'lockdown' ? 'Open' : 'Locked down') : d.kind === 'vault' ? (this.fd.rooms[inside].door === 'vault' || c.keys.includes('vaultKey') ? 'Open vault' : 'Vault: needs key') : 'Open';
+      out.push({ k: 'door', door: d, label, d: dist, door1: true });
     }
+    for (const q of this.lockdowns) if (!q.panel.off && Math.abs(q.x - h.x) < 20 && low) out.push({ k: 'lockdown', q, label: 'Open lockdown', d: Math.abs(q.x - h.x) });
     if (out.length) return out; // a door beats anything else
+    const near = (x, r = 12) => Math.abs(x - h.x) < r;
     for (const f of this.features) {
       const dist = Math.abs(f.x - h.x);
-      if (dist > 14 || h.y < ROOM_H - 2) continue;
+      if (h.y < ROOM_H - 2) continue;
+      if (f.t === 'balcony') { if (h.x > f.x0 && h.x < f.x1) out.push({ k: 'balcony', f, label: 'Drop to the concourse', d: 20 }); continue; }
+      if (dist > 14) continue;
       if (f.t === 'stairsUp') out.push({ k: 'up', f, label: f.roof ? 'Roof' : 'Stairs up', d: dist, upward: true });
       if (f.t === 'stairsDown') out.push({ k: 'down', f, label: 'Stairs down', d: dist });
       if (f.t === 'exit') out.push({ k: 'exit', f, label: 'Revolving doors', d: dist });
-      if (f.t === 'shaft' && f.drop) out.push({ k: 'shaft', f, label: this.ctx.crew.hearts <= 2 ? 'Drop (fatal)' : 'Drop', d: dist });
+      if (f.t === 'shaft' && f.drop) out.push({ k: 'shaft', f, label: c.hearts <= 2 ? 'Drop (fatal)' : 'Drop', d: dist });
       if (f.t === 'fuse') out.push({ k: 'fuse', f, label: this.ctx.landingPowered ? 'Fuse on' : 'Flip fuse', d: dist });
       if (f.t === 'elevator' && this.ctx.landingPowered) out.push({ k: 'ride', f, label: 'Ride up', d: dist, upward: true });
       if (f.t === 'elevator' && !this.ctx.landingPowered) out.push({ k: 'dead-elevator', f, label: 'No power', d: dist });
+      if (f.t === 'escTop') out.push({ k: 'escDown', f, label: 'Escalator down', d: dist });
+      if (f.t === 'escBottom') out.push({ k: 'escUp', f, label: 'Escalator up', d: dist, upward: true });
     }
     for (const v of this.fd.vents) for (const g of v.grates) {
       const dist = Math.abs(g.x - h.x);
@@ -402,8 +690,22 @@ export class Floor {
     }
     for (const l of this.loot) {
       const dist = Math.abs(l.x - h.x);
-      if (dist < 12 && Math.abs(h.y - l.y) < 30) out.push({ k: 'loot', l, label: l.kind === 'snack' ? 'Eat snack' : 'Take supplies', d: dist });
+      if (dist < 12 && Math.abs(h.y - l.y) < 30) out.push({ k: 'loot', l, label: l.kind === 'snack' ? 'Eat snack' : l.kind === 'medkit' ? 'Medkit' : 'Take supplies', d: dist });
     }
+    for (const it of this.items) if (near(it.x) && h.y > ROOM_H - 30) out.push({ k: 'item', it, label: it.kind === 'key' ? (it.type === 'keycard' ? 'Take keycard' : 'Take vault key') : `Take ${HEAVY[it.type].name.toLowerCase()}`, d: Math.abs(it.x - h.x) });
+    for (const t of this.traps) {
+      const door = this.doors.find((d) => d.id === t.door);
+      if (near(t.x, 10) && door && door.state === 'closed') out.push({ k: 'trapSwitch', t, door, label: 'Wall switch', d: Math.abs(t.x - h.x) });
+    }
+    for (const q of this.lockdowns) for (const sx of q.switches) if (near(sx, 10) && !q.panel.off) out.push({ k: 'lockdown', q, label: 'Lockdown switch', d: Math.abs(sx - h.x) });
+    for (const v of this.survivors) if (near(v.x, 14) && !v.waiting) out.push({ k: 'rescue', v, label: v.why === 'landing' ? 'Power the landing first' : 'Rescue', d: Math.abs(v.x - h.x) });
+    for (const u of this.uvLamps) if (u.on) for (const sx of u.switches) if (near(sx, 10)) out.push({ k: 'uvOff', u, label: 'UV lamp off', d: Math.abs(sx - h.x) });
+    for (const cam of this.cameras) if (near(cam.x, 14) && !this.switchesUsed.has(cam.id)) out.push({ k: 'cameras', cam, label: 'Security cameras', d: Math.abs(cam.x - h.x) });
+    for (const bp of this.blueprints) if (near(bp.x, 14) && !this.switchesUsed.has(bp.id)) out.push({ k: 'plans', bp, label: 'Read blueprints', d: Math.abs(bp.x - h.x) });
+    for (const q of this.lockers) if (near(q.x, 12) && !q.open) out.push({ k: 'locker', q, label: 'Open gun locker', d: Math.abs(q.x - h.x) });
+    for (const b of this.bays) if (near(b.x, 18) && !b.on) out.push({ k: 'bay', b, label: c.keys.includes('keycard') ? 'Swipe keycard' : 'Bay: needs keycard', d: Math.abs(b.x - h.x) });
+    for (const q of this.coffins) if (near(q.x, 18) && !q.open) out.push({ k: 'coffin', q, label: 'Open the coffin', d: Math.abs(q.x - h.x) });
+    for (const hole of this.holes) if (near(hole.x, 10)) out.push({ k: 'hole', hole, label: 'Drop through', d: Math.abs(hole.x - h.x) });
     out.sort((a, b) => a.d - b.d);
     return out;
   }
@@ -424,21 +726,47 @@ export class Floor {
   }
 
   doUse(t) {
-    const h = this.hero;
+    const h = this.hero, c = this.crew;
     switch (t.k) {
       case 'door': {
-        h.state = 'creak'; h.stateT = 0; h.creakDoor = t.door; h.vx = 0;
-        h.face = Math.sign(t.door.x - h.x) || h.face;
-        t.door.state = 'ajar'; t.door.swing = 0; // swings slowly while the creak plays
-        this.emit({ t: 'creak', x: t.door.x });
+        const d = t.door;
+        const inside = this.fd.rooms[this.roomAt(h.x)];
+        if (d.sealed) { this.toast('Sealed! Hold out', 'bad'); this.sfx('door-kick-shove', { rate: 0.6, vol: 0.5 }); break; }
+        if (d.kind === 'lockdown' && inside.door !== 'lockdown') { this.toast('Locked down: find the wall switch', 'bad'); break; }
+        if (d.kind === 'vault' && inside.door !== 'vault') {
+          if (!c.keys.includes('vaultKey')) { this.toast('The vault needs its key', 'bad'); this.sfx('switch-click'); break; }
+          c.keys = c.keys.filter((k) => k !== 'vaultKey');
+          this.openDoor(d, 'vault');
+          this.toast('The vault key turns...', 'good');
+          break;
+        }
+        if (d.kind !== 'door') { this.openDoor(d, d.kind); break; }
+        h.state = 'creak'; h.stateT = 0; h.creakDoor = d; h.vx = 0;
+        h.face = Math.sign(d.x - h.x) || h.face;
+        d.state = 'ajar'; d.swing = 0; // swings slowly while the creak plays
+        this.emit({ t: 'creak', x: d.x });
+        break;
+      }
+      case 'lockdown': this.openLockdown(t.q); break;
+      case 'trapSwitch': {
+        this.sfx('switch-click');
+        for (const tr of this.traps) if (tr.room === t.t.room) { const d = this.doors.find((q) => q.id === tr.door); if (d && d.state === 'closed') this.openDoor(d, 'lockdown'); }
         break;
       }
       case 'up': this.request = { t: t.f.roof ? 'roof' : 'up' }; break;
       case 'down': this.request = { t: 'down' }; break;
       case 'exit': this.request = { t: 'win' }; break;
       case 'shaft': this.request = { t: 'shaft' }; break;
+      case 'balcony': this.sfx('jump'); this.request = { t: 'drop', entry: 'balcony', x: Math.round(h.x) }; break;
+      case 'escDown': this.request = { t: 'drop', entry: 'escalator', x: t.f.x }; break;
+      case 'escUp': this.request = { t: 'up', entry: 'escalator', x: t.f.x }; break;
+      case 'hole': this.request = { t: 'drop', entry: 'breach', x: t.hole.x }; break;
       case 'fuse':
-        if (!this.ctx.landingPowered) { this.request = { t: 'fuse' }; this.emit({ t: 'fuseFlip', x: t.f.x }); }
+        if (!this.ctx.landingPowered) {
+          this.request = { t: 'fuse' }; this.emit({ t: 'fuseFlip', x: t.f.x });
+          // a survivor waiting in the landing joins once it's powered
+          for (const v of this.survivors.slice()) if (v.why === 'landing') this.rescue(v);
+        }
         break;
       case 'ride': this.request = { t: 'ride' }; break;
       case 'dead-elevator': this.toast('No power: flip the fuse box'); break;
@@ -446,7 +774,7 @@ export class Floor {
       case 'ventIn':
         h.state = 'vent'; h.ventIdx = t.v.i; h.x = t.g.x; h.y = DUCT_H - 1; h.vx = 0; h.vy = 0;
         this.emit({ t: 'vent', x: h.x, in: true });
-        for (const z of this.zombies) if (z.aware) z.lost = 2.5;
+        for (const z of this.zombies) if (z.aware && z.vent === null) z.lost = 2.5;
         break;
       case 'ventOut':
         h.state = 'normal'; h.stateT = 0; h.x = t.g.x; h.y = DUCT_H + h.h + 1; h.vy = 40; h.vx = 0;
@@ -458,9 +786,121 @@ export class Floor {
         this.d.loot.push(l.id);
         if (l.kind === 'crate') { this.request = { t: 'supplies', amount: l.amount }; this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: `+${l.amount} supplies` }); }
         if (l.kind === 'snack') { this.request = { t: 'heal', amount: l.heal }; this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: 'Snack' }); }
+        if (l.kind === 'medkit') { this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: 'Medkit' }); this.heal(4, 'Medkit'); }
+        break;
+      }
+      case 'item': this.takeItem(t.it); break;
+      case 'rescue': if (t.v.why !== 'landing') this.rescue(t.v); else this.toast('Flip the fuse box: they ride up with the power'); break;
+      case 'uvOff': this.sfx('switch-click'); this.uvOff(t.u); this.toast('UV lamp off', 'info'); break;
+      case 'cameras': this.useCameras(t.cam); break;
+      case 'plans': this.usePlans(t.bp); break;
+      case 'locker': this.openLocker(t.q); break;
+      case 'bay': {
+        if (!c.keys.includes('keycard')) { this.toast('The charging bay needs a keycard', 'bad'); this.sfx('switch-click'); break; }
+        c.keys = c.keys.filter((k) => k !== 'keycard');
+        t.b.on = true; this.useSwitch(t.b.id);
+        this.sfx('keycard-beep'); this.sfx('robot-powerup', { delay: 0.3 });
+        this.emit({ t: 'bayOn', x: t.b.x });
+        this.rescue({ id: t.b.id, x: t.b.x, room: t.b.room, hero: t.b.hero, why: 'secret' });
+        break;
+      }
+      case 'coffin': {
+        t.q.open = true; this.useSwitch(t.q.id);
+        this.sfx('coffin-creak'); this.emit({ t: 'coffinOpen', x: t.q.x });
+        this.rescue({ id: t.q.id, x: t.q.x, room: t.q.room, hero: t.q.hero, why: 'secret' });
         break;
       }
     }
+  }
+  useSwitch(id) { this.switchesUsed.add(id); if (!this.d.switches.includes(id)) this.d.switches.push(id); }
+
+  openDoor(d, how) {
+    d.state = 'open'; d.panel.off = true; d.swing = 1;
+    this.d.doors[d.id] = 'open';
+    this.sfx(how === 'vault' ? 'vault-door' : 'lockdown-slam', { rate: how === 'vault' ? 1 : 1.3, vol: 0.8 });
+    this.emit({ t: 'doorOpen', x: d.x, kind: how });
+    const beyond = this.hero.x < d.x ? d.rooms[1] : d.rooms[0];
+    this.revealRoom(beyond, 'soft');
+  }
+  openLockdown(q) {
+    q.panel.off = true; q.shut = 0;
+    if (!this.d.lockdownsOpen.includes(q.id)) this.d.lockdownsOpen.push(q.id);
+    this.sfx('switch-click'); this.sfx('lockdown-slam', { rate: 1.3, vol: 0.6 });
+    this.emit({ t: 'doorOpen', x: q.x, kind: 'lockdown' });
+  }
+  uvOff(u) { u.on = false; if (!this.d.uvOff.includes(u.id)) this.d.uvOff.push(u.id); this.emit({ t: 'uvOff', x: u.x }); }
+  breakUv(u) { this.uvOff(u); this.sfx('glass-crunch'); this.emit({ t: 'uvBreak', x: u.x, y: (this.fd.rooms[u.room].ceil || 0) + 6 }); }
+
+  useCameras(cam) {
+    this.useSwitch(cam.id);
+    this.sfx('keycard-beep'); this.sfx('scan-pulse', { vol: 0.5 });
+    const T = this.tower;
+    const last = Math.min(this.H, this.n + cam.floors);
+    if (T) for (let f = this.n + 1; f <= last; f++) {
+      const m = T.mapOf(f);
+      revealAll(m, T.fd(f));
+      if (T.newRooms) for (const r of T.fd(f).rooms) T.newRooms.add(`${f}:${r.i}`);
+    }
+    this.toast(last > this.n ? `Cameras: floors ${this.n + 1}-${last} on the map` : 'Cameras: nothing below', 'good');
+    this.emit({ t: 'cameras', x: cam.x });
+  }
+  usePlans(bp) {
+    this.useSwitch(bp.id);
+    this.sfx('map-open');
+    const T = this.tower;
+    if (T) for (let f = 1; f <= this.H; f++) if (T.fd(f).zone === this.fd.zone) revealPlans(T.mapOf(f), T.fd(f));
+    this.toast("Blueprints: the zone's vents and locked rooms", 'good');
+  }
+  openLocker(q) {
+    q.open = true; this.useSwitch(q.id);
+    this.sfx('vault-door', { rate: 1.6, vol: 0.6 });
+    if (q.heavy) {
+      const it = { id: `${q.id}-hv`, kind: 'heavy', type: q.heavy, x: q.x + this.hero.face * -0, room: q.room, dropped: true, roomId: q.room };
+      this.items.push(it);
+      this.d.items.push({ id: it.id, kind: 'heavy', type: it.type, ammo: HEAVY[it.type].ammo, roomId: q.room, x: Math.round(it.x) });
+      this.toast(`Gun locker: a ${HEAVY[q.heavy].name.toLowerCase()}!`, 'good');
+    } else {
+      this.request = { t: 'supplies', amount: q.amount };
+      this.emit({ t: 'pickup', x: q.x, y: ROOM_H - 30, text: `+${q.amount} supplies` });
+    }
+  }
+  takeItem(it) {
+    const c = this.crew;
+    this.items = this.items.filter((q) => q !== it);
+    if (it.dropped) this.d.items = this.d.items.filter((q) => q.id !== it.id);
+    else this.d.loot.push(it.id);
+    if (it.kind === 'key') {
+      c.keys.push(it.type);
+      this.sfx('keycard-beep');
+      this.emit({ t: 'pickup', x: it.x, y: ROOM_H - 14, text: it.type === 'keycard' ? 'Keycard' : 'Vault key' });
+      this.toast(it.type === 'keycard' ? 'Keycard: for a charging bay in a robot lab' : 'Vault key: somewhere on this zone, a vault', 'good');
+    } else {
+      // carrying one already: swap, the old one stays here
+      if (c.heavy && c.heavy.ammo > 0) this.dropItem({ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }, this.hero.x - this.hero.face * 10);
+      c.heavy = { type: it.type, ammo: it.ammo ?? HEAVY[it.type].ammo };
+      this.sfx('pickup-weapon');
+      this.emit({ t: 'pickup', x: it.x, y: ROOM_H - 14, text: HEAVY[it.type].name });
+    }
+  }
+  dropItem(q, x) {
+    const id = `${this.n}-it${this.d.items.length}-${Math.round(this.t * 60)}`;
+    const roomId = this.roomAt(x);
+    const it = { id, ...q, x: Math.round(x), roomId };
+    this.d.items.push(it);
+    this.items.push({ ...it, room: roomId, dropped: true });
+  }
+
+  // A survivor joins the crew: voice line, portrait slide-in, "+1 crew".
+  rescue(v) {
+    this.survivors = this.survivors.filter((q) => q !== v);
+    if (!this.d.rescued.includes(v.id)) this.d.rescued.push(v.id);
+    const hero = v.hero;
+    const T = this.tower;
+    const c = T ? T.rescue(hero, this.n, v.id) : null;
+    this.hero._victoryT = this.t;
+    this.sfx('rescue-fanfare');
+    this.emit({ t: 'voice', hero, kind: 'rescued' });
+    this.emit({ t: 'rescue', hero, name: c ? c.name : HEROES[hero].name, line: HEROES[hero].lines.rescued, x: v.x, secret: v.why === 'secret' || hero === 'nick' });
   }
 
   finishCreak() {
@@ -475,7 +915,7 @@ export class Floor {
 
   updateListen(inp, dt) {
     const h = this.hero;
-    if (!(h.crouch && h.state === 'normal')) { if (h.listenT > 0) this.emit({ t: 'listenStop' }); h.listenT = 0; h.listenDoor = null; return; }
+    if (!(h.crouch && h.state === 'normal' && Math.abs(h.vx) < 5)) { if (h.listenT > 0) this.emit({ t: 'listenStop' }); h.listenT = 0; h.listenDoor = null; return; }
     const d = this.doors.find((q) => q.state === 'closed' && Math.abs(q.x - h.x) < 18);
     if (!d) { h.listenT = 0; h.listenDoor = null; return; }
     if (h.listenDoor !== d) { h.listenDoor = d; h.listenT = 0; h.listenDone = false; this.emit({ t: 'listenStart', x: d.x, beyond: this.beyond(d) }); }
@@ -483,7 +923,7 @@ export class Floor {
     if (h.listenT >= 1 && !h.listenDone) {
       h.listenDone = true;
       const room = this.beyond(d);
-      const inRoom = this.zombies.filter((z) => this.roomAt(z.x) === room);
+      const inRoom = this.zombies.filter((z) => this.roomAt(z.x) === room && z.vent === null);
       const awake = inRoom.filter((z) => !z.asleep).length;
       this.map.heard[d.id] = [inRoom.length, awake];
       this.toast(inRoom.length ? `Groans: ${inRoom.length}, ${awake} awake` : 'Quiet', 'listen');
@@ -503,6 +943,14 @@ export class Floor {
     h.x = Math.max(v.x0 + 6, Math.min(v.x1 - 6, h.x + h.vx * dt));
     h.walkT += mv ? dt : 0;
     if (mv && Math.floor(h.walkT * 4) !== Math.floor((h.walkT - dt) * 4)) this.emit({ t: 'ventStep', x: h.x });
+    // a crawler in the duct: shoot along it, or kick
+    if (inp.held('fire') && h.fireCd <= 0 && !this.crew.heavy) this.fire();
+    if (h.burst > 0) this.burstStep(dt);
+    if (inp.pressed('kick')) {
+      const z = this.zombies.find((q) => q.vent === h.ventIdx && Math.abs(q.x - (h.x + h.face * 10)) < 14);
+      this.emit({ t: 'kickSwing', x: h.x, y: h.y, face: h.face });
+      if (z) { if (z.asleep) this.killZombie(z, 'finish', h.face); else { z.x += h.face * 14; z.stun = 0.6; this.damageZombie(z, 1, h.face, false); } }
+    }
     this.updateUse(inp, dt);
     // Seeing out of a vent: rooms under the duct light as you crawl over.
     const ri = this.roomAt(h.x);
@@ -510,9 +958,20 @@ export class Floor {
     h.lastRoom = ri;
   }
 
+  // ------------------------------------------------------------ specials
   special() {
-    const h = this.hero;
+    const h = this.hero, c = this.crew;
     const def = h.def;
+    if (h.specialCd > 0) return;
+    if (def.special === 'breach') return this.breach();
+    if (def.special === 'patch') {
+      if (c.patchFloor === this.n) { this.toast('Already patched up on this floor', 'bad'); return; }
+      if (c.hearts >= maxHeartsOf(c)) { this.toast('Not a scratch on you', 'info'); return; }
+      c.patchFloor = this.n; h.specialCd = 1;
+      this.emit({ t: 'patch', x: h.x, y: h.y - 14 });
+      this.heal(4, 'Patch up');
+      return;
+    }
     h.specialCd = def.specialCd;
     if (def.special === 'roll') { h.state = 'roll'; h.stateT = 0; h.invuln = Math.max(h.invuln, 0.4); this.emit({ t: 'roll', x: h.x, y: h.y, face: h.face }); }
     if (def.special === 'slam') { h.state = 'slam'; h.stateT = 0; h.slamHit = new Set(); this.emit({ t: 'slam', x: h.x, y: h.y, face: h.face }); }
@@ -521,19 +980,126 @@ export class Floor {
       for (const z of this.zombies) if (z.aware && Math.abs(z.x - h.x) < 160) z.lost = 3;
       this.emit({ t: 'smoke', x: h.x, y: h.y - 10 });
     }
+    if (def.special === 'elbow') {
+      h.state = 'elbow'; h.stateT = 0; h.vy = -230; h.onGround = false;
+      this.emit({ t: 'jump', x: h.x, y: h.y });
+      this.sfx('roll-whoosh', { rate: 0.8 });
+    }
+    if (def.special === 'shield') { h.shield = 3; this.sfx('shield-hum'); this.emit({ t: 'shield', x: h.x, y: h.y - 14 }); }
+    if (def.special === 'mist') {
+      h.state = 'mist'; h.stateT = 0; h.mistDoor = null; h.mistPast = 0; h.crouch = false; h.h = HERO_H;
+      this.sfx('mist-whoosh'); this.emit({ t: 'mist', x: h.x, y: h.y - 12, face: h.face });
+    }
+  }
+
+  // Nick's elbow drop lands: stuns everything close.
+  elbowLand() {
+    const h = this.hero;
+    this.endState();
+    this.sfx('elbow-drop');
+    this.emit({ t: 'elbow', x: h.x, y: h.y });
+    this.hitStop = 0.06;
+    for (const z of this.zombies.slice()) {
+      if (z.vent !== null || Math.abs(z.x - h.x) > 44 || Math.abs(z.y - h.y) > 24) continue;
+      z.stun = Math.max(z.stun, 1.5); z.asleep = false; z.aware = true; z.charge = null;
+      z.vx = Math.sign(z.x - h.x || 1) * 80;
+      this.emit({ t: 'stun', x: z.x, y: z.y - z.h, id: z.id });
+      this.damageZombie(z, 1, Math.sign(z.x - h.x) || 1, true);
+    }
+    this.noise(this.roomAt(h.x), 0, 'elbow');
+  }
+
+  // Vesper's mist dash: untouchable, through one ordinary closed door (never
+  // a lockdown, locked, vault or sealed one), landing in the next room.
+  mistStep(dt) {
+    const h = this.hero;
+    h.vx = h.face * 200; h.vy = 0;
+    const passable = this.doors.filter((d) => d.state === 'closed' && d.kind === 'door' && !d.sealed && (!h.mistDoor || d === h.mistDoor));
+    for (const d of passable) d.panel.off = true;
+    stepBody(h, this.world, dt, { noGravity: true });
+    for (const d of passable) d.panel.off = false;
+    if (!h.mistDoor) {
+      const d = passable.find((q) => Math.abs(q.x - h.x) < 8);
+      if (d) { h.mistDoor = d; this.emit({ t: 'mistDoor', x: d.x }); }
+    }
+    const pastDoor = h.mistDoor && (h.x - h.mistDoor.x) * h.face > 16;
+    const inDoor = this.doors.some((d) => d.state === 'closed' && Math.abs(d.x - h.x) < 3 + h.w / 2);
+    if ((h.stateT >= 0.45 && !inDoor && (!h.mistDoor || pastDoor)) || (h.hitWall && !inDoor) || h.stateT > 1.2) {
+      h.state = 'normal'; h.stateT = 0; h.vx = h.face * 40;
+      this.emit({ t: 'mistEnd', x: h.x, y: h.y - 12 });
+      if (h.mistDoor) { const into = this.roomAt(h.x); if (!this.rooms[into].lit) this.revealRoom(into, 'soft'); }
+    }
+  }
+
+  // Kaboom's breach charge (2 a life): blows a hole to drop one floor. Refused
+  // (a red X) where the room below has no way out: over landings, the street
+  // floor, atriums, vaults, trap rooms and set pieces.
+  breach() {
+    const h = this.hero, c = this.crew;
+    if (h.state !== 'normal' || !h.onGround) return;
+    if ((c.charges || 0) <= 0) { this.toast('No breach charges left', 'bad'); this.sfx('empty-click'); return; }
+    const why = this.breachRefused(h.x);
+    if (why) {
+      this.breachX = { x: h.x, t: 1.2 };
+      this.toast(`Can't breach here: ${why}`, 'bad');
+      this.sfx('empty-click');
+      this.emit({ t: 'breachRefused', x: h.x });
+      return;
+    }
+    c.charges--;
+    h.specialCd = 1.4;
+    h.state = 'plant'; h.stateT = 0;
+    this.charges.push({ x: Math.round(h.x), t: 1.0 });
+    this.sfx('breach-beep');
+    this.toast(`Fire in the hole! (${c.charges} left)`, 'alarm');
+  }
+  breachRefused(x) {
+    const T = this.tower;
+    if (this.n >= this.H) return 'the street is below';
+    const here = this.fd.rooms[this.roomAt(x)];
+    if (here.noBreach) return here.tpl === 'landing' ? 'a relay landing' : 'not in here';
+    const below = T ? T.fd(this.n + 1) : null;
+    if (!below) return 'nothing below';
+    if (below.hand === 'street' || this.n + 1 === this.H) return 'the street floor is below';
+    const bi = below.rooms.findIndex((r) => x >= r.x0 && x < r.x1);
+    const br = below.rooms[bi];
+    if (!br) return 'nothing below';
+    if (br.noBreach) return br.tpl === 'landing' ? 'a landing below' : br.door === 'vault' ? 'a vault below' : br.door === 'lockdown' ? 'a sealed room below' : br.x?.atrium ? 'an atrium below' : 'a set piece below';
+    if (this.doors.some((d) => Math.abs(d.x - x) < 16)) return 'too close to a door';
+    if (this.features.some((f) => ['stairsUp', 'stairsDown', 'shaft', 'elevator', 'fuse'].includes(f.t) && Math.abs(f.x - x) < 18)) return 'too close to the stairs';
+    if (below.rooms.some((r) => r.features.some((f) => Math.abs(f.x - x) < 18))) return 'stairs below';
+    if (!reachesExit(below, 'std', bi, x) || !reachesExit(below, 'u9', bi, x)) return 'no way out below';
+    return null;
+  }
+  updateCharges(dt) {
+    for (const ch of this.charges) {
+      const before = ch.t;
+      ch.t -= dt;
+      if (Math.floor(before * 5) !== Math.floor(ch.t * 5) && ch.t > 0) this.emit({ t: 'beep', x: ch.x, y: ROOM_H - 4 });
+      if (ch.t > 0) continue;
+      ch.done = true;
+      this.explode(ch.x, ROOM_H - 6, 32, 0, 'breach', { heroSafe: true });
+      this.holes.push({ x: ch.x });
+      this.d.breaches.push(`${this.roomAt(ch.x)}@${ch.x}`);
+      this.emit({ t: 'hole', x: ch.x });
+      const h = this.hero;
+      if (!h.dead && h.state !== 'vent' && Math.abs(h.x - ch.x) < 12 && h.y > ROOM_H - 4) this.request = { t: 'drop', entry: 'breach', x: ch.x };
+    }
+    this.charges = this.charges.filter((q) => !q.done);
   }
 
   slamHits() {
     const h = this.hero;
     for (const d of this.doors) {
-      if (d.state !== 'closed') continue;
+      if (d.state !== 'closed' || d.kind !== 'door' || d.sealed) continue;
       const dx = (d.x - h.x) * h.face;
       if (dx > 0 && dx < 12) { this.kickDoor(d, h.face); this.endState(); return; }
     }
     for (const z of this.zombies) {
-      if (h.slamHit.has(z) || Math.abs(z.x - h.x) > 12 || Math.abs(z.y - h.y) > 20) continue;
+      if (z.vent !== null || h.slamHit.has(z) || Math.abs(z.x - h.x) > 12 || Math.abs(z.y - h.y) > 20) continue;
       h.slamHit.add(z);
-      z.vx = h.face * 220; z.knock = 0.3; z.stun = Math.max(z.stun, 0.6);
+      if (z.type !== 'brute') { z.vx = h.face * 220; z.knock = 0.3; }
+      z.stun = Math.max(z.stun, 0.6);
       this.damageZombie(z, 1, h.face, false);
       this.emit({ t: 'shove', x: z.x, y: z.y - 12, face: h.face });
       this.hitStop = 0.03;
@@ -541,55 +1107,87 @@ export class Floor {
   }
 
   // ------------------------------------------------------------ hurt / death
-  hurtHero(halves, killer, fromX = null) {
+  hurtHero(halves, killer, fromX = null, o = {}) {
     const h = this.hero;
-    if (h.dead || h.invuln > 0 || h.state === 'roll' || this.ctx.god) return false;
-    if (this.smoke && Math.hypot(h.x - this.smoke.x, h.y - 10 - this.smoke.y) < this.smoke.r && killer !== 'explosion') { /* hidden */ }
+    if (h.dead || this.ctx.god) return false;
+    if (h.state === 'roll' || h.state === 'mist') return false;
+    if (!o.soft && h.invuln > 0) return false;
+    if (h.shield > 0) { this.emit({ t: 'shieldHit', x: h.x, y: h.y - 14 }); this.sfx('shield-hum', { rate: 1.4, vol: 0.5, max: 1 }); return false; }
     this.ctx.crew.hearts -= halves;
-    h.invuln = 1;
+    if (!o.soft) h.invuln = 1;
     const dir = fromX === null ? -h.face : Math.sign(h.x - fromX) || 1;
-    if (h.state !== 'vent') { h.vx = dir * 120; h.vy = Math.min(h.vy, -90); }
+    if (h.state !== 'vent' && !o.soft) { h.vx = dir * (o.knock || 120); h.vy = Math.min(h.vy, -90); }
     if (h.state === 'creak') { h.state = 'normal'; if (h.creakDoor) this.finishCreak(); }
-    this.emit({ t: 'hurt', x: h.x, y: h.y - 14, halves });
+    this.emit({ t: 'hurt', x: h.x, y: h.y - 14, halves, glass: !!o.glass, soft: !!o.soft });
     if (this.ctx.crew.hearts <= 0) {
       this.ctx.crew.hearts = 0;
-      h.dead = true; h.killer = killer; h.state = 'dead';
+      // Dead Man's Switch: a fight death Overloads on its own
+      if (blackbox.deadMans() && progress.deadMansOn && this.crew.deadMans !== false && !this.inLanding(h.x)) { this.overload(killer); return true; }
+      h.dead = true; h.killer = killer;
+      if (h.state !== 'vent') h.state = 'dead'; // a body in a vent rises under the nearest grate
       this.emit({ t: 'heroDie', x: h.x, y: h.y, killer });
       this.request = { t: 'death', killer };
     }
     return true;
   }
 
-  overload() {
+  overload(auto = null) {
     const h = this.hero;
     h.overloadT = 0;
     // The final full scan: the whole floor's layout and every enemy on it.
     for (const r of this.rooms) { if (!r.lit) { r.lit = true; r.fade = 0; this.map.seen.add(r.i); this.map.newThisLife.add(`${this.n}:${r.i}`); } }
+    for (const r of this.fd.rooms) this.map.known.add(r.i);
     this.map.scanned = true;
-    this.emit({ t: 'overload', x: h.x, y: h.y - 14, line: h.def.lines.overload });
-    this.explode(h.x, h.y - 10, OVERLOAD_R, 0, 'overload');
-    h.dead = true; h.killer = 'Overload'; h.state = 'dead';
+    const T = this.tower;
+    if (blackbox.deepPulse() && T) for (const f of [this.n - 1, this.n + 1]) {
+      if (f < 1 || f > this.H) continue;
+      revealAll(T.mapOf(f), T.fd(f));
+      if (T.newRooms) for (const r of T.fd(f).rooms) T.newRooms.add(`${f}:${r.i}`);
+    }
+    this.emit({ t: 'overload', x: h.x, y: h.y - 14, line: h.def.lines.overload, auto: !!auto });
+    if (auto) this.toast("Dead Man's Switch!", 'alarm');
+    this.explode(h.x, h.y - 10, blackbox.overloadR(), 0, 'overload');
+    h.dead = true; h.killer = auto ? `${auto} (Overload)` : 'Overload'; h.state = 'dead';
     this.ctx.crew.hearts = 0;
     this.slowmo = { t: 0.5, scale: 0.3 };
-    this.request = { t: 'death', killer: 'Overload', overload: true };
+    this.request = { t: 'death', killer: auto || 'Overload', overload: true };
   }
 
   // ------------------------------------------------------------ zombies
-  damageZombie(z, dmg, dir, noisy = true, silentKill = false) {
+  damageZombie(z, dmg, dir, noisy = true, silentKill = false, heal = 0) {
     if (z.stun > 0) dmg *= 2;
     z.hp -= dmg;
     z.flash = 0.08;
     if (!z.aware && !z.asleep) { z.aware = true; z.alert = 0.25; this.emit({ t: 'notice', x: z.x, y: z.y - z.h, id: z.id }); }
     if (z.asleep) { z.asleep = false; z.aware = true; z.alert = 0.3; this.emit({ t: 'wake', x: z.x, y: z.y - z.h, id: z.id }); }
     this.emit({ t: 'hit', x: z.x, y: z.y - z.h / 2, dir, type: z.type });
-    if (z.hp <= 0) this.killZombie(z, silentKill ? 'finish' : 'shot', dir);
+    if (z.hp <= 0) {
+      this.killZombie(z, silentKill ? 'finish' : 'shot', dir);
+      if (heal && this.crew.hearts > 0 && this.crew.hearts < maxHeartsOf(this.crew)) { this.crew.hearts = Math.min(maxHeartsOf(this.crew), this.crew.hearts + heal); this.emit({ t: 'heal', x: this.hero.x, y: this.hero.y - 20, halves: heal, drain: true, fromX: z.x, fromY: z.y - 12 }); }
+    }
   }
 
   killZombie(z, how, dir = 1) {
+    if (!this.zombies.includes(z)) return;
     this.zombies = this.zombies.filter((q) => q !== z);
     if (how === 'shot') this.hitStop = Math.max(this.hitStop, 0.035); // a beat on every kill
-    if (z.horde) { this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero }); return; }
-    if (z.risenOf) z.risenOf.dead = true;
+    // a bloater always bursts into acid (a silent finish too)
+    if (z.type === 'bloater' && z.vent === null) {
+      this.acid.push({ x: z.x, t: ACID_S });
+      this.emit({ t: 'acid', x: z.x, y: z.y });
+      this.sfx('bloater-pop');
+    }
+    if (z.type === 'brute' && how !== 'finish') { this.slowmo = { t: 0.4, scale: 0.3 }; this.emit({ t: 'bigDeath', x: z.x, y: z.y - 20 }); }
+    if (z.horde || z.wave) { this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero }); this.kills = (this.kills || 0) + 1; return; }
+    if (z.risenOf) {
+      z.risenOf.dead = true;
+      // a risen survivor drops their keys and found weapon
+      const r = z.risenOf;
+      for (const k of r.keys || []) this.dropItem({ kind: 'key', type: k }, z.x);
+      if (r.heavy) this.dropItem({ kind: 'heavy', type: r.heavy.type, ammo: r.heavy.ammo }, z.x + 8);
+      if ((r.keys || []).length || r.heavy) this.toast(`${r.name || 'Their'} gear dropped`, 'good');
+      r.keys = []; r.heavy = null;
+    } else if (z.driftOf) z.driftOf.dead = true;
     else this.d.dead.push(z.id);
     this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero, id: z.id });
     this.kills = (this.kills || 0) + 1;
@@ -597,7 +1195,7 @@ export class Floor {
   }
 
   canSee(z, h) {
-    if (h.state === 'vent' || h.dead) return false;
+    if (h.state === 'vent' || h.dead || h.state === 'mist') return false;
     if (this.smoke && Math.abs(h.x - this.smoke.x) < this.smoke.r) return false;
     const dx = h.x - z.x;
     if (Math.sign(dx) !== z.face && Math.abs(dx) > 6) return false;
@@ -614,6 +1212,12 @@ export class Floor {
       z.flash = Math.max(0, z.flash - dt);
       z.biteCd = Math.max(0, z.biteCd - dt);
       z.lungeCd = Math.max(0, z.lungeCd - dt);
+      z.chargeCd = Math.max(0, z.chargeCd - dt);
+      // a drift-in or risen body counts as seen once it's in view
+      if (!z.seen && (z.driftOf || z.risenOf) && !h.dead && this.rooms[this.roomAt(z.x)].lit && Math.abs(z.x - h.x) < 200 && this.clearBetween(z.x, h.x)) {
+        z.seen = true; if (z.driftOf) z.driftOf.seen = true; if (z.risenOf) z.risenOf.seen = true;
+      }
+      if (z.vent !== null) { this.ventZombie(z, dt); continue; }
       const T = ZT[z.type];
       const zr = this.roomAt(z.x);
       if (z.stun > 0) {
@@ -633,6 +1237,18 @@ export class Floor {
         continue;
       }
       if (z.alert > 0) { z.alert -= dt; z.vx = 0; stepBody(z, this.world, dt); if (z.aware && !h.dead) z.face = Math.sign(h.x - z.x) || z.face; continue; }
+      // the screamer's shriek: winds up, then wakes the rooms either side
+      if (z.shriek > 0) {
+        z.shriek -= dt; z.vx = 0; stepBody(z, this.world, dt);
+        if (z.shriek <= 0) {
+          z.shrieked = true;
+          this.emit({ t: 'shriek', x: z.x, y: z.y - z.h, id: z.id });
+          this.sfx('screamer-shriek', { vol: 1.2 });
+          this.noise(zr, 1, 'shriek');
+          this.toast('A screamer woke the rooms next door', 'alarm');
+        }
+        continue;
+      }
       if (!z.aware) {
         // Awake but unaware: idles, turns now and then, notices what it faces.
         if (this.canSee(z, h)) {
@@ -658,16 +1274,18 @@ export class Floor {
         stepBody(z, this.world, dt);
         continue;
       }
-      if (h.dead || h.state === 'vent') { z.lost = 2; continue; }
+      if (h.dead || h.state === 'vent') { z.lost = 2; z.charge = null; continue; }
       const dx = h.x - z.x;
       const adx = Math.abs(dx);
+      if (z.type === 'screamer' && !z.shrieked && this.canSee(z, h)) { z.shriek = 0.55; z.vx = 0; this.emit({ t: 'shriekWind', x: z.x, y: z.y - z.h, id: z.id }); continue; }
+      if (z.type === 'brute' && this.bruteStep(z, h, dt)) continue;
       z.face = Math.sign(dx) || z.face;
       // Bite: wind up, then bite if the hero is still in the mouth.
       if (z.bite > 0) {
         z.bite -= dt;
         z.vx = 0;
         if (z.bite <= 0) {
-          if (this.inMouth(z, h)) { if (this.hurtHero(2, z.shownType === 'risen' ? 'Risen crew' : cap(z.shownType), z.x)) this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); }
+          if (this.inMouth(z, h)) { if (this.hurtHero(2, ZOMBIE_NAMES[z.shownType] || cap(z.shownType), z.x)) this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); }
           z.biteCd = 0.9;
         }
         stepBody(z, this.world, dt);
@@ -687,10 +1305,73 @@ export class Floor {
       stepBody(z, this.world, dt);
     }
   }
+
+  // The brute: winds up, charges in a line, knocks you back, smashes doors,
+  // stuns itself on a wall. Returns true while it's busy charging.
+  bruteStep(z, h, dt) {
+    const dx = h.x - z.x, adx = Math.abs(dx);
+    if (z.charge) {
+      const c = z.charge;
+      c.t += dt;
+      if (c.t < 0.6) { z.vx = 0; stepBody(z, this.world, dt); return true; } // the wind-up
+      z.vx = c.dir * 175; z.face = c.dir;
+      // a closed ordinary door in the way: smashed flat
+      const door = this.doors.find((d) => d.state === 'closed' && d.kind === 'door' && !d.sealed && (d.x - z.x) * c.dir > 0 && (d.x - z.x) * c.dir < z.w / 2 + 6);
+      if (door) { this.kickDoor(door, c.dir, 'brute'); this.sfx('door-smash'); this.emit({ t: 'shake', mag: 4 }); }
+      stepBody(z, this.world, dt);
+      const hb = aabb(h), zb = aabb(z);
+      if (!h.dead && h.state !== 'vent' && overlap(hb, { ...zb, x0: zb.x0 - 2, x1: zb.x1 + 2 })) {
+        if (this.hurtHero(3, 'Brute', z.x, { knock: 260 })) { h.vy = -160; this.emit({ t: 'bruteHit', x: h.x, y: h.y - 14, dir: c.dir }); this.sfx('door-kick-shove', { rate: 0.7 }); }
+        z.charge = null; z.chargeCd = 2.2; z.vx = 0;
+        return true;
+      }
+      if (z.hitWall) { z.charge = null; z.chargeCd = 2.5; z.stun = 1; this.emit({ t: 'stun', x: z.x, y: z.y - z.h, id: z.id }); this.emit({ t: 'shake', mag: 3 }); this.sfx('door-kick-shove', { rate: 0.6 }); return true; }
+      if (c.t > 0.6 + 1.3) { z.charge = null; z.chargeCd = 1.6; }
+      return true;
+    }
+    if (z.chargeCd <= 0 && adx > 28 && adx < 170 && Math.abs(h.y - z.y) < 24 && Math.abs(this.roomAt(h.x) - this.roomAt(z.x)) <= 1 && this.lineToHero(z, h)) {
+      z.charge = { t: 0, dir: Math.sign(dx) || z.face };
+      z.face = z.charge.dir;
+      this.emit({ t: 'bruteWind', x: z.x, y: z.y - z.h, id: z.id });
+      this.sfx('brute-roar', { max: 1 });
+      return true;
+    }
+    return false;
+  }
+  // a brute charges through ordinary doors, so only walls and lockdowns stop the line
+  lineToHero(z, h) {
+    const lo = Math.min(z.x, h.x), hi = Math.max(z.x, h.x);
+    if (this.lockdowns.some((q) => !q.panel.off && q.x > lo && q.x < hi)) return false;
+    return !this.doors.some((d) => d.x > lo && d.x < hi && d.state === 'closed' && (d.kind !== 'door' || d.sealed));
+  }
+
+  // A crawler in a vent: wakes and comes for a hero in the same duct.
+  ventZombie(z, dt) {
+    const h = this.hero;
+    const v = this.fd.vents[z.vent];
+    const same = h.state === 'vent' && h.ventIdx === z.vent && !h.dead;
+    if (z.stun > 0) { z.stun -= dt; return; }
+    if (z.asleep) { if (same && Math.abs(h.x - z.x) < 40) this.wake(z, 'near'); return; }
+    if (z.alert > 0) { z.alert -= dt; return; }
+    if (!same) { z.vx = 0; return; }
+    z.aware = true;
+    const dx = h.x - z.x;
+    z.face = Math.sign(dx) || z.face;
+    if (Math.abs(dx) > 9) { z.vx = z.face * 32; z.x = Math.max(v.x0 + 6, Math.min(v.x1 - 6, z.x + z.vx * dt)); }
+    else {
+      z.vx = 0;
+      if (z.biteCd <= 0) { z.biteCd = 1; if (this.hurtHero(2, 'Crawler (in a vent)', z.x, { soft: false })) this.emit({ t: 'bite', x: h.x, y: h.y - 6 }); }
+    }
+  }
+
   inMouth(z, h, slack = 0) {
-    if (h.state === 'vent' || h.dead) return false;
+    if (h.state === 'vent' || h.dead || h.state === 'mist') return false;
     const top = z.y - z.h;
-    const mouth = { x0: z.face > 0 ? z.x : z.x - 13 - slack, x1: z.face > 0 ? z.x + 13 + slack : z.x, y0: top + 1, y1: top + 13 };
+    let y0 = top + 1, y1 = top + 13;
+    if (z.type === 'brute') { y0 = top + 8; y1 = top + 30; }
+    if (z.type === 'crawler') { y0 = top - 2; y1 = top + 10; }
+    const reach = z.type === 'brute' ? 16 : 13;
+    const mouth = { x0: z.face > 0 ? z.x : z.x - reach - slack, x1: z.face > 0 ? z.x + reach + slack : z.x, y0, y1 };
     return overlap(mouth, aabb(h));
   }
 
@@ -698,27 +1379,41 @@ export class Floor {
   updateBullets(dt) {
     const out = [];
     for (const b of this.bullets) {
+      if (b.homing) this.home(b, dt);
       const step = Math.hypot(b.vx, b.vy) * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.travelled += step;
       let dead = b.travelled > b.range;
+      if (b.vent) {
+        const v = this.fd.vents[this.hero.ventIdx] || this.fd.vents.find((q) => b.x >= q.x0 && b.x <= q.x1);
+        if (!v || b.x < v.x0 || b.x > v.x1) dead = true;
+        if (!dead) for (const z of this.zombies) if (z.vent !== null && Math.abs(z.x - b.x) < z.w / 2 + 1) { this.damageZombie(z, b.dmg, Math.sign(b.vx), !b.silent); dead = true; break; }
+        if (!dead) out.push(b);
+        continue;
+      }
       if (!dead) for (const s of this.world.solids) {
         if (s.off) continue;
-        if (b.x >= s.x0 && b.x <= s.x1 && b.y >= s.y0 && b.y <= s.y1) { dead = true; this.emit({ t: 'spark', x: b.x - Math.sign(b.vx) * 2, y: b.y, dir: -Math.sign(b.vx) }); break; }
+        if (b.x >= s.x0 && b.x <= s.x1 && b.y >= s.y0 && b.y <= s.y1) { dead = true; if (b.rocket) this.rocketBoom(b); else this.emit({ t: 'spark', x: b.x - Math.sign(b.vx) * 2, y: b.y, dir: -Math.sign(b.vx) }); break; }
       }
       if (!dead && b.from === 'hero') {
-        for (const z of this.zombies) {
+        // UV lamps: a shot up near the ceiling breaks one
+        for (const u of this.uvLamps) if (u.on && Math.abs(b.x - u.x) < 6 && b.y < 52) { this.breakUv(u); if (!b.pierce) dead = true; }
+        if (!dead) for (const z of this.zombies) {
+          if (z.vent !== null || (b.hitSet && b.hitSet.has(z))) continue;
           const box = aabb(z);
           if (b.x >= box.x0 && b.x <= box.x1 && b.y >= box.y0 && b.y <= box.y1) {
+            if (b.rocket) { this.rocketBoom(b); dead = true; break; }
             const unaware = z.asleep || !z.aware;
-            let dmg = b.dmg * (b.unawareX2 && unaware ? 2 : 1);
-            z.vx += Math.sign(b.vx) * b.knock; z.knock = Math.max(z.knock, 0.08);
-            this.damageZombie(z, dmg, Math.sign(b.vx), !b.silent, b.silent && unaware);
+            const dmg = b.dmg * (b.unawareX2 && unaware ? 2 : 1);
+            const kb = z.type === 'brute' ? 0.2 : 1;
+            z.vx += Math.sign(b.vx) * b.knock * kb; z.knock = Math.max(z.knock, z.type === 'brute' ? 0 : 0.08);
+            this.damageZombie(z, dmg, Math.sign(b.vx), !b.silent, b.silent && unaware, b.heal);
+            if (b.hitSet && b.hitSet.size < b.pierce) { b.hitSet.add(z); this.emit({ t: 'pierce', x: b.x, y: b.y }); continue; }
             dead = true; break;
           }
         }
         if (!dead) for (const d of this.drums) {
           if (d.state !== 'ok') continue;
-          if (Math.abs(b.x - d.x) <= d.w / 2 && b.y >= d.y - d.h && b.y <= d.y) { this.lightDrum(d, 0.1, 0); dead = true; break; }
+          if (Math.abs(b.x - d.x) <= d.w / 2 && b.y >= d.y - d.h && b.y <= d.y) { if (b.rocket) this.rocketBoom(b); else this.lightDrum(d, 0.1, 0); dead = true; break; }
         }
         if (!dead) for (const t of this.turrets) {
           if (t.on && Math.abs(b.x - t.box) < 5 && Math.abs(b.y - (ROOM_H - 26)) < 7) { this.turretOff(t); dead = true; break; }
@@ -729,6 +1424,7 @@ export class Floor {
         const hb = aabb(h);
         if (h.state !== 'vent' && b.x >= hb.x0 && b.x <= hb.x1 && b.y >= hb.y0 && b.y <= hb.y1) { this.hurtHero(2, 'Turret', b.x - b.vx * 0.05); dead = true; }
         if (!dead) for (const z of this.zombies) {
+          if (z.vent !== null) continue;
           const box = aabb(z);
           if (b.x >= box.x0 && b.x <= box.x1 && b.y >= box.y0 && b.y <= box.y1) { this.damageZombie(z, 1, Math.sign(b.vx)); dead = true; break; }
         }
@@ -737,6 +1433,58 @@ export class Floor {
     }
     this.bullets = out;
   }
+  // bats steer for the nearest zombie in front
+  home(b, dt) {
+    let best = null, bd = 1e9;
+    for (const z of this.zombies) {
+      if (z.vent !== null) continue;
+      const dx = z.x - b.x, dy = (z.y - z.h / 2) - b.y;
+      if (dx * Math.sign(b.vx) < -4) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < bd && d < 110) { bd = d; best = { dx, dy, d }; }
+    }
+    if (!best) return;
+    const sp = Math.hypot(b.vx, b.vy) || 150;
+    const tx = best.dx / best.d * sp, ty = best.dy / best.d * sp;
+    b.vx += (tx - b.vx) * Math.min(1, dt * 8); b.vy += (ty - b.vy) * Math.min(1, dt * 8);
+  }
+  rocketBoom(b) { this.explode(b.x - Math.sign(b.vx) * 3, b.y, b.r || 48, 0, 'rocket', { heroDmg: 4 }); }
+
+  // Grenades: a lobbed arc, a fixed 1.2 s fuse with a blinking light.
+  updateGrenades(dt) {
+    for (const g of this.grenades) {
+      g.t -= dt;
+      if (!g.rest) {
+        g.vy += 600 * dt;
+        const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
+        const hit = this.world.solids.find((s) => !s.off && nx >= s.x0 && nx <= s.x1 && ny >= s.y0 && ny <= s.y1);
+        if (hit) {
+          if (g.y <= hit.y0 + 1 && g.vy > 0) { g.y = hit.y0 - 1; g.vy = -g.vy * 0.3; g.vx *= 0.6; if (Math.abs(g.vy) < 30) { g.rest = true; g.vy = 0; } }
+          else { g.vx = -g.vx * 0.4; }
+        } else {
+          // a zombie stops it dead (it still waits for its fuse)
+          const z = this.zombies.find((q) => q.vent === null && Math.abs(q.x - nx) < q.w / 2 && ny > q.y - q.h && ny < q.y);
+          if (z) { g.vx = 0; g.vy = Math.max(0, g.vy); }
+          g.x = nx; g.y = ny;
+        }
+        for (const p of this.world.plats) if (g.vy > 0 && g.x > p.x0 && g.x < p.x1 && g.y >= p.y && g.y - g.vy * dt <= p.y) { g.y = p.y - 1; g.vy = -g.vy * 0.3; g.vx *= 0.6; if (Math.abs(g.vy) < 30) { g.rest = true; g.vy = 0; } }
+      } else { g.vx *= 0.9; g.x += g.vx * dt; }
+      if (g.t <= 0) {
+        g.done = true;
+        if (g.cluster) for (let k = 0; k < g.cluster; k++) this.later(0.08 * k, () => this.explode(g.x + (k - 1) * 22, g.y - 4, g.r, 0, 'grenade', { dmg: g.dmg, heroDmg: 1 }));
+        else this.explode(g.x, g.y - 4, g.r, 0, 'grenade', { dmg: g.dmg, heroDmg: 2 });
+      }
+    }
+    this.grenades = this.grenades.filter((g) => !g.done);
+    if (this.timers) {
+      for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0) { tm.done = true; tm.fn(); } }
+      this.timers = this.timers.filter((tm) => !tm.done);
+    }
+    this.updateCharges(dt);
+    for (const a of this.acid) a.t -= dt;
+    this.acid = this.acid.filter((a) => a.t > 0);
+  }
+  later(t, fn) { (this.timers ||= []).push({ t, fn }); }
 
   // ------------------------------------------------------------ drums & blasts
   lightDrum(d, delay, chain) {
@@ -756,27 +1504,35 @@ export class Floor {
     }
     this.drums = this.drums.filter((d) => d.state !== 'gone');
   }
-  explode(x, y, r, chain, cause) {
+  // Every blast: fixed radius and damage (o.dmg: a grenade's 3, else a kill);
+  // the hero takes o.heroDmg (drums 4 halves) unless heroSafe or the Overload.
+  explode(x, y, r, chain, cause, o = {}) {
     this.emit({ t: 'boom', x, y, r, chain, cause });
-    this.scorch.push([Math.round(x), cause === 'overload' ? 2 : 1]);
-    (this.d.scorch = this.d.scorch || []).push([Math.round(x), cause === 'overload' ? 2 : 1]);
+    const big = cause === 'overload' ? 2 : r <= 32 ? 0.6 : 1;
+    this.scorch.push([Math.round(x), big]);
+    (this.d.scorch = this.d.scorch || []).push([Math.round(x), big]);
     if (chain >= 2 && cause === 'drum') this.slowmo = { t: 0.4, scale: 0.3 };
     for (const z of this.zombies.slice()) {
-      if (Math.hypot(z.x - x, z.y - 12 - y) <= r) { z.hp = 0; this.killZombie(z, 'blast', Math.sign(z.x - x) || 1); }
+      const zy = z.vent !== null ? DUCT_H - 5 : z.y - 12;
+      if (Math.hypot(z.x - x, zy - y) > r) continue;
+      if (o.dmg && z.hp > o.dmg) { z.vx += Math.sign(z.x - x) * 120; z.knock = 0.2; this.damageZombie(z, o.dmg, Math.sign(z.x - x) || 1, true); continue; }
+      z.hp = 0; this.killZombie(z, 'blast', Math.sign(z.x - x) || 1);
     }
     const h = this.hero;
-    if (cause !== 'overload' && Math.hypot(h.x - x, h.y - 13 - y) <= r) this.hurtHero(4, 'Explosion', x);
+    if (cause !== 'overload' && !o.heroSafe && Math.hypot(h.x - x, h.y - 13 - y) <= r) this.hurtHero(o.heroDmg ?? 4, 'Explosion', x);
     for (const d of this.drums) {
       if (d.state === 'ok' && Math.hypot(d.x - x, d.y - 8 - y) <= r) this.lightDrum(d, this.rng.range(0.12, 0.3), chain + 1);
     }
     for (const d of this.doors) {
-      if (d.state === 'closed' && Math.abs(d.x - x) <= r && y > DOOR_TOP - 20) {
+      if (d.state === 'closed' && d.kind === 'door' && !d.sealed && Math.abs(d.x - x) <= r && y > DOOR_TOP - 20) {
         d.state = 'kicked'; d.panel.off = true; this.d.doors[d.id] = 'kicked';
         this.emit({ t: 'doorKick', x: d.x, dir: Math.sign(d.x - x) || 1, id: d.id, blast: true });
         this.revealRoom(d.rooms[0]); this.revealRoom(d.rooms[1]);
       }
     }
     for (const t of this.turrets) if (t.on && Math.abs(t.x - x) <= r) this.turretOff(t);
+    for (const u of this.uvLamps) if (u.on && Math.abs(u.x - x) <= r) this.breakUv(u);
+    for (const tk of this.tanks) if (!tk.burst && Math.abs(tk.x - x) <= r) this.burstTank(tk);
     this.noise(this.roomAt(x), 1, 'boom');
   }
 
@@ -796,8 +1552,8 @@ export class Floor {
       if (t.ang > 1) { t.ang = 1; t.sweep = -1; }
       if (t.ang < 0) { t.ang = 0; t.sweep = 1; }
       const targets = [];
-      if (!h.dead && h.state !== 'vent' && h.x > room.x0 && h.x < room.x1 && (Math.abs(h.vx) > 4 || !h.onGround)) targets.push(h);
-      for (const z of this.zombies) if (z.x > room.x0 && z.x < room.x1 && Math.abs(z.vx) > 4) targets.push(z);
+      if (!h.dead && h.state !== 'vent' && h.state !== 'mist' && h.x > room.x0 && h.x < room.x1 && (Math.abs(h.vx) > 4 || !h.onGround)) targets.push(h);
+      for (const z of this.zombies) if (z.vent === null && z.x > room.x0 && z.x < room.x1 && Math.abs(z.vx) > 4) targets.push(z);
       t.cd -= dt;
       const tg = targets[0] || null;
       if (tg && !t.target) { t.lock = 0.5; this.emit({ t: 'beep', x: t.x, y: t.y }); }
@@ -814,6 +1570,75 @@ export class Floor {
       }
     }
   }
+
+  // ------------------------------------------------------------ security & set pieces
+  updateSecurity(dt) {
+    this.alarmT = Math.max(0, this.alarmT - dt);
+    for (const q of this.lockdowns) if (!q.panel.off && q.shut > 0 && (q.shut -= dt) <= 0) this.openLockdown(q);
+    const h = this.hero;
+    // Containment Breach: a tank bursts a bloater as you pass
+    if (!h.dead && h.state !== 'vent') for (const tk of this.tanks) if (!tk.burst && Math.abs(h.x - tk.x) < 34 && this.roomAt(h.x) === tk.room) this.burstTank(tk);
+  }
+  burstTank(tk) {
+    tk.burst = true;
+    if (!this.d.burst.includes(tk.id)) this.d.burst.push(tk.id);
+    this.sfx('glass-crunch', { vol: 1.2 }); this.sfx('bloater-pop', { rate: 0.7 });
+    this.emit({ t: 'tankBurst', x: tk.x, y: ROOM_H - 24 });
+    const q = { id: `${tk.id}-b`, type: 'bloater', roomId: tk.room, x: tk.x, dead: false, seen: true, src: 'tank', face: Math.sign(this.hero.x - tk.x) || 1 };
+    this.d.drift.push(q);
+    const z = this.makeZombie({ id: q.id, type: 'bloater', x: tk.x, room: tk.room, asleep: false, awake: true, face: q.face });
+    z.driftOf = q; z.seen = true; z.alert = 0.5;
+    this.zombies.push(z);
+  }
+
+  // The Alarm Siege: entering the copy room seals it (the one door that
+  // doesn't open from inside); 3 waves of 4 at 0, 15 and 30 s; it lifts at
+  // 45 s, or sooner once every wave is dead. Dying mid-siege: its waves are
+  // gone and it starts over on the next entry.
+  updateSiege(dt) {
+    const s = this.siege, h = this.hero;
+    if (!s || s.state === 'done') return;
+    const room = this.fd.rooms[s.room];
+    if (s.state === 'idle') {
+      if (h.dead || h.state === 'vent' || h.x < room.x0 + 20 || h.x > room.x1 - 20) return;
+      s.state = 'on'; s.t = 0; s.wave = 0;
+      s.attempt = (this.d.siegeAttempt = (this.d.siegeAttempt || 0) + 1);
+      s.rng = new Rng(hash(this.ctx.seed, 'set', this.n, s.attempt));
+      for (const d of this.doors) if (d.rooms.includes(s.room)) {
+        d.sealed = true; d.wasState = d.state; d.state = 'closed'; d.panel.off = false; d.swing = 0;
+        // a body caught in the doorway is pushed into the room
+        for (const z of this.zombies) if (Math.abs(z.x - d.x) < 6) z.x = d.x + (d.rooms[0] === s.room ? -8 : 8);
+      }
+      this.sfx('lockdown-slam'); this.sfx('tripwire-alarm');
+      this.toast('LOCKDOWN! Hold out for 45 s', 'alarm');
+      this.emit({ t: 'siegeStart', x: room.x0 + room.w / 2 });
+      return;
+    }
+    if (h.dead) return;
+    s.t += dt;
+    while (s.wave < s.waves.length && s.t >= s.waves[s.wave]) {
+      const kinds = ['shambler', 'shambler', 'runner', 'screamer'];
+      for (let k = 0; k < s.perWave; k++) {
+        const from = s.waveFrom[(s.wave + k) % s.waveFrom.length];
+        const type = s.rng.pick(kinds);
+        const z = this.makeZombie({ id: `siege-${s.attempt}-${s.wave}-${k}`, type, x: Math.max(room.x0 + 10, Math.min(room.x1 - 10, from + s.rng.int(-10, 10))), room: s.room, asleep: false, awake: true, face: Math.sign(h.x - from) || 1, wave: true });
+        z.alert = 0.4 + k * 0.1; z.shrieked = true;
+        this.zombies.push(z);
+        this.emit({ t: 'waveIn', x: z.x, y: ROOM_H - 10 });
+      }
+      this.toast(`Wave ${s.wave + 1} of ${s.waves.length}`, 'alarm');
+      s.wave++;
+    }
+    const left = this.zombies.some((z) => z.wave);
+    if (s.t >= s.liftAt || (s.wave >= s.waves.length && !left)) {
+      s.state = 'done'; this.d.setPiece = 'done';
+      for (const d of this.doors) if (d.sealed) { d.sealed = false; d.state = 'open'; d.panel.off = true; d.swing = 1; this.d.doors[d.id] = this.d.doors[d.id] === 'kicked' ? 'kicked' : 'open'; }
+      this.sfx('lockdown-slam', { rate: 1.3 }); this.sfx('rescue-fanfare', { vol: 0.6 });
+      this.toast('Lockdown lifted', 'good');
+      this.emit({ t: 'siegeEnd', x: room.x0 + room.w / 2 });
+    }
+  }
+  siegeLeft() { const s = this.siege; return s && s.state === 'on' ? Math.max(0, s.liftAt - s.t) : null; }
 
   // ------------------------------------------------------------ the Street Doors horde
   updateHorde(dt) {
@@ -836,28 +1661,45 @@ export class Floor {
     hd.k++; hd.left--;
   }
 
+  // What the HUD can show beyond hearts (play.js may read it; fx.js draws a fallback row).
+  hudInfo() {
+    const c = this.crew;
+    return {
+      heavy: c.heavy ? { type: c.heavy.type, ammo: c.heavy.ammo, max: HEAVY[c.heavy.type].ammo, name: HEAVY[c.heavy.type].name } : null,
+      keys: c.keys.slice(), charges: this.hero.def.special === 'breach' ? c.charges || 0 : null,
+      patchUsed: this.hero.def.special === 'patch' ? c.patchFloor === this.n : null,
+      siege: this.siegeLeft() !== null ? { left: this.siegeLeft() } : null, shield: this.hero.shield, medkit: !!c.medkit,
+      weapon: this.weapon().name,
+    };
+  }
+
   // ------------------------------------------------------------ saving
   captureDelta() {
     const d = this.d;
     d.woken = [];
     d.moved = {};
     for (const z of this.zombies) {
-      if (z.horde) continue;
+      if (z.horde || z.wave) continue;
       if (z.risenOf) { z.risenOf.x = Math.round(z.x); z.risenOf.roomId = this.roomAt(z.x); continue; }
+      if (z.driftOf) { z.driftOf.x = Math.round(z.x); z.driftOf.roomId = this.roomAt(z.x); continue; }
       const orig = this.fd.zombies.find((q) => q.id === z.id);
       if (orig && orig.asleep && !z.asleep) d.woken.push(z.id);
       else if (orig && !orig.asleep && z.aware) d.woken.push(z.id);
       if (orig && Math.abs(orig.x - z.x) > 2) d.moved[z.id] = [this.roomAt(z.x), Math.round(z.x)];
     }
+    // a siege in progress isn't saved: its doors go back as they were
+    for (const dr of this.doors) if (dr.sealed && dr.wasState && dr.wasState !== 'closed') d.doors[dr.id] = dr.wasState === 'kicked' ? 'kicked' : 'open';
+    d.known = [...this.map.known];
+    d.peek = [...this.map.peek];
+    d.intel = { ...this.map.intel };
     return d;
   }
 }
 
 export function emptyDelta() {
   return {
-    seen: [], known: [], heard: {}, doors: {}, dead: [], woken: [], moved: {}, drift: [], loot: [],
+    seen: [], known: [], peek: [], intel: null, heard: {}, doors: {}, dead: [], woken: [], moved: {}, drift: [], loot: [],
     turretsOff: [], uvOff: [], lockdownsOpen: [], switches: [], breaches: [], rescued: [], deaths: [],
-    risen: [], items: [], setPiece: null, burst: [], drums: [], scorch: [],
+    risen: [], items: [], setPiece: null, burst: [], drums: [], scorch: [], siegeAttempt: 0,
   };
 }
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

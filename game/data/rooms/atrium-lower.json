@@ -27,11 +27,10 @@
    "t": "escalator",
    "a": "r",
    "x": 4,
-   "w": 129,
-   "h": 100,
+   "w": 114,
+   "h": 88,
    "art": "zone4/escalator",
-   "decor": true,
-   "spansAbove": true
+   "decor": true
   }
  ],
  "atrium": {

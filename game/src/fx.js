@@ -3,9 +3,11 @@
 // damage radius and timing are fixed (floor.js); the look varies every time.
 import { cosmetic as cr } from './rng.js';
 import { ROOM_H } from './consts.js';
-import { rect, ring, text, textWidth, PAL, FLOOR_Y, view, ctx2d, disc, img } from './render.js';
-import { drawFrame, charDef, zombieSprite } from './sprites.js';
+import { rect, frame, ring, text, textWidth, PAL, FLOOR_Y, view, ctx2d, disc, img } from './render.js';
+import { drawFrame, charDef, zombieSprite, portrait } from './sprites.js';
 import { item } from './assets.js';
+import { audio } from './audio.js';
+import { HEROES } from './crew.js';
 
 const FIRE = ['#fff6c8', '#ffd23f', '#ff8a2a', '#e0461e', '#a8222c', '#5a4a4a', '#3a3438'];
 export const settings = { shake: true };
@@ -16,6 +18,7 @@ export class Fx {
     this.parts = []; this.puffs = []; this.later = []; this.texts = []; this.corpses = []; this.doorsFlying = [];
     this.flash = 0; this.flashColor = '255,138,42'; this.white = 0; this.trauma = 0; this.kick = { x: 0, y: 0 };
     this.rings = []; this.muzzle = []; this.listenRing = null; this.words = []; this.bubbles = []; this.waves = [];
+    this.beams = []; this.bolts = []; this.slides = []; this.floor = null;
   }
 
   shake(mag, dirAng = null) {
@@ -31,7 +34,9 @@ export class Fx {
 
   // ------------------------------------------------------------ events
   consume(events, floor) {
+    this.floor = floor;
     for (const e of events) {
+      if (this.more(e, floor)) continue;
       switch (e.t) {
         case 'shot': this.shot(e); break;
         case 'hit': this.hit(e); break;
@@ -61,6 +66,62 @@ export class Fx {
         case 'heroDie': for (let k = 0; k < 12; k++) this.part(e.x, e.y - 12, cr.range(-80, 80), cr.range(-160, -30), 1, k % 3 ? PAL.red : '#5a1010', 2, 500, true); this.shake(5); break;
       }
     }
+  }
+
+  // Milestone 3 events (sounds that aren't in audio.soundEvents play here).
+  more(e, floor) {
+    const A = audio;
+    switch (e.t) {
+      case 'sfx': A.sfx(e.id, e.opts || {}); return true;
+      case 'voice': A.voice(e.hero, e.kind); return true;
+      case 'shot':
+        if (e.laser) this.beams.push({ x: e.x, y: e.y, face: e.face, life: 0.08, max: 0.08, c: '#ff4a4a' });
+        if (e.heavy) { for (let k = 0; k < 6; k++) this.puffs.push({ x: e.x - e.face * cr.range(4, 10), y: e.y + cr.range(-2, 2), r: cr.range(2, 4), vx: -e.face * cr.range(20, 50), vy: cr.range(-10, 0), life: cr.range(0.4, 0.8), max: 0.8, delay: 0, smoke: true, grey: true }); }
+        return false;
+      case 'flame':
+        for (let k = 0; k < 5; k++) { const d = cr.range(6, e.reach); this.puffs.push({ x: e.x + e.face * d * 0.3, y: e.y + cr.range(-2, 2), r: cr.range(2, 4), vx: e.face * cr.range(120, 200), vy: cr.range(-30, 10), life: cr.range(0.18, 0.3), max: 0.3, delay: 0 }); }
+        this.flash = Math.max(this.flash, 0.08); this.flashColor = '255,138,42';
+        return true;
+      case 'flameStop': return true;
+      case 'zap': this.bolts.push({ pts: e.pts, life: 0.14, max: 0.14, seed: cr.int(0, 999) }); for (const [x, y] of e.pts.slice(1)) for (let k = 0; k < 4; k++) this.part(x, y, cr.range(-60, 60), cr.range(-60, 20), 0.2, k % 2 ? PAL.cyan : PAL.white, 1, 100); return true;
+      case 'swipe': for (let k = 0; k < 5; k++) this.part(e.x + e.face * k * 2, e.y - 6 + k * 3, e.face * cr.range(30, 60), cr.range(-20, 20), 0.15, k % 2 ? '#ff4a6a' : PAL.white, 1, 0); return true;
+      case 'acid': for (let k = 0; k < 14; k++) this.part(e.x, e.y - 14, cr.range(-90, 90), cr.range(-160, -40), cr.range(0.4, 0.9), k % 2 ? '#7bd84a' : '#c8ff9a', cr.chance(0.4) ? 2 : 1, 500, true); this.word(e.x, e.y - 40, cr.pick(['SPLORCH!', 'BLORP!', 'SPLAT!']), '#c8ff9a', 2); this.shake(2); return true;
+      case 'tankBurst':
+        for (let k = 0; k < 16; k++) this.part(e.x + cr.range(-8, 8), e.y + cr.range(-14, 10), cr.range(-140, 140), cr.range(-160, -20), cr.range(0.6, 2.5), k % 3 ? '#c8f0f8' : '#7bd84a', 1, 500, true, 1);
+        this.word(e.x, e.y - 30, 'KSSHH!', PAL.cyan, 2); this.shake(3); return true;
+      case 'shriekWind': this.texts.push({ x: e.x, y: e.y - 6, s: '!!', c: PAL.red, life: 0.5, max: 0.5 }); return true;
+      case 'shriek': for (let k = 0; k < 3; k++) this.waves.push({ x: e.x, y: e.y + 6, r0: 4 + k * 8, r1: 90 + k * 20, t: -k * 0.08, life: 0.5 }); this.word(e.x, e.y - 18, 'SKREEEE!', '#e8d0ff', 2); this.shake(2); return true;
+      case 'bruteWind': this.texts.push({ x: e.x, y: e.y - 8, s: 'GRRR', c: PAL.red, life: 0.6, max: 0.6 }); return true;
+      case 'bruteHit': this.word(e.x, e.y - 20, cr.pick(['WHAM!', 'POW!', 'CRUNCH!']), PAL.white, 2); this.shake(6, e.dir > 0 ? 0 : Math.PI); this.flash = Math.max(this.flash, 0.3); this.flashColor = '168,34,44'; return true;
+      case 'bigDeath': this.white = 3; this.shake(8); this.word(e.x, e.y - 20, 'TIMBER!', PAL.yellow, 3); return true;
+      case 'shake': this.shake(e.mag || 3); return true;
+      case 'heal': for (let k = 0; k < (e.drain ? 4 : 8); k++) this.part((e.fromX ?? e.x) + cr.range(-5, 5), (e.fromY ?? e.y) + cr.range(-4, 4), e.drain ? (e.x - e.fromX) * cr.range(1.5, 2.5) : cr.range(-20, 20), e.drain ? -40 : cr.range(-50, -20), 0.5, e.drain ? '#ff4a6a' : PAL.green, 1, e.drain ? 0 : -20); if (!e.drain) this.texts.push({ x: e.x, y: e.y - 4, s: '+', c: PAL.green, life: 0.8, max: 0.8 }); return true;
+      case 'rescue': this.slides.push({ hero: e.hero, name: e.name, line: e.line, t: 0, life: 3.6, secret: e.secret }); this.say(e.line, { x: e.x, y: ROOM_H, face: 1 }); for (let k = 0; k < 16; k++) this.part(e.x, 50, cr.range(-90, 90), cr.range(-130, 0), cr.range(0.3, 0.7), k % 2 ? PAL.yellow : PAL.green, 1, 300); this.word(e.x, 26, e.secret ? 'SECRET!' : 'RESCUED!', PAL.green, 2); return true;
+      case 'alarm': this.flash = Math.max(this.flash, 0.5); this.flashColor = '200,20,20'; this.alarmT = 2.5; return true;
+      case 'siegeStart': this.word(e.x, 30, 'LOCKDOWN!', PAL.red, 3); this.shake(4); this.alarmT = 1.5; return true;
+      case 'siegeEnd': this.word(e.x, 30, 'LIFTED!', PAL.green, 2); return true;
+      case 'waveIn': this.dust(e.x, ROOM_H, 5); return true;
+      case 'hole': for (let k = 0; k < 18; k++) this.part(e.x + cr.range(-8, 8), ROOM_H - 2, cr.range(-120, 120), cr.range(-220, -60), cr.range(1, 3), cr.pick(['#6a6e78', '#8a8f9c', '#4a3a30']), cr.chance(0.4) ? 2 : 1, 520, true, 1); return true;
+      case 'breachRefused': return true;
+      case 'beep': if (e.y > 80) this.texts.push({ x: e.x, y: e.y - 8, s: '·', c: PAL.red, life: 0.2, max: 0.2 }); return false;
+      case 'mist': case 'mistEnd': case 'mistDoor': for (let k = 0; k < (e.t === 'mistDoor' ? 8 : 14); k++) this.puffs.push({ x: e.x + cr.range(-8, 8), y: (e.y ?? 60) + cr.range(-10, 10), r: cr.range(3, 7), vx: cr.range(-15, 15), vy: cr.range(-10, 2), life: cr.range(0.5, 0.9), max: 0.9, delay: 0, smoke: true, mist: true }); return true;
+      case 'shield': this.waves.push({ x: e.x, y: e.y, r0: 4, r1: 18, t: 0, life: 0.3 }); return true;
+      case 'shieldHit': for (let k = 0; k < 4; k++) this.part(e.x + cr.range(-10, 10), e.y + cr.range(-10, 10), cr.range(-40, 40), cr.range(-40, 10), 0.2, PAL.cyan, 1, 0); return true;
+      case 'elbow': this.waves.push({ x: e.x, y: e.y - 2, r0: 4, r1: 46, t: 0, life: 0.3 }); this.dust(e.x, e.y, 10); this.shake(6, Math.PI / 2); this.word(e.x, e.y - 40, cr.pick(['ELBOW DROP!', 'GIDDY-UP!', 'WHUMP!']), PAL.yellow, 2); return true;
+      case 'patch': for (let k = 0; k < 6; k++) this.texts.push({ x: e.x + cr.range(-10, 10), y: e.y + cr.range(-6, 6), s: '+', c: k % 2 ? PAL.white : PAL.green, life: 0.9, max: 0.9 }); return true;
+      case 'uvSmoke': this.puffs.push({ x: e.x + cr.range(-3, 3), y: e.y, r: cr.range(2, 4), vx: cr.range(-5, 5), vy: -18, life: 0.6, max: 0.6, delay: 0, smoke: true, grey: true }); return true;
+      case 'uvBurn': this.texts.push({ x: e.x, y: e.y - 8, s: 'HSSS', c: PAL.violet, life: 0.7, max: 0.7 }); return true;
+      case 'uvBreak': for (let k = 0; k < 8; k++) this.part(e.x, e.y, cr.range(-60, 60), cr.range(-30, 30), cr.range(0.5, 1.5), k % 2 ? PAL.violet : '#e8d8ff', 1, 400, true, 1); return true;
+      case 'uvOff': return true;
+      case 'cameras': this.texts.push({ x: e.x, y: 40, s: 'CAMERAS ON', c: PAL.green, life: 1.4, max: 1.4 }); return true;
+      case 'doorOpen': this.dust(e.x, ROOM_H, 4); return true;
+      case 'clang': for (let k = 0; k < 4; k++) this.part(e.x, e.y, cr.range(-60, 60), cr.range(-60, 0), 0.2, PAL.yellow, 1, 200); this.shake(1.5); return true;
+      case 'pierce': return true;
+      case 'heavyGone': return true;
+      case 'bayOn': for (let k = 0; k < 20; k++) this.part(e.x + cr.range(-12, 12), cr.range(46, 86), cr.range(-30, 30), cr.range(-60, -10), cr.range(0.3, 0.8), k % 2 ? PAL.cyan : PAL.white, 1, 0); this.word(e.x, 26, 'POWER ON!', PAL.cyan, 2); return true;
+      case 'coffinOpen': for (let k = 0; k < 18; k++) this.puffs.push({ x: e.x + cr.range(-16, 16), y: ROOM_H - cr.range(4, 16), r: cr.range(3, 7), vx: cr.range(-15, 15), vy: cr.range(-12, -2), life: cr.range(0.8, 1.5), max: 1.5, delay: cr.range(0, 0.3), smoke: true, mist: true }); return true;
+    }
+    return false;
   }
 
   part(x, y, vx, vy, life, color, size = 1, grav = 300, bounce = false, stay = 0) {
@@ -148,6 +209,13 @@ export class Fx {
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
     this.kick.x *= Math.pow(0.0005, dt); this.kick.y *= Math.pow(0.0005, dt);
     if (this.white > 0) this.white--;
+    this.alarmT = Math.max(0, (this.alarmT || 0) - dt);
+    for (const b of this.beams) b.life -= dt;
+    this.beams = this.beams.filter((b) => b.life > 0);
+    for (const b of this.bolts) b.life -= dt;
+    this.bolts = this.bolts.filter((b) => b.life > 0);
+    for (const sl of this.slides) sl.t += dt;
+    this.slides = this.slides.filter((sl) => sl.t < sl.life);
     if (this.scan) { this.scan.r += dt * 1300; this.scan.life -= dt; if (this.scan.life <= 0) this.scan = null; }
     for (const p of this.parts) {
       if (p.settled) { p.life -= dt; continue; }
@@ -224,7 +292,8 @@ export class Fx {
       if (p.delay > 0) continue;
       const age = 1 - p.life / p.max;
       let c;
-      if (p.smoke) c = p.grey ? `rgba(160,164,172,${(0.75 * Math.min(1, p.life)).toFixed(2)})` : `rgba(70,66,72,${(0.6 * Math.min(1, p.life / 1.5)).toFixed(2)})`;
+      if (p.mist) c = `rgba(150,110,190,${(0.6 * Math.min(1, p.life * 1.5)).toFixed(2)})`;
+      else if (p.smoke) c = p.grey ? `rgba(160,164,172,${(0.75 * Math.min(1, p.life)).toFixed(2)})` : `rgba(70,66,72,${(0.6 * Math.min(1, p.life / 1.5)).toFixed(2)})`;
       else c = FIRE[Math.min(FIRE.length - 1, Math.floor(age * FIRE.length))];
       disc(X(p.x), Y(p.y), Math.round(p.r * (p.smoke ? 1 : (1 - age * 0.3))), c);
       if (!p.smoke && age < 0.4) disc(X(p.x), Y(p.y), Math.round(p.r * 0.5), FIRE[0]);
@@ -262,6 +331,25 @@ export class Fx {
       if (k > 0.8 && Math.floor(w.t * 30) % 2) continue;
       text(w.s, X(w.x), Y(w.y) - Math.round(k * 8), w.c, 'center', PAL.red, sc, true);
     }
+    for (const b of this.beams) {
+      const len = 240, x0 = X(b.x), y = Y(b.y);
+      rect(b.face > 0 ? x0 : x0 - len, y, len, 1, b.c);
+      if (b.life > b.max * 0.5) rect(b.face > 0 ? x0 : x0 - len, y - 1, len, 3, 'rgba(255,90,90,0.35)');
+    }
+    for (const b of this.bolts) {
+      // a jagged pixel arc between the points (cosmetic jitter only)
+      for (let i = 0; i + 1 < b.pts.length; i++) {
+        const [ax, ay] = b.pts[i], [bx, by] = b.pts[i + 1];
+        const n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 6));
+        let px = ax, py = ay;
+        for (let k = 1; k <= n; k++) {
+          const qx = ax + (bx - ax) * k / n, qy = ay + (by - ay) * k / n + (k < n ? cr.range(-4, 4) : 0);
+          const steps = Math.max(1, Math.round(Math.hypot(qx - px, qy - py)));
+          for (let s2 = 0; s2 <= steps; s2++) rect(X(px + (qx - px) * s2 / steps), Y(py + (qy - py) * s2 / steps), 1, 1, s2 % 3 ? PAL.cyan : PAL.white);
+          px = qx; py = qy;
+        }
+      }
+    }
     for (const b of this.bubbles) this.drawBubble(b, X, Y);
     if (this.scan) {
       ring(X(this.scan.x), Y(45), this.scan.r, PAL.cyan, 1, 1);
@@ -289,8 +377,52 @@ export class Fx {
     g.restore();
   }
   drawScreen() {
+    this.drawHudRow();
+    // rescue: a portrait slides in with the line and "+1 crew"
+    for (const sl of this.slides) {
+      const k = sl.t < 0.3 ? sl.t / 0.3 : sl.t > sl.life - 0.4 ? (sl.life - sl.t) / 0.4 : 1;
+      const w = 210, x = Math.round(-w + (w + 8) * (1 - (1 - k) * (1 - k))), y = 196;
+      rect(x, y, w, 40, 'rgba(10,13,22,0.92)'); rect(x, y, w, 1, PAL.green); rect(x, y + 39, w, 1, PAL.green); rect(x + w - 1, y, 1, 40, PAL.green);
+      const pi = portrait(sl.hero);
+      rect(x + 4, y + 4, 32, 32, PAL.ink);
+      if (pi) img(pi, x + 5, y + 5, { sx: 17, sy: 4, sw: 30, sh: 30 }); else rect(x + 5, y + 5, 30, 30, HEROES[sl.hero]?.color || PAL.grey);
+      text(sl.secret ? `${sl.name} joins!` : `${sl.name} rescued`, x + 42, y + 6, PAL.white);
+      text('+1 crew', x + w - 6, y + 6, PAL.green, 'right');
+      const line = sl.line.length > 34 ? sl.line.slice(0, 33) + '...' : sl.line;
+      text(`"${line}"`, x + 42, y + 20, PAL.yellow);
+    }
+    if (this.alarmT > 0 && Math.floor(this.alarmT * 4) % 2) { rect(0, 0, view.W, 2, PAL.red); rect(0, 268, view.W, 2, PAL.red); rect(0, 0, 2, 270, PAL.red); rect(view.W - 2, 0, 2, 270, PAL.red); }
     if (this.flash > 0) rect(0, 0, view.W, 270, `rgba(${this.flashColor},${(this.flash * (settings.shake ? 0.5 : 0.2)).toFixed(3)})`);
     if (this.white > 0) rect(0, 0, view.W, 270, `rgba(255,255,240,${settings.shake ? 0.85 : 0.3})`);
   }
-}
 
+  // A small row under the HUD's portrait block: found weapon and its ammo,
+  // keys carried, breach charges, Patch up, the siege countdown.
+  drawHudRow() {
+    const f = this.floor;
+    if (!f || !f.hudInfo || f.hero.dead) return;
+    const h = f.hudInfo();
+    const bits = [];
+    if (h.heavy) bits.push([h.heavy.ammo > 0 ? `${h.heavy.name} ${h.heavy.type === 'flamethrower' ? Math.ceil(h.heavy.ammo) + 's' : h.heavy.ammo}` : `${h.heavy.name} EMPTY`, h.heavy.ammo > 0 ? PAL.orange : PAL.red]);
+    for (const k of h.keys) bits.push([k === 'keycard' ? 'KEYCARD' : 'VAULT KEY', PAL.yellow]);
+    if (h.charges !== null) bits.push([`CHARGES ${h.charges}`, h.charges ? PAL.orange : PAL.grey]);
+    if (h.patchUsed !== null) bits.push([h.patchUsed ? 'PATCHED' : 'PATCH READY', h.patchUsed ? PAL.grey : PAL.green]);
+    if (h.medkit) bits.push(['MEDKIT', PAL.green]);
+    if (h.shield > 0) bits.push([`SHIELD ${h.shield.toFixed(1)}`, PAL.cyan]);
+    if (!bits.length && !h.siege) return;
+    let x = 4;
+    const y = 34;
+    for (const [s, c] of bits) {
+      const w = textWidth(s) + 6;
+      rect(x, y, w, 10, 'rgba(10,13,22,0.8)'); rect(x, y, 1, 10, c);
+      text(s, x + 3, y + 2, c);
+      x += w + 2;
+    }
+    if (h.siege) {
+      const s = `HOLD OUT ${Math.ceil(h.siege.left)}`;
+      const w = textWidth(s, 2, true) + 10;
+      rect(view.W / 2 - w / 2, 232, w, 18, 'rgba(40,6,10,0.85)'); frame(view.W / 2 - w / 2, 232, w, 18, PAL.red);
+      text(s, view.W / 2, 235, Math.floor(h.siege.left * 2) % 2 ? PAL.white : PAL.red, 'center', PAL.ink, 2, true);
+    }
+  }
+}

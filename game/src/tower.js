@@ -1,26 +1,34 @@
 // tower.js: the live tower: generated floors + the changes since (deltas),
-// the crew, the black box's map memory, stats. DOM-free; serialise() gives
-// the save schema's `tower` object (GAME_DESIGN.md, Tech plan).
-import { generateTower, zoneOf } from './towergen.js';
-import { emptyDelta } from './floor.js';
-import { STARTING_CREW, newCrewMember, HEROES } from './crew.js';
+// the crew, the black box's map memory, rescues, drift-ins, stats. DOM-free;
+// serialise() gives the save schema's `tower` object (GAME_DESIGN.md, Tech plan).
+import { generateTower, zoneOf, KIND_TABLE } from './towergen.js';
+import { emptyDelta, hooks } from './floor.js';
+import { STARTING_CREW, newCrewMember, HEROES, SECRET, liveTowers } from './crew.js';
+import { mapClear, ensure, toBits } from './blackbox.js';
+import { Rng, hash } from './rng.js';
 
 export class Tower {
-  constructor({ seed, height, firstTower, templates, handFloors }) {
+  constructor({ seed, height, firstTower, templates, handFloors, crew = null }) {
     this.seed = seed >>> 0; this.height = height; this.firstTower = !!firstTower;
     this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower });
     this.lifeNo = 0;
     this.deepest = 0;
     this.landingsPowered = [];
     this.stats = { kills: 0, banked: 0, timeMs: 0, rescues: 0 };
-    this.crew = STARTING_CREW.map((h, i) => newCrewMember(h, i + 1));
+    this.crew = [];
+    for (const h of crew || STARTING_CREW) this.addCrew(h, 'ready');
     this.out = null;              // { crewId, floor, supplies }
     this.floors = {};             // n -> delta (save schema floor record)
-    this.map = {};                // n -> { seen:Set, heard, scanned } (runtime view of the deltas)
+    this.map = {};                // n -> { seen:Set, known, peek, intel, heard, scanned } (runtime view)
     this.streetAttempts = 0;
     this.won = false; this.fallen = false;
     this.lastSummary = null;
     this.visits = {};
+    this.found = { nick: false, unit9: false, vesper: false };   // secret heroes met in this tower
+    this.foundNow = null;
+    this.liveFloor = null;
+    hooks.tower = this;
+    liveTowers.clear(); liveTowers.add(this);
   }
   get H() { return this.height; }
   fd(n) { return this.gen.floors[n]; }
@@ -29,7 +37,7 @@ export class Tower {
   mapOf(n) {
     if (!this.map[n]) {
       const d = this.delta(n);
-      this.map[n] = { seen: new Set(d.seen), heard: d.heard, scanned: false, newThisLife: this.newRooms || new Set() };
+      this.map[n] = ensure({ seen: new Set(d.seen), heard: d.heard, scanned: false, newThisLife: this.newRooms || new Set() }, d);
     }
     this.map[n].newThisLife = this.newRooms || this.map[n].newThisLife;
     return this.map[n];
@@ -41,13 +49,37 @@ export class Tower {
   nextUp() { return this.ready()[0] || null; }
   deepestLanding() { return this.landingsPowered.length ? Math.max(...this.landingsPowered) : 0; }
 
+  addCrew(heroId, status = 'ready') {
+    const same = this.crew.filter((c) => c.hero === heroId).length;
+    const c = newCrewMember(heroId, this.crew.length + 1, same);
+    c.id = `c${this.crew.length + 1}`;
+    c.status = status;
+    this.crew.push(c);
+    return c;
+  }
+
+  // A rescued survivor (or a woken secret hero) joins the crew for this tower.
+  rescue(heroId, floor, spotId) {
+    const c = this.addCrew(heroId, 'ready');
+    c.rescuedOn = floor;
+    this.stats.rescues = (this.stats.rescues || 0) + 1;
+    if (SECRET.includes(heroId)) {
+      const isNew = !this.found[heroId];
+      this.found[heroId] = true;
+      this.foundNow = { ...(this.foundNow || {}), [heroId]: true };
+      if (isNew && typeof window !== 'undefined' && window.__app?.found) { try { window.__app.found(heroId); } catch (e) { /* m4 hook */ } }
+    }
+    void spotId;
+    return c;
+  }
+
   // A survivor sets out. A survivor who rode back up alive keeps their life.
   sendOut(crewId) {
     const c = this.crewById(crewId);
     if (!c.aliveOnRoof) this.lifeNo++;
     c.aliveOnRoof = false;
     c.status = 'out';
-    this.out = { crewId, floor: 0, supplies: 0 };
+    this.out = { crewId, floor: 0, supplies: 0, drifted: false };
     this.newRooms = new Set();
     for (const k of Object.keys(this.map)) this.map[k].newThisLife = this.newRooms;
     this.lifeStart = { deaths: 0 };
@@ -55,6 +87,7 @@ export class Tower {
   }
 
   reachFloor(n) {
+    if (this.out && !this.out.drifted) { this.out.drifted = true; this.driftIns(n); }
     this.out.floor = n;
     if (n > this.deepest) {
       const first = this.deepest === 0 && n === 1;
@@ -62,6 +95,27 @@ export class Tower {
       if (!first) { this.out.supplies += 5; return 5; }
     }
     return 0;
+  }
+
+  // Each time a survivor sets out, up to 3 zombies of the zone's kinds wander
+  // into cleared floors between where they start and the deepest floor
+  // reached (one per floor, nearest first). From the life stream: seeded.
+  driftIns(start) {
+    const rng = new Rng(hash(this.seed, 'drift', this.lifeNo));
+    let n = 0;
+    for (let f = start; f <= this.deepest && n < 3; f++) {
+      const fd = this.fd(f);
+      if (!fd || fd.landing || fd.hand || !mapClear(this, f)) continue;
+      const rooms = fd.rooms.filter((r) => !r.safe && !r.door && !r.setPiece && !r.features.some((q) => q.t === 'stairsUp'));
+      if (!rooms.length) continue;
+      const r = rng.pick(rooms);
+      const kinds = KIND_TABLE[fd.zone].filter((e) => e[0] !== 'crawler');
+      const type = rng.weighted(kinds, (e) => e[1])[0];
+      const d = this.delta(f);
+      d.drift.push({ id: `drift-${this.lifeNo}-${f}`, type, roomId: r.i, x: Math.round(rng.range(r.x0 + 20, r.x1 - 20)), dead: false, seen: false, src: 'drift', face: rng.chance(0.5) ? 1 : -1 });
+      n++;
+    }
+    return n;
   }
 
   bank() {
@@ -72,23 +126,31 @@ export class Tower {
     return s;
   }
 
-  // Death: the box sends the map, carried supplies bank, the body rises.
+  // Death: the box sends the map, carried supplies bank, the body rises
+  // carrying their keys and found weapon. UNIT-9 doesn't rise (its wreck
+  // drops them); nor does an Overload (they drop at the spot).
   death({ floor, roomId, x, killer, overload }) {
     const c = this.crewById(this.out.crewId);
+    if (!killer || /^debug$/i.test(killer)) killer = 'Bad luck';
     const banked = this.bank();
     c.status = 'dead'; c.hearts = 0;
     const d = this.delta(floor);
     d.deaths.push({ crewId: c.id, roomId, x: Math.round(x), killer });
-    if (!overload) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, roomId, x: Math.round(x), keys: c.keys.slice(), heavy: c.heavy, dead: false, seen: false });
+    const drops = [...c.keys.map((k) => ({ kind: 'key', type: k })), ...(c.heavy && c.heavy.ammo > 0 ? [{ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }] : [])];
+    const wreck = overload || HEROES[c.hero].robot;
+    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, roomId, x: Math.round(x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, dead: false, seen: false });
+    else drops.forEach((q, k) => d.items.push({ id: `${floor}-drop-${c.id}-${k}`, ...q, roomId, x: Math.round(x) + k * 10 }));
+    c.keys = []; c.heavy = null;
     if (floor === this.height) this.streetAttempts++;
     const rooms = this.newRooms ? this.newRooms.size : 0;
-    this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, rooms, floor, killer, banked, overload: !!overload, newRooms: [...(this.newRooms || [])] };
+    this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, rooms, floor, killer, banked, overload: !!overload, wreck: !!HEROES[c.hero].robot, newRooms: [...(this.newRooms || [])] };
     this.out = null;
     if (!this.alive().length) this.fallen = true;
     return this.lastSummary;
   }
 
-  // Back on the roof alive (stairs up from floor 1, or the landing elevator).
+  // Back on the roof alive (stairs up from floor 1, or the landing elevator):
+  // not a death, not a new life; hearts, keys, heavy weapon and charges stay.
   backOnRoof() {
     const c = this.crewById(this.out.crewId);
     c.status = 'ready'; c.aliveOnRoof = true;
@@ -107,22 +169,28 @@ export class Tower {
 
   // ------------------------------------------------------------ saving
   serialise() {
+    this.syncSeen();
     const floors = {};
     for (const [n, d] of Object.entries(this.floors)) {
       const m = this.map[n];
       const seen = m ? [...m.seen] : d.seen;
-      floors[n] = { ...d, seen: seen.reduce((a, i) => a | (1 << i), 0), heard: m ? m.heard : d.heard };
+      floors[n] = {
+        ...d, seen: seen.reduce((a, i) => a | (1 << i), 0), heard: m ? m.heard : d.heard,
+        known: m && m.known ? toBits(m.known) : toBits(new Set(d.known || [])), peek: m && m.peek ? toBits(m.peek) : toBits(new Set(d.peek || [])),
+        intel: m && m.intel ? { ...m.intel } : d.intel || null,
+      };
     }
     return {
       seed: this.seed, height: this.height, firstTower: this.firstTower, lifeNo: this.lifeNo, deepest: this.deepest,
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
-      crew: this.crew.map((c) => ({ ...c })), out: this.out ? { ...this.out } : null,
-      floors, streetAttempts: this.streetAttempts,
+      crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null })), out: this.out ? { ...this.out } : null,
+      floors, streetAttempts: this.streetAttempts, found: { ...this.found },
     };
   }
   static restore(s, templates, handFloors) {
     const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors });
-    Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0 });
+    Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0, found: { ...t.found, ...(s.found || {}) } });
+    for (const c of t.crew) { c.keys ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; }
     for (const [n, d] of Object.entries(s.floors)) {
       const seen = [];
       for (let i = 0; i < 16; i++) if (d.seen & (1 << i)) seen.push(i);
@@ -131,7 +199,15 @@ export class Tower {
     return t;
   }
   // Keep the deltas' `seen` arrays in step with the live map.
-  syncSeen() { for (const [n, m] of Object.entries(this.map)) this.delta(n).seen = [...m.seen]; }
+  syncSeen() {
+    for (const [n, m] of Object.entries(this.map)) {
+      const d = this.delta(n);
+      d.seen = [...m.seen];
+      if (m.known) d.known = [...m.known];
+      if (m.peek) d.peek = [...m.peek];
+      if (m.intel) d.intel = { ...m.intel };
+    }
+  }
 }
 
 export { HEROES };

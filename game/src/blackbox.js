@@ -1,0 +1,112 @@
+// blackbox.js: what the black box records at each sensor level, the
+// Overload upgrades, and the map extras the better sensors show.
+// The record functions are DOM-free (they write into the tower's map and
+// floor deltas); drawMapExtras draws with render.js primitives.
+//
+//   Mk I   rooms seen and listens, plus the death mark (floor.js does these)
+//   Mk II  also the rooms next to them, through the walls (layout, enemies)
+//   Mk III the whole floor's layout, once you step on it
+//   Mk IV  hidden rooms and vents on any floor you visit
+//   Mk V   what's behind locked doors, and which rooms hold a trapped survivor
+import { FLOOR_W } from './consts.js';
+import { rect, frame, text, PAL } from './render.js';
+
+export const blackbox = {
+  level: 1,          // sensor Mk I..V
+  overload: 0,       // 0 none, 1 Bigger Bang, 2 + Deep Pulse, 3 + Dead Man's Switch
+  setLevel(n) { this.level = Math.max(1, Math.min(5, n | 0)); return this.level; },
+  setOverload(n) { this.overload = Math.max(0, Math.min(3, n | 0)); return this.overload; },
+  overloadR() { return this.overload >= 1 ? 96 : 64; },
+  deepPulse() { return this.overload >= 2; },
+  deadMans() { return this.overload >= 3; },
+};
+
+// module-level setters (the Workshop hooks call these by name)
+export const setLevel = (n) => blackbox.setLevel(n);
+export const setOverload = (n) => blackbox.setOverload(n);
+export const setOverloadLevel = setOverload;
+
+// The map's runtime record of a floor (tower.mapOf): seen (full contents),
+// known (layout only), peek (enemies through walls), intel flags.
+export function ensure(m, d) {
+  if (!m.known) m.known = new Set(bits(d?.known));
+  if (!m.peek) m.peek = new Set(bits(d?.peek));
+  if (!m.intel) m.intel = { vents: false, locked: false, survivors: false, ...(d?.intel || {}) };
+  return m;
+}
+export function bits(b) {
+  if (Array.isArray(b)) return b;
+  const out = [];
+  for (let i = 0; i < 16; i++) if ((b || 0) & (1 << i)) out.push(i);
+  return out;
+}
+export const toBits = (set) => [...set].reduce((a, i) => a | (1 << i), 0);
+
+// A room was seen (lit) on a live floor.
+export function onSeen(m, fd, i) {
+  ensure(m);
+  m.known.add(i);
+  if (blackbox.level >= 2) for (const j of [i - 1, i + 1]) if (fd.rooms[j] && !m.seen.has(j)) { m.known.add(j); m.peek.add(j); }
+}
+// A survivor stepped onto a floor.
+export function onVisit(m, fd) {
+  ensure(m);
+  if (blackbox.level >= 3) for (const r of fd.rooms) m.known.add(r.i);
+  if (blackbox.level >= 4) m.intel.vents = true;
+  if (blackbox.level >= 5) { m.intel.locked = true; m.intel.survivors = true; }
+}
+// Cameras: the next floors' layouts and contents.
+export function revealAll(m, fd) { ensure(m); for (const r of fd.rooms) { m.seen.add(r.i); m.known.add(r.i); } }
+// Blueprints: the zone's vents, hidden rooms and locked rooms' contents.
+export function revealPlans(m, fd) { ensure(m); for (const r of fd.rooms) m.known.add(r.i); m.intel.vents = true; m.intel.locked = true; }
+
+// Is a floor clear on the map? Every room seen, no known living enemy.
+export function mapClear(T, n) {
+  const fd = T.fd(n), m = T.map[n], d = T.floors[n];
+  if (!fd || !m || m.seen.size < fd.rooms.length) return false;
+  const dead = new Set(d ? d.dead : []);
+  if (fd.zombies.some((z) => !dead.has(z.id))) return false;
+  if (d && d.risen.some((r) => !r.dead && r.seen)) return false;
+  if (d && d.drift.some((r) => !r.dead && (r.seen || r.src === 'tank'))) return false;
+  return true;
+}
+
+// ---------------------------------------------------------------- the map
+// Called by map.js's drawFloorStrip after the rooms: what the better sensors
+// and the cameras/blueprints added, plus keys, weapons and survivors.
+export function drawMapExtras(T, n, x, y, w, h, opts = {}) {
+  const fd = T.fd(n);
+  if (!fd) return;
+  const m = T.map[n];
+  if (!m) return;
+  ensure(m, T.floors[n]);
+  const d = T.floors[n];
+  const k = w / FLOOR_W;
+  const small = !!opts.small;
+  const live = T.liveFloor && T.liveFloor.n === n ? T.liveFloor : null;
+  for (const r of fd.rooms) {
+    if (m.seen.has(r.i)) continue;
+    const rx = x + r.x0 * k, rw = r.w * k;
+    if (m.known.has(r.i)) { rect(rx + 0.5, y + 1, rw - 1, h - 2, 'rgba(90,100,130,0.35)'); frame(rx, y, rw, h, '#4a5472'); }
+    // Mk V: what's behind locked doors; trapped survivors
+    if (m.intel.locked && r.door === 'vault') rect(rx + rw / 2 - 2, y + 2, 4, h - 4, '#c070ff');
+    if (m.intel.survivors && fd.survivors.some((v) => v.room === r.i && !(d && d.rescued.includes(v.id)))) text('+', rx + rw / 2, y + 2, PAL.green, 'center');
+  }
+  // vents (Mk IV, blueprints) as a thin line along the top
+  if (m.intel.vents) for (const v of fd.vents) rect(x + v.x0 * k, y + 1, (v.x1 - v.x0) * k, 1, '#9aa0b0');
+  // Mk II: enemies next to seen rooms, through the walls
+  const dead = new Set(d ? d.dead : []);
+  const zs = live ? live.zombies.filter((z) => !z.horde && !z.wave) : fd.zombies.filter((z) => !dead.has(z.id));
+  for (const z of zs) {
+    const ri = fd.rooms.findIndex((r) => z.x >= r.x0 && z.x < r.x1);
+    if (m.seen.has(ri) || !m.peek.has(ri)) continue;
+    rect(x + z.x * k - 1, y + h - 2 - (small ? 4 : 6), small ? 2 : 3, small ? 3 : 5, 'rgba(168,34,44,0.7)');
+  }
+  // UV rooms get a violet dot once seen; keys, weapons and survivors in seen rooms
+  const off = new Set(d ? d.uvOff : []);
+  for (const u of fd.uvLamps) if (m.seen.has(u.room) && !off.has(u.id)) rect(x + u.x * k - 1, y + 1, 3, 3, PAL.violet);
+  const taken = new Set(d ? d.loot : []);
+  const items = [...fd.items.filter((q) => !taken.has(q.id)), ...(d ? d.items : [])];
+  for (const it of items) if (m.seen.has(it.room ?? it.roomId)) rect(x + it.x * k - 1, y + h / 2 - 2, 3, 3, it.kind === 'key' ? PAL.yellow : PAL.orange);
+  for (const v of fd.survivors) if (m.seen.has(v.room) && !(d && d.rescued.includes(v.id))) text('+', x + v.x * k, y + 2, PAL.green, 'center');
+}

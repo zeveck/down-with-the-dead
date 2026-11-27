@@ -8,6 +8,8 @@ import { ROOM_H, SLAB, DOOR_TOP, DUCT_H, FLOOR_W, WALL_W } from './consts.js';
 import { ctx2d, rect, frame, text, textWidth, ring, img, PAL, view, FLOOR_Y, sx } from './render.js';
 import { tile, item, bg, im } from './assets.js';
 import { drawFrame, anim, frameAt, charDef, zombieSprite, handPoint } from './sprites.js';
+import { HEAVY } from './crew.js';
+import './m3debug.js';
 
 export const DOOR_H = () => ROOM_H - DOOR_TOP;
 const hashStr = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -289,6 +291,7 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     if (tr.on && Math.floor(t * 4) % 2) rect(BX - 1, BY + 8, 2, 2, PAL.yellow);
     rect(BX - 1, BY + 13, 2, ROOM_H - 32 - 13 + oy - BY + 32 - 1, '#2a2e34');
   }
+  drawMechanics(floor, fd, cam, oy, vis, litAt, t);
   // the darkness: dimmed rooms show their layout only
   for (const r of floor.rooms) {
     const fr = fd.rooms[r.i];
@@ -305,8 +308,182 @@ export function drawFloor(floor, cam, fx, opts = {}) {
       rect(sx(fr.x0, cam), oy, fr.w, ROOM_H, `rgba(10,13,30,${a.toFixed(3)})`);
     }
   }
+  // Mk II sensors: zombie silhouettes moving behind the dimmed rooms next door
+  if (floor.map.peek) for (const zb of floor.zombies) {
+    const ri = floor.roomAt(zb.x), r = floor.rooms[ri];
+    if (r.fade > 0.02 || !floor.map.peek.has(ri) || zb.vent !== null || !vis(zb.x - 20, zb.x + 20)) continue;
+    drawFrame(zombieSprite(zb), 'idle', 0, sx(zb.x, cam), oy + Math.round(zb.y), zb.face, { variant: 'dark', alpha: 0.55 });
+  }
   // walls between rooms, doors behind their frames
   drawDoors(floor, fd, cam, oy, vis);
+  drawOverDoors(floor, fd, cam, oy, vis, t);
+}
+
+// ---------------------------------------------------------------- milestone 3: security, rescues, secrets
+const HELD = { flamethrower: 'flamethrower', rocket: 'rocket-launcher' };
+function itemAt(id, X, Y, o = {}) { const it = item(id); if (it?.img) img(it.img, Math.round(X - it.anchor[0]), Math.round(Y - it.anchor[1]), o); return it; }
+function glint(X, y, t, seed) { const k = Math.floor(t * 6 + seed) % 12; if (k < 3) { rect(X - 1 + k, y, 1, 1, PAL.white); rect(X - 2 + k, y + 1, 3, 1, 'rgba(255,255,255,0.5)'); } }
+function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
+  const F = ROOM_H;
+  // broken glass (sparkles; only Nick minds)
+  const gl = item('common/broken-glass');
+  for (const g of floor.glass) {
+    if (!vis(g.x0, g.x1) || !litAt(g.x0)) continue;
+    const w = g.x1 - g.x0;
+    if (gl?.img) img(gl.img, sx(g.x0, cam), oy + F - gl.size[1], { sw: Math.min(w, gl.size[0]) });
+    else rect(sx(g.x0, cam), oy + F - 2, w, 2, '#c8f0f8');
+    const k = Math.floor(t * 5 + g.x0) % 8;
+    if (k < 2) rect(sx(g.x0 + ((g.x0 * 7 + k * 5) % w), cam), oy + F - 4, 1, 1, PAL.white);
+  }
+  // acid puddles
+  for (const a of floor.acid) {
+    if (!vis(a.x - 20, a.x + 20)) continue;
+    const X = sx(a.x, cam), w = 14;
+    const al = Math.min(1, a.t / 1.2);
+    for (let dx = -w; dx <= w; dx++) {
+      const hgt = dx * dx < 64 ? 2 : 1;
+      if ((dx + Math.floor(t * 8)) % 5 === 0 && al < 1 && Math.floor(t * 10) % 2) continue;
+      rect(X + dx, oy + F - hgt, 1, hgt, `rgba(123,216,74,${(0.85 * al).toFixed(2)})`);
+    }
+    if (Math.floor(t * 6 + a.x) % 4 === 0) rect(X + ((Math.floor(t * 13) % 20) - 10), oy + F - 4, 1, 1, '#c8ff9a');
+  }
+  // breach holes stay: a dark gap in the floor with broken edges
+  for (const hole of floor.holes) {
+    if (!vis(hole.x - 14, hole.x + 14)) continue;
+    const X = sx(hole.x, cam);
+    rect(X - 8, oy + F - 1, 16, 8, '#05070c'); rect(X - 10, oy + F - 1, 2, 2, '#6a6e78'); rect(X + 8, oy + F - 1, 2, 2, '#6a6e78'); rect(X - 6, oy + F + 1, 12, 1, '#2a1a10');
+  }
+  for (const ch of floor.charges) { const X = sx(ch.x, cam); rect(X - 3, oy + F - 4, 6, 4, '#3a3020'); if (Math.floor(ch.t * 10) % 2) rect(X - 1, oy + F - 6, 2, 2, PAL.red); }
+  if (floor.breachX) { const X = sx(floor.breachX.x, cam), Y = oy + F - 6; if (Math.floor(floor.breachX.t * 8) % 2 === 0) for (let k = -4; k <= 4; k++) { rect(X + k, Y + k, 2, 2, PAL.red); rect(X + k, Y - k, 2, 2, PAL.red); } }
+  // grenades: a blinking light on a fixed 1.2 s fuse
+  for (const g of floor.grenades) { const X = sx(g.x, cam), Y = oy + Math.round(g.y); rect(X - 2, Y - 2, 4, 4, '#3a4030'); rect(X - 1, Y - 3, 2, 1, '#6a7050'); if (Math.floor(g.t * (g.t < 0.4 ? 20 : 8)) % 2) rect(X - 1, Y - 1, 2, 2, PAL.red); }
+  // laser tripwires: emitters and a beam (low: jump it, high: crouch under)
+  const em = item('common/laser-emitter');
+  for (const l of floor.lasers) {
+    if (!vis(l.x - 12, l.x + 12) || !litAt(l.x)) continue;
+    const X = sx(l.x, cam), Y = oy + l.y;
+    const on = l.cd <= 0 || l.flash > 0;
+    if (on) {
+      const fl = Math.floor(t * 20 + l.x) % 3;
+      rect(X - 8, Y, 16, 1, l.flash > 0 ? PAL.white : fl ? '#ff3030' : '#ff7070');
+      if (l.flash > 0 || fl === 0) rect(X - 8, Y - 1, 16, 3, 'rgba(255,40,40,0.25)');
+    }
+    for (const ex of [X - 9, X + 9]) { if (em?.img) img(em.img, ex - em.anchor[0], Y - em.anchor[1]); else rect(ex - 2, Y - 2, 4, 4, '#3a3e44'); }
+    rect(X - 10, Y + 4, 1, F - l.y - 4, '#2a2e34'); rect(X + 9, Y + 4, 1, F - l.y - 4, '#2a2e34');
+  }
+  // UV lamps: a violet cone on the floor below; a switch on each wall
+  const sw = item('common/wall-switch');
+  const swAt = (x, on, col) => { const X = sx(x, cam), Y = oy + F - 30; if (sw?.img) img(sw.img, X - sw.anchor[0], Y - sw.anchor[1]); else rect(X - 3, Y - 4, 6, 8, '#5a5e66'); rect(X - 1, Y - 7, 2, 2, on ? (col || PAL.red) : '#3a4048'); };
+  for (const u of floor.uvLamps) {
+    if (!vis(u.x - 40, u.x + 40)) continue;
+    const lit = litAt(u.x);
+    const ceil = oy + (fd.rooms[u.room].ceil || 0);
+    const X = sx(u.x, cam);
+    if (u.on && lit) {
+      const g = ctx2d();
+      g.fillStyle = `rgba(154,106,216,${(0.16 + 0.04 * (Math.floor(t * 6) % 2)).toFixed(2)})`;
+      g.beginPath(); g.moveTo(X - 6, ceil + 5); g.lineTo(X + 6, ceil + 5); g.lineTo(X + u.cone / 2, oy + F); g.lineTo(X - u.cone / 2, oy + F); g.fill();
+      rect(X - u.cone / 2, oy + F - 1, u.cone, 1, 'rgba(200,160,255,0.6)');
+    }
+    itemAt(u.on ? 'common/uv-lamp' : 'common/uv-lamp-broken', X, ceil);
+    if (lit) for (const q of u.switches) swAt(q, u.on, PAL.violet);
+  }
+  // internal lockdown doors and their switches
+  for (const q of floor.lockdowns) {
+    if (!vis(q.x - 30, q.x + 30)) continue;
+    const X = sx(q.x, cam);
+    const shut = !q.panel.off;
+    rect(X - 4, oy, 8, 6, '#2a2e38');
+    if (shut) { const it = item('common/lockdown-door'); if (it?.img) img(it.img, X - it.anchor[0], oy + F - it.anchor[1]); rect(X - 3, oy + 6, 6, F - 48, '#3a3e48'); for (let y = 10; y < F - 42; y += 6) rect(X - 3, oy + y, 6, 1, '#5a5e66'); if (q.shut > 0) text(String(Math.ceil(q.shut)), X, oy + 40, PAL.red, 'center'); }
+    else { rect(X - 4, oy + 6, 8, 3, '#4a4e58'); rect(X - 5, oy + 9, 10, 1, PAL.yellow); }
+    if (litAt(q.x)) for (const sx2 of q.switches) swAt(sx2, shut);
+  }
+  // trap rooms' wall switches (outside, on the side you reach them from)
+  for (const tr of floor.traps) {
+    if (!vis(tr.x - 10, tr.x + 10)) continue;
+    const door = floor.doors.find((d) => d.id === tr.door);
+    swAt(tr.x, door && door.state === 'closed', door && door.state === 'closed' && Math.floor(t * 3) % 2 ? PAL.red : PAL.green);
+    if (door && door.state === 'closed' && litAt(tr.x)) text('SWITCH', sx(tr.x, cam), oy + F - 46, PAL.yellow, 'center');
+  }
+  // gun lockers, monitors and blueprint tables
+  for (const q of floor.lockers) { if (!vis(q.x - 20, q.x + 20) || !litAt(q.x)) continue; itemAt(q.open ? 'common/gun-locker-open' : 'common/gun-locker', sx(q.x, cam), oy + F); }
+  for (const cam2 of floor.cameras) { if (!vis(cam2.x - 20, cam2.x + 20) || !litAt(cam2.x)) continue; const used = floor.switchesUsed.has(cam2.id); const X = sx(cam2.x, cam); if (!used && Math.floor(t * 2) % 2) { rect(X - 8, oy + F - 34, 3, 2, PAL.red); text('REC', X + 4, oy + F - 36, PAL.red, 'center'); } if (used) text('ON AIR', X, oy + F - 36, PAL.green, 'center'); }
+  for (const bp of floor.blueprints) { if (!vis(bp.x - 20, bp.x + 20) || !litAt(bp.x)) continue; if (!floor.switchesUsed.has(bp.id)) glint(sx(bp.x, cam), oy + F - 28, t, bp.x); }
+  // Containment Breach tanks: a bloater floats inside until it bursts
+  for (const tk of floor.tanks) {
+    if (!vis(tk.x - 20, tk.x + 20)) continue;
+    const X = sx(tk.x, cam);
+    if (tk.burst) { itemAt('zone3/lab-tank-burst', X, oy + F); continue; }
+    if (litAt(tk.x)) drawFrame('bloater', 'idle', 0, X, oy + F - 8 + Math.round(Math.sin(t * 2 + tk.x) * 1.5), 1, { variant: 'dark', alpha: 0.7, sx: 0.8, sy: 0.8 });
+  }
+  // charging bays (UNIT-9 waits, dark), coffins
+  for (const b of floor.bays) {
+    if (!vis(b.x - 30, b.x + 30)) continue;
+    const X = sx(b.x, cam);
+    if (b.on) itemAt('zone3/charging-bay-powered', X, oy + F);
+    else if (litAt(b.x)) { drawFrame('unit9', 'idle', 0, X, oy + F - 4, -1, { variant: 'dark', alpha: 0.85 }); if (Math.floor(t * 1.5) % 2) rect(X - 3, oy + F - 26, 2, 1, '#601010'); }
+  }
+  for (const q of floor.coffins) { if (q.open && vis(q.x - 30, q.x + 30)) itemAt('zone4/coffin-open', sx(q.x, cam), oy + F); }
+  // keys and found weapons on the floor
+  for (const it of floor.items) {
+    if (!vis(it.x - 16, it.x + 16) || !litAt(it.x)) continue;
+    const X = sx(it.x, cam), bob = Math.floor(t * 3 + it.x) % 2;
+    const id = it.kind === 'key' ? (it.type === 'keycard' ? 'common/keycard' : 'common/vault-key') : `weapons/${HELD[it.type] || it.type}-pickup`;
+    const a = itemAt(id, X, oy + F - 1 - bob);
+    glint(X, oy + F - (a ? a.size[1] : 8) - 4 - bob, t, it.x);
+  }
+  // trapped survivors and the one waiting in a landing
+  for (const v of floor.survivors) {
+    if (!vis(v.x - 20, v.x + 20) || !litAt(v.x)) continue;
+    const X = sx(v.x, cam);
+    const face = floor.hero.x < v.x ? -1 : 1;
+    drawFrame(v.hero, 'idle', 0, X, oy + F, face, { breathe: Math.floor(t * 1.6 + v.x) % 2 });
+    const k = (t + v.x * 0.01) % 3;
+    if (k < 1.4) { const s = v.why === 'landing' ? 'POWER IT!' : 'HELP!'; const w = textWidth(s) + 6; rect(X - w / 2, oy + F - 44, w, 9, '#fff6e0'); text(s, X, oy + F - 42, PAL.ink, 'center', null); }
+  }
+  // the atrium: a balcony to drop from, the escalator's two ends
+  for (const r of fd.rooms) for (const f of r.features) {
+    if (!vis((f.x0 ?? f.x) - 60, (f.x1 ?? f.x) + 60)) continue;
+    if (f.t === 'balcony') {
+      const rail = item('zone4/balcony-rail');
+      for (let x = f.x0; x < f.x1; x += rail?.size[0] || 48) { if (rail?.img) img(rail.img, sx(x, cam), oy + F - rail.size[1], { sw: Math.min(rail.size[0], f.x1 - x) }); }
+      sign('↓ CONCOURSE', sx(f.x, cam), oy + F - 30, PAL.cyan);
+    }
+    if (f.t === 'escTop' || f.t === 'escBottom') {
+      const top = f.t === 'escTop';
+      if (top) {
+        // the escalator's top steps, going down through the floor
+        const es = item('zone4/escalator');
+        if (es?.img) { const g = ctx2d(); g.save(); g.beginPath(); g.rect(sx(r.x0, cam), oy, r.w, F); g.clip(); img(es.img, sx(f.x, cam) - es.size[0] + 18, oy + F - 26, { flip: !!r.flip }); g.restore(); }
+      }
+      sign(top ? '↓ ESCALATOR' : '↑ ESCALATOR', sx(f.x, cam), oy + F - (top ? 40 : 70), PAL.yellow);
+    }
+  }
+  // the siege room glows red while it's sealed
+  if (floor.siege && floor.siege.state === 'on') {
+    const r = fd.rooms[floor.siege.room];
+    if (vis(r.x0, r.x1) && Math.floor(t * 3) % 2) rect(sx(r.x0, cam), oy, r.w, 3, 'rgba(255,40,40,0.8)');
+  }
+}
+
+// Doors that aren't ordinary: lockdown shutters (trap rooms, a sealed siege),
+// the vault door. Drawn over the frame like a shutter.
+function drawOverDoors(floor, fd, cam, oy, vis, t) {
+  for (const d of floor.doors) {
+    if (!vis(d.x - 30, d.x + 30)) continue;
+    const X = sx(d.x, cam);
+    if (d.kind === 'vault') {
+      const it = item(d.state === 'closed' ? 'common/vault-door' : 'common/vault-door-open');
+      if (it?.img) img(it.img, X - it.anchor[0], oy + ROOM_H - it.anchor[1]);
+      continue;
+    }
+    if (d.kind === 'lockdown' || d.sealed) {
+      const closed = d.state === 'closed';
+      const it = item(closed ? 'common/lockdown-door' : 'common/lockdown-door-open');
+      if (it?.img) img(it.img, X - it.anchor[0], oy + ROOM_H - it.anchor[1]);
+      if (closed && (d.sealed || d.kind === 'lockdown')) rect(X - 1, oy + ROOM_H - 46, 2, 2, Math.floor(t * 4) % 2 ? PAL.red : '#401010');
+    }
+  }
 }
 
 function drawDoors(floor, fd, cam, oy, vis) {
@@ -425,10 +602,13 @@ export function drawHero(h, cam, oy, t, opts = {}) {
   if (h._victoryT != null && t - h._victoryT < 0.9) { const k = (t - h._victoryT) / 0.9; vy = -Math.round(Math.sin(k * Math.PI) * 6); o.sy = 1 + Math.sin(k * Math.PI) * 0.08; }
   // recoil: the body kicks back a pixel
   const rk = pose.shooting && h.recoil > 0.5 ? -h.face : 0;
+  if (h.state === 'mist') { o.alpha = 0.25 + 0.15 * (Math.floor(t * 20) % 2); o.variant = 'dark'; }
   drawFrame(id, pose.a, pose.f, X + rk, Y + vy, h.face, o);
+  if (h.shield > 0 && (h.shield > 0.8 || Math.floor(t * 12) % 2)) { ring(X, Y - 13, 15, PAL.cyan, 1, 1); ring(X, Y - 13, 16, 'rgba(111,211,224,0.35)', 1, 1); }
   if (opts.crew?.heavy) {
     const hp = handPoint(id, pose.a, pose.f, X + rk, Y + vy, h.face);
-    const it = item(`weapons/${opts.crew.heavy}-held`);
+    const ht = typeof opts.crew.heavy === 'string' ? opts.crew.heavy : opts.crew.heavy.type;
+    const it = item(`weapons/${HELD[ht] || ht}-held`);
     if (hp && it?.img) img(it.img, hp.x - (h.face > 0 ? (it.handPoint?.[0] ?? 4) : it.size[0] - (it.handPoint?.[0] ?? 4)), hp.y - (it.handPoint?.[1] ?? 3), { flip: h.face < 0 });
   }
   if (h.overloadT > 0) {
