@@ -1,0 +1,15 @@
+New zombies: the 4 new boss-arena traversals (recorded on mobs-1 Tall towers) and the atrium cases (old Tall towers, replayed as mobs 0) replayed twice in Chromium through the game loop. Hero physics and input are unchanged (a wet floor only lowers the deceleration, and the traversal sandbox has none).
+room-boss-arena-LR-std.json: w240 ok (0 s)
+room-boss-arena-LR-u9.json: w240 ok (1 s)
+room-boss-arena-RL-std.json: w240 ok (1 s)
+room-boss-arena-RL-u9.json: w240 ok (2 s)
+replayed 4 files: 4 cases matched twice, 0 failed
+room-atrium-lower-LR-std.json: w240 ok (0 s)
+room-atrium-lower-LR-u9.json: w240 ok (1 s)
+room-atrium-lower-RL-std.json: w240 ok (1 s)
+room-atrium-lower-RL-u9.json: w240 ok (2 s)
+room-atrium-upper-LR-std.json: w240 ok (2 s)
+room-atrium-upper-LR-u9.json: w240 ok (3 s)
+room-atrium-upper-RL-std.json: w240 ok (3 s)
+room-atrium-upper-RL-u9.json: w240 ok (3 s)
+replayed 8 files: 8 cases matched twice, 0 failed

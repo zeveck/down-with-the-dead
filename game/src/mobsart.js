@@ -148,7 +148,8 @@ export function drawBossBar(info, touch, t) {
   const B = BOSSES[info.id];
   frame(x - 4, y - 3, bw + 8, 22, B?.accent || PAL.red);
   text(info.name, x, y, PAL.white, 'left', PAL.ink);
-  if (info.left != null) text(`SEALED ${Math.ceil(info.left)}s`, x + bw, y, info.left < 10 && Math.floor(t * 4) % 2 ? PAL.yellow : PAL.red, 'right', PAL.ink);
+  // the seal's countdown: a padlock and the seconds left
+  if (info.left != null) { const s = `${Math.ceil(info.left)}s`, c = info.left < 10 && Math.floor(t * 4) % 2 ? PAL.yellow : PAL.red, lx = x + bw - textWidth(s) - 7; text(s, x + bw, y, c, 'right', PAL.ink); rect(lx, y + 2, 5, 4, c); frame(lx + 1, y - 1, 3, 4, c); }
   const k = Math.max(0, Math.min(1, info.hp / info.max));
   rect(x, y + 10, bw, 6, '#2a1018');
   rect(x, y + 10, Math.round(bw * k), 6, info.hitT > 0 ? PAL.white : '#d8303a');
