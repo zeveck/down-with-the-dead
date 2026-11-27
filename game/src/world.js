@@ -585,7 +585,12 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     const face = floor.hero.x < v.x ? -1 : 1;
     drawFrame(v.hero, 'idle', 0, X, oy + F, face, { breathe: Math.floor(t * 1.6 + v.x) % 2 });
     const k = (t + v.x * 0.01) % 3;
-    if (k < 1.4) { const s = v.why === 'landing' ? 'POWER IT!' : 'HELP!'; const w = textWidth(s) + 6; rect(X - w / 2, oy + F - 44, w, 9, '#fff6e0'); text(s, X, oy + F - 42, PAL.ink, 'center', null); }
+    if (k < 1.4) {
+      // the shout stays inside the room, clear of the door frames on its walls
+      const s = v.why === 'landing' ? 'POWER IT!' : 'HELP!', w = textWidth(s) + 6, rm = fd.rooms[roomOfX(fd, v.x)];
+      const bx = rm ? sx(Math.max(rm.x0 + w / 2 + 10, Math.min(rm.x1 - w / 2 - 10, v.x)), cam) : X;
+      rect(bx - w / 2, oy + F - 44, w, 9, '#fff6e0'); text(s, bx, oy + F - 42, PAL.ink, 'center', null);
+    }
   }
   // the atrium: a balcony to drop from, the escalator's two ends
   for (const r of fd.rooms) for (const f of r.features) {

@@ -203,7 +203,7 @@ export class TowerSelectScreen {
     text(tip, view.W / 2, 216, '#9aa0b8', 'center');
     rect(0, 211, view.W, 1, 'rgba(255,255,255,0.06)');
     this.board.draw();
-    text(`Supplies ${this.app.wallet()}`, view.W - 8, 10, PAL.green, 'right');
+    text(`${this.app.wallet()} supplies banked`, view.W - 8, 10, PAL.green, 'right');
   }
 }
 

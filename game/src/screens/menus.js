@@ -60,7 +60,7 @@ export class TitleScreen {
     items.push({ label: 'New Game', act: () => app.newGame() });
     items.push({ label: 'Sound Check', act: () => app.open('soundCheck') });
     items.push({ label: 'Settings', act: () => app.open('settings') });
-    this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3, touch: { cols: 2, w: 150, y: items.length > 4 ? 110 : 128, wide: ['Continue'] } });
+    this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3, touch: { cols: 2, w: 150, y: items.length > 4 ? 110 : 128, wide: ['Continue', ...(items.filter((i) => !i.label.startsWith('Continue')).length % 2 ? ['New Game'] : [])] } });
   }
   update(dt) {
     this.t += dt;
@@ -433,7 +433,7 @@ export class EndScreen {
       });
       rect(0, 0, view.W, 58, 'rgba(10,13,22,0.35)');
       text('THE STREET', view.W / 2, 14, PAL.yellow, 'center', PAL.red, 4);
-      text('You beat the tower. Dawn.', view.W / 2, 44, PAL.white, 'center');
+      text('You beat the tower. Every death got you here.', view.W / 2, 44, PAL.white, 'center');
     } else {
       painting('roof-hub', 0.55);
       const m = uiArt('radio-monitor');
