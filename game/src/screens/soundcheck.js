@@ -41,7 +41,7 @@ const NAMES = {
 };
 const LABEL = {
   'pistol-dual': 'Dual pistols', shotgun: 'Pump shotgun', 'double-barrel': 'Double-barrel', revolver: 'Revolver', flamethrower: 'Flamethrower', 'hand-cannon': 'Twin hand cannons', 'silenced-shot': 'Silenced pistol', 'smg-silenced': 'Silenced SMG', 'grenade-launch': 'Grenade launcher', 'cluster-pop': 'Cluster launcher',
-  'nail-gun': 'Nail gun', 'nail-spray': 'Nail spray', 'lever-rifle': 'Lever rifle', 'arm-laser': 'Arm laser', 'arc-zap': 'Arc zapper', 'claw-swipe': 'Claw swipe', 'bat-swarm': 'Bat swarm',
+  'nail-gun': 'Nail gun', 'nail-spray': 'Nail spray', 'lever-rifle': 'Lever-action rifle', 'arm-laser': 'Arm laser', 'arc-zap': 'Arc zapper', 'claw-swipe': 'Claw swipe', 'bat-swarm': 'Bat swarm',
   'empty-click': 'Empty click', 'rocket-launch': 'Rocket launcher', 'turret-shot': 'Turret shot', 'turret-beep': 'Turret beep', 'zombie-hit': 'Bullet hits',
   explosion: 'Explosion', 'overload-blast': 'Overload blast', 'breach-beep': 'Breach charge', 'scan-pulse': 'Scan pulse', 'overload-whine': 'Overload whine',
   'zombie-groan': 'Groan', 'zombie-bite': 'Bite', 'runner-screech': 'Runner screech', 'screamer-shriek': 'Screamer shriek', 'bloater-pop': 'Bloater pop', 'acid-sizzle': 'Acid sizzle', 'brute-roar': 'Brute roar',
@@ -533,11 +533,11 @@ export class SoundCheckScreen {
     // the desk's top row
     const L = LY(), y = L.deskY, rh = L.rowH;
     out.push({ id: 'shuffle', label: this.shuffle ? 'Shuffle: on' : 'Shuffle', x: 4, y, w: 62, h: rh, act: () => { this.shuffle = !this.shuffle; this.shuffleT = 0; } });
-    out.push({ id: 'chain', label: 'Chain reaction', x: 70, y, w: 86, h: rh, act: () => this.chainReaction() });
-    const sw = Math.max(70, Math.floor((W - 160 - 70) / 2) - 4);
+    out.push({ id: 'chain', label: 'Chain reaction', x: 70, y, w: 94, h: rh, act: () => this.chainReaction() });
+    const sw = Math.max(70, Math.floor((W - 168 - 70) / 2) - 4);
     const sl = (id, label, get, set, x) => out.push({ id, label, x, y, w: sw, h: rh, onSide: (d) => set(Math.round(get() * 10 + d) / 10), onDrag: (px) => set(Math.round(Math.max(0, Math.min(1, (px - x - 4) / (sw - 8))) * 10) / 10), act: () => set(get() >= 1 ? 0 : Math.round(get() * 10 + 1) / 10), draw: (r, f) => drawSlider(r, get(), f, label) });
-    sl('vmusic', 'Music', () => audio.musicVol, (v) => audio.setMusicVol(v), 160);
-    sl('vfx', 'Effects', () => audio.sfxVol, (v) => audio.setSfxVol(v), 164 + sw);
+    sl('vmusic', 'Music', () => audio.musicVol, (v) => audio.setMusicVol(v), 168);
+    sl('vfx', 'Effects', () => audio.sfxVol, (v) => audio.setSfxVol(v), 172 + sw);
     out.push({ id: 'back', label: 'Back', x: W - 62, y, w: 58, h: rh, act: () => this.leave() });
     if (audio.muted) out.push({ id: 'unmute', label: 'Unmute', x: Math.round(W / 2 - 30 + 52), y: L.top + 4, w: 60, h: touchUI() ? rh : 14, act: () => audio.setMuted(false) });
     if (this.tab === 0) {

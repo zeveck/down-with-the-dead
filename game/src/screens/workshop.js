@@ -78,7 +78,7 @@ export class WorkshopScreen {
     frame(r.x, r.y, r.w, r.h, f ? PAL.yellow : on ? PAL.orange : '#3a4258');
     if (on) rect(r.x + 1, r.y + r.h - 2, r.w - 2, 2, PAL.orange);
     const n = CATALOGUE.filter((c) => c.tab === TABS[i] && visible(this.slot, c) && !blocker(this.slot, c, this.app.wallet())).length;
-    text(TABS[i], r.x + r.w / 2, r.y + 5, on || f ? PAL.yellow : PAL.white, 'center', PAL.ink);
+    text(TABS[i], r.x + r.w / 2, r.y + Math.round(r.h / 2) - 3, on || f ? PAL.yellow : PAL.white, 'center', PAL.ink);
     if (n) { rect(r.x + r.w - 6, r.y - 2, 7, 7, PAL.ink); rect(r.x + r.w - 5, r.y - 1, 5, 5, PAL.green); }
   }
   drawCard(r, f, d) {
@@ -88,9 +88,13 @@ export class WorkshopScreen {
     drawPanel(r.x, r.y + (d ? 1 : 0), r.w, r.h, own ? 0.7 : 0.95);
     if (f || sel) frame(r.x, r.y, r.w, r.h, f ? PAL.yellow : PAL.orange);
     const ic = wsIcon(c.icon);
-    const g = ctx2d();
-    if (ic) { if (!vis) { g.globalAlpha = 0.25; } img(ic, r.x + 6, r.y + 6); g.globalAlpha = 1; }
-    const nameLines = wrap(vis ? c.name : '???', r.w - (own ? 50 : 40)).slice(0, 2); // clear of the owned check
+    // the icon on a lit well (dark guns read), or a flat silhouette for a secret
+    rect(r.x + 4, r.y + 5, 28, 28, '#2a3248'); frame(r.x + 4, r.y + 5, 28, 28, '#46506c');
+    rect(r.x + 5, r.y + 6, 26, 1, '#56607e');
+    if (ic) img(vis ? lit(ic) : shade(ic), r.x + 6, r.y + 7);
+    // long single words break at a hyphen ("Double-" / "barrel") instead of touching the frame
+    const room = r.w - (own ? 50 : 40);
+    const nameLines = wrap((vis ? c.name : '???').split('-').join(textWidth(vis ? c.name : '') > room ? '- ' : '-'), room).map((l) => l.replace(/- /g, '-')).slice(0, 2); // clear of the owned check
     nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
     const coin = scIcon('coins');
     if (own) text('OWNED', r.x + 34, r.y + 31, PAL.green);
@@ -105,7 +109,7 @@ export class WorkshopScreen {
     const g = ctx2d();
     if (wb) { g.save(); g.imageSmoothingEnabled = false; g.drawImage(wb, Math.round(view.W / 2 - 48), 270 - 62, 96, 62); g.restore(); }
     text('ROOF WORKSHOP', 10, 8, PAL.orange, 'left', PAL.ink, 2);
-    const w = `${this.app.wallet()} supplies`;
+    const w = `${this.app.wallet()} supplies banked`;
     const coin = scIcon('coins');
     if (coin) img(coin, view.W - textWidth(w) - 28, 4);
     text(w, view.W - 10, 8, this.flashT > 0 && Math.floor(this.t * 20) % 2 ? PAL.yellow : PAL.green, 'right');
@@ -209,6 +213,27 @@ export class CrewCardScreen {
     if (tag) text(tag, tx + 168, y0 + 1, w.silent ? PAL.cyan : PAL.yellow);
   }
 }
+// cached copies of a workshop icon: with a light rim (lit) or as one flat colour (shade)
+const cache = new Map();
+function recolour(src, key, fn) {
+  const k = `${key}:${src.src || ''}`;
+  if (cache.has(k)) return cache.get(k);
+  if (!src.width) return src;
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); fn(g, src);
+  cache.set(k, c);
+  return c;
+}
+const lit = (src) => recolour(src, 'lit', (g, s) => {
+  // a 1 px pale rim round the shape, then the icon itself
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(s, dx, dy);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(200,210,235,0.55)'; g.fillRect(0, 0, s.width, s.height);
+  g.globalCompositeOperation = 'source-over'; g.drawImage(s, 0, 0);
+});
+const shade = (src) => recolour(src, 'shade', (g, s) => {
+  g.drawImage(s, 0, 0);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = '#4a5068'; g.fillRect(0, 0, s.width, s.height);
+});
 function heart(x, y, v) {
   const shape = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
   shape.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') rect(x + i, y + j, 1, 1, v === 2 || (v === 1 && i < 4) ? PAL.red : '#3a2030'); });
