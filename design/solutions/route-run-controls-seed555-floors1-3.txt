@@ -1,0 +1,6 @@
+# seed 555, New Game by clicks, Both layouts on (default); bot keys: floor 1 WASD (A/D, W use, Space, J, K, L),
+# floor 2 Arrows (arrows, Up use, Z, X, C, V), floor 3 WASD. 2026-11-27, tools/play-route.js with window.__routeLayout.
+Roof: picked Mags
+floor 1 life 1 mags [wasd keys]: cleared at 0.4 min (21 s on the floor)
+floor 2 life 1 mags [arrows keys]: cleared at 0.8 min (21 s on the floor)
+floor 3 life 1 mags [wasd keys]: cleared at 1.0 min (15 s on the floor)

@@ -15,17 +15,27 @@
 // a click on the healthiest one's crew card, then on "Send <Name>" (the Roof
 // opens for every new game too, and takes a pick only once it has been up a moment).
 async (page) => {
-  const KEY = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Space', fire: 'KeyJ', kick: 'KeyK', use: 'KeyE', special: 'KeyL' };
+  // window.__routeLayout picks the keyboard layout the bot plays with:
+  // 'wasd' (A/D, W use, S crouch, Space, J, K, L), 'arrows' (arrows, Up use,
+  // Z, X, C, V), or the default mix (arrows to move, E use, Space, J, K, L).
+  const LAYOUTS = {
+    wasd: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', fire: 'KeyJ', kick: 'KeyK', use: 'KeyW', special: 'KeyL' },
+    arrows: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'KeyZ', fire: 'KeyX', kick: 'KeyC', use: 'ArrowUp', special: 'KeyV' },
+    mix: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Space', fire: 'KeyJ', kick: 'KeyK', use: 'KeyE', special: 'KeyL' },
+  };
+  const layout = (await page.evaluate(() => window.__routeLayout)) || 'mix';
+  const KEY = LAYOUTS[layout] || LAYOUTS.mix;
   const ACT = { N: [], L: ['left'], R: ['right'], J: ['jump'], LJ: ['left', 'jump'], RJ: ['right', 'jump'], U: ['use'] };
   const held = new Set();
-  const setKeys = async (keys) => {
-    const want = new Set(keys);
-    for (const a of [...held]) if (!want.has(a)) { await page.keyboard.up(KEY[a]); held.delete(a); }
-    for (const a of want) if (!held.has(a) && KEY[a]) { await page.keyboard.down(KEY[a]); held.add(a); }
+  // held by key (W is both Use and the held way up in the WASD layout)
+  const setKeys = async (acts) => {
+    const want = new Set(acts.map((a) => KEY[a]).filter(Boolean));
+    for (const k of [...held]) if (!want.has(k)) { await page.keyboard.up(k); held.delete(k); }
+    for (const k of want) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
   };
   // a key left down by the last call (a run-code ends mid-hold) would stay
   // blocked through the floor change: let go of everything first
-  for (const k of Object.values(KEY)) await page.keyboard.up(k);
+  for (const L of Object.values(LAYOUTS)) for (const k of Object.values(L)) await page.keyboard.up(k);
   const log = (line) => page.evaluate((l) => { (window.__runLog ||= []).push(l); }, line);
   const click = async (label) => {
     const b = await page.evaluate((l) => { const q = window.__game.buttons().find((x) => x.label === l) || window.__game.buttons().find((x) => x.label.startsWith(l)); return q ? window.__game.cssOf(q.x + q.w / 2, q.y + q.h / 2) : null; }, label);
@@ -54,7 +64,7 @@ async (page) => {
       const r = s.route;
       if (r.floor !== s.floor || r.life !== s.life) {
         const t = ((Date.now() - r.started) / 60000).toFixed(1);
-        if (r.floor !== null && r.life === s.life) await log(`floor ${r.floor} life ${r.life} ${r.hero}: cleared at ${t} min (${((Date.now() - r.floorT0) / 1000).toFixed(0)} s on the floor)`);
+        if (r.floor !== null && r.life === s.life) await log(`floor ${r.floor} life ${r.life} ${r.hero} [${layout} keys]: cleared at ${t} min (${((Date.now() - r.floorT0) / 1000).toFixed(0)} s on the floor)`);
         await page.evaluate(([f, l, h]) => Object.assign(window.__route, { floor: f, life: l, hero: h, floorT0: Date.now() }), [s.floor, s.life, s.hero]);
         if (r.floor !== null && r.life === s.life) { await setKeys([]); return `floor ${r.floor} done`; }
       }
