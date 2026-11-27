@@ -21,7 +21,7 @@ export class Fx {
   reset() {
     this.parts = []; this.puffs = []; this.later = []; this.texts = []; this.corpses = []; this.doorsFlying = [];
     this.flash = 0; this.flashColor = '255,138,42'; this.white = 0; this.trauma = 0; this.kick = { x: 0, y: 0 };
-    this.rings = []; this.muzzle = []; this.listenRing = null; this.words = []; this.bubbles = []; this.waves = [];
+    this.rings = []; this.muzzle = []; this.listenRing = null; this.words = []; this.bubbles = []; this.waves = []; this.chargeSaid = false;
     this.beams = []; this.bolts = []; this.slides = []; this.floor = null; this.decals = []; this.glows = [];
     this.warns = []; this.chain = { n: 0, t: -9, best: 0 }; this.banner = null; this.chainShow = null; this.arcs = [];
     this.oscan = null; this.oblast = null; this.sliceShake = 0; this.longShake = 0; this.chargeT = 0; this.chargeDemo = null;
@@ -74,6 +74,7 @@ export class Fx {
         case 'smoke': for (let k = 0; k < 26; k++) this.puffs.push({ x: e.x + cr.range(-22, 22), y: e.y + cr.range(-14, 10), r: cr.range(5, 11), vy: cr.range(-4, 2), vx: cr.range(-6, 6), life: cr.range(2.6, 3.2), max: 3.2, delay: cr.range(0, 0.15), smoke: true, grey: true }); break;
         case 'overload': this.overloadFx(e, floor); break;
         case 'overloadScan': this.overloadScan(e); break;
+        case 'overloadCancel': this.chargeSaid = false; break;
         case 'roll': this.dust(e.x, e.y, 3); break;
         case 'slam': this.dust(e.x, e.y, 4); this.shake(2, e.face > 0 ? 0 : Math.PI); break;
         case 'vent': this.dust(e.x, e.in ? 18 : 18, 3); break;
@@ -168,8 +169,21 @@ export class Fx {
     // one word at a time near a spot: a newer, bigger one replaces it
     this.words = this.words.filter((w) => Math.abs(w.x - x) > 90 || w.scale > scale);
     if (this.words.some((w) => Math.abs(w.x - x) <= 90)) return;
+    // a big word slides along to where it covers the least wall sign
+    const signs = this.floor?.fd?._signs;
+    if (scale >= 3 && signs?.size) {
+      const w = textWidth(s) * (scale + 1), h = 6 * (scale + 1);
+      const cover = (cx) => [...signs.values()].reduce((t, q) => t + Math.max(0, Math.min(q.x + q.w / 2 + 2, cx + w / 2) - Math.max(q.x - q.w / 2 - 2, cx - w / 2)) * Math.max(0, Math.min(q.y + q.h + 2, y + h) - Math.max(q.y - 2, y - 8)), 0);
+      if (cover(x) > 0) {
+        let best = x, bs = Infinity;
+        for (const dx of [0, -30, 30, -60, 60, -90, 90, -120, 120]) { const c = cover(x + dx) * 10 + Math.abs(dx); if (c < bs) { bs = c; best = x + dx; } }
+        x = best;
+      }
+    }
     this.words.push({ x, y, s, c, scale, t: 0, life: 0.75, tilt: cr.range(-3, 3) });
   }
+  // the frozen frame after a death: no bubbles, words or plates left in it
+  calm() { this.bubbles = []; this.words = []; this.chainShow = null; this.banner = null; }
   // a full-width movie banner across the middle of the screen (set-piece beats)
   showBanner(s, sub = '', c = PAL.yellow) { this.banner = { s, sub, c, t: 0, life: 1.6 }; }
   drawBanner() {
@@ -190,7 +204,7 @@ export class Fx {
     }
   }
   // a hero's one-liner in a speech bubble over their head
-  say(s, who) { this.bubbles = [{ s, who, t: 0, life: 2.2 }]; }
+  say(s, who, life = 2.2) { this.bubbles = [{ s, who, t: 0, life }]; }
   // a text-only quip after a big moment (not too often, never over another line)
   quip(floor, chance = 1, calm = false) {
     const h = floor?.hero;
@@ -242,7 +256,8 @@ export class Fx {
     c.n++; c.t = t; c.quiet = c.quiet && quiet; c.best = Math.max(c.best, c.n);
     if (c.n < 2) return;
     const i = Math.min(CHAIN_WORDS.length - 1, c.n - 2);
-    this.chainShow = { n: c.n, s: c.quiet ? 'QUIET' : CHAIN_WORDS[i], quiet: c.quiet, t: 0, life: 1.7, tilt: cr.pick([-1, 1]) };
+    const bigWord = this.words.reduce((m, w) => (w.scale >= 3 ? Math.max(m, w.life - w.t) : m), 0);
+    this.chainShow = { n: c.n, s: c.quiet ? 'QUIET' : CHAIN_WORDS[i], quiet: c.quiet, t: 0, life: 1.7, tilt: cr.pick([-1, 1]), delay: bigWord };
     if (!c.quiet) {
       audio.sfx('chain-sting', { rate: Math.min(1.6, 0.9 + (c.n - 2) * 0.1), vol: 0.55 + Math.min(0.35, c.n * 0.05), vary: false, max: 1 });
       if (c.n >= 4) this.shake(1 + Math.min(3, (c.n - 3) * 0.6));
@@ -252,7 +267,7 @@ export class Fx {
   }
   drawChain() {
     const cs = this.chainShow;
-    if (!cs) return;
+    if (!cs || cs.delay > 0) return;
     const k = cs.t / cs.life;
     if (k > 0.82 && Math.floor(cs.t * 24) % 2) return;
     const pop = cs.t < 0.1 ? 1 : 0;
@@ -319,7 +334,15 @@ export class Fx {
   overloadFx(e, floor) {
     // a Dead Man's Switch skips the held charge and its frozen scan: sweep now
     if (!this.oscan) this.scan = { x: e.x, r: 0, life: 0.6 };
-    this.say(e.line, floor.hero);
+    if (!this.chargeSaid) this.say(e.line, floor.hero, 0.7); // no charge to say it in
+    this.chargeSaid = false;
+  }
+  // the hero's Overload line pops during the charge, so it lands before the blast
+  chargeLine(h) {
+    if (this.chargeSaid || !h?.def?.lines?.overload) return;
+    this.chargeSaid = true;
+    this.say(h.def.lines.overload, h, Math.max(0.6, 1.9 - (h.overloadT || 0)));
+    audio.voice(h.def.id, 'overload');
   }
   // ------------------------------------------------------------ the Overload
   // Charge (drawn from the hero's hold), a frozen scan (a vertical sweep line,
@@ -328,12 +351,13 @@ export class Fx {
   // rolling, a flat blast wave both ways along the floor, white frame, debris,
   // smoke and embers, the floors above and below shaking with dust. No rings,
   // no dome. The radius never changes; only the look varies (cosmetic stream).
-  overloadScan(e) { this.oscan = { x: e.x, t: 0, life: e.dur || 0.4, crossed: new Map() }; this.flash = Math.max(this.flash, 0.2); this.flashColor = '111,211,224'; }
+  overloadScan(e) { this.chargeLine(this.floor?.hero); this.oscan = { x: e.x, t: 0, life: e.dur || 0.4, crossed: new Map() }; this.flash = Math.max(this.flash, 0.2); this.flashColor = '111,211,224'; }
   overloadBoom(e, floor, o = {}) {
     const ov = A.overload, big = e.r > 64;
     const feet = Math.min(ROOM_H, e.y + 10);
     const v = cr.pick(Object.keys(ov?.blast?.variants || { a: 1 }));
     this.oblast = { x: e.x, y: feet, t: 0, v, big, flip: cr.chance(0.5), r: e.r };
+    this.bubbles = []; // the line was said during the charge: nothing over the fire column
     this.oscan = null;
     this.white = settings.shake ? 5 : 2;
     this.flash = Math.max(this.flash, 0.6); this.flashColor = '255,236,200';
@@ -391,6 +415,7 @@ export class Fx {
     // arcs to nearby metal while the box charges
     if (h && h.overloadT > 0 && !h.dead) {
       const k = Math.min(1, h.overloadT / 1.5);
+      if (h.overloadT >= 0.25) this.chargeLine(h);
       this.chargeT += dt;
       if (this.chargeT > 0.16 - k * 0.11) {
         this.chargeT = 0;
@@ -515,7 +540,8 @@ export class Fx {
     this.arcs = this.arcs.filter((a) => a.life > 0);
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter((b) => b.life > 0);
-    if (this.chainShow && (this.chainShow.t += dt) > this.chainShow.life) this.chainShow = null;
+    if (this.chainShow && this.chainShow.delay > 0) this.chainShow.delay -= dt; // after the big word
+    else if (this.chainShow && (this.chainShow.t += dt) > this.chainShow.life) this.chainShow = null;
     if (this.banner && (this.banner.t += dt) > this.banner.life) this.banner = null;
     for (const w of this.warns) w.life -= dt;
     this.warns = this.warns.filter((w) => w.life > 0);
@@ -658,12 +684,6 @@ export class Fx {
       const k = w.t / w.life, r = w.r0 + (w.r1 - w.r0) * (1 - (1 - k) * (1 - k));
       ring(X(w.x), Y(w.y), r, k < 0.35 ? PAL.white : k < 0.7 ? PAL.yellow : PAL.orange, 1, k < 0.5 ? 2 : 1);
     }
-    for (const w of this.words) {
-      const k = w.t / w.life;
-      const sc = w.t < 0.08 ? w.scale + 1 : w.scale;
-      if (k > 0.8 && Math.floor(w.t * 30) % 2) continue;
-      text(w.s, X(w.x), Y(w.y) - Math.round(k * 8), w.c, 'center', PAL.red, sc, true);
-    }
     for (const b of this.beams) {
       const len = 240, x0 = X(b.x), y = Y(b.y);
       rect(b.face > 0 ? x0 : x0 - len, y, len, 1, b.c);
@@ -698,7 +718,6 @@ export class Fx {
       }
       g.restore();
     }
-    for (const b of this.bubbles) this.drawBubble(b, X, Y);
     // a brute winding up: "!" over it, or a red chevron at the screen edge it's coming from
     for (const w of this.warns) {
       if (Math.floor(w.life * 12) % 2 && w.life < w.max * 0.5) continue;
@@ -730,6 +749,14 @@ export class Fx {
       for (let i = 1; i <= 3; i++) rect(lx - dir * i * 3 - 1, Y(0), 2, ROOM_H, `rgba(111,211,224,${(0.4 - i * 0.1).toFixed(2)})`);
     }
     this.drawOverload(X, Y);
+    // the top layer: comic words and speech bubbles over every blast, fire and wave
+    for (const w of this.words) {
+      const k = w.t / w.life;
+      const sc = w.t < 0.08 ? w.scale + 1 : w.scale;
+      if (k > 0.8 && Math.floor(w.t * 30) % 2) continue;
+      text(w.s, X(w.x), Y(w.y) - Math.round(k * 8), w.c, 'center', PAL.red, sc, true);
+    }
+    for (const b of this.bubbles) this.drawBubble(b, X, Y);
   }
   drawBubble(b, X, Y) {
     const h = b.who;

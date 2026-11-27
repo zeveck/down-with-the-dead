@@ -430,7 +430,7 @@ export function soundEvents(events, floor) {
       case 'roll': A.sfx('roll-whoosh'); break;
       case 'slam': A.sfx('shoulder-slam'); break;
       case 'vent': A.sfx('switch-click', { vol: 0.8 }); break;
-      case 'overload': A.sfx('scan-pulse'); A.voice(floor.hero.def.id, 'overload'); break;
+      case 'overload': A.sfx('scan-pulse'); if (e.auto) A.voice(floor.hero.def.id, 'overload'); break; // a held Overload says it during the charge (fx.chargeLine)
       case 'overloadCancel': break;
       case 'overloadScan': A.sfx('overload-scan', { vary: false, max: 1 }); break;
       case 'fuseFlip': A.sfx('fuse-flip'); break;

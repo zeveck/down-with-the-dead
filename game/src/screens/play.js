@@ -356,6 +356,8 @@ export class PlayScreen {
   finishDeath() {
     const f = this.floor, T = this.tower;
     const { killer, overload } = this.dying;
+    // the frozen frame Signal Lost shows: the scene without bubbles, words or plates
+    this.fx.calm(); this.toasts = []; this.draw();
     this.dying = null;
     const h = f.hero;
     let roomId = f.roomAt(h.x), x = h.x;
