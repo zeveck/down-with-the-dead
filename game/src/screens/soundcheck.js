@@ -22,6 +22,9 @@ import { painting } from './menus.js';
 import { ARSENAL, RACK_ORDER } from '../arsenal.js';
 import { HEROES } from '../crew.js';
 import { drawHeld, drawSwing, swingFrame, artOf } from '../arsenalart.js';
+import { BOSSES } from '../mobs.js';
+import { mobFx } from '../mobsfx.js';
+import { mobOverlay } from '../mobsart.js';
 
 // ------------------------------------------------------------ the pads
 export const TABS = ['Music', 'Guns', 'Arsenal', 'Booms', 'Zombies', 'Crew', 'Doors & Gear', 'UI'];
@@ -33,6 +36,9 @@ const GUN = { // sound -> [hero, weapon look]
   'turret-shot': [null, 'turret'], 'turret-beep': [null, 'turretBeep'], 'zombie-hit': [null, 'hit'],
 };
 const BOOMS = ['explosion', 'overload-blast-big', 'overload-blast', 'overload-charge', 'overload-charge-loop', 'overload-scan', 'breach-beep', 'scan-pulse', 'overload-whine'];
+// the new zombies' sounds (audio manifest group "mobs"): shown by their kind or boss
+export const MOB_SFX = ['shield-clang', 'armour-ping', 'ignite', 'gas-hiss', 'briefcase-whoosh', 'mascot-squeak', 'mascot-rip', 'janitor-squeak', 'grate-burst',
+  'boss-maitre-d', 'boss-middle-manager', 'boss-specimen', 'boss-mall-santa', 'boss-doorman', 'maitre-d-roar', 'specimen-shriek', 'santa-roar', 'doorman-roar'];
 const ZOMBIES = ['zombie-groan', 'zombie-bite', 'runner-screech', 'screamer-shriek', 'bloater-pop', 'acid-sizzle', 'brute-roar', 'crawler-skitter', 'wake-sting', 'horde-loop', 'zombie-splat', 'silent-crunch'];
 const CREW_SFX = { hurt: 'deuce', 'death-male': 'deuce', 'death-female': 'mags', 'robot-shutdown': 'unit9', 'roll-whoosh': 'deuce', 'shoulder-slam': 'mags', 'smoke-puff': 'whisper', 'heal-chime': 'patch', 'elbow-drop': 'nick', 'shield-hum': 'unit9', 'mist-whoosh': 'vesper', jump: 'deuce', land: 'kaboom', 'steps-shoes': 'patch', 'steps-bare': 'nick',
   'takedown-deuce': 'deuce', 'takedown-mags': 'mags', 'takedown-whisper': 'whisper', 'takedown-kaboom': 'kaboom', 'takedown-patch': 'patch', 'takedown-nick': 'nick', 'takedown-unit9': 'unit9', 'takedown-vesper': 'vesper' };
@@ -60,6 +66,10 @@ const LABEL = {
   'empty-click': 'Empty click', 'rocket-launch': 'Rocket launcher', 'turret-shot': 'Turret shot', 'turret-beep': 'Turret beep', 'zombie-hit': 'Bullet hits',
   explosion: 'Explosion', 'overload-blast': 'Overload crack (layer)', 'overload-blast-big': 'Overload blast', 'overload-charge': 'Overload charge', 'overload-charge-loop': 'Overload hum', 'overload-scan': 'Overload scan', 'breach-beep': 'Breach charge', 'scan-pulse': 'Scan pulse', 'overload-whine': 'Overload whine',
   'zombie-groan': 'Groan', 'zombie-bite': 'Bite', 'runner-screech': 'Runner screech', 'screamer-shriek': 'Screamer shriek', 'bloater-pop': 'Bloater pop', 'acid-sizzle': 'Acid sizzle', 'brute-roar': 'Brute roar',
+  'shield-clang': 'Riot shield', 'armour-ping': 'Armoured elite', ignite: 'Burning elite', 'gas-hiss': 'Toxic elite', 'briefcase-whoosh': 'Briefcase exec',
+  'mascot-squeak': 'Mascot squeak', 'mascot-rip': 'Mascot rip', 'janitor-squeak': 'Janitor slide', 'grate-burst': 'Crawler swarm',
+  'boss-maitre-d': "The Maitre d'", 'boss-middle-manager': 'The Middle Manager', 'boss-specimen': 'The Specimen', 'boss-mall-santa': 'The Mall Santa', 'boss-doorman': 'The Doorman',
+  'maitre-d-roar': "Maitre d' roar", 'specimen-shriek': 'Specimen shriek', 'santa-roar': 'Santa roar', 'doorman-roar': 'Doorman roar',
   'crawler-skitter': 'Crawler skitter', 'wake-sting': 'Wake up!', 'horde-loop': 'The horde', 'zombie-splat': 'Splat', 'silent-crunch': 'Takedown',
   hurt: 'Ouch', 'death-male': 'Death grunt (m)', 'death-female': 'Death grunt (f)', 'robot-shutdown': 'Robot shutdown', 'roll-whoosh': 'Roll', 'shoulder-slam': 'Shoulder slam', 'smoke-puff': 'Smoke',
   'heal-chime': 'Patch up', 'elbow-drop': 'Elbow drop', 'shield-hum': 'Overcharge', 'mist-whoosh': 'Mist dash', jump: 'Jump', land: 'Land', 'steps-shoes': 'Footsteps', 'steps-bare': 'Bare feet',
@@ -85,17 +95,19 @@ function tabOf(e) {
   if (GUN[e.id]) return 'Guns';
   if (arsenalWeaponOf(e.id)) return 'Arsenal';
   if (BOOMS.includes(e.id)) return 'Booms';
-  if (ZOMBIES.includes(e.id)) return 'Zombies';
+  if (ZOMBIES.includes(e.id) || MOB_SFX.includes(e.id)) return 'Zombies';
   if (CREW_SFX[e.id]) return 'Crew';
   if (UI_IDS.includes(e.id)) return 'UI';
   return 'Doors & Gear';
 }
+const MOB_SPRITE = { 'shield-clang': 'riot', 'armour-ping': 'shambler', ignite: 'shambler', 'gas-hiss': 'shambler', 'briefcase-whoosh': 'exec', 'mascot-squeak': 'mascot', 'mascot-rip': 'mascot', 'janitor-squeak': 'janitor', 'grate-burst': 'crawler-small',
+  'boss-maitre-d': 'maitre-d', 'boss-middle-manager': 'middle-manager', 'boss-specimen': 'specimen', 'boss-mall-santa': 'mall-santa', 'boss-doorman': 'doorman', 'maitre-d-roar': 'maitre-d', 'specimen-shriek': 'specimen', 'santa-roar': 'mall-santa', 'doorman-roar': 'doorman' };
 const ZOMBIE_SPRITE = { 'zombie-groan': 'shambler', 'zombie-bite': 'shambler', 'runner-screech': 'runner', 'screamer-shriek': 'screamer', 'bloater-pop': 'bloater', 'brute-roar': 'brute', 'crawler-skitter': 'crawler', 'wake-sting': 'shambler', 'horde-loop': 'shambler', 'zombie-splat': 'shambler', 'silent-crunch': 'shambler' };
 let PADS = null;
 const voOrder = (p) => ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'].indexOf(p.hero) * 10 + ['setout', 'rescued', 'overload', 'clear', 'yelp'].indexOf(p.id.split('-').pop());
 export function pads() {
   if (PADS) return PADS;
-  const order = (id) => { const o = ['door-creak', 'door-kick', 'door-kick-shove', 'door-smash', 'lockdown-slam', 'vault-door', 'revolving-door', 'coffin-creak', 'elevator-ding', 'elevator-hum', 'fuse-flip', 'switch-click', 'keycard-beep', 'robot-powerup', 'vent-crawl', 'glass-crunch', 'uv-burn', 'tripwire-alarm', 'pickup-supplies', 'pickup-medkit', 'pickup-weapon', 'ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting', 'hurt', 'death-male', 'death-female', 'robot-shutdown', 'jump', 'land', 'steps-shoes', 'steps-bare', 'roll-whoosh', 'shoulder-slam', 'smoke-puff', 'heal-chime', 'elbow-drop', 'shield-hum', 'mist-whoosh','music-title', 'music-z1', 'music-z2', 'music-z3', 'music-z4', 'music-z5', 'sting-win', 'sting-fallen', ...Object.keys(GUN), ...BOOMS, ...ZOMBIES, 'takedown-deuce', 'takedown-mags', 'takedown-whisper', 'takedown-kaboom', 'takedown-patch', 'takedown-nick', 'takedown-unit9', 'takedown-vesper']; const i = o.indexOf(id); return i < 0 ? 999 : i; };
+  const order = (id) => { const o = ['door-creak', 'door-kick', 'door-kick-shove', 'door-smash', 'lockdown-slam', 'vault-door', 'revolving-door', 'coffin-creak', 'elevator-ding', 'elevator-hum', 'fuse-flip', 'switch-click', 'keycard-beep', 'robot-powerup', 'vent-crawl', 'glass-crunch', 'uv-burn', 'tripwire-alarm', 'pickup-supplies', 'pickup-medkit', 'pickup-weapon', 'ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting', 'hurt', 'death-male', 'death-female', 'robot-shutdown', 'jump', 'land', 'steps-shoes', 'steps-bare', 'roll-whoosh', 'shoulder-slam', 'smoke-puff', 'heal-chime', 'elbow-drop', 'shield-hum', 'mist-whoosh','music-title', 'music-z1', 'music-z2', 'music-z3', 'music-z4', 'music-z5', 'sting-win', 'sting-fallen', ...Object.keys(GUN), ...BOOMS, ...ZOMBIES, ...MOB_SFX, 'takedown-deuce', 'takedown-mags', 'takedown-whisper', 'takedown-kaboom', 'takedown-patch', 'takedown-nick', 'takedown-unit9', 'takedown-vesper']; const i = o.indexOf(id); return i < 0 ? 999 : i; };
   PADS = audio.list().map((e) => {
     const ent = audio.entry(e.id);
     const tab = tabOf(e);
@@ -105,6 +117,7 @@ export function pads() {
     else if (GUN[e.id]) hero = GUN[e.id][0];
     else if (CREW_SFX[e.id]) hero = CREW_SFX[e.id];
     else if (ZOMBIE_SPRITE[e.id]) sprite = ZOMBIE_SPRITE[e.id];
+    else if (MOB_SPRITE[e.id]) sprite = MOB_SPRITE[e.id];
     if (tab === 'Arsenal') hero = arHero(arsenalWeaponOf(e.id));
     return { id: e.id, tab, label, hero, sprite, weapon: tab === 'Arsenal' ? arsenalWeaponOf(e.id) : null, icon: tab === 'Arsenal' ? 'gun' : ICON[e.id] || (tab === 'Music' ? 'music' : tab === 'Crew' ? 'speech' : 'speaker'), variants: ent.files.length, files: ent.files, line: ent.line || null, kind: e.kind, dur: ent.dur || 1 };
   });
@@ -365,6 +378,60 @@ function zombieShow(pad) {
       }
       else if (id === 'horde-loop') { for (let k = 0; k < 9; k++) { const kind = k % 4 === 1 ? 'runner' : k % 5 === 3 ? 'bloater' : 'shambler'; const x = st.x1 + 20 + k * 16 - t * 38; if (x < st.x0 - 30 || x > st.x1 + 40) continue; drawFrame(kind, 'walk', frameAt(anim(kind, 'walk'), t * 0.8 + k * 0.3), x, FY + (k % 2), -1, { variant: k % 3 === 0 ? `party${k % 4}` : 'base' }); } }
       else if (id === 'silent-crunch') { if (!this.dead) drawFrame(z, 'idle', 0, cx + 8, FY, 1, { sy: 0.78, rot: 0.22, sx: 1.05 }); heroAt('whisper', cx - 14 + Math.min(1, t / 0.5) * 10, t, { anim: t > 0.5 && t < 0.8 ? 'kick' : t < 0.5 ? 'run' : 'idle', frame: t > 0.5 && t < 0.8 ? 2 : undefined }); }
+    },
+  };
+}
+
+// the new zombies' pads: each kind, elite and boss doing the thing its sound is for
+function mobShow(pad) {
+  const id = pad.id, z = MOB_SPRITE[id];
+  const boss = /^boss-/.test(id), roar = /-roar$|-shriek$/.test(id);
+  const elite = { 'armour-ping': 'armoured', ignite: 'burning', 'gas-hiss': 'toxic' }[id];
+  const B = BOSSES[z];
+  return {
+    dur: boss ? 2.6 : roar ? 2.2 : id === 'mascot-rip' || id === 'grate-burst' ? 2.4 : 2,
+    update(st, t) {
+      const cx = st.cx;
+      if ((id === 'shield-clang' || id === 'armour-ping') && Math.floor(t * 6) !== Math.floor((t - 1 / 60) * 6) && t > 0.3 && t < 1.6) { parts(st, cx - 8, FY - 16, 3, (k) => (k % 2 ? PAL.white : PAL.yellow), 50, 0.25, 200); st.shots.push({ x: st.heroX + 10, y: FY - 17, vx: 300, life: Math.max(0.02, (st.cx - 10 - st.heroX) / 300), hits: false }); }
+      if (id === 'ignite' && t > 1.2 && !this.burst) { this.burst = true; this.dead = true; mobFx(st.fx, { t: 'fireBurst', x: cx, y: st.fy(FY - 14) }, fakeFloor); }
+      if (id === 'gas-hiss' && t > 0.5 && !this.dead) { this.dead = true; st.fx.zdie({ x: cx, y: st.fy(FY), how: 'shot', dir: 1, type: 'shambler' }, fakeFloor); mobFx(st.fx, { t: 'gasCloud', x: cx, y: st.fy(FY - 10) }, fakeFloor); }
+      if (id === 'mascot-rip' && t > 0.9 && !this.rip) { this.rip = true; mobFx(st.fx, { t: 'mascotRip', x: cx, y: st.fy(FY) }, fakeFloor); }
+      if (id === 'grate-burst' && t > 0.4 && !this.burst) { this.burst = true; mobFx(st.fx, { t: 'grateBurst', x: cx, y: st.fy(8) }, fakeFloor); }
+      if (id === 'janitor-squeak' && Math.floor(t * 20) % 2 === 0 && t > 0.3 && t < 1.2) parts(st, st.x1 - (t - 0.3) * 110, FY - 1, 1, '#9ae8ff', 10, 0.3, 0);
+      if (boss && t > 0.25 && !this.slam) { this.slam = true; st.fx.shake(5); }
+    },
+    draw(st, t) {
+      const cx = st.cx;
+      if (id === 'shield-clang') { heroAt('deuce', st.heroX, t, { anim: t > 0.3 && t < 1.6 ? 'shoot' : 'idle' }); drawFrame('riot', 'walk', frameAt(anim('riot', 'walk'), t * 0.5), cx, FY, -1); }
+      else if (elite) {
+        if (elite === 'armoured') heroAt('deuce', st.heroX, t, { anim: t > 0.3 && t < 1.6 ? 'shoot' : 'idle' });
+        if (!this.dead) { drawFrame('shambler', 'walk', frameAt(anim('shambler', 'walk'), t * 0.6), cx, FY, -1, { variant: elite === 'burning' ? 'base' : `e:${elite}` }); mobOverlay({ elite, x: cx, face: -1, type: 'shambler', h: 24 }, cx, FY, t); }
+      }
+      else if (id === 'briefcase-whoosh') {
+        drawFrame('exec', 'attack', t > 0.35 ? 1 : 0, st.x1 - 6, FY, -1);
+        if (t > 0.35) { const k = Math.min(1, (t - 0.35) / 0.8), x = st.x1 - 14 - k * (st.x1 - st.heroX - 30), y = FY - 23 - Math.sin(k * Math.PI) * 26 + k * 12; rect(x - 3, y - 2, 6, 5, '#5a3a20'); rect(x - 3, y - 2, 6, 1, '#8a5a30'); rect(x - 1, y - 3, 2, 1, '#c8a060'); }
+        heroAt('mags', st.heroX, t, { anim: t > 1.1 && t < 1.4 ? 'kick' : 'idle' });
+      }
+      else if (id === 'mascot-squeak') { drawFrame('mascot', 'wobble', frameAt(anim('mascot', 'wobble'), t), cx, FY, -1); if (Math.floor(t * 3) % 2) text('SQUEAK', cx, FY - 46, '#b48aff', 'center', PAL.ink); }
+      else if (id === 'mascot-rip') { if (t < 0.9) drawFrame('mascot', 'wobble', frameAt(anim('mascot', 'wobble'), t), cx, FY, -1); else { drawFrame('mascot', 'collapse', Math.min(2, Math.floor((t - 0.9) * 6)), cx, FY, -1); if (t > 1.2) drawFrame('shambler', 'walk', frameAt(anim('shambler', 'walk'), t), cx - (t - 1.2) * 30, FY, -1); } }
+      else if (id === 'janitor-squeak') { const k = Math.min(1, Math.max(0, (t - 0.3) / 0.9)); rect(st.x1 - k * 100, FY - 1, k * 100, 1, '#6fd3e0'); drawFrame('janitor', t < 0.3 ? 'slide' : 'slide', t < 0.3 ? 0 : 1, st.x1 - k * 100, FY, -1); }
+      else if (id === 'grate-burst') { rect(cx - 7, 6, 14, 3, '#3a3e44'); for (let k = 0; k < 5; k++) { if (t < 0.4) break; const tt = t - 0.4, x = cx + (k - 2) * 9 + tt * (k - 2) * 20, y = Math.min(FY, 10 + tt * tt * 300); drawFrame('crawler-small', y >= FY ? 'walk' : 'idle', frameAt(anim('crawler-small', 'walk'), t * 2 + k), x, y, k % 2 ? 1 : -1); } }
+      else if (z === 'specimen') { const def = charDef('specimen'), an = def?.animations[roar && t > 0.4 && t < 1 ? 'burst' : 'idle'], sh = def && im(`sprites/${def.sheet}`); if (sh) { const [fx, fy, fw, fh] = an.frames[Math.floor(t * 4) % an.frames.length]; ctx2d().drawImage(sh, fx, fy, fw, fh, cx - 32, 0, fw, fh); } }
+      else if (z) {
+        const def = charDef(z), an = def?.animations || {};
+        const act = roar ? (an.charge ? 'charge' : an.summon ? 'summon' : an.shout ? 'shout' : an.attack ? 'attack' : 'idle') : an.idle ? 'idle' : 'walk';
+        drawFrame(z, act, Math.floor(t * 4) % (an[act]?.frames.length || 1), cx, FY, -1);
+        if (z === 'middle-manager') propAt('zone2/desk-fortress', cx - 26, FY);
+      }
+    },
+    drawTop(st, t) {
+      if (boss && B && t > 0.25) {
+        // a small name card in the corner, clear of the boss and the radio
+        const s = B.name, w = textWidth(s, 1, true), x = st.x0 - 30, k = Math.min(1, (t - 0.25) / 0.12);
+        rect(x - 4 - (1 - k) * 60, 3, w + 8, 12, B.color); rect(x - 4 - (1 - k) * 60, 3, w + 8, 1, B.accent);
+        text(s, x - (1 - k) * 60, 6, PAL.white, 'left', PAL.ink, 1, true);
+      }
+      if (roar && t > 0.3 && t < 1.4) text(id === 'specimen-shriek' ? 'SKREEEE!' : id === 'santa-roar' ? 'HO HO HRRAGH!' : 'ROAAAR!', st.cx, z === 'specimen' ? 66 : 8, PAL.red, 'center', PAL.ink, 2, true);
     },
   };
 }
@@ -635,7 +702,7 @@ function showFor(pad) {
   if (pad.tab === 'Guns') return gunShow(pad);
   if (pad.tab === 'Arsenal') return arsenalShow(pad);
   if (pad.tab === 'Booms') return boomShow(pad);
-  if (pad.tab === 'Zombies') return zombieShow(pad);
+  if (pad.tab === 'Zombies') return MOB_SFX.includes(pad.id) ? mobShow(pad) : zombieShow(pad);
   if (pad.tab === 'Crew') return crewShow(pad);
   if (pad.tab === 'UI') return uiShow(pad);
   return gearShow(pad);
