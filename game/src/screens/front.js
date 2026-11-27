@@ -293,6 +293,8 @@ export class HowToScreen {
   vignette(i, x, y, w, h) {
     const t = this.t, g = ctx2d();
     drawPanel(x, y, w, h, 0.95);
+    // the little scene stays inside its panel (a kicked door flies off the edge)
+    g.save(); g.beginPath(); g.rect(x + 3, y + 3, w - 6, h - 6); g.clip();
     const fy = y + h - 30; // floor line
     rect(x + 4, y + 4, w - 8, fy - y - 4, '#3a2a22');
     rect(x + 4, fy, w - 8, 3, '#1a1210');
@@ -312,7 +314,7 @@ export class HowToScreen {
       drawFrame('deuce', 'crouch-shoot', 0, dx - 16, fy, 1);
       const k = (t % 2) / 1.2;
       ring(dx - 1, fy - 26, 6, PAL.cyan, Math.min(1, k), 2);
-      if (k >= 1) text('Groans: 2', dx + 6, y + 9, PAL.cyan, 'left');
+      if (k >= 1) text('Groans: 2', x + w - 7, y + 9, PAL.cyan, 'right');
     } else if (i === 1) { // the door creaks ajar, a cone of light
       const k = (t % 2.4) / 2.4;
       if (k < 0.4) { if (door) img(door, dx - 11, fy - 36); } else if (ajar) img(ajar, dx - 11, fy - 39);
@@ -347,6 +349,7 @@ export class HowToScreen {
       if (on) text('POWER!', dx - 24, y + 9, PAL.green, 'center');
       drawHeroPose('deuce', on ? 'victory' : 'idle', dx - 12, fy, 1, t);
     }
+    g.restore();
     text(cap[0], x + w / 2, fy + 6, PAL.yellow, 'center', PAL.ink);
     // the description, wrapped by measured width (key caps included)
     const lines = []; let cur = '';
@@ -357,15 +360,15 @@ export class HowToScreen {
   controls() {
     const fam = input.family();
     if (fam === 'touch') return [
-      ['Move', 'Left thumb: the stick'], ['Jump / Fire', 'The two big buttons'], ['Kick / Special', 'The arc above them'],
-      ['Use', 'Pops up with a label'], ['Way up', 'Hold the stick up'], ['Crouch', 'Stick down'],
+      ['Move', 'Left thumb: the stick'], ['Fire', 'The big button, right'], ['Jump, Kick, Special', 'In the row beside it'],
+      ['Use', 'Pops up at the left'], ['Way up', 'Hold the stick up'], ['Crouch', 'Stick down'],
       ['Overload', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
     ];
     const rows = [
       ['Move', '{left}{right}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
       ['Crouch', 'hold {down}'], ['Way up', 'hold {up}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
     ];
-    if (fam === 'keyboard') rows.push(['Mute', 'M'], ['Report a bug', 'Ctrl+Shift+F']);
+    if (fam === 'keyboard') rows.push(['Mute', '{M}'], ['Bug report', '{Ctrl}{Shift}{F}']);
     return rows;
   }
   draw() {
