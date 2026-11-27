@@ -162,3 +162,7 @@ Converged after round 2: no must-fix or should-fix left open (judged by the lead
 ## Arsenal change review (2026-11-27, one round, Player + Builder)
 
 10 findings (should-fix: no swap to own gun, seeded streams + gen-check guarantees, brute rules, vague rules, forced movement vs doors/atriums/traversals, list variety + Gun Rack lines, proof coverage, melee/two-handed art, save/HUD details; nice: crowd-control caps). All folded into the design's "Rules settled in review" and the list (Riot shotgun → Pizza-cutter, Bouncer → Tennis-ball cannon, Prototype ray → Holy-water super-soaker, Tesla gun → Fire hose).
+
+## New zombies review (2026-11-27, one round, Player + Builder + Art)
+
+10 findings (must-fix: seeded post-pass so old towers and Short rebuild the same; boss floors on landings/set pieces; boss arenas stranding a hero + boss save fields; 56–64 px charges unjumpable. Should-fix: rager trail/speed; armour/shield stalls + stacking; Short's feel; hazard placement/lifetimes; proof coverage; art sizes/cues/sounds). All folded into the design's "Rules settled in review for the new zombies".

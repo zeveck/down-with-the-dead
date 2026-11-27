@@ -48,6 +48,7 @@
 42. (typed) Sounds good. Proceed as you think best and republish.
 43. (typed) Do we need a wider variety of zombies for the tall tower? Worth keeping in mind to keep the game interesting.
 44. (typed) I like the idea of adding all of those and then another polish pass and another bugcheck/fix round, then publish no-confirm and report.
+45. (typed) the delay before showing the controls for the door is too short so we end up showing them all every time. the idea is okay, but we should wait longer before expanding the list
 
 ## Settings
 
