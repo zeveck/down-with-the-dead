@@ -697,7 +697,7 @@ export class Floor {
       if (f.t === 'stairsDown') out.push({ k: 'down', f, label: 'Stairs down', d: dist });
       if (f.t === 'exit') out.push({ k: 'exit', f, label: 'Revolving doors', d: dist });
       if (f.t === 'shaft' && f.drop) out.push({ k: 'shaft', f, label: c.hearts <= 2 ? 'Drop (fatal)' : 'Drop', d: dist });
-      if (f.t === 'fuse') out.push({ k: 'fuse', f, label: this.ctx.landingPowered ? 'Fuse on' : 'Flip fuse', d: dist });
+      if (f.t === 'fuse' && !this.ctx.landingPowered) out.push({ k: 'fuse', f, label: 'Flip fuse', d: dist }); // once on, nothing to do
       if (f.t === 'elevator' && this.ctx.landingPowered) out.push({ k: 'ride', f, label: 'Ride up', d: dist, upward: true });
       if (f.t === 'elevator' && !this.ctx.landingPowered) out.push({ k: 'dead-elevator', f, label: 'No power', d: dist });
       if (f.t === 'escTop') out.push({ k: 'escDown', f, label: 'Escalator down', d: dist });
@@ -937,7 +937,8 @@ export class Floor {
   updateListen(inp, dt) {
     const h = this.hero;
     if (!(h.crouch && h.state === 'normal' && Math.abs(h.vx) < 5)) { if (h.listenT > 0) this.emit({ t: 'listenStop' }); h.listenT = 0; h.listenDoor = null; return; }
-    const d = this.doors.find((q) => q.state === 'closed' && Math.abs(q.x - h.x) < 18);
+    // the same reach as the door's Use prompt: where "Open" shows, crouching listens
+    const d = this.doors.find((q) => q.state === 'closed' && Math.abs(q.x - h.x) < 22);
     if (!d) { h.listenT = 0; h.listenDoor = null; return; }
     if (h.listenDoor !== d) { h.listenDoor = d; h.listenT = 0; h.listenDone = false; this.emit({ t: 'listenStart', x: d.x, beyond: this.beyond(d) }); }
     h.listenT += dt;
@@ -1260,8 +1261,9 @@ export class Floor {
       }
       if (z.knock > 0) { z.knock -= dt; z.vx *= 0.92; stepBody(z, this.world, dt); continue; }
       if (z.asleep) {
-        // Wakes after 3 s with the hero within 64 px in its room.
-        const near = !h.dead && h.state !== 'vent' && zr === hr && Math.abs(h.x - z.x) < 64 && Math.abs(h.y - z.y) < 50;
+        // Wakes after 3 s with the hero within 64 px in its room (on the teaching
+        // floors only noise wakes it: a new player stops to read the signs).
+        const near = !this.fd.hand?.startsWith?.('teach') && !h.dead && h.state !== 'vent' && zr === hr && Math.abs(h.x - z.x) < 64 && Math.abs(h.y - z.y) < 50;
         z.wakeT = near ? z.wakeT + dt : Math.max(0, z.wakeT - dt * 0.5);
         if (z.wakeT >= 3) this.wake(z, 'near');
         z.vx = 0;
