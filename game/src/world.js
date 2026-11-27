@@ -4,7 +4,7 @@
 // manifest, posed in code: idle bob, squash, hurt flash, death fall, sleep
 // slump, stun stars). Cosmetic wobble reads only the clock, never gameplay
 // random streams.
-import { ROOM_H, SLAB, DOOR_TOP, DUCT_H, FLOOR_W, WALL_W } from './consts.js';
+import { ROOM_H, SLAB, DOOR_TOP, DUCT_H, FLOOR_W, WALL_W, HERO_H } from './consts.js';
 import { ctx2d, rect, frame, text, textWidth, ring, img, PAL, view, FLOOR_Y, sx } from './render.js';
 import { tile, item, bg, im } from './assets.js';
 import { drawFrame, anim, frameAt, charDef, zombieSprite, handPoint } from './sprites.js';
@@ -264,7 +264,10 @@ function propBoxes(fd, r) {
     if (f.t === 'escTop') { const es = item('zone4/escalator'); if (es) out.push({ x0: f.x - es.size[0] + 18, x1: f.x + 18, y0: ROOM_H - 26, y1: ROOM_H }); }
     if (f.t === 'fuse') out.push({ x0: f.x - 12, x1: f.x + 12, y0: ROOM_H - 56, y1: ROOM_H - 20 });
     if (f.t === 'stairsUp' || f.t === 'stairsDown' || f.t === 'shaft' || f.t === 'elevator' || f.t === 'exit') out.push({ x0: f.x - 14, x1: f.x + 14, y0: ROOM_H - 44, y1: ROOM_H, feature: true });
+    // the Use prompt over a hero standing at it ("E Stairs up"): signs keep out of that band
+    if (f.t === 'stairsUp' || f.t === 'stairsDown' || f.t === 'shaft' || f.t === 'elevator' || f.t === 'exit' || f.t === 'fuse') out.push({ x0: f.x - 42, x1: f.x + 42, y0: ROOM_H - HERO_H - 30, y1: ROOM_H - HERO_H - 4, prompt: true });
   }
+  for (const d of fd.doors) if (d.kind !== 'arch' && d.x >= r.x0 - 1 && d.x <= r.x1 + 1) out.push({ x0: d.x - 36, x1: d.x + 36, y0: ROOM_H - HERO_H - 30, y1: ROOM_H - HERO_H - 4, prompt: true });
   r._boxes = out;
   return out;
 }
@@ -278,7 +281,7 @@ export function signSpot(fd, roomIdx, key, x, y, w, h, kx = 1) {
   if (!r) return { x, y };
   const avoid = propBoxes(fd, r).concat([...fd._signs.values()].filter((q) => q.room === roomIdx).map((q) => ({ x0: q.x - q.w / 2 - 2, x1: q.x + q.w / 2 + 2, y0: q.y - 2, y1: q.y + q.h + 2 })));
   const minY = (r.vent ? DUCT_H : 0) + 3, maxY = ROOM_H - h - 3;
-  const lo = r.x0 + w / 2 + 4, hi = r.x1 - w / 2 - 4;
+  const lo = r.x0 + w / 2 + WALL_W / 2 + 5, hi = r.x1 - w / 2 - WALL_W / 2 - 5; // clear of the wall pillars
   let best = null, bs = Infinity;
   for (const dx of [0, -16, 16, -32, 32, -48, 48, -64, 64, -88, 88]) for (const dy of [0, -4, -8, -12, -16, -24, -32, 4, 8, 12, 16]) {
     const cx = Math.max(lo, Math.min(hi, x + dx)), cy = Math.max(minY, Math.min(maxY, y + dy));
@@ -377,13 +380,15 @@ export function drawFloor(floor, cam, fx, opts = {}) {
   for (const s of fd.signs) {
     if (!vis(s.x - 60, s.x + 60)) continue;
     const tx = opts.signText ? opts.signText(s.text) : s.text;
-    const w = textWidth(tx) + 8;
-    const p = signSpot(fd, s.room, `t:${s.text}@${s.x}`, s.x, s.y - 6, w, 14);
+    // a sign may have two lines ("\n"): one plaque, the lines 10 px apart
+    const ls = tx.split('\n'), extra = (ls.length - 1) * 10;
+    const w = Math.max(...ls.map((l) => textWidth(l))) + 8;
+    const p = signSpot(fd, s.room, `t:${s.text}@${s.x}`, s.x, s.y - 6, w, 14 + extra);
     const X = sx(p.x, cam), Y = oy + p.y + 6;
-    rect(X - w / 2, Y - 3, w, 11, 'rgba(18,26,46,0.88)');
-    frame(X - w / 2, Y - 3, w, 11, PAL.yellow);
+    rect(X - w / 2, Y - 3, w, 11 + extra, 'rgba(18,26,46,0.88)');
+    frame(X - w / 2, Y - 3, w, 11 + extra, PAL.yellow);
     rect(X - w / 2 + 3, Y - 6, 1, 3, '#5a5a66'); rect(X + w / 2 - 4, Y - 6, 1, 3, '#5a5a66');
-    text(tx, X, Y, PAL.yellow, 'center', null);
+    ls.forEach((l, k) => text(l, X, Y + k * 10, PAL.yellow, 'center', null));
   }
   // loot, drums, turrets (only in lit rooms)
   const litAt = (x) => floor.rooms[floor.roomAt(x)].fade > 0.02;
@@ -873,6 +878,6 @@ export function auditSigns(fd) {
     if (L) { const w = textWidth(L[0]) + 6; chk(L[0], r.i, signSpot(fd, r.i, `${L[0]}@${f.x}`, f.x, L[1] - 2, w, 9, 3)); }
     if (f.t === 'escTop' || f.t === 'escBottom') { const top = f.t === 'escTop', s = top ? '↓ ESCALATOR' : '↑ ESCALATOR', w = textWidth(s) + 6; chk(s, r.i, signSpot(fd, r.i, `esc${f.t}@${f.x}`, f.x + (r.flip ? 30 : -30), ROOM_H - (top ? 40 : 70) - 2, w, 9, 3)); }
   }
-  for (const s of fd.signs) { const w = textWidth(s.text) + 8; chk(s.text, s.room, signSpot(fd, s.room, `t:${s.text}@${s.x}`, s.x, s.y - 6, w, 14)); }
+  for (const s of fd.signs) { const ls = s.text.split('\n'); const w = Math.max(...ls.map((l) => textWidth(l))) + 8; chk(s.text, s.room, signSpot(fd, s.room, `t:${s.text}@${s.x}`, s.x, s.y - 6, w, 14 + (ls.length - 1) * 10)); }
   return out;
 }

@@ -65,13 +65,8 @@
    "signs": [
     {
      "x": 88,
-     "y": 20,
-     "text": "Asleep? Kick it:"
-    },
-    {
-     "x": 88,
-     "y": 32,
-     "text": "silent {kick}"
+     "y": 22,
+     "text": "Asleep? Kick it:\nsilent {kick}"
     }
    ]
   },
