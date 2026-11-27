@@ -121,6 +121,8 @@ class Stage {
   update(dt) {
     this.t += dt;
     this.fx.update(dt);
+    // comic words stay inside the stage (a chain reaction puts shows near its right edge)
+    for (const w of this.fx.words) { const hw = Math.ceil(textWidth(w.s) * (w.scale + 1) / 2); w.x = Math.max(hw + 3, Math.min(this.SW - hw - 3, w.x)); }
     this.target.wob *= Math.pow(0.02, dt);
     for (const s of this.shows) { s.t += dt; s.update?.(this, s.t, dt); }
     this.shows = this.shows.filter((s) => s.t < s.dur);
@@ -284,7 +286,7 @@ function boomShow(pad, chainK = 0, xAt = null) {
         heroAt('kaboom', this.x - 14, t, { anim: t < 0.5 ? 'crouch-shoot' : 'idle' });
         rect(this.x - 3, FY - 2, 7, 2, '#3a3a3a'); rect(this.x - 1, FY - 3, 3, 1, '#5a5a5a');
         if (Math.floor(t * 6) % 2) rect(this.x, FY - 4, 1, 1, PAL.red);
-        if (t > 0.3) text('BEEP', this.x + 4, FY - 14, PAL.red, 'left', PAL.ink);
+        if (t > 0.3) text('BEEP', Math.min(this.x + 4, st.SW - textWidth('BEEP') - 4), FY - 14, PAL.red, 'left', PAL.ink); // inside the stage
       }
     },
   };
