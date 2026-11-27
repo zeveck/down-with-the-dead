@@ -183,6 +183,17 @@ export class ControlsScreen {
     });
     this.board.draw(its.filter((r) => r.a));
     c.restore();
+    // a list taller than its window: a scroll bar on the right and a fade where rows go on
+    const full = ORDER.length * g.rh;
+    if (full > g.listH + 1) {
+      const max = full - g.listH, bx = g.x0 + g.W + 1, th = Math.max(10, Math.round(g.listH * g.listH / full)), ty = g.top + Math.round((g.listH - th) * (this.scroll / max));
+      rect(bx, g.top, 2, g.listH, 'rgba(255,255,255,0.12)'); rect(bx, ty, 2, th, PAL.orange);
+      for (let i = 0; i < 6; i++) {
+        const a = ((6 - i) / 6 * 0.55).toFixed(2);
+        if (this.scroll > 1) rect(g.x0 - 4, g.top - 1 + i, g.W + 4, 1, `rgba(10,13,22,${a})`);
+        if (this.scroll < max - 1) rect(g.x0 - 4, g.top + g.listH - i, g.W + 4, 1, `rgba(10,13,22,${a})`);
+      }
+    }
     // what just happened, or what to press
     const my = g.top + g.listH + 3;
     const tip = this.msg || (touchUI() ? 'Touch buttons stay as they are. Pick a slot, then press a key or button.' : 'Pick a slot, then press a key or button. Menus keep their own keys.');
