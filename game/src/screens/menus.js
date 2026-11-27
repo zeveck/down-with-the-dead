@@ -299,7 +299,8 @@ export class SignalLostScreen {
     if (m?.img) { g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.img, mx, my, mw, mh); g.restore(); }
     // its screen: a 1x crop of the frozen frame round where the survivor fell, under static
     const fx = Math.max(0, Math.min(view.W - sw, Math.round((this.s.screenX ?? view.W / 2) - sw / 2)));
-    g.drawImage(this.frozen, fx, 152 - sh, sw, sh, sx0, sy0, sw, sh);
+    const fy = Math.max(0, Math.min(270 - sh, (this.s.screenFloorY ?? 154) - 2 - sh));
+    g.drawImage(this.frozen, fx, fy, sw, sh, sx0, sy0, sw, sh);
     rect(sx0, sy0, sw, sh, 'rgba(30,60,40,0.3)');
     staticNoise(sx0, sy0, sw, sh, 120 + Math.round(this.t * 160), 0.55);
     for (let y = sy0 + ((this.t * 60) | 0) % 3; y < sy0 + sh; y += 3) rect(sx0, y, sw, 1, 'rgba(0,0,0,0.3)');
@@ -398,7 +399,7 @@ export class RideScreen {
     } else {
       // out through the roof door
       const ox = painting('roof-hub');
-      const x = ox + 330 - k * 215, y = 214 - k * 20;
+      const x = ox + 330 - k * 215, y = 234; // along the roof floor to the door
       const g = ctx2d();
       g.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
       if (hero) drawFrame(hero, 'run', frameAt(anim(hero, 'run'), this.t), x, y, -1);

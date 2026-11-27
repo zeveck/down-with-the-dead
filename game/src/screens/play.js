@@ -66,6 +66,8 @@ export class PlayScreen {
   // ------------------------------------------------------------ update
   update(dt) {
     const f = this.floor;
+    // the touch buttons step aside while the hero card is up (a tap anywhere goes)
+    if (typeof document !== 'undefined') document.body.classList.toggle('intro', !!this.intro);
     if (this.intro) { this.updateIntro(dt); return; }
     if (this.outro && !this.outro.gone) { this.updateOutro(dt); return; }
     if (this.trans) {
@@ -233,7 +235,7 @@ export class PlayScreen {
         text(`${it.weapon}  +  ${def.special.toUpperCase()}`, nx, y0 + 40, PAL.white, 'left', PAL.ink, 1);
       }
     }
-    if (t > 0.5 && out === 0 && !this.app.touch) text('any button: go', W - 10, 270 - 16, PAL.grey, 'right', null);
+    if (t > 0.5 && out === 0) text(this.app.touch ? 'tap: go' : 'any button: go', W - 10, 270 - 16, PAL.grey, 'right', null);
   }
 
   // The Street Doors burst: a white-hot flash, the dawn light pouring in, the hero
@@ -341,6 +343,7 @@ export class PlayScreen {
     this.leaveFloor();
     const sum = T.death({ floor: f.n, roomId, x, killer, overload });
     sum.screenX = (h.x - this.cam.x) * this.zoom();
+    sum.screenFloorY = Math.round((this.floorY() + ROOM_H) * this.zoom()); // the floor line on screen (phones zoom)
     this.app.signalLost(sum);
   }
 
@@ -523,8 +526,10 @@ export class PlayScreen {
         ? 'Stick: move   Jump   Fire   Kick   Use pops up at doors'
         : `{move} move  {jump} jump  {fire} fire  {kick} kick  {use} use  {down} crouch/listen`;
       if (promptLine(s, 0, 0, PAL.white, 'left', true) > view.W - 8) s = `{jump} jump  {fire} fire  {kick} kick  {use} use  {down} listen`;
-      rect(0, 253, view.W, 17, 'rgba(10,13,22,0.88)');
-      promptLine(s, view.W / 2, 259, PAL.white, 'center');
+      // on touch, just under the floor line: the low button row owns the bottom
+      const sy = this.app.touch ? Math.round((this.floorY() + ROOM_H) * this.zoom()) + 3 : 253;
+      rect(0, sy, view.W, 17, 'rgba(10,13,22,0.88)');
+      promptLine(s, view.W / 2, sy + 6, PAL.white, 'center');
       g.globalAlpha = 1;
     }
   }
