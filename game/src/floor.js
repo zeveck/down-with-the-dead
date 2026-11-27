@@ -1397,6 +1397,8 @@ export class Floor {
 
   inMouth(z, h, slack = 0) {
     if (h.state === 'vent' || h.dead || h.state === 'mist') return false;
+    // never through a closed door or a shut lockdown (the mouth reaches past a door panel)
+    if (!this.clearBetween(z.x, h.x)) return false;
     const top = z.y - z.h;
     let y0 = top + 1, y1 = top + 13;
     if (z.type === 'brute') { y0 = top + 8; y1 = top + 30; }
