@@ -413,7 +413,7 @@ export class PauseScreen {
       { label: 'Map', act: () => app.openMap(true) },
       { label: 'How to play', act: () => app.open('howto') },
       { label: 'Settings', act: () => app.open('settings') },
-      { label: 'Controls hint', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) },
+      { label: 'Show controls', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) },
     ];
     if (window.gameReport?.shown?.()) items.push({ label: 'Report a bug', act: () => window.gameReport.open() });
     items.push({ label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.startOverload(); } });

@@ -368,7 +368,7 @@ export class HowToScreen {
     text(cap[0], x + w / 2, fy + 6, PAL.yellow, 'center', PAL.ink);
     // the description, wrapped by measured width (key caps included)
     const lines = []; let cur = '';
-    for (const wd of cap[1].split(' ')) { const t2 = cur ? `${cur} ${wd}` : wd; if (cur && promptLine(t2, 0, 0, PAL.white, 'left', true) > w - 8) { lines.push(cur); cur = wd; } else cur = t2; }
+    for (const wd of cap[1].split(' ')) { const t2 = cur ? `${cur} ${wd}` : wd; if (cur && promptLine(t2, 0, 0, PAL.white, 'left', true) > w - 6) { lines.push(cur); cur = wd; } else cur = t2; }
     if (cur) lines.push(cur);
     lines.slice(0, 2).forEach((l, k) => promptLine(l, x + w / 2, fy + 15 + k * 10, PAL.white, 'center'));
   }
@@ -376,24 +376,24 @@ export class HowToScreen {
     const fam = input.family();
     if (fam === 'touch') return [
       ['Move', 'Left thumb: the stick'], ['Fire', 'The big button, right'], ['Jump, Kick, Special', 'In the row beside it'],
-      ['Use', 'Pops up at the left'], ['Way up', 'Hold the stick up'], ['Crouch', 'Stick down'],
-      ['Overload', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
+      ['Use', 'Pops up at the left'], ['Way up', 'Hold Use or the stick up'], ['Crouch / listen', 'Stick down'],
+      ['Overload (hold)', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
     ];
     if (fam === 'keyboard') return [
-      ['Move', ['left', 'right']], ['Use, stairs', ['use']], ['Crouch', ['down']], ['Jump', ['jump']], ['Fire', ['fire']], ['Kick', ['kick']],
-      ['Special', ['special']], ['Overload', ['overload']], ['Map', ['map']], ['Hint strip', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
+      ['Move', ['left', 'right']], ['Use', ['use']], ['Crouch / listen', ['down']], ['Jump', ['jump']], ['Fire', ['fire']], ['Kick / takedown', ['kick']],
+      ['Special', ['special']], ['Overload (hold)', ['overload']], ['Map', ['map']], ['Show controls', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
     ];
     return [
-      ['Move', '{move}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
-      ['Crouch', 'hold {down}'], ['Way up', 'hold {up}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
+      ['Move', '{move}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick / takedown', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
+      ['Crouch / listen', 'hold {down}'], ['Way up', 'hold {use}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
     ];
   }
   // The keyboard: the two layouts side by side, from the live bindings.
   drawKeys(cx, y, cw) {
     const p = currentPreset();
     const heads = p === 'Both' ? ['WASD', 'ARROWS'] : p === 'WASD' ? ['WASD', ''] : p === 'Arrows' ? ['ARROWS', ''] : ['KEYS', ''];
-    const c1 = cx + cw - 60, c2 = cx + cw - 24;
-    text(heads[0], c1, y, PAL.cyan, 'center'); text(heads[1], c2, y, PAL.cyan, 'center');
+    const c1 = cx + cw - 61, c2 = cx + cw - 24;
+    text(heads[0], c1, y, PAL.cyan, 'center'); text(heads[1], cx + cw - 9, y, PAL.cyan, 'right'); // ARROWS stays inside the frame
     y += 10;
     const cap = (codes, x) => {
       const names = codes.filter(Boolean).map(keyLabel);
@@ -411,16 +411,18 @@ export class HowToScreen {
       y += 12;
     }
     text('E and Space work too', cx + cw / 2, y, '#8a90a0', 'center');
-    text('Remap: Settings > Controls', cx + cw / 2, y + 9, '#8a90a0', 'center');
+    text('Change keys in', cx + cw / 2, y + 9, '#8a90a0', 'center');
+    text('Settings > Controls', cx + cw / 2, y + 18, '#8a90a0', 'center');
   }
   draw() {
     backdrop(this.under, 0.96); // the HUD's bright words must not ghost through
     text('HOW TO PLAY', 12, 10, PAL.orange, 'left', PAL.ink, 2);
     const fam = input.family();
     text(fam === 'touch' ? 'Touch' : fam === 'keyboard' ? 'Keyboard' : fam === 'ps' ? 'PlayStation controller' : fam === 'xbox' ? 'Xbox controller' : 'Controller', view.W - 10, 12, PAL.grey, 'right');
-    const cw = 150, gx = 8, gy = 30, vw = Math.floor((view.W - cw - 24) / 3), vh = 104;
-    for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 3), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
-    const cx = view.W - cw - 8;
+    // the controls panel is wide enough for the Controls screen's own names ("Kick / takedown")
+    const cw = 166, gx = 5, gy = 30, vw = Math.floor((view.W - cw - 17) / 3), vh = 104;
+    for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 2), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
+    const cx = view.W - cw - 5;
     drawPanel(cx, gy, cw, touchUI() ? 268 - TAP() - 4 - gy : 214, 0.95);
     text('CONTROLS', cx + cw / 2, gy + 8, PAL.yellow, 'center');
     let y = gy + 20;

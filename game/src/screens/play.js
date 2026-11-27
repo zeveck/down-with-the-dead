@@ -96,7 +96,7 @@ export class PlayScreen {
     }
     if (input.pressed('pause')) { this.app.pause(); return; }
     if (input.pressed('map')) { this.app.openMap(); return; }
-    if (input.pressed('hints')) { setHints(!hintsOn()); this.toast(hintsOn() ? 'Controls hint on' : `Controls hint off: ${input.label('hints')} shows it`, 'info'); }
+    if (input.pressed('hints')) { setHints(!hintsOn()); this.toast(hintsOn() ? 'Show controls: on' : `Show controls: off (${input.label('hints')} turns it on)`, 'info'); }
     this.stripT = Math.max(0, this.stripT - dt);
     // presses made while the floor holds still (slow-mo's skipped steps, a
     // hit-stop, the Overload's scan) carry over to its next real step
@@ -497,9 +497,9 @@ export class PlayScreen {
   // The controls hint: a slim strip along the bottom from the live bindings.
   hintText(full) {
     const fam = input.family();
-    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold stick up: way up', 'Use pops up', 'Overload: in Pause'];
+    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold Use or stick up: way up', 'Use pops up', 'Overload: in Pause'];
     const L = ['{move} move', '{use} use', '{down} crouch', '{jump} jump', '{fire} fire', '{kick} kick', '{special} special', '{overload} overload'];
-    if (fam === 'keyboard') { if (full) L.push('{map} map'); L.push('{hints} hide'); }
+    if (fam === 'keyboard') { if (full) L.push('{map} map'); L.push('{hints} show controls'); }
     else L.push('{map} map');
     return L;
   }
@@ -510,7 +510,7 @@ export class PlayScreen {
     const join = (l) => l.join(input.family() === 'touch' ? '  ·  ' : ' · ');
     // drop the least needed until it fits
     while (L.length > 4 && promptLine(join(L), 0, 0, PAL.white, 'left', true) > W) {
-      const drop = ['{map} map', '{hints} hide', '{overload} overload', '{special} special'].find((d) => L.includes(d));
+      const drop = ['{map} map', '{hints} show controls', '{special} special', '{overload} overload'].find((d) => L.includes(d)); // Overload outlasts Special
       if (!drop) { L = L.slice(0, -1); continue; }
       L = L.filter((d) => d !== drop);
     }
