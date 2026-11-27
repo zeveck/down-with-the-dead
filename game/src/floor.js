@@ -1167,7 +1167,8 @@ export class Floor {
     this.emit({ t: 'overload', x: h.x, y: h.y - 14, line: h.def.lines.overload, auto: !!auto });
     if (auto) this.toast("Dead Man's Switch!", 'alarm');
     this.explode(h.x, h.y - 10, blackbox.overloadR(), 0, 'overload');
-    h.dead = true; h.killer = auto ? `${auto} (Overload)` : 'Overload'; h.state = 'dead';
+    h.dead = true; h.killer = auto ? `${auto} (Overload)` : 'Overload';
+    if (h.state !== 'vent') h.state = 'dead'; // in a vent, keys and weapon drop at the nearest grate (play.finishDeath)
     this.ctx.crew.hearts = 0;
     this.slowmo = { t: 0.5, scale: 0.3 };
     this.request = { t: 'death', killer: auto || 'Overload', overload: true };
