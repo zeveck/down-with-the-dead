@@ -322,6 +322,12 @@ function buildSpine(ctx, z, reroll, prevDown) {
   return { z, reroll, f0, f1, floors, shaft };
 }
 
+// No rescue above floor RESCUE_MIN, Nick no higher than NICK_MIN,
+// rescues (Nick included) RESCUE_GAP floors apart where the blocks allow,
+// and never closer than RESCUE_NEVER (that block goes without)
+export const RESCUE_MIN = 3, NICK_MIN = 4, RESCUE_GAP = 3, RESCUE_NEVER = 2;
+// The trap room's wall switch, further out from its door when there's room
+export const SWITCH_OUT = 36;
 // Tower-level placements across zones: rescues (one per block of 4 floors),
 // Nick (zone 1 or 2), the robot lab and its keycard (zone 3), the vault and
 // its key in a zone-4 records room. Plus a survivor at every second landing.
@@ -332,20 +338,44 @@ function placeSpecials(ctx, skel) {
   const byN = (n) => skel[n];
   const plain = (fl) => fl.kind === 'gen' && !fl.landing && !fl.setPiece && !fl.bossFloor;
   const placements = { rescues: [], landingRescues: [], nick: null, robotLab: null, keycard: null, vault: null, vaultKey: null, atriums: [] };
+  const zoneFloors = (z) => all.filter((fl) => zoneOf(fl.n, H) === z && plain(fl)).map((fl) => fl.n);
+  // Rescues spread out (request 76) and not on the
+  // top two floors, so a short run is a mix of finds, not rescue after rescue.
+  // Nick comes first, on floor 4 or deeper in zone 1 or 2, and he is his
+  // block's rescue; every rescue is at least RESCUE_GAP floors from the next
+  // (or as far as its block allows).
+  const nickOpts = [...zoneFloors(0), ...zoneFloors(1)].filter((n) => n >= NICK_MIN);
+  placements.nick = rng.pick(nickOpts.length ? nickOpts : [...zoneFloors(0), ...zoneFloors(1)]);
+  byN(placements.nick).specials.push('nick');
+  const taken = [placements.nick];
+  const blocks = [];
   for (let b = 1; b <= H; b += 4) {
+    if (placements.nick >= b && placements.nick < b + 4) { blocks.push(null); continue; }
     const elig = [];
-    for (let f = b; f < b + 4 && f <= H; f++) if (plain(byN(f))) elig.push(f);
-    if (!elig.length) continue;
-    const f = rng.pick(elig);
-    placements.rescues.push(f);
-    byN(f).specials.push('rescue');
+    for (let f = Math.max(b, RESCUE_MIN); f < b + 4 && f <= H; f++) if (plain(byN(f))) elig.push(f);
+    blocks.push(elig);
   }
+  blocks.forEach((elig, k) => {
+    if (!elig || !elig.length) return;
+    const gap = (f) => Math.min(...taken.map((g) => Math.abs(f - g)));
+    // look one block ahead: leave it a floor RESCUE_GAP down if it can have one
+    const next = blocks.slice(k + 1).find((q) => q && q.length);
+    const okNext = (n) => Math.abs(n - placements.nick) >= RESCUE_GAP;
+    const roomAhead = (f) => !next || !next.some(okNext) || next.some((n) => okNext(n) && n - f >= RESCUE_GAP);
+    const spaced = elig.filter((f) => gap(f) >= RESCUE_GAP);
+    const ahead = spaced.filter(roomAhead);
+    const best = Math.max(...elig.map(gap));
+    if (best < RESCUE_NEVER) return; // never two rescues on neighbouring floors: this block skips its one
+    const f = rng.pick(ahead.length ? ahead : spaced.length ? spaced : elig.filter((q) => gap(q) === best));
+    placements.rescues.push(f); taken.push(f);
+    byN(f).specials.push('rescue');
+  });
+  placements.rescues.sort((a, b) => a - b);
+  // where the early hidden room is due (it moves down a floor if it won't fit)
+  const hOpts = all.filter((fl) => fl.n >= 2 && fl.n <= EARLY_HIDDEN && plain(fl) && !fl.atrium).map((fl) => fl.n);
+  ctx.hiddenAt = hOpts.length ? rng.pick(hOpts) : null;
   const landings = all.filter((fl) => fl.landing).map((fl) => fl.n);
   landings.forEach((n, k) => { if (k % 2 === 1) { placements.landingRescues.push(n); byN(n).specials.push('landingRescue'); } });
-  const zoneFloors = (z) => all.filter((fl) => zoneOf(fl.n, H) === z && plain(fl)).map((fl) => fl.n);
-  const nickOpts = [...zoneFloors(0), ...zoneFloors(1)];
-  placements.nick = rng.pick(nickOpts);
-  byN(placements.nick).specials.push('nick');
   const z3 = zoneFloors(2);
   placements.robotLab = rng.pick(z3);
   placements.keycard = rng.pick(z3.filter((n) => n <= placements.robotLab));
@@ -381,6 +411,11 @@ function poolFor(templates, z) {
 }
 
 export const HIDDEN_CHANCE = 0.3;
+// request 76: a hidden room on floors 2 to EARLY_HIDDEN in every tower
+export const EARLY_HIDDEN = 5;
+// ...or, when no floor up to there can take one (a first tower's floor 4 holds
+// its rescue), the first that can, no deeper than HIDDEN_LATEST
+export const HIDDEN_LATEST = 8;
 
 export function fillFloor(ctx, fl, reroll) {
   const { seed, height: H, templates, handFloors, elevatorX: E } = ctx;
@@ -457,10 +492,13 @@ export function fillFloor(ctx, fl, reroll) {
   // and blueprints show it). Optional: if it doesn't fit, the floor has none.
   // Its own stream, so the decision doesn't shift with rerolls.
   let hiddenGroup = null;
-  if (!fl.setPiece && !fl.landing && !fl.atrium && !fl.bossFloor && reroll < 2) { // a floor that won't fill with one gets none
+  // Request 76: none on floor 1; one is due on a floor from ctx.hiddenAt
+  // (picked in 2-EARLY_HIDDEN) to EARLY_HIDDEN, until one is in.
+  const due = !ctx.earlyHidden && ctx.hiddenAt && fl.n >= ctx.hiddenAt && fl.n <= HIDDEN_LATEST;
+  if (fl.n > 1 && !fl.setPiece && !fl.landing && !fl.atrium && !fl.bossFloor && reroll < (due ? 3 : 2)) { // a floor that won't fill with one gets none
     const hr = new Rng(hash(seed, 'hidden', fl.n, reroll));
     const hp = templates.filter((t) => t.hidden && (t.zones || []).includes(z + 1));
-    if (hp.length && hr.chance(HIDDEN_CHANCE)) { const o = optsFor(hr.pick(hp)); if (o.length) { hiddenGroup = o; groups.push(o); } }
+    if (hp.length && (hr.chance(HIDDEN_CHANCE) || due)) { const o = optsFor(hr.pick(hp)); if (o.length) { hiddenGroup = o; groups.push(o); } }
   }
   const okGap = (g) => g === 0 || g >= minW;
   const combos = [];
@@ -654,7 +692,15 @@ function populate(ctx, fd, rng) {
       for (const d of fd.doors) {
         if (d.rooms[0] !== r.i && d.rooms[1] !== r.i) continue;
         const outside = d.rooms[0] === r.i ? 1 : -1;
-        fd.traps.push({ id: `${r.id}-sw${d.rooms[0] === r.i ? 'r' : 'l'}`, door: d.id, room: r.i, x: d.x + outside * X.trap.switchOutside });
+        // further out (SWITCH_OUT) when it stays well inside the neighbour,
+        // clear of its other doors, features and solid props; else the template's spot
+        let dx = X.trap.switchOutside;
+        {
+          const nb = fd.rooms[d.rooms[0] === r.i ? d.rooms[1] : d.rooms[0]], x = d.x + outside * SWITCH_OUT;
+          const clear = nb && x >= nb.x0 + 14 && x <= nb.x1 - 14 && !fd.doors.some((q) => q.id !== d.id && Math.abs(q.x - x) < 18) && !nb.features.some((q) => Math.abs(q.x - x) < 16) && !(nb.props || []).some((p) => p.solid && x > p.x0 - 8 && x < p.x1 + 8);
+          if (clear) dx = SWITCH_OUT;
+        }
+        fd.traps.push({ id: `${r.id}-sw${d.rooms[0] === r.i ? 'r' : 'l'}`, door: d.id, room: r.i, x: d.x + outside * dx });
       }
     }
     if (X.chargingBay) fd.bays.push({ id: `${r.id}-bay`, x: X.chargingBay.x, room: r.i, needs: X.chargingBay.needs, hero: X.chargingBay.hero });
@@ -756,6 +802,7 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
   for (let z = 0; z < 5; z++) {
     let done = false;
     for (let sr = 0; sr <= SPINE_REROLLS && !done; sr++) {
+      if (z === 0) ctx.earlyHidden = false;
       const spine = buildSpine(ctx, z, sr, prevDown);
       if (!spine) { stats.failures.push({ z, sr, reason: 'spine ' + ctx.why }); continue; }
       const zoneFloors = [];
@@ -773,6 +820,7 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
         }
         if (!res.ok) { ok = false; break; }
         res.fd.rerolls = n;
+        if (fl.n >= 2 && fl.n <= HIDDEN_LATEST && res.fd.rooms.some((q) => q.hidden)) ctx.earlyHidden = true;
         stats.maxFloorRerolls = Math.max(stats.maxFloorRerolls, n);
         stats.floorRerollsTotal += n;
         zoneFloors.push(res.fd);

@@ -40,10 +40,13 @@ const inst = new Map();
 const consider = (spec, fd, r) => {
   const tpl = r.tpl; if (only && tpl !== only) return;
   let e = inst.get(tpl);
-  if (!e) inst.set(tpl, e = { min: null, max: null, all: new Map(), split: r.regions.length > 1 });
+  if (!e) inst.set(tpl, e = { min: null, max: null, all: new Map(), alts: new Map(), split: r.regions.length > 1 });
   const rec = { ...spec, floor: fd.n, room: r.i, w: r.w };
   const wk = `${r.w}/${r.flip ? 1 : 0}`;
   if (!e.all.has(wk)) e.all.set(wk, rec);
+  // a few more instances of the same width and facing, for when the first
+  // one's room holds something in the way of a clean replay (loot under a grate)
+  else { const a = e.alts.get(wk) || []; if (a.length < 4) { a.push(rec); e.alts.set(wk, a); } }
   if (!e.min || r.w < e.min.w) e.min = rec;
   if (!e.max || r.w > e.max.w) e.max = rec;
 };
@@ -140,17 +143,26 @@ for (const [tpl, e] of [...inst].sort()) {
   // seen, since the climb depends on them; flat rooms: narrowest and widest
   const cases = e.split ? [...e.all.values()] : e.min === e.max || e.min.w === e.max.w ? [e.min] : [e.min, e.max];
   const per = new Map(); // file name -> {meta, cases}
-  for (const c of cases) {
-    const T = makeTower(c.seed, c.height, c.first);
-    const fd = T.fd(c.floor), room = fd.rooms[c.room];
-    for (const { live: edge, edge: named, grate: g, kinds } of claimedEdges(room, fd)) {
+  for (const c0 of cases) {
+    const T = makeTower(c0.seed, c0.height, c0.first);
+    const fd0 = T.fd(c0.floor), room0 = fd0.rooms[c0.room];
+    for (const { edge: named, kinds } of claimedEdges(room0, fd0)) {
       for (const kind of kinds) {
         const hero = kind === 'u9' ? 'unit9' : 'deuce';
-        const r = search(c, hero, edge, g);
         const name = traversalFile(tpl, named, kind);
-        if (!r.steps) { failed.push(`${name} w${c.w} (${r.exp} expansions)`); continue; }
-        const a = replay(c, hero, edge, g, r.steps), b = replay(c, hero, edge, g, r.steps);
-        if (!a.done || JSON.stringify(a.end) !== JSON.stringify(b.end)) { failed.push(`${name} w${c.w}: replay did not finish`); continue; }
+        // the first instance, then the same width and facing elsewhere
+        let c, room, edge, g, r, a, why = '';
+        for (const cand of [c0, ...(e.alts.get(`${c0.w}/${room0.flip ? 1 : 0}`) || [])]) {
+          const T2 = makeTower(cand.seed, cand.height, cand.first), fd2 = T2.fd(cand.floor), room2 = fd2.rooms[cand.room];
+          const ce = claimedEdges(room2, fd2).find((q) => q.edge === named);
+          if (!ce) continue;
+          const r2 = search(cand, hero, ce.live, ce.grate);
+          if (!r2.steps) { why = `(${r2.exp} expansions)`; continue; }
+          const a2 = replay(cand, hero, ce.live, ce.grate, r2.steps), b2 = replay(cand, hero, ce.live, ce.grate, r2.steps);
+          if (!a2.done || JSON.stringify(a2.end) !== JSON.stringify(b2.end)) { why = ': replay did not finish'; continue; }
+          c = cand; room = room2; edge = ce.live; g = ce.grate; r = r2; a = a2; break;
+        }
+        if (!c) { failed.push(`${name} w${c0.w}${why ? ' ' + why : ''}`); continue; }
         if (!per.has(name)) per.set(name, { template: tpl, edge: named, kind, hero, cases: [] });
         per.get(name).cases.push({ w: c.w, x0: room.x0, flip: !!room.flip, liveEdge: edge, seed: c.seed, height: c.height, first: c.first, mobs: c.mobs, floor: c.floor, room: c.room, start: a.start, grateX: g ? g.x : null, chunk: CHUNK, steps: runs(r.steps), frames: a.frames, end: a.end, expansions: r.exp });
         found++;

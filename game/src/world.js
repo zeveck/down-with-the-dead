@@ -603,6 +603,18 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
   // UV lamps: a violet cone on the floor below; a switch on each wall
   const sw = item('common/wall-switch');
   const swAt = (x, on, col) => { const X = sx(x, cam), Y = oy + F - 30; if (sw?.img) img(sw.img, X - sw.anchor[0], Y - sw.anchor[1]); else rect(X - 3, Y - 4, 6, 8, '#5a5e66'); rect(X - 1, Y - 7, 2, 2, on ? (col || PAL.red) : '#3a4048'); };
+  // a switch someone needs (a trap room's, a shut lockdown's): the same switch on
+  // a hazard-striped plate with a pulsing glow, so it reads at a glance (request 76)
+  const needSwAt = (x, col) => {
+    const X = sx(x, cam), Y = oy + F - 30, p = 0.5 + 0.5 * Math.sin(t * 5 + x);
+    const g = ctx2d();
+    g.fillStyle = `rgba(255,210,63,${(0.14 + 0.16 * p).toFixed(2)})`; g.fillRect(X - 11, Y - 14, 22, 26);
+    for (let i = 0; i < 16; i++) rect(X - 8 + i, Y - 11, 1, 1, Math.floor(i / 2) % 2 ? '#1a1a1a' : PAL.yellow), rect(X - 8 + i, Y + 8, 1, 1, Math.floor(i / 2) % 2 ? PAL.yellow : '#1a1a1a');
+    for (let i = 0; i < 20; i++) rect(X - 8, Y - 11 + i, 1, 1, Math.floor(i / 2) % 2 ? '#1a1a1a' : PAL.yellow), rect(X + 7, Y - 11 + i, 1, 1, Math.floor(i / 2) % 2 ? PAL.yellow : '#1a1a1a');
+    rect(X - 7, Y - 10, 14, 18, '#20242c');
+    if (sw?.img) img(sw.img, X - sw.anchor[0], Y - sw.anchor[1] + 1); else rect(X - 3, Y - 3, 6, 8, '#5a5e66');
+    rect(X - 2, Y - 8, 4, 3, col); if (p > 0.5) rect(X - 1, Y - 9, 2, 1, PAL.white);
+  };
   for (const u of floor.uvLamps) {
     if (!vis(u.x - 40, u.x + 40)) continue;
     const lit = litAt(u.x);
@@ -625,14 +637,15 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     rect(X - 4, oy, 8, 6, '#2a2e38');
     if (shut) { const it = item('common/lockdown-door'); if (it?.img) img(it.img, X - it.anchor[0], oy + F - it.anchor[1]); rect(X - 3, oy + 6, 6, F - 48, '#3a3e48'); for (let y = 10; y < F - 42; y += 6) rect(X - 3, oy + y, 6, 1, '#5a5e66'); if (q.shut > 0) text(String(Math.ceil(q.shut)), X, oy + 40, PAL.red, 'center'); }
     else { rect(X - 4, oy + 6, 8, 3, '#4a4e58'); rect(X - 5, oy + 9, 10, 1, PAL.yellow); }
-    if (litAt(q.x)) for (const sx2 of q.switches) swAt(sx2, shut);
+    if (litAt(q.x)) for (const sx2 of q.switches) { if (shut) needSwAt(sx2, PAL.red); else swAt(sx2, false); }
   }
   // trap rooms' wall switches (outside, on the side you reach them from)
   for (const tr of floor.traps) {
     if (!vis(tr.x - 10, tr.x + 10)) continue;
     const door = floor.doors.find((d) => d.id === tr.door);
-    swAt(tr.x, door && door.state === 'closed', door && door.state === 'closed' && Math.floor(t * 3) % 2 ? PAL.red : PAL.green);
-    if (door && door.state === 'closed' && litAt(tr.x)) text('SWITCH', sx(tr.x, cam), oy + F - 46, PAL.yellow, 'center');
+    const closed = door && door.state === 'closed';
+    if (closed) needSwAt(tr.x, Math.floor(t * 3) % 2 ? PAL.red : PAL.green); else swAt(tr.x, false);
+    if (closed && litAt(tr.x)) text('SWITCH', sx(tr.x, cam), oy + F - 50, PAL.yellow, 'center');
   }
   // gun lockers, monitors and blueprint tables
   for (const q of floor.lockers) { if (!vis(q.x - 20, q.x + 20) || !litAt(q.x)) continue; itemAt(q.open ? 'common/gun-locker-open' : 'common/gun-locker', sx(q.x, cam), oy + F); }

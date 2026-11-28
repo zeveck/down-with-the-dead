@@ -132,6 +132,10 @@ function spotIn(fd, room, rng, near = null) {
 }
 
 // Fill one tower's weapon spots (towergen calls it once all floors are built).
+// Request 76: floor 1 is a calm start (no weapon there), and floors
+// EARLY_FROM-EARLY_N always have one to find (a hand-over doesn't count), so
+// an opening run is a mix: a weapon, a hidden room and a rescue.
+export const EARLY_FROM = 2, EARLY_N = 5;
 export function placeArsenal(seed, H, floors, zoneOf) {
   const pool = towerPool(seed);
   const all = [];
@@ -144,8 +148,8 @@ export function placeArsenal(seed, H, floors, zoneOf) {
     const add = (type, where, ref) => { const s = { type, where, ref }; spots.push(s); all.push({ n, z, s }); return s; };
     // the gun lockers that hold a weapon (the floor's own roll said so) and armory labs' racks
     // (a locker or rack no one can reach, behind a ledge that only drops away from it: no weapon there)
-    for (const q of fd.lockers) if (q.heavy) { if (!reach(q.x)) { q.heavy = null; continue; } q.heavy = pickWeapon(rng, pool, z, 'locker'); add(q.heavy, 'locker', q.id); }
-    fd.items = fd.items.filter((it) => it.kind !== 'heavy' || reach(it.x));
+    for (const q of fd.lockers) if (q.heavy) { if (!reach(q.x) || n === 1) { q.heavy = null; continue; } q.heavy = pickWeapon(rng, pool, z, 'locker'); add(q.heavy, 'locker', q.id); }
+    fd.items = fd.items.filter((it) => it.kind !== 'heavy' || (reach(it.x) && n !== 1));
     for (const it of fd.items) if (it.kind === 'heavy') { it.type = pickWeapon(rng, pool, z, 'armory'); add(it.type, 'armory', it.id); }
     // a hidden room always has one
     for (const r of fd.rooms.filter((q) => q.hidden)) {
@@ -157,7 +161,7 @@ export function placeArsenal(seed, H, floors, zoneOf) {
     }
     // supply crates: a small chance of a weapon beside one
     for (const l of fd.loot.filter((q) => q.kind === 'crate')) {
-      if (!rng.chance(0.07)) continue;
+      if (!rng.chance(0.07) || n === 1) continue;
       const x = spotIn(fd, l.room, rng, l.x + 14);
       if (x == null || Math.abs(x - l.x) > 40 || !reach(x)) continue;
       const it = { id: `${l.id}-ar`, kind: 'heavy', type: pickWeapon(rng, pool, z, 'crate'), x, room: l.room, spot: 'crate' };
@@ -215,6 +219,30 @@ export function placeArsenal(seed, H, floors, zoneOf) {
         fd.arsenal.push(s); all.push({ n, z, s });
         break;
       }
+    }
+  }
+  if (!all.some((a) => a.n >= EARLY_FROM && a.n <= EARLY_N && a.s.where !== 'handover' && a.s.where !== 'hidden')) { // the hidden room's own doesn't count: that's its own find
+    const erng = new Rng(hash(seed, 'arsenal', 'early'));
+    // spread the finds: a floor with no rescue and no hidden room first
+    const busy = (fd) => (fd.survivors.length || fd.rooms.some((r) => r.hidden) ? 1 : 0);
+    const opts = erng.shuffle(floors.filter((fd) => fd && fd.n >= EARLY_FROM && fd.n <= EARLY_N && fd.kind === 'gen' && !fd.landing && !fd.setPiece).map((fd) => fd.n)).sort((p, q) => busy(floors[p]) - busy(floors[q]));
+    for (const n of opts) {
+      const fd = floors[n], z = zoneOf(n, H), reach = weaponReach(fd);
+      const rooms = erng.shuffle(fd.rooms.filter((r) => !r.door && !r.safe && !r.start && !r.hidden).map((r) => r.i));
+      let placed = false;
+      for (const ri of rooms) {
+        const x = spotIn(fd, ri, erng);
+        if (x == null || !reach(x)) continue;
+        const ok = pool.filter((id) => allowedAt(id, z, 'cache'));
+        const any = ARSENAL_IDS.filter((id) => allowedAt(id, z, 'cache') && ARSENAL[id].tier === 'common');
+        const it = { id: `${n}-are`, kind: 'heavy', type: erng.pick(ok.length ? ok : any), x, room: ri, spot: 'cache' };
+        fd.items.push(it);
+        const s = { type: it.type, where: 'cache', ref: it.id };
+        fd.arsenal.push(s); all.push({ n, z, s });
+        placed = true;
+        break;
+      }
+      if (placed) break;
     }
   }
   return { pool, spots: all.length, rares: count() };

@@ -6,11 +6,13 @@
  "cases": [
   {
    "w": 128,
+   "x0": 1312,
    "flip": true,
    "liveEdge": "RL",
    "seed": 1002,
    "height": 50,
    "first": false,
+   "mobs": 1,
    "floor": 1,
    "room": 7,
    "start": {
@@ -36,16 +38,17 @@
     "onGround": true,
     "room": 7
    },
-   "expansions": 13,
-   "x0": 1312
+   "expansions": 13
   },
   {
    "w": 176,
+   "x0": 672,
    "flip": true,
    "liveEdge": "RL",
    "seed": 1001,
    "height": 50,
    "first": false,
+   "mobs": 1,
    "floor": 4,
    "room": 3,
    "start": {
@@ -67,8 +70,7 @@
     "onGround": true,
     "room": 3
    },
-   "expansions": 18,
-   "x0": 672
+   "expansions": 18
   }
  ],
  "found": "tools/find-traversals.mjs (A* over the game floor code, Node)"

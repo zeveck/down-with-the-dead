@@ -5,11 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { generateTower, zoneOf, zoneFirst, isLanding, SET_PIECES, SPINE_REROLLS } from '../game/src/towergen.js';
+import { generateTower, zoneOf, zoneFirst, isLanding, SET_PIECES, SPINE_REROLLS, RESCUE_MIN, NICK_MIN, RESCUE_GAP, RESCUE_NEVER, SWITCH_OUT, EARLY_HIDDEN, HIDDEN_LATEST } from '../game/src/towergen.js';
 import { checkFloor, buildGraph, regionAt, ducts } from '../game/src/graph.js';
 import { existsSync, readFileSync as readF } from 'node:fs';
 import { claimedEdges, traversalFile } from './lib/edges.mjs';
-import { ARSENAL, allowedAt, weaponReach } from '../game/src/arsenal.js';
+import { ARSENAL, allowedAt, weaponReach, EARLY_FROM, EARLY_N } from '../game/src/arsenal.js';
 import { fingerprint, fullFingerprint, genSeed } from './lib/fingerprint.mjs';
 import { bossFloors, waysIn, HAZARD_CLEAR, BOSS_IDS } from '../game/src/mobs.js';
 // the whole tower before the new zombies (tools/mobs-baseline.mjs at 529136c): Short towers and every mobs:0 rebuild must match it
@@ -274,14 +274,38 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
       }
     }
 
+    // rescues (request 76): one per block of 4 floors, except the block Nick is
+    // in (he's its rescue); none above RESCUE_MIN; Nick at NICK_MIN or deeper;
+    // spaced RESCUE_GAP apart wherever the blocks allow (counted, not failed)
     for (let b = 1; b <= H; b += 4) {
       const elig = [];
-      for (let f = b; f < b + 4 && f <= H; f++) { const fd = F[f]; if (fd.kind === 'gen' && !fd.landing && !fd.setPiece && !fd.bossFloor) elig.push(f); }
+      for (let f = Math.max(b, RESCUE_MIN); f < b + 4 && f <= H; f++) { const fd = F[f]; if (fd.kind === 'gen' && !fd.landing && !fd.setPiece && !fd.bossFloor) elig.push(f); }
       const got = P.rescues.filter((f) => f >= b && f < b + 4);
-      if (elig.length && got.length !== 1) fail(`${hname} seed ${s}: block ${b}-${b + 3} has ${got.length} rescues`);
+      const nickHere = P.nick >= b && P.nick < b + 4;
+      const want = nickHere ? 0 : elig.length ? 1 : 0;
+      // a block with only floors next to another rescue goes without (counted)
+      if (got.length > want || (got.length < want && !elig.every((f) => [...P.rescues, P.nick].some((q) => q !== f && Math.abs(q - f) < RESCUE_NEVER)))) fail(`${hname} seed ${s}: block ${b}-${b + 3} has ${got.length} rescues (want ${want})`);
+      if (got.length < want) r.blocksWithout = (r.blocksWithout || 0) + 1;
     }
-    if (tw.firstTower && !P.rescues.includes(4)) fail(`${hname} seed ${s}: first tower's block 1-4 rescue is not on floor 4`);
+    if (P.rescues.some((f) => f < RESCUE_MIN)) fail(`${hname} seed ${s}: a rescue above floor ${RESCUE_MIN} (${P.rescues})`);
+    if (tw.firstTower && !P.rescues.includes(4) && !(P.nick >= 1 && P.nick <= 4)) fail(`${hname} seed ${s}: first tower's block 1-4 rescue is not on floor 4`);
     if (!P.nick || zoneOf(P.nick, H) > 1) fail(`${hname} seed ${s}: Nick misplaced (${P.nick})`);
+    if (P.nick < NICK_MIN) fail(`${hname} seed ${s}: Nick on floor ${P.nick}, above ${NICK_MIN}`);
+    {
+      const all = [...P.rescues, P.nick].sort((a, b) => a - b);
+      for (let k = 1; k < all.length; k++) { const g = all[k] - all[k - 1]; r.minRescueGap = Math.min(r.minRescueGap ?? 99, g); if (g < RESCUE_GAP) r.closeRescues = (r.closeRescues || 0) + 1; if (g < RESCUE_NEVER) fail(`${hname} seed ${s}: rescues on neighbouring floors ${all[k - 1]} and ${all[k]}`); }
+      r.rescuePairs = (r.rescuePairs || 0) + all.length - 1;
+      // floors 2-5 (request 76): a weapon to find (not a hand-over, not the hidden
+      // room's), a hidden room, and a rescue or Nick; floor 1 has none of them
+      const early = F.slice(EARLY_FROM, EARLY_N + 1);
+      if (!early.some((fd) => fd.arsenal.some((q) => q.where !== 'handover' && q.where !== 'hidden'))) fail(`${hname} seed ${s}: no weapon to find on floors ${EARLY_FROM}-${EARLY_N}`);
+      if (!F.slice(2, HIDDEN_LATEST + 1).some((fd) => fd.rooms.some((q) => q.hidden))) fail(`${hname} seed ${s}: no hidden room on floors 2-${HIDDEN_LATEST}`);
+      else if (!F.slice(2, EARLY_HIDDEN + 1).some((fd) => fd.rooms.some((q) => q.hidden))) r.hiddenLate = (r.hiddenLate || 0) + 1;
+      if (![...P.rescues, P.nick].some((n) => n >= 2 && n <= 5)) fail(`${hname} seed ${s}: no rescue on floors 2-5`);
+      if (F[1].rooms.some((q) => q.hidden) || F[1].arsenal.length || P.rescues.includes(1) || P.nick === 1) fail(`${hname} seed ${s}: floor 1 has a hidden room, weapon or rescue`);
+      // trap-room switches: count how many sit SWITCH_OUT from their door
+      for (let f = 1; f <= H; f++) for (const t of F[f].traps) { const d = F[f].doors.find((q) => q.id === t.door); r.switches = (r.switches || 0) + 1; if (d && Math.abs(t.x - d.x) === SWITCH_OUT) r.switchesOut = (r.switchesOut || 0) + 1; }
+    }
     if (!P.robotLab || zoneOf(P.robotLab, H) !== 2 || !(P.keycard <= P.robotLab)) fail(`${hname} seed ${s}: robot lab/keycard wrong`);
     if (!P.vault || zoneOf(P.vault, H) !== 3 || !(P.vaultKey <= P.vault)) fail(`${hname} seed ${s}: vault/key wrong`);
     // ---- the new zombies: bosses where the rule puts them, arenas sealed like the siege,
