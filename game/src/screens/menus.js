@@ -90,7 +90,7 @@ export class TitleScreen {
     items.push({ label: 'Settings', act: () => app.open('settings') });
     this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3, touch: { cols: 2, w: 150, y: 128, order: ['Continue', 'New Game'], wide: last ? ['Continue', 'New Game'] : [] } }); // phones: Continue and New Game full width, Load and Settings side by side
   }
-  // the corner (top left): Install, or the iPhone hint (screens/app.js)
+  // the corner (top left): empty now; Install is in Settings > App (screens/app.js)
   corner() { return titleCorner(); }
   update(dt) {
     this.t += dt;

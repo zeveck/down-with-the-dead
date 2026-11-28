@@ -95,9 +95,12 @@ export class AppScreen {
 }
 
 // ------------------------------------------------------------ the title's corner
-// Top left, clear of the logo: a small Install button when the browser offers
-// one, or (iPhone/iPad Safari) the Share hint until it's tapped away.
+// Nothing, now: installing lives in Settings > App (Install app, or the
+// iPhone/iPad Share hint), so the title shows only the Update toast. The
+// corner's plumbing stays in case something earns the spot again.
+const TITLE_INSTALL = false;
 export function titleCorner() {
+  if (!TITLE_INSTALL) return [];
   const T = touchUI();
   if (pwa.canInstall()) {
     const w = Math.max(textWidth('Install') + 28, T ? TAP() : 0);

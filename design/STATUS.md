@@ -77,6 +77,7 @@
 71. (typed) Why do we have Mags II? Who looks identical to Mags? Am I missing a joke? / I don't understand. Why would we ever rescue somebody we have? / How do you unlock people? / Named newcomers is fine. Can make new art if it makes it read better, but I'm not sure, since these aren't additional characters, but purposely rehashes?
 72. (typed) They may need alternate lines? It's okay to generate some more. / Not saying all of that they need to, just, maybe a cheap way to differentiate or lean into the joke, depending. / But I think it's better for exactly the reason you gave / And it's not much spend//effort
 73. (typed) when done that, also fix the issues that landed and publish no-confirm and report
+74. (typed) The Update on the main screen makes sense when it detects we're behind, but I don't think we need the Install button on the main screen since it's in the Settings menu?
 
 ## Settings
 
@@ -157,3 +158,4 @@ After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bu
 - [x] 8 Polish pass: fresh reviewer, every screen × 3 sizes; 0 flashes, clean scanner; 10 findings + small ones all fixed (15 commits ending 3f41661); proofs pass
 - [x] 9 Wrap up + publish: README (making-of), social card, Pages workflow; published 2026-11-27 at https://downwiththedead.synapticnoise.com/ (repo zeveck/down-with-the-dead, public; DNS added at GoDaddy; HTTPS on); in the synapticnoise.com gallery (top); plans card Published; Report a bug live (labels added). + share design (page, $20 mockups) + plans card
 - [ ] Stop (plan only). Build with /gamegen --continue
+- [x] Change (request 74): Install no longer on the title (it's in Settings > App, with the iPhone/iPad Share hint); the title keeps only the Update ready: Restart toast. Checked at 1280x720, 390x844 and 844x390 with an install offer and a waiting update faked: title shows New Game, Settings and the toast only; Settings > App shows Install app and the update; no console errors. Not published yet.
