@@ -44,11 +44,12 @@ export function preloadAudio(man) {
   man.stings.forEach((e) => add(e, 'sting'));
   man.sfx.forEach((e) => add(e, 'sfx'));
   man.vo.forEach((e) => add(e, 'vo'));
-  const first = [...entries.values()].filter((e) => e.kind !== 'music' || e.id === 'music-title');
+  // newcomers' lines load after the bar, with the zone music
+  const first = [...entries.values()].filter((e) => (e.kind !== 'music' || e.id === 'music-title') && e.hero !== 'newcomer');
   return first.flatMap((e) => e.files.map(fetchFile));
 }
 export function loadRestOfAudio() {
-  const rest = [...entries.values()].filter((e) => e.kind === 'music' && e.id !== 'music-title');
+  const rest = [...entries.values()].filter((e) => (e.kind === 'music' && e.id !== 'music-title') || e.hero === 'newcomer');
   // one at a time so the first floor's track is ready first
   rest.reduce((p, e) => p.then(() => Promise.all(e.files.map(fetchFile))), Promise.resolve());
 }
@@ -451,7 +452,7 @@ export function soundEvents(events, floor) {
       case 'roll': A.sfx('roll-whoosh'); break;
       case 'slam': A.sfx('shoulder-slam'); break;
       case 'vent': A.sfx('switch-click', { vol: 0.8 }); break;
-      case 'overload': A.sfx('scan-pulse'); if (e.auto) A.voice(floor.hero.def.id, 'overload'); break; // a held Overload says it during the charge (fx.chargeLine)
+      case 'overload': A.sfx('scan-pulse'); if (e.auto) A.voice(floor.hero.def.vo || floor.hero.def.id, 'overload'); break; // a held Overload says it during the charge (fx.chargeLine)
       case 'overloadCancel': break;
       case 'overloadScan': A.sfx('overload-scan', { vary: false, max: 1 }); break;
       case 'fuseFlip': A.sfx('fuse-flip'); break;

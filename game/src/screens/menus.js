@@ -10,6 +10,7 @@ import { drawFrame, portrait, anim, frameAt, charDef, sheetOf, handPoint } from 
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
 import { HEROES, WEAPONS, HEAVY } from '../crew.js';
+import { lookOf, linesOf } from '../newcomers.js';
 import { weaponBars } from './workshop.js';
 import { HEIGHT_NAMES } from '../consts.js';
 import { drawFloorStrip } from './map.js';
@@ -277,7 +278,7 @@ export class RoofScreen {
     drawPanel(r.x - 2, r.y - 2 + dy, r.w + 4, r.h + 4, sel ? 1 : 0.85);
     if (sel) frame(r.x - 2, r.y - 2 + dy, r.w + 4, r.h + 4, PAL.yellow);
     if (f) { const k = Math.floor(this.t * 4) % 2; frame(r.x - 3, r.y - 3 + dy, r.w + 6, r.h + 6, k ? PAL.white : PAL.orange); }
-    const pi = portrait(c.hero), sw = Math.min(46, r.w - 4);
+    const pi = portrait(lookOf(c)), sw = Math.min(46, r.w - 4);
     if (pi) img(pi, r.x + 2, r.y + 2 + dy, { sx: 12 + ((46 - sw) >> 1), sy: 4, sw, sh: 32 });
     rect(r.x + 1, r.y + 33 + dy, r.w - 2, 16, 'rgba(10,13,22,0.85)');
     text(c.name, r.x + r.w / 2, r.y + 36 + dy, sel ? PAL.yellow : PAL.white, 'center');
@@ -363,7 +364,7 @@ export class RoofScreen {
     const who = pc ? [pc, ...others].slice(0, spots.length) : [];
     who.map((c, i) => ({ c, i, p: spots[i] })).sort((a, b) => a.p.y - b.p.y).forEach(({ c, i, p }) => {
       const sel = c === pc, face = p.x < ox + CRATE.x ? 1 : -1;
-      drawHeroPose(c.hero, sel ? 'victory' : 'idle', p.x, p.y, sel ? -1 : face, this.t + i * 0.4, { scale: PS });
+      drawHeroPose(lookOf(c), sel ? 'victory' : 'idle', p.x, p.y, sel ? -1 : face, this.t + i * 0.4, { scale: PS });
       if (sel) { const by = p.y - 31 * PS + Math.round(Math.sin(this.t * 5) * 2); rect(p.x - 3, by, 7, 1, PAL.yellow); rect(p.x - 2, by + 1, 5, 1, PAL.yellow); rect(p.x - 1, by + 2, 3, 1, PAL.yellow); rect(p.x, by + 3, 1, 1, PAL.yellow); }
     });
     // the radio screen: the death summary, the small map with new rooms flashing
@@ -402,7 +403,7 @@ export class RoofScreen {
     L.dead.forEach((c, i) => {
       const x = L.x0 + (L.rd.length + i) * (L.cw + L.gap), y = L.y, w = L.cw, h = L.h;
       drawPanel(x - 2, y - 2, w + 4, h + 4, 0.6);
-      const pi = portrait(c.hero);
+      const pi = portrait(lookOf(c));
       if (pi) { const g = ctx2d(); g.globalAlpha = 0.35; img(pi, x + 2, y + 2, { sx: 12 + Math.max(0, (46 - (w - 4)) >> 1), sy: 4, sw: Math.min(46, w - 4), sh: 32 }); g.globalAlpha = 1; }
       rect(x + 4, y + 18, w - 8, 1, PAL.red);
       text(c.name, x + w / 2, y + 30, '#8a7080', 'center'); text('LOST', x + w / 2, y + 39, PAL.red, 'center');
@@ -511,8 +512,9 @@ function loadoutCard(c, x, y, w, h, slim, t) {
   // the role beside the name where it fits (room for a two-line set-out line), else under it
   if (!slim) {
     const nx = ix + textWidth(c.name.toUpperCase()) + 6;
-    if (nx + textWidth(info.role) <= rx - nh * 7 - 4) text(info.role, nx, yy, PAL.grey);
-    else { yy += 9; text(info.role, ix, yy, PAL.grey); }
+    const role = c.persona ? `Fights like ${HEROES[c.hero].name}` : info.role; // a newcomer: whose kit they carry
+    if (nx + textWidth(role) <= rx - nh * 7 - 4) text(role, nx, yy, PAL.grey);
+    else { yy += 9; text(role, ix, yy, PAL.grey); }
   }
   yy += 11;
   weaponIcon(c, def, alt, ix, yy, 22, 14);
@@ -539,7 +541,7 @@ function loadoutCard(c, x, y, w, h, slim, t) {
   yy += 9;
   text('Takedown', ix, yy, PAL.grey); text(info.takedown, vx, yy, '#9ae8ff');
   yy += 10;
-  const say = def.lines?.out;
+  const say = linesOf(c)?.out;
   if (!slim && say) for (const ln of wrap(`"${say}"`, w - 14)) { if (yy + 7 > y + h - 2) break; text(ln, ix, yy, PAL.cyan); yy += 8; }
 }
 RoofScreen.prototype.drawStats = function () {
@@ -682,7 +684,8 @@ export class RideScreen {
   }
   draw() {
     const k = Math.min(1, Math.max(0, (this.t - this.beat) / (this.dur - this.beat)));
-    const hero = this.app.tower?.out ? this.app.tower.crewById(this.app.tower.out.crewId)?.hero : (this.app.tower?.nextUp()?.hero || 'deuce');
+    const hc = this.app.tower?.out ? this.app.tower.crewById(this.app.tower.out.crewId) : this.app.tower?.nextUp();
+    const hero = hc ? lookOf(hc) : 'deuce'; // a newcomer rides down in their own colours
     if (this.ride) {
       // the car, built from the zone-1 elevator tiles, with the shaft scrolling past
       rect(0, 0, view.W, 270, '#06080e');
@@ -733,7 +736,7 @@ export class RideScreen {
     const rd = this.app.tower?.ready() || [];
     const spots = huddle(ox, rd.length + 1).slice(1);
     rd.slice(0, spots.length).map((c, i) => ({ c, i, p: spots[i] })).sort((a, b) => a.p.y - b.p.y)
-      .forEach(({ c, i, p }) => drawHeroPose(c.hero, 'idle', p.x, p.y, -1, t + i * 0.4, { scale: PS }));
+      .forEach(({ c, i, p }) => drawHeroPose(lookOf(c), 'idle', p.x, p.y, -1, t + i * 0.4, { scale: PS }));
     if (hero) {
       // a turn from the crate, a run back across the roof to the door (the
       // floor rises toward it: the door's sill is further away), then in
@@ -775,8 +778,8 @@ export class EndScreen {
         const k = Math.min(1, Math.max(0, (this.t - i * 0.5) / 4));
         const x = ox + 300 + (i - 1) * 22 + k * 40 * (i % 2 ? 1 : -1);
         const y = 236 + k * 18;
-        if (k >= 1) drawHeroPose(c.hero, 'victory', x, y, i % 2 ? 1 : -1, this.t + i * 0.3);
-        else drawFrame(c.hero, 'run', frameAt(anim(c.hero, 'run'), this.t * 0.7), x, y, i % 2 ? 1 : -1);
+        if (k >= 1) drawHeroPose(lookOf(c), 'victory', x, y, i % 2 ? 1 : -1, this.t + i * 0.3);
+        else drawFrame(lookOf(c), 'run', frameAt(anim(c.hero, 'run'), this.t * 0.7), x, y, i % 2 ? 1 : -1);
       });
       rect(0, 0, view.W, 58, 'rgba(10,13,22,0.35)');
       text('THE STREET', view.W / 2, 14, PAL.yellow, 'center', PAL.red, 4);

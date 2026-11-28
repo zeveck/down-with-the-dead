@@ -8,6 +8,7 @@ import { input, MOVES } from '../input.js';
 import { promptLine, pointer, keycap } from '../ui.js';
 import { hintsOn, setHints } from '../settings.js';
 import { HEROES } from '../crew.js';
+import { defOf } from '../newcomers.js';
 import { HERO_INFO } from '../workshop.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
 import { signBoxes, drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
@@ -50,7 +51,7 @@ export class PlayScreen {
     const T = this.tower;
     const fd = T.fd(n);
     const crew = T.crewById(T.out.crewId);
-    const def = HEROES[crew.hero];
+    const def = defOf(crew); // a newcomer: the type's kit, their own name, lines, voice and look
     if (x === null) x = entryKind === 'up' ? fd.downX : fd.arrivalX;
     T.visits[n] = (T.visits[n] || 0) + 1;
     const reward = T.reachFloor(n);
@@ -269,7 +270,7 @@ export class PlayScreen {
     g.beginPath(); g.moveTo(sx - 20, y0 + 20); g.lineTo(sx + wSlab + slant * 0.66, y0 + 20); g.lineTo(sx + wSlab, y1); g.lineTo(sx - 20, y1); g.fill();
     rect(sx - 20, y0, wSlab + slant - 2, 3, def.accent);
     // the portrait at 2x, standing on the slab, head above it
-    const pi = portrait(def.id);
+    const pi = portrait(def.sprite || def.id);
     if (pi) { const pk = ease((t - 0.12) / 0.18); const px = sx + 4 - Math.round((1 - pk) * 30); g.drawImage(pi, 0, 0, 64, 64, px, y1 - 128, 128, 128); }
     // the name slams in (big, then settles), the tagline and the gun under it
     const nt = t - 0.2;
@@ -659,7 +660,7 @@ export class PlayScreen {
     const hg = this.app.g; hg.save(); hg.translate(view.safeL || 0, 0);
     const hw = 34 + Math.max(textWidth(crew.name || def.name) + 6, (max / 2) * 9 + 4) + 60;
     rect(2, 2, hw, 30, 'rgba(10,13,22,0.72)');
-    const pi = portrait(def.id);
+    const pi = portrait(def.sprite || def.id);
     rect(3, 3, 28, 28, PAL.ink);
     if (pi) img(pi, 4, 4, { sx: 20, sy: 7, sw: 26, sh: 26 }); else rect(4, 4, 26, 26, def.color);
     frame(3, 3, 28, 28, crew.hearts <= 2 && Math.floor(f.t * 4) % 2 ? PAL.red : PAL.orange);

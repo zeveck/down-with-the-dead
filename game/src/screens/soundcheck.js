@@ -21,6 +21,7 @@ import { HERO_INFO } from '../workshop.js';
 import { painting } from './menus.js';
 import { ARSENAL, RACK_ORDER } from '../arsenal.js';
 import { HEROES } from '../crew.js';
+import { PERSONAS } from '../newcomers.js';
 import { drawHeld, drawSwing, swingFrame, artOf } from '../arsenalart.js';
 import { drawDrumTurned } from '../world.js';
 import { BOSSES } from '../mobs.js';
@@ -28,7 +29,7 @@ import { mobFx } from '../mobsfx.js';
 import { mobOverlay } from '../mobsart.js';
 
 // ------------------------------------------------------------ the pads
-export const TABS = ['Music', 'Guns', 'Arsenal', 'Booms', 'Zombies', 'Crew', 'Doors & Gear', 'UI'];
+export const TABS = ['Music', 'Guns', 'Arsenal', 'Booms', 'Zombies', 'Crew', 'Newcomers', 'Doors & Gear', 'UI'];
 const GUN = { // sound -> [hero, weapon look]
   'pistol-dual': ['deuce', 'pistols'], 'hand-cannon': ['deuce', 'cannon', 'alt'], shotgun: ['mags', 'shotgun'], 'double-barrel': ['mags', 'double', 'alt'],
   'silenced-shot': ['whisper', 'silenced'], 'smg-silenced': ['whisper', 'smg', 'alt'], 'grenade-launch': ['kaboom', 'grenade'], 'cluster-pop': ['kaboom', 'cluster', 'alt'],
@@ -92,7 +93,7 @@ const ICON = {
 };
 function tabOf(e) {
   if (e.kind === 'music' || e.kind === 'sting') return 'Music';
-  if (e.kind === 'vo') return 'Crew';
+  if (e.kind === 'vo') return e.hero === 'newcomer' ? 'Newcomers' : 'Crew';
   if (GUN[e.id]) return 'Guns';
   if (arsenalWeaponOf(e.id)) return 'Arsenal';
   if (BOOMS.includes(e.id)) return 'Booms';
@@ -105,7 +106,16 @@ const MOB_SPRITE = { 'shield-clang': 'riot', 'armour-ping': 'shambler', ignite: 
   'boss-maitre-d': 'maitre-d', 'boss-middle-manager': 'middle-manager', 'boss-specimen': 'specimen', 'boss-mall-santa': 'mall-santa', 'boss-doorman': 'doorman', 'maitre-d-roar': 'maitre-d', 'specimen-shriek': 'specimen', 'santa-roar': 'mall-santa', 'doorman-roar': 'doorman' };
 const ZOMBIE_SPRITE = { 'zombie-groan': 'shambler', 'zombie-bite': 'shambler', 'runner-screech': 'runner', 'screamer-shriek': 'screamer', 'bloater-pop': 'bloater', 'brute-roar': 'brute', 'crawler-skitter': 'crawler', 'wake-sting': 'shambler', 'horde-loop': 'shambler', 'zombie-splat': 'shambler', 'silent-crunch': 'shambler' };
 let PADS = null;
-const voOrder = (p) => ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'].indexOf(p.hero) * 10 + ['setout', 'rescued', 'overload', 'clear', 'yelp'].indexOf(p.id.split('-').pop());
+// a newcomer's pads show them on a type their look fits, in one of its newcomer colours
+const NC_TYPES = { m: ['deuce', 'kaboom'], f: ['mags', 'whisper', 'patch'] };
+function newcomerSprite(pid) {
+  const P = PERSONAS[pid];
+  if (!P) return 'deuce';
+  const same = Object.keys(PERSONAS).filter((k) => PERSONAS[k].read === P.read), i = same.indexOf(pid), types = NC_TYPES[P.read];
+  return `${types[i % types.length]}~${1 + (i % 5)}`;
+}
+const NC_ORDER = Object.keys(PERSONAS);
+const voOrder = (p) => p.tab === 'Newcomers' ? NC_ORDER.indexOf(p.id.split('-')[1]) * 10 + ['setout', 'rescued', 'overload'].indexOf(p.id.split('-').pop()) : ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'].indexOf(p.hero) * 10 + ['setout', 'rescued', 'overload', 'clear', 'yelp'].indexOf(p.id.split('-').pop());
 export function pads() {
   if (PADS) return PADS;
   const order = (id) => { const o = ['door-creak', 'door-kick', 'door-kick-shove', 'door-smash', 'lockdown-slam', 'vault-door', 'revolving-door', 'coffin-creak', 'elevator-ding', 'elevator-hum', 'fuse-flip', 'switch-click', 'keycard-beep', 'robot-powerup', 'vent-crawl', 'glass-crunch', 'uv-burn', 'tripwire-alarm', 'pickup-supplies', 'pickup-medkit', 'pickup-weapon', 'ui-move', 'ui-select', 'map-open', 'toast', 'radio-static', 'rescue-fanfare', 'workshop-buy', 'hero-sting', 'chain-sting', 'hurt', 'death-male', 'death-female', 'robot-shutdown', 'jump', 'land', 'steps-shoes', 'steps-bare', 'roll-whoosh', 'shoulder-slam', 'smoke-puff', 'heal-chime', 'elbow-drop', 'shield-hum', 'mist-whoosh','music-title', 'music-z1', 'music-z2', 'music-z3', 'music-z4', 'music-z5', 'sting-win', 'sting-fallen', ...Object.keys(GUN), ...BOOMS, ...ZOMBIES, ...MOB_SFX, 'takedown-deuce', 'takedown-mags', 'takedown-whisper', 'takedown-kaboom', 'takedown-patch', 'takedown-nick', 'takedown-unit9', 'takedown-vesper']; const i = o.indexOf(id); return i < 0 ? 999 : i; };
@@ -114,13 +124,14 @@ export function pads() {
     const tab = tabOf(e);
     let label = AR_LABEL[e.id] || (tab === 'Arsenal' ? ARSENAL[arsenalWeaponOf(e.id)]?.short : null) || LABEL[e.id] || NAMES[e.id]?.[0] || e.id.replace(/-/g, ' ');
     let hero = null, sprite = null;
-    if (e.kind === 'vo') { hero = e.hero; const kind = e.id.split('-').pop(); label = `${HERO_INFO[hero]?.name.replace('Countess ', '') || hero}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload', yelp: 'glass!', clear: 'takedown' }[kind] || kind}`; }
+    if (e.kind === 'vo' && e.hero === 'newcomer') { const pid = e.id.split('-')[1], kind = e.id.split('-').pop(); hero = newcomerSprite(pid); label = `${PERSONAS[pid]?.name || pid}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload' }[kind] || kind}`; }
+    else if (e.kind === 'vo') { hero = e.hero; const kind = e.id.split('-').pop(); label = `${HERO_INFO[hero]?.name.replace('Countess ', '') || hero}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload', yelp: 'glass!', clear: 'takedown' }[kind] || kind}`; }
     else if (GUN[e.id]) hero = GUN[e.id][0];
     else if (CREW_SFX[e.id]) hero = CREW_SFX[e.id];
     else if (ZOMBIE_SPRITE[e.id]) sprite = ZOMBIE_SPRITE[e.id];
     else if (MOB_SPRITE[e.id]) sprite = MOB_SPRITE[e.id];
     if (tab === 'Arsenal') hero = arHero(arsenalWeaponOf(e.id));
-    return { id: e.id, tab, label, hero, sprite, weapon: tab === 'Arsenal' ? arsenalWeaponOf(e.id) : null, icon: tab === 'Arsenal' ? 'gun' : ICON[e.id] || (tab === 'Music' ? 'music' : tab === 'Crew' ? 'speech' : 'speaker'), variants: ent.files.length, files: ent.files, line: ent.line || null, kind: e.kind, dur: ent.dur || 1 };
+    return { id: e.id, tab, label, hero, sprite, weapon: tab === 'Arsenal' ? arsenalWeaponOf(e.id) : null, icon: tab === 'Arsenal' ? 'gun' : ICON[e.id] || (tab === 'Music' ? 'music' : tab === 'Crew' || tab === 'Newcomers' ? 'speech' : 'speaker'), variants: ent.files.length, files: ent.files, line: ent.line || null, kind: e.kind, dur: ent.dur || 1 };
   });
   const arOrder = (p) => (p.tab === 'Arsenal' ? RACK_ORDER.indexOf(p.weapon) * 2 + (/^arsenal-(minigun-spin|chainsaw-loop|boombox-blare|pickup|empty)|empty-click/.test(p.id) ? 1 : 0) + (/pickup|empty/.test(p.id) ? 100 : 0) : 0);
   PADS.sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab) || arOrder(a) - arOrder(b) || (a.tab === 'Crew' ? (a.kind === 'vo' ? 0 : 1) - (b.kind === 'vo' ? 0 : 1) : 0) || (a.kind === 'vo' && b.kind === 'vo' ? voOrder(a) - voOrder(b) : 0) || order(a.id) - order(b.id) || a.id.localeCompare(b.id));
@@ -711,7 +722,7 @@ function showFor(pad) {
   if (pad.tab === 'Arsenal') return arsenalShow(pad);
   if (pad.tab === 'Booms') return boomShow(pad);
   if (pad.tab === 'Zombies') return MOB_SFX.includes(pad.id) ? mobShow(pad) : zombieShow(pad);
-  if (pad.tab === 'Crew') return crewShow(pad);
+  if (pad.tab === 'Crew' || pad.tab === 'Newcomers') return crewShow(pad);
   if (pad.tab === 'UI') return uiShow(pad);
   return gearShow(pad);
 }

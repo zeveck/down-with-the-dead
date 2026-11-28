@@ -151,10 +151,11 @@ export function weaponIdOf(crewEntry) {
   return crewEntry.weapon === 'alt' ? h.alt : h.weapon;
 }
 
-export function newCrewMember(heroId, n, sameCount = 0) {
+// A crew entry of a hero type (a newcomer gets their own name and look from newcomers.js).
+export function newCrewMember(heroId, n) {
   const h = HEROES[heroId];
   return {
-    id: `c${n}`, hero: heroId, name: sameCount ? `${h.name} ${'I'.repeat(sameCount + 1)}` : h.name,
+    id: `c${n}`, hero: heroId, name: h.name,
     hearts: progress.maxHearts(heroId), maxHearts: progress.maxHearts(heroId), weapon: progress.alt[heroId] ? 'alt' : 'sig', status: 'ready', keys: [], heavy: null,
     charges: h.charges || 0, patchFloor: null, medkit: false, deadMans: true,
   };

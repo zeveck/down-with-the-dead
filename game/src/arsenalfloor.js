@@ -369,7 +369,7 @@ export const arsenalMethods = {
     // a boss takes a big chunk, not an instant kill
     for (const z of hit) { if (z.boss) { this.damageZombie(z, Math.ceil(z.maxHp * 0.4), h.face, true); continue; } this.emit({ t: 'hit', x: z.x, y: z.y - z.h / 2, dir: h.face, type: z.type }); z.hp = 0; this.killZombie(z, 'shot', h.face); }
     for (const d of this.drums) if (d.state === 'ok' && Math.abs(d.x - h.x) < Math.abs(end.x - h.x) && (d.x - h.x) * h.face > 0 && Math.abs(d.y - 8 - y) < 10) this.lightDrum(d, 0.1, 0);
-    const q = HEROES[h.def.id]?.quips || ['Next.'];
+    const q = h.def.quips || HEROES[h.def.id]?.quips || ['Next.']; // a newcomer's own
     this.emit({ t: 'oneLiner', x0: x, x1: end.x, y, n: hit.length, line: q[Math.floor(this.rng.next() * q.length)] });
     this.hitStop = Math.max(this.hitStop, 0.45);
     this.useAmmo(1);

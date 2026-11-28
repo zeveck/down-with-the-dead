@@ -269,6 +269,31 @@ for (const n of [6, 8, 11]) {
   Object.assign(rules, R0);
   console.log(`PASS (the way back): Save and quit mid-re-walk (floor 7, life ${R.lifeNo}): same crowd, the one killed stays dead, no second restock; ${JSON.parse(q1s).out.supplies} supplies carried (fractions kept); Respawns off mid-tower: floor 8 untouched, no drift-ins; Restock Full stored and used by the next life; an old save mid-life marks floors 1-7 done.`);
 }
+// named newcomers: an old save's duplicates ("Mags II") load as newcomers, name and look from their id;
+// a new save round-trips a newcomer's name, persona and look
+{
+  const fx = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'old-save-duplicates.json'), 'utf8'));
+  const To = Tower.restore(JSON.parse(JSON.stringify(fx.tower)), templates, handFloors);
+  const names = To.crew.map((c) => c.name);
+  check(!names.some((n) => / I+$/.test(n)), `old save: no "II" names left (${names})`);
+  check(To.crew[1].name === 'Mags' && !To.crew[1].persona, 'old save: the first Mags is still Mags');
+  const dups = [To.crew[2], To.crew[4]];
+  check(dups.every((c) => c.hero === 'mags' && c.persona && c.look >= 1), `old save: Mags II and III are newcomers with a persona and a look (${dups.map((c) => `${c.name}/${c.persona}/${c.look}`)})`);
+  check(new Set(names).size === names.length, 'old save: every name in the crew differs');
+  check(dups[0].look !== dups[1].look, 'old save: the two Mags-type newcomers wear different looks');
+  const risen = To.floors[2].risen[0];
+  check(risen && risen.name === dups[1].name && risen.look === dups[1].look, `old save: the risen body is named and coloured as the newcomer (${risen && risen.name})`);
+  check(To.lastSummary.name === dups[1].name, `old save: the radio's last report names the newcomer (${To.lastSummary.name})`);
+  // the same old save loads the same way every time
+  const To2 = Tower.restore(JSON.parse(JSON.stringify(fx.tower)), templates, handFloors);
+  check(JSON.stringify(To2.crew) === JSON.stringify(To.crew), 'old save: loads to the same newcomers twice');
+  // a new save keeps them
+  const s = JSON.stringify(To.serialise());
+  const Tn = Tower.restore(JSON.parse(s), templates, handFloors);
+  check(JSON.stringify(Tn.serialise()) === s, 'a save with newcomers round-trips exactly');
+  check(Tn.crew.map((c) => `${c.name}|${c.persona || ''}|${c.look || 0}`).join() === To.crew.map((c) => `${c.name}|${c.persona || ''}|${c.look || 0}`).join(), 'newcomers keep name, persona and look through a save');
+  console.log(`PASS (newcomers): an old save's ${fx.tower.crew.filter((c) => / I+$/.test(c.name)).map((c) => c.name).join(' and ')} load as ${dups.map((c) => `${c.name} (look ${c.look})`).join(' and ')}; their risen body and the radio report follow; a new save round-trips name, persona and look.`);
+}
 // a second round trip after a restore (the reported bug: saving after a reload)
 const T3 = Tower.restore(s2, templates, handFloors);
 T3.mapOf(6);

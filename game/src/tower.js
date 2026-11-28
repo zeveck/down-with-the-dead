@@ -6,6 +6,7 @@ import { emptyDelta, hooks, riseSpot } from './floor.js';
 import { STARTING_CREW, newCrewMember, HEROES, SECRET, liveTowers } from './crew.js';
 import { mapClear, ensure, toBits, bits } from './blackbox.js';
 import { Rng, hash } from './rng.js';
+import { identityFor, makeNewcomer, migrateCrew } from './newcomers.js';
 import { newKindsFor } from './mobs.js';
 import { rules, respawnsActive, refillPlan, restockList, floorExempt, bankRound, respawn } from './respawn.js';
 
@@ -56,10 +57,13 @@ export class Tower {
   nextUp() { return this.ready()[0] || null; }
   deepestLanding() { return this.landingsPowered.length ? Math.max(...this.landingsPowered) : 0; }
 
-  addCrew(heroId, status = 'ready') {
-    const same = this.crew.filter((c) => c.hero === heroId).length;
-    const c = newCrewMember(heroId, this.crew.length + 1, same);
+  // A hero type joins: the hero themselves the first time they're in this
+  // tower's crew, else a newcomer who fights like them (newcomers.js), their
+  // name, voice and look from `key` (the rescue's id, or the entry's) and the seed.
+  addCrew(heroId, status = 'ready', key = null) {
+    const c = newCrewMember(heroId, this.crew.length + 1);
     c.id = `c${this.crew.length + 1}`;
+    makeNewcomer(c, identityFor(this, heroId, key ?? c.id));
     c.status = status;
     this.crew.push(c);
     return c;
@@ -67,7 +71,7 @@ export class Tower {
 
   // A rescued survivor (or a woken secret hero) joins the crew for this tower.
   rescue(heroId, floor, spotId) {
-    const c = this.addCrew(heroId, 'ready');
+    const c = this.addCrew(heroId, 'ready', spotId);
     c.rescuedOn = floor;
     // the Workshop's extra heart reaches rescued survivors too
     const kit = this.liveFloor?.ctx?.kit;
@@ -79,7 +83,6 @@ export class Tower {
       this.foundNow = { ...(this.foundNow || {}), [heroId]: true };
       if (isNew && typeof window !== 'undefined' && window.__app?.found) { try { window.__app.found(heroId); } catch (e) { /* m4 hook */ } }
     }
-    void spotId;
     return c;
   }
 
@@ -219,13 +222,13 @@ export class Tower {
         if (sp.roomId !== ar) { rise = sp; break; }
       }
     }
-    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, roomId: rise.roomId, x: Math.round(rise.x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, dead: false, seen: false });
+    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, ...(c.look ? { look: c.look } : {}), roomId: rise.roomId, x: Math.round(rise.x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, dead: false, seen: false });
     else drops.forEach((q, k) => d.items.push({ id: `${floor}-drop-${c.id}-${k}`, ...q, roomId, x: Math.round(x) + k * 10 }));
     c.keys = []; c.heavy = null;
     if (floor === this.height) this.streetAttempts++;
     this.spare = { life: this.lifeNo + 1, floor }; // the next life finds this floor as it was left
     const rooms = this.newRooms ? this.newRooms.size : 0;
-    this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, rooms, floor, killer, banked, overload: !!overload, wreck: !!HEROES[c.hero].robot, newRooms: [...(this.newRooms || [])] };
+    this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, look: c.look || 0, rooms, floor, killer, banked, overload: !!overload, wreck: !!HEROES[c.hero].robot, newRooms: [...(this.newRooms || [])] };
     this.out = null;
     if (!this.alive().length) this.fallen = true;
     return this.lastSummary;
@@ -238,7 +241,7 @@ export class Tower {
     c.status = 'ready'; c.aliveOnRoof = true;
     this.rodeUp = { life: this.lifeNo, crewId: c.id, reached: (this.out.reached || []).slice(), start: this.out.start ?? null, drifted: !!this.out.drifted };
     const banked = this.bank();
-    this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, rooms: this.newRooms ? this.newRooms.size : 0, floor: this.out.floor, alive: true, banked, newRooms: [...(this.newRooms || [])] };
+    this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, look: c.look || 0, rooms: this.newRooms ? this.newRooms.size : 0, floor: this.out.floor, alive: true, banked, newRooms: [...(this.newRooms || [])] };
     this.out = null;
     // they go first again
     this.crew = [c, ...this.crew.filter((q) => q !== c)];
@@ -291,6 +294,12 @@ export class Tower {
       for (let i = 0; i < 16; i++) if (d.seen & (1 << i)) seen.push(i);
       t.floors[n] = { ...emptyDelta(), ...d, seen, known: bits(d.known), peek: bits(d.peek) };
       if (d.respawn) { const r = (t.floors[n].respawn = { ...d.respawn }); for (const [k, v] of Object.entries({ rooms: [], dead: [], woken: [], moved: {}, calm: [], taken: [], restocked: [], swept: [], heard: {}, lit: [] })) if (!(k in r)) r[k] = v; }
+    }
+    // an older save's duplicates ("Mags II") are newcomers now: their risen bodies and the radio's last report follow
+    if (migrateCrew(t)) {
+      for (const d of Object.values(t.floors)) for (const r of d.risen || []) { const c = t.crewById(r.crewId); if (c && c.persona) { r.name = c.name; r.look = c.look; } }
+      const ls = t.lastSummary, c = ls && t.crewById(ls.crewId);
+      if (c && c.persona) { ls.name = c.name; ls.look = c.look; }
     }
     return t;
   }

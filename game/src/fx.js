@@ -144,7 +144,7 @@ export class Fx {
       case 'bigDeath': this.white = 3; this.shake(8); this.word(e.x, e.y - 20, 'TIMBER!', PAL.yellow, 3); this.quip(floor); return true;
       case 'shake': this.shake(e.mag || 3); return true;
       case 'heal': for (let k = 0; k < (e.drain ? 4 : 8); k++) this.part((e.fromX ?? e.x) + cr.range(-5, 5), (e.fromY ?? e.y) + cr.range(-4, 4), e.drain ? (e.x - e.fromX) * cr.range(1.5, 2.5) : cr.range(-20, 20), e.drain ? -40 : cr.range(-50, -20), 0.5, e.drain ? '#ff4a6a' : PAL.green, 1, e.drain ? 0 : -20); if (!e.drain) this.texts.push({ x: e.x, y: e.y - 4, s: '+', c: PAL.green, life: 0.8, max: 0.8 }); return true;
-      case 'rescue': this.slides.push({ hero: e.hero, name: e.name, line: e.line, t: 0, life: 3.6, secret: e.secret }); this.say(e.line, { x: e.x, y: ROOM_H, face: 1 }); for (let k = 0; k < 16; k++) this.part(e.x, 50, cr.range(-90, 90), cr.range(-130, 0), cr.range(0.3, 0.7), k % 2 ? PAL.yellow : PAL.green, 1, 300); this.word(e.x, 26, e.secret ? 'SECRET!' : 'RESCUED!', PAL.green, 2); return true;
+      case 'rescue': this.slides.push({ hero: e.hero, look: e.look, name: e.name, line: e.line, t: 0, life: 3.6, secret: e.secret }); this.say(e.line, { x: e.x, y: ROOM_H, face: 1 }); for (let k = 0; k < 16; k++) this.part(e.x, 50, cr.range(-90, 90), cr.range(-130, 0), cr.range(0.3, 0.7), k % 2 ? PAL.yellow : PAL.green, 1, 300); this.word(e.x, 26, e.secret ? 'SECRET!' : 'RESCUED!', PAL.green, 2); return true;
       case 'alarm': this.flash = Math.max(this.flash, 0.5); this.flashColor = '200,20,20'; this.alarmT = 2.5; return true;
       case 'siegeStart': this.word(e.x, 30, 'LOCKDOWN!', PAL.red, 3); this.shake(4); this.alarmT = 1.5; this.showBanner('LOCKDOWN!', `SURVIVE ${e.of || 3} WAVES`, PAL.red, { life: 2.6, subScale: 2, small: `${e.liftAt || 45} SECONDS ON THE CLOCK` }); return true;
       // a wave's telegraph: "!" where they'll come in, pounding dust (wave 1 sits under the LOCKDOWN banner)
@@ -310,7 +310,7 @@ export class Fx {
   quip(floor, chance = 1, calm = false) {
     const h = floor?.hero;
     if (!h || h.dead || this.bubbles.length || (this.quipT || 0) > 0 || floor.siege?.state === 'on' || !cr.chance(chance)) return; // never mid-siege: a wave cleared isn't the end
-    const q = (calm && HEROES[h.def?.id]?.quipsCalm) || HEROES[h.def?.id]?.quips;
+    const q = (calm && h.def?.quipsCalm) || h.def?.quips || HEROES[h.def?.id]?.quips; // a newcomer's def has their own
     if (!q) return;
     this.quipT = 9;
     this.later.push({ t: 0.5, say: cr.pick(q) });
@@ -455,7 +455,7 @@ export class Fx {
     if (this.chargeSaid || !h?.def?.lines?.overload) return;
     this.chargeSaid = true;
     this.say(h.def.lines.overload, h, Math.max(0.6, 1.9 - (h.overloadT || 0)));
-    audio.voice(h.def.id, 'overload');
+    audio.voice(h.def.vo || h.def.id, 'overload');
   }
   // ------------------------------------------------------------ the Overload
   // Charge (drawn from the hero's hold), a frozen scan (a vertical sweep line,
@@ -952,7 +952,7 @@ export class Fx {
       const k = sl.t < 0.3 ? sl.t / 0.3 : sl.t > sl.life - 0.4 ? (sl.life - sl.t) / 0.4 : 1;
       const w = 210, x = Math.round(-w + (w + 8) * (1 - (1 - k) * (1 - k))), y = 196;
       rect(x, y, w, 40, 'rgba(10,13,22,0.92)'); rect(x, y, w, 1, PAL.green); rect(x, y + 39, w, 1, PAL.green); rect(x + w - 1, y, 1, 40, PAL.green);
-      const pi = portrait(sl.hero);
+      const pi = portrait(sl.look || sl.hero);
       rect(x + 4, y + 4, 32, 32, PAL.ink);
       if (pi) img(pi, x + 5, y + 5, { sx: 17, sy: 4, sw: 30, sh: 30 }); else rect(x + 5, y + 5, 30, 30, HEROES[sl.hero]?.color || PAL.grey);
       text(sl.secret ? `${sl.name} joins!` : `${sl.name} rescued`, x + 42, y + 6, PAL.white);

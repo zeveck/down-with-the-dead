@@ -9,6 +9,7 @@ import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
 import { painting } from './menus.js';
 import { CATALOGUE, TABS, HERO_INFO, owned, visible, blocker, buy, nextBuy } from '../workshop.js';
+import { lookOf, linesOf, PERSONAS } from '../newcomers.js';
 import { applyUnlocks, setDeadMans, kitHearts } from '../hooks.js';
 import { HEROES, WEAPONS } from '../crew.js';
 import { cosmetic as cr } from '../rng.js';
@@ -172,11 +173,11 @@ export class CrewCardScreen {
     const W = view.W, px = Math.round(W / 2 - 200);
     drawPanel(px, 14, 400, 244, 0.96);
     // portrait (2x) and the sprite in its weapon colours
-    const pi = portrait(c.hero);
+    const pi = portrait(lookOf(c));
     rect(px + 14, 26, 132, 132, PAL.ink);
     if (pi) { const g = ctx2d(); g.save(); g.imageSmoothingEnabled = false; g.drawImage(pi, px + 16, 28, 128, 128); g.restore(); }
     frame(px + 14, 26, 132, 132, PAL.orange);
-    { const g = ctx2d(); g.save(); g.translate(px + 80, 240); g.scale(2, 2); drawHeroPose(c.hero, Math.floor(this.t / 2) % 2 ? 'shoot' : 'idle', 0, 0, 1, this.t, { variant: c.weapon === 'alt' ? 'alt' : 'base' }); g.restore(); rect(px + 40, 240, 80, 2, 'rgba(0,0,0,0.4)'); }
+    { const g = ctx2d(); g.save(); g.translate(px + 80, 240); g.scale(2, 2); drawHeroPose(lookOf(c), Math.floor(this.t / 2) % 2 ? 'shoot' : 'idle', 0, 0, 1, this.t, { variant: c.weapon === 'alt' ? 'alt' : 'base' }); g.restore(); rect(px + 40, 240, 80, 2, 'rgba(0,0,0,0.4)'); }
     const tx = Math.round(W / 2 - 40);
     text(c.name.toUpperCase(), tx, 26, PAL.yellow, 'left', PAL.ink, 2);
     const max = c.maxHearts ?? info.hearts * 2;
@@ -184,10 +185,17 @@ export class CrewCardScreen {
     text(c.status === 'ready' ? (c.aliveOnRoof ? 'Back on the roof' : 'Ready') : c.status, tx + (max / 2) * 9 + 6, 45, PAL.grey);
     let y = 58;
     const line = (a, b, col = PAL.white) => { text(a, tx, y, PAL.grey); const ls = wrap(b, 196); ls.forEach((l, k) => text(l, tx + 0, y + 9 + k * 8, col)); y += 13 + ls.length * 8; };
+    const P = c.persona && PERSONAS[c.persona];
+    if (P) {
+      // a newcomer: whose kit they carry, with that hero's face
+      const hp = portrait(c.hero);
+      if (hp) { rect(tx, y - 2, 14, 14, PAL.ink); img(hp, tx + 1, y - 1, { sx: 30, sy: 14, sw: 12, sh: 12 }); frame(tx, y - 2, 14, 14, '#5a606e'); }
+      text(`Fights like ${def.name}`, tx + 18, y + 2, PAL.orange); y += 16;
+    }
     line('Special', `${info.special}: ${info.specialText}`);
     text('Signature takedown:', tx, y, PAL.grey); text(info.takedown, tx + textWidth('Signature takedown:') + 4, y, '#9ae8ff'); y += 12;
-    line('Bio', info.bio);
-    const say = def?.lines?.out;
+    line('Bio', P ? `${P.bio}.` : info.bio);
+    const say = linesOf(c)?.out;
     // the set-out line only where it fits above the weapon row
     if (say && y + 9 + wrap(`"${say}"`, 196).length * 8 <= 137) line('Setting out', `"${say}"`, PAL.cyan);
     if (!this.app.slot.unlocks.weapons.includes(c.hero)) { const full = `Alternate: ${info.alt}, in the Workshop`; text(textWidth(full) <= px + 392 - tx ? full : `Alternate: ${info.alt}`, tx, 140, '#8a8f9c'); }

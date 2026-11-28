@@ -59,7 +59,7 @@ Three toggles in **Settings** (and on **Tower Select**, under "The way back") de
 
 ## The crew
 
-Eight heroes, each with their own gun, special move and one-liners: Deuce (dual pistols), Mags (shotgun), Whisper (silenced pistol), Kaboom (grenade launcher), Patch (nail gun), and Nick "Bare Knuckles" Kowalczyk, a barefoot off-duty cop trapped somewhere in the top floors of every tower. Two more are secrets: search the tower the right way to find them.
+Eight heroes, each with their own gun, special move and one-liners: Deuce (dual pistols), Mags (shotgun), Whisper (silenced pistol), Kaboom (grenade launcher), Patch (nail gun), and Nick "Bare Knuckles" Kowalczyk, a barefoot off-duty cop trapped somewhere in the top floors of every tower. Two more are secrets: search the tower the right way to find them. Rescue someone who isn't one of them and you get a newcomer: a new face and voice who fights like one of your heroes.
 
 | | |
 |---|---|

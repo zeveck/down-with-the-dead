@@ -18,6 +18,7 @@ import './pwa.js';
 import { ARSENAL, ARSENAL_IDS } from './arsenal.js';
 import { pointer, beginFrame, buttonsShown } from './ui.js';
 import { HEROES } from './crew.js';
+import { linesOf, voiceOf } from './newcomers.js';
 import { prefs as settingsPrefs, noteDeepest, noteWin, HKEY } from './settings.js';
 import { applyUnlocks, kitHearts, hooksReport, setDeadMans } from './hooks.js';
 import { unlockedHeroes } from './workshop.js';
@@ -232,14 +233,14 @@ const app = {
     const c = this.tower.sendOut(crewId);
     if (freshLife && this.slot.unlocks.kit.medkit) c.medkit = true;
     c.deadMans = this.slot.unlocks.overload >= 3 && !c.deadMansOff; setDeadMans(c.deadMans);
-    const line = HEROES[c.hero]?.lines?.out;
+    const line = linesOf(c)?.out;
     const start = () => {
       const fl = landing || 1;
       const x = landing ? this.tower.gen.elevatorX : null;
       this.play = new PlayScreen(this, { floor: fl, entryKind: landing ? 'elevator' : 'stairs', x });
       this.setScreen(this.play);
       this.play.startIntro(line); // the hero shot, then the set-out line
-      audio.voice(c.hero, 'setout');
+      audio.voice(voiceOf(c), 'setout');
     };
     this.setScreen(new RideScreen(this, 0, landing, start));
   },

@@ -12,6 +12,7 @@ import { prefs, saveSettings, HKEY, hintsOn, setHints, RESTOCK_LABEL } from '../
 import { RESTOCKS } from '../respawn.js';
 import { painting, logo } from './menus.js';
 import { HERO_INFO, unlockedHeroes } from '../workshop.js';
+import { SECRET } from '../crew.js';
 import { slotLine } from '../main.js';
 import { pwa } from '../pwa.js';
 
@@ -169,7 +170,7 @@ export class TowerSelectScreen {
     const n = this.crew.length, cw = 88; // room for "5 hearts" clear of the rivets
     // the way back's box sits bottom right; the crew centre in what's left when they'd reach it
     const ww = 112, wx = view.W - (view.safeR || 0) - 6 - ww, ccx = cx + (n * (cw + 4)) / 2 > wx - 4 ? (wx - 4) / 2 : cx;
-    this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(ccx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 228, w: cw, h: tapH(28), act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
+    this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: this.crew.indexOf(h) < i ? `Newcomer (fights like ${HERO_INFO[h].name})` : HERO_INFO[h].name, x: Math.round(ccx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 228, w: cw, h: tapH(28), act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h, i), silent: true }));
     out.push({ id: 'back', label: 'Back', x: 6, y: touchUI() ? 3 : 6, w: 60, h: tapH(16), act: () => this.app.toTitle() });
     // the way back, shown and changed here too (bottom right, by the crew)
     const wh = Math.max(48, tapH(28));
@@ -178,7 +179,10 @@ export class TowerSelectScreen {
   }
   cycle(i) {
     const p = this.pool;
-    this.crew[i] = p[(p.indexOf(this.crew[i]) + 1) % p.length];
+    // a secret hero is one person: never picked twice (other types: a second pick is a newcomer)
+    let k = p.indexOf(this.crew[i]);
+    for (let n = 0; n < p.length; n++) { k = (k + 1) % p.length; if (!SECRET.includes(p[k]) || !this.crew.some((q, j) => j !== i && q === p[k])) break; }
+    this.crew[i] = p[k];
     audio.play('ui');
   }
   update(dt) { this.t += dt; if (backPressed()) { if (this.way) { this.way = false; this.board.focus = 'way'; return; } this.app.toTitle(); return; } this.board.update(dt, this.items()); }
@@ -210,12 +214,13 @@ export class TowerSelectScreen {
       rect(x - 1, by + 11, 3, 2, PAL.green);
     }
   }
-  drawCrew(r, f, d, h) {
+  // a second pick of the same type is a newcomer who fights like them (named when the tower starts)
+  drawCrew(r, f, d, h, i = 0) {
     drawPanel(r.x, r.y, r.w, r.h, f ? 1 : 0.85);
     if (f) frame(r.x, r.y, r.w, r.h, PAL.yellow);
     const pi = portrait(h);
     if (pi) img(pi, r.x + 3, r.y + 3, { sx: 24, sy: 13, sw: 22, sh: 22 }); // the face, not the hair
-    text(HERO_INFO[h].name.split(' ').pop(), r.x + 27, r.y + 8, f ? PAL.yellow : PAL.white);
+    text(this.crew.indexOf(h) < i ? 'Newcomer' : HERO_INFO[h].name.split(' ').pop(), r.x + 27, r.y + 8, f ? PAL.yellow : PAL.white);
     text(`${HERO_INFO[h].hearts + (this.app.slot.unlocks.kit.heart ? 1 : 0)} hearts`, r.x + 27, r.y + 17, PAL.grey);
   }
   draw() {

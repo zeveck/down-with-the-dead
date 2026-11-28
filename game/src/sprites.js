@@ -5,6 +5,7 @@
 //   party0..3 (party-goer recolours of the shambler), dark (silhouette).
 import { A, im } from './assets.js';
 import { ctx2d } from './render.js';
+import { lookPixels, headMask, LOOKS } from './newcomers.js';
 
 const WEAPON_RAMP = [[170, 182, 210], [100, 111, 140], [44, 50, 70]]; // hi, mid, lo
 // Alternate weapons: each hero's own ramp (hi, mid, lo).
@@ -21,14 +22,41 @@ const ALT_RAMP = {
 const PARTY = [[26, 26, 34], [138, 26, 74], [26, 58, 106], [106, 90, 26]];
 const cache = new Map();
 
-export function charDef(id) { return A.sprites?.[id] || null; }
+// A newcomer wears their type's sprites recoloured: the id 'mags~3' is Mags's
+// sheets in newcomer look 3 (newcomers.js LOOKS), 'risen-mags~3' their risen body.
+const splitLook = (id) => { const k = id.indexOf('~'); return k < 0 ? [id, 0] : [id.slice(0, k), +id.slice(k + 1) || 0]; };
+const typeOf = (base) => (base.startsWith('risen-') ? base.slice(6) : base);
+export function charDef(id) { return A.sprites?.[splitLook(id)[0]] || null; }
+
+// The look's recoloured sheet (a canvas, built once per id): exact colour
+// swaps, nearest-neighbour, so the outline and the pixel grid stay as drawn.
+function lookSheet(id) {
+  const key = `${id}|look`;
+  if (cache.has(key)) return cache.get(key);
+  const [base, look] = splitLook(id);
+  const def = A.sprites?.[base], src = def && im(`sprites/${def.sheet}`);
+  if (!src) return null;
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  const frames = [];
+  for (const [name, an] of Object.entries(def.animations)) for (const fr of an.frames) frames.push({ fr, crawl: name === 'crawl', ball: name === 'special' && def.special === 'roll' });
+  const mask = headMask(d.data, d.width, d.height, frames, LOOKS[typeOf(base)]?.headRows);
+  lookPixels(d.data, d.width, d.height, typeOf(base), look, (x, y) => mask[y * d.width + x] === 1, base.startsWith('risen-') ? 'risen' : 'sprite');
+  g.putImageData(d, 0, 0);
+  cache.set(key, c);
+  return c;
+}
 
 // The sheet for a character in a variant (a canvas, built once).
 export function sheetOf(id, variant = 'base') {
   const key = `${id}|${variant}`;
   if (cache.has(key)) return cache.get(key);
   const def = charDef(id);
-  const src = def && im(`sprites/${def.sheet}`);
+  const [base, look] = splitLook(id);
+  const src = def && (look ? lookSheet(id) : im(`sprites/${def.sheet}`));
   if (!src) return null;
   if (variant === 'base') { cache.set(key, src); return src; }
   const c = document.createElement('canvas');
@@ -44,7 +72,7 @@ export function sheetOf(id, variant = 'base') {
   }
   // the new zombies: zone variants (v:<name>) and elites (e:<name>), joined by '|'
   if (variant.includes(':')) { mobSheet(id, def, g, d, variant); cache.set(key, c); return c; }
-  const ramp = ALT_RAMP[id];
+  const ramp = ALT_RAMP[base];
   const party = variant.startsWith('party') ? PARTY[+variant.slice(5) % PARTY.length] : null;
   for (let i = 0; i < px.length; i += 4) {
     if (px[i + 3] === 0) continue;
@@ -130,12 +158,30 @@ export function handPoint(id, animName, fi, x, feetY, face = 1, front = false) {
   return { x: Math.round(x + (hx - ax) * face), y: Math.round(feetY - (def.feetRow + 1) + hy) };
 }
 
-export function portrait(heroId) { const d = charDef(heroId); return d?.portrait ? im(d.portrait) : null; }
+export function portrait(heroId) {
+  const d = charDef(heroId);
+  const src = d?.portrait ? im(d.portrait) : null;
+  const [base, look] = splitLook(heroId);
+  if (!src || !look) return src;
+  const key = `${heroId}|portrait`;
+  if (cache.has(key)) return cache.get(key);
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height);
+  // the portrait's head: the rows above its type's shoulder line (newcomers.js portraitHead)
+  const hy = Math.round((LOOKS[base]?.portraitHead ?? 64) * src.height / 64);
+  lookPixels(px.data, px.width, px.height, base, look, (x, y) => y < hy, 'portrait');
+  g.putImageData(px, 0, 0);
+  cache.set(key, c);
+  return c;
+}
 
 // Which sprite a zombie wears. Kinds whose behaviour still stands in
 // (milestone 3) already show as themselves.
 export function zombieSprite(z) {
-  if (z.type === 'risen' && z.hero && charDef(`risen-${z.hero}`)) return `risen-${z.hero}`;
+  if (z.type === 'risen' && z.hero && charDef(`risen-${z.hero}`)) return z.look ? `risen-${z.hero}~${z.look}` : `risen-${z.hero}`; // a risen newcomer keeps their colours
   const k = z.shownType || z.type;
   if (k === 'swarm') return 'crawler-small';
   if (charDef(k)) return k;

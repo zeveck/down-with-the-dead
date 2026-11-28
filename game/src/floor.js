@@ -10,15 +10,16 @@ import {
 } from './consts.js';
 import { stepBody, aabb, overlap } from './physics.js';
 import { Rng, hash } from './rng.js';
-import { WEAPONS, HEROES, HEAVY, progress, weaponIdOf, maxHeartsOf } from './crew.js';
+import { WEAPONS, HEROES, HEAVY, progress, weaponIdOf, maxHeartsOf, SECRET as SECRET_IDS } from './crew.js';
 import { blackbox, onSeen, onVisit, ensure, revealAll, revealPlans } from './blackbox.js';
-import { reachesExit } from './graph.js';
+import { reachesExit, ducts, ceilOf } from './graph.js';
 import { ARSENAL } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
 import { drumsMethods } from './drumsfloor.js';
 import { MOB_ZT, MOB_NAMES, drumX } from './mobs.js';
 import { respawn, respawnsActive, restockAmount, PAY, PAY_CHAIN_GAP, chainMult } from './respawn.js';
+import { identityFor, linesOf, voiceOf, lookOf } from './newcomers.js';
 
 // The live tower and floor, for the parts of a floor that reach past it
 // (rescues join the crew, cameras light other floors). Tower sets `tower`.
@@ -74,6 +75,8 @@ export class Floor {
     this.map = ctx.map;
     ensure(this.map, this.d);
     onVisit(this.map, fd);
+    // the ducts as built: joined runs (graph.ducts, issue #1), indexed by any fd.vents index
+    this.vents = ducts(fd).byVent;
     this.buildGeometry();
     this.buildEntities();
     this.hero = this.makeHero(ctx);
@@ -94,7 +97,7 @@ export class Floor {
     solids.push({ x0: -20, y0: -20, x1: 0, y1: ROOM_H, k: 'outer' });
     solids.push({ x0: FLOOR_W, y0: -20, x1: FLOOR_W + 20, y1: ROOM_H, k: 'outer' });
     for (const r of fd.rooms) {
-      solids.push({ x0: r.x0, y0: -20, x1: r.x1, y1: r.ceil, k: 'ceil' });
+      solids.push({ x0: r.x0, y0: -20, x1: r.x1, y1: ceilOf(fd, r), k: 'ceil' }); // a bridged room's duct lowers it too
       for (const p of r.props) {
         if (p.solid) solids.push({ x0: p.x0, y0: ROOM_H - p.h, x1: p.x1, y1: ROOM_H, k: 'prop' });
         else if (p.plat) plats.push({ x0: p.x0, x1: p.x1, y: ROOM_H - p.h });
@@ -179,7 +182,7 @@ export class Floor {
       // never standing on the way the hero comes in (an older save, or one that walked there)
       const ex = this.ctx.entryX;
       if (ex != null && Math.abs(rz.x - ex) < RISE_CLEAR) { const sp = riseSpot(this.fd, rz.roomId, rz.x, [ex]); rz.x = sp.x; rz.roomId = sp.roomId; }
-      this.zombies.push(this.makeZombie({ id: rz.id, type: 'risen', x: rz.x, room: rz.roomId, asleep: false, face: 1, hero: rz.hero, risenOf: rz }));
+      this.zombies.push(this.makeZombie({ id: rz.id, type: 'risen', x: rz.x, room: rz.roomId, asleep: false, face: 1, hero: rz.hero, look: rz.look || 0, risenOf: rz }));
     }
     // drift-ins and burst-tank bloaters: zombies made after the seed, saved as they are
     for (const q of d.drift) {
@@ -244,6 +247,7 @@ export class Floor {
     this.items = [...(fd.items || []).filter((q) => !taken.has(q.id)), ...d.items.map((q) => ({ ...q, room: q.roomId, dropped: true }))];
     const rescued = new Set(d.rescued);
     this.survivors = (fd.survivors || []).filter((v) => !rescued.has(v.id)).map((v) => ({ ...v, hero: this.survivorHero(v) }));
+    this.survivorLooks();
     this.traps = fd.traps || [];
     this.bays = (fd.bays || []).map((q) => ({ ...q, on: sw.has(q.id) }));
     this.coffins = (fd.coffins || []).map((q) => ({ ...q, open: sw.has(q.id) }));
@@ -307,22 +311,39 @@ export class Floor {
 
   // Who a survivor is: Nick on his floor, the right secret in its spot,
   // else a seeded pick from the unlocked types.
+  // A secret hero already in this tower's crew isn't trapped twice: that roll
+  // goes to one of the other types (a newcomer; newcomers.js).
   survivorHero(v) {
     if (v.why === 'nick') return 'nick';
     const types = progress.rescueTypes();
-    return types[hash(this.ctx.seed, 'rescue', v.id) % types.length];
+    const t = types[hash(this.ctx.seed, 'rescue', v.id) % types.length];
+    const crew = this.tower?.crew || [];
+    if (SECRET_IDS.includes(t) && crew.some((c) => c.hero === t)) {
+      const plain = types.filter((q) => !SECRET_IDS.includes(q));
+      return plain[hash(this.ctx.seed, 'rescue2', v.id) % plain.length];
+    }
+    return t;
+  }
+  // Who each trapped survivor is (the hero, or a newcomer in their colours), as the crew stands now.
+  survivorLooks() {
+    const T = this.tower;
+    for (const v of this.survivors) {
+      if (v.why === 'secret') continue;
+      const id = T ? identityFor(T, v.hero, v.id) : null;
+      v.look = id ? id.look : 0; v.newcomer = id;
+    }
   }
 
   makeZombie(z) {
     const k = zkind(z.type);
     const T = ZT[k];
     const out = {
-      id: z.id, type: k, shownType: z.type, party: !!z.party, hero: z.hero || null, risenOf: z.risenOf || null,
+      id: z.id, type: k, shownType: z.type, party: !!z.party, hero: z.hero || null, look: z.look || 0, risenOf: z.risenOf || null,
       x: z.x, y: ROOM_H, w: T.w, h: T.h, vx: 0, vy: 0, onGround: true,
       hp: T.hp, maxHp: T.hp, face: z.face || 1, room: z.room,
       asleep: !!z.asleep, aware: !!z.awake, alert: 0, notice: 0, wakeT: 0, stun: 0, bite: 0, biteCd: 0,
       lunge: 0, lungeCd: 0, turnT: 2 + this.rng.next() * 4, wanderT: 0, wanderDir: 0, lost: 0, flash: 0, knock: 0, horde: !!z.horde,
-      wave: !!z.wave, vent: z.vent ?? null, shriek: 0, shrieked: false, charge: null, chargeCd: 1, seen: false,
+      wave: !!z.wave, vent: z.vent != null ? (this.vents[z.vent]?.i ?? z.vent) : null, shriek: 0, shrieked: false, charge: null, chargeCd: 1, seen: false,
     };
     if (out.vent !== null) out.y = DUCT_H - 1;
     this.mobInit(out, z);
@@ -339,7 +360,7 @@ export class Floor {
       useTarget: null, killer: null, lastRoom: -1, shield: 0, uvT: 0, acidT: 0, glassT: 0, burst: 0, burstT: 0, mistDoor: null,
     };
     if (ctx.entryKind === 'vent') {
-      const v = this.fd.vents.find((q) => ctx.entryX >= q.x0 && ctx.entryX <= q.x1);
+      const v = ducts(this.fd).runs.find((q) => ctx.entryX >= q.x0 && ctx.entryX <= q.x1);
       h.ventIdx = v ? v.i : -1;
       h.y = DUCT_H - 1;
     }
@@ -853,7 +874,7 @@ export class Floor {
     const h = this.hero, c = this.crew;
     const out = [];
     if (h.state === 'vent') {
-      const v = this.fd.vents[h.ventIdx];
+      const v = this.vents[h.ventIdx];
       for (const g of v.grates) if (Math.abs(g.x - h.x) < 12) out.push({ k: 'ventOut', x: g.x, label: 'Drop out', d: Math.abs(g.x - h.x), g });
       for (const z of this.zombies) if (z.vent === h.ventIdx && z.asleep && Math.abs(z.x - h.x) < 16) out.push({ k: 'takedown', z, label: 'Takedown', d: Math.abs(z.x - h.x) });
       out.sort((a, b) => a.d - b.d);
@@ -889,7 +910,7 @@ export class Floor {
       if (f.t === 'escTop') out.push({ k: 'escDown', f, label: 'Escalator down', d: dist });
       if (f.t === 'escBottom') out.push({ k: 'escUp', f, label: 'Escalator up', d: dist, upward: true, hold: true });
     }
-    for (const v of this.fd.vents) for (const g of v.grates) {
+    for (const v of ducts(this.fd).runs) for (const g of v.grates) {
       const dist = Math.abs(g.x - h.x);
       if (dist < 10 && h.y - h.h <= DUCT_H + 30) {
         out.push(h.def.noVents ? { k: 'big', label: 'Too big to fit', d: dist } : { k: 'ventIn', g, v, label: 'Vent', d: dist, upward: true });
@@ -1052,7 +1073,7 @@ export class Floor {
     this.emit({ t: 'doorOpen', x: q.x, kind: 'lockdown' });
   }
   uvOff(u) { u.on = false; if (!this.d.uvOff.includes(u.id)) this.d.uvOff.push(u.id); this.emit({ t: 'uvOff', x: u.x }); }
-  breakUv(u) { this.uvOff(u); this.sfx('glass-crunch'); this.emit({ t: 'uvBreak', x: u.x, y: (this.fd.rooms[u.room].ceil || 0) + 6 }); }
+  breakUv(u) { this.uvOff(u); this.sfx('glass-crunch'); this.emit({ t: 'uvBreak', x: u.x, y: ceilOf(this.fd, this.fd.rooms[u.room]) + 6 }); }
 
   useCameras(cam) {
     this.useSwitch(cam.id);
@@ -1117,8 +1138,11 @@ export class Floor {
     const c = T ? T.rescue(hero, this.n, v.id) : null;
     this.hero._victoryT = this.t;
     this.sfx('rescue-fanfare');
-    this.emit({ t: 'voice', hero, kind: 'rescued' });
-    this.emit({ t: 'rescue', hero, name: c ? c.name : HEROES[hero].name, line: HEROES[hero].lines.rescued, x: v.x, secret: v.why === 'secret' || hero === 'nick' });
+    // a newcomer says their own line in their own voice
+    this.emit({ t: 'voice', hero: c ? voiceOf(c) : hero, kind: 'rescued' });
+    this.emit({ t: 'rescue', hero, look: c ? lookOf(c) : hero, name: c ? c.name : HEROES[hero].name, line: (c ? linesOf(c) : HEROES[hero].lines).rescued, x: v.x, secret: v.why === 'secret' || hero === 'nick', newcomer: !!(c && c.persona) });
+    // the others still trapped here: who they are may have changed (a second of the same type)
+    this.survivorLooks();
     // some survivors hand over a found weapon (decided when the tower was built)
     if (v.weapon && ARSENAL[v.weapon]) this.handOver(v.weapon, c ? c.name : HEROES[hero].name);
   }
@@ -1157,7 +1181,8 @@ export class Floor {
 
   updateVent(inp, dt) {
     const h = this.hero;
-    const v = this.fd.vents[h.ventIdx];
+    const v = this.vents[h.ventIdx];
+    h.ventIdx = v.i; // the joined run's own index (a tool may have set an old fd.vents one)
     let mv = 0;
     if (inp.held('left')) mv -= 1;
     if (inp.held('right')) mv += 1;
@@ -1676,7 +1701,7 @@ export class Floor {
   // A crawler in a vent: wakes and comes for a hero in the same duct.
   ventZombie(z, dt) {
     const h = this.hero;
-    const v = this.fd.vents[z.vent];
+    const v = this.vents[z.vent];
     const same = h.state === 'vent' && h.ventIdx === z.vent && !h.dead;
     if (z.stun > 0) { z.stun -= dt; return; }
     if (z.asleep) { if (same && Math.abs(h.x - z.x) < 40) this.wake(z, 'near'); return; }
@@ -1716,7 +1741,7 @@ export class Floor {
       b.px = b.x; b.py = b.y;
       let dead = b.travelled > b.range;
       if (b.vent) {
-        const v = this.fd.vents[this.hero.ventIdx] || this.fd.vents.find((q) => b.x >= q.x0 && b.x <= q.x1);
+        const v = this.vents[this.hero.ventIdx] || ducts(this.fd).runs.find((q) => b.x >= q.x0 && b.x <= q.x1);
         if (!v || b.x < v.x0 || b.x > v.x1) dead = true;
         if (!dead) for (const z of this.zombies) if (z.vent !== null && Math.abs(z.x - b.x) < z.w / 2 + 1) { this.damageZombie(z, b.dmg, Math.sign(b.vx), !b.silent); dead = true; break; }
         if (!dead) out.push(b);

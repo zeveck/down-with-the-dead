@@ -665,7 +665,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     if (!vis(v.x - 20, v.x + 20) || !litAt(v.x)) continue;
     const X = sx(v.x, cam);
     const face = floor.hero.x < v.x ? -1 : 1;
-    drawFrame(v.hero, 'idle', 0, X, oy + F, face, { breathe: Math.floor(t * 1.6 + v.x) % 2 });
+    drawFrame(v.look ? `${v.hero}~${v.look}` : v.hero, 'idle', 0, X, oy + F, face, { breathe: Math.floor(t * 1.6 + v.x) % 2 }); // a newcomer in their colours
     const k = (t + v.x * 0.01) % 3;
     if (k < 1.4) {
       // the shout stays inside the room, clear of the door frames on its walls
@@ -931,7 +931,7 @@ export function heroPose(h, t) {
 }
 
 export function drawHero(h, cam, oy, t, opts = {}) {
-  const id = h.def.id;
+  const id = h.def.sprite || h.def.id; // a newcomer: their recoloured sheets ('mags~3')
   const X = sx(h.x, cam), Y = oy + Math.round(h.y);
   const pose = heroPose(h, t);
   let variant = opts.crew?.weapon === 'alt' ? 'alt' : 'base';

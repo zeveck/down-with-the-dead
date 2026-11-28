@@ -193,3 +193,16 @@ Running total (flat rates): $43.23 + $8.64 = **$51.87**
 Images: 1 imagegen2 image, about $0.055 of tokens; at the flat $0.08 an image $0.08.
 
 Running total (flat rates): $51.87 + $0.08 = **$51.95**
+
+## Named newcomers' voices (2026-11-28, request 71)
+
+16 newcomer personas, 3 lines each (set out, rescued, Overload): audio/vo/newcomer-<persona>-<kind>.mp3, 48 files, listed in audio/manifest.json (`hero: "newcomer"`, `persona`, `line`, `voice`). audiogen voice, eleven_v4, Creator plan (no credit line), one voice per persona, none of the eight heroes' voices. Only three premade female voices are left unused by the heroes (Alice, Bella, Jessica), so five female personas use voices from the account's voice library (Kathie, Emma, Cat, Allison, Jasmine). Male: Brian (Big Lou), Roger (Tex), Liam (Benny), Bill (Gus), Chris "Charming" (Marty), Charlie (Rocco), Will (Ray), George (Nigel). Female: Jessica (Rosa), Alice (Dot), Bella (Jo-Jo), Kathie (Candy), Emma (Vera), Cat (Lorraine), Allison (Peg), Jasmine (Gina). Lines and delivery tags: .gamegen/candidates/audio/newcomers/lines.tsv. Normalised like the other voice lines with norm.py (silence trimmed, about -16 LUFS, peaks capped at -1.5 dBFS, 44.1 kHz stereo 128 kb/s); nigel-setout and rocco-setout had one hot plosive each and went through a short limiter first. Durations 1.22-2.57 s; not heard by a person.
+
+| Files | Tries | Cost |
+|---|---|---|
+| 48 lines | 62 generations: 1 test take, 48 first takes, 13 re-rolls (9 over 2.5 s, 4 for a peaky Nigel/Rocco/Gus take) | 62 × $0.01 = $0.62 |
+
+The newcomers' looks are recolours in code (newcomers.js LOOKS, sprites.js), no generated art: $0.
+
+Running total (flat rates): $51.95 + $0.62 = **$52.57**
+
