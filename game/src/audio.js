@@ -434,7 +434,7 @@ export function soundEvents(events, floor) {
       }
       case 'lunge': A.sfx('runner-screech', { vol: 0.6, max: 1 }); break;
       case 'bite': A.sfx('zombie-bite'); break;
-      case 'hurt': A.sfx('hurt', { max: 1 }); if (floor.hero.def.id === 'nick' && !e.soft) A.voice('nick', 'yelp'); break;
+      case 'hurt': A.sfx('hurt', { max: 1 }); break; // (Nick's "Ow! Glass!" went with the glass, request 70)
       case 'heroDie': {
         const id = floor.hero.def.id;
         A.sfx(id === 'unit9' ? 'robot-shutdown' : floor.hero.def.voice === 'f' ? 'death-female' : 'death-male', { vary: false });
