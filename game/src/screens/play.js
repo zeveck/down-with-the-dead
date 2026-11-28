@@ -509,7 +509,7 @@ export class PlayScreen {
     } else if (ut && h.state !== 'creak' && !(h.listenT > 0 && h.listenDoor && !h.listenDone) && !this.fx.words.some((w) => w.t < 0.6 && w.scale >= 2 && Math.abs(w.x - h.x) < 100)) { // a fresh callout near the hero goes first
       // touch: a little Use button (a green-ringed dot) where the keyboard shows its key cap
       // at a fuel drum the prompt names the kick that rolls it
-      const s = ut.kick ? (touch ? 'Kick: roll drum' : `{kick} ${ut.label}`) : touch ? `${ut.hold ? 'hold ' : ''}${ut.label}` : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
+      const s = ut.kick ? (touch ? 'Kick: roll drum' : `{kick} ${ut.label}`) : touch ? (ut.k === 'ventOut' ? 'Stick down: drop out' : `${ut.hold ? 'hold ' : ''}${ut.label}`) : ut.k === 'ventOut' ? `{down} ${ut.label}` : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
       const bw = touch && !ut.kick ? 11 : 0;
       const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8 + bw;
       rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');

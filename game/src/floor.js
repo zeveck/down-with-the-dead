@@ -1176,6 +1176,11 @@ export class Floor {
       this.emit({ t: 'kickSwing', x: h.x, y: h.y, face: h.face });
       if (z) { if (z.asleep) { this.emit({ t: 'finish', x: z.x, y: z.y - 4, type: z.type }); this.killZombie(z, 'finish', h.face); } else { this.damageZombie(z, 1, h.face, false, false, 0, true); z.x += h.face * 14; z.stun = 0.6; } }
     }
+    // Down at a grate drops out too (crouching means nothing in a duct)
+    if (inp.pressed('down')) {
+      const g = v.grates.find((q) => Math.abs(q.x - h.x) < 12);
+      if (g) { this.doUse({ k: 'ventOut', x: g.x, label: 'Drop out', d: Math.abs(g.x - h.x), g }); return; }
+    }
     this.updateUse(inp, dt);
     // Seeing out of a vent: rooms under the duct light as you crawl over.
     const ri = this.roomAt(h.x);

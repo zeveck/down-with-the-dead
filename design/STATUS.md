@@ -71,6 +71,8 @@
 65. (typed) I should be able to kick explosive barrels to cause them to roll down the hallway so I can shoot them as they move.
 66. (typed) publish and report when current fixes are landeds
 67. (typed) Why does the "Who goes down?" prompt on the room sometimes show AD and sometimes left/right arrows? / I just used arrows, but all full page reloads goes back to AD / Showing both is noisy and seldom the right answer
+68. (typed) On the first floor I see a room where there are two supplies I can get then two slightly smaller ones I can't. I think they're in the background, but let's not show things that look just like things I can get, but can't
+69. (typed) I feel like I should be able to use down to drop out of the vent instead of up?
 
 ## Settings
 
