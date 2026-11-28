@@ -543,11 +543,12 @@ function loadoutCard(c, x, y, w, h, slim, t, canSwap = false, swapFocus = false)
   weaponIcon(c, def, alt, ix, yy, 22, 14);
   const wname = alt ? info.alt : info.sig;
   // request 92: the alternate is swapped right here, on a gold Swap chip
-  weaponRow = canSwap ? { x: ix - 2, y: yy - 2, w: rx - ix + 4, h: 18, chip: { x: rx - 30, y: yy + 1, w: 30, h: 11 } } : null;
+  weaponRow = canSwap ? { x: ix - 2, y: yy - 2, w: rx - ix + 4, h: 18, chip: { x: rx - 32, y: yy, w: 32, h: 13 } } : null;
   if (weaponRow) {
-    const ch = weaponRow.chip, on = swapFocus || Math.floor(t * 2) % 2 === 0;
-    rect(ch.x, ch.y, ch.w, ch.h, on ? PAL.yellow : '#c8a030'); frame(ch.x, ch.y, ch.w, ch.h, PAL.ink);
-    text('SWAP', ch.x + ch.w / 2, ch.y + 3, PAL.ink, 'center');
+    // request 108: steady gold, crisp dark letters (no outline), a pulsing rim only
+    const ch = weaponRow.chip, rim = swapFocus || Math.floor(t * 2) % 2 === 0 ? PAL.white : PAL.ink;
+    rect(ch.x, ch.y, ch.w, ch.h, PAL.yellow); frame(ch.x, ch.y, ch.w, ch.h, rim);
+    text('SWAP', ch.x + ch.w / 2, ch.y + 4, '#14161c', 'center', null);
     if (swapFocus) frame(weaponRow.x, weaponRow.y, weaponRow.w, weaponRow.h, PAL.yellow);
   }
   const tag = wp ? (wp.silent ? 'silent' : wp.pierce ? 'pierces' : wp.lob ? 'lobs' : wp.pellets > 1 ? 'spread' : wp.chain ? 'chains' : wp.melee ? 'melee' : '') : '';
