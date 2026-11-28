@@ -79,6 +79,13 @@
 73. (typed) when done that, also fix the issues that landed and publish no-confirm and report
 74. (typed) The Update on the main screen makes sense when it detects we're behind, but I don't think we need the Install button on the main screen since it's in the Settings menu?
 75. (typed) publish it now (run as `/gamegen --out down-with-the-dead --publish --no-confirm`)
+76. (typed) I found Lorraine and Nick right away, within the top 2 floors. That feels too quick/easy? Also, the "wall switch" to unlock "locked down" stuff is over hard to see. It should probably tend to be more visible and slightly further from the door. Please fix and publish no-confirm.
+77. (typed) The point is probably we have too many rescues too early/easy. They're a great mechanic, but 2 rescues but no weapons found in the same 3 floor run isn't great. It should be a nice mix of the different sorts of things.
+78. (typed) The point is mostly just to spread it out and ensure variety in the secrets. The prior run I found both a weapon and hidden room I had to blow up with a barrel, which was AWESOME. Obviously sice it's rougelike and the tower regens it'll change run by run, but the flow/balance shouldn't be a bunch of one of the things and none of the others.
+79. (typed) We shouldn't be cramming in a bunch of backwards compat concerns unless they are trivial.
+80. (typed) The "early weapon" shouldn't be before floor 2 or 3.
+81. (typed) It'd be great to always have, say, a weapon, a hidden room, and a rescue in the top 5 floors, probably none on the first.
+82. (typed) But I'm just hand waving the idea
 
 ## Settings
 
@@ -161,3 +168,4 @@ After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bu
 - [ ] Stop (plan only). Build with /gamegen --continue
 - [x] Change (request 74): Install no longer on the title (it's in Settings > App, with the iPhone/iPad Share hint); the title keeps only the Update ready: Restart toast. Checked at 1280x720, 390x844 and 844x390 with an install offer and a waiting update faked: title shows New Game, Settings and the toast only; Settings > App shows Install app and the update; no console errors. Not published yet.
 - [x] Published 2026-11-28: the title without Install, and pages.yml split into build and deploy jobs (gamegen 2026.11.28's template, keeping this game's BUILT stamp). Deploy 76730d2 passed first try (build ✓, deploy ✓); live game checked at 1280x720, 390x844 and 844x390: title shows no Install even when offered, Update toast still appears, Settings > App has Install app; no errors.
+- [x] Change (requests 76-82), 2026-11-28: a mix early, not a pile. Floor 1 a calm start; floors 2-5 always a weapon to find, a hidden room (first towers: by floor 8, since 1-3 and 5 are tutorial/party/landing) and a rescue or Nick; rescues off floors 1-2, Nick floor 4+, rescues never on neighbouring floors and 3+ apart where blocks allow (Nick's block has no other rescue); trap switch 36 px out where clear (~86%), needed switches on a hazard plate with a glow. No compat layer (by request): every tower's layout changes. Proof: gen-check 1000/height PASS (fingerprint baselines re-written on purpose), 740/740 traversals re-found (find-traversals now tries another instance) and replayed twice in the browser, balance/save-roundtrip/newcomer/respawn/arsenal-soak PASS, floors 1-6 of seed 555 by real keys on life 1. Switch looked at in game.
