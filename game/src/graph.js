@@ -1,11 +1,55 @@
 // graph.js: the floor graph, DOM-free. Nodes are room regions ("r3:a"),
-// vent ducts ("v1") and the exit ("down"). Edges per movement kind:
+// vent ducts ("v1": joined runs, ducts() below) and the exit ("down"). Edges per movement kind:
 // 'std' (standard heroes) and 'u9' (UNIT-9: no vents).
 // checkFloor proves: every entry place reaches the exit, and nothing you can
 // reach is a sealed pocket (every reachable node reaches the exit). Enemies,
 // turrets, glass and UV never count as blocking.
 
 export const KINDS = ['std', 'u9'];
+
+// Ducts as built (issue #1). towergen makes one run per stretch of adjacent
+// vent rooms (fd.vents). Where a single ordinary room without a duct sits
+// between two ordinary vent rooms (a laser room flanked by ducts, say), the
+// two runs join into one duct passing over it: the bridged room gets the
+// duct's 16-px band (and its ceiling) but no grate, so the vent is a real way
+// round it. Derived here, from the generated rooms alone (no random draws,
+// fd untouched, so towers, fingerprints and saves stay as they were).
+//   runs:   the joined ducts, left to right; run.i = the lowest fd.vents index in it
+//   byVent: fd.vents index -> its joined run (any old index still resolves)
+//   over:   room indexes with a duct along the top (vent rooms and bridged ones)
+//   bridged: room indexes a joined duct passes over without a grate
+const ductCache = new WeakMap();
+const plainRoom = (r) => !r.setPiece && !r.door && !r.hidden && !r.safe && !(r.x && r.x.atrium) && r.kind !== 'arena' && r.tpl !== 'landing';
+export function ducts(fd) {
+  let d = ductCache.get(fd);
+  if (d) return d;
+  const vents = fd.vents || [], rooms = fd.rooms || [];
+  const bridged = new Set();
+  for (let i = 1; i + 1 < rooms.length; i++) {
+    const L = rooms[i - 1], M = rooms[i], R = rooms[i + 1];
+    if (M.vent || !L.vent || !R.vent || L.ventIndex == null || R.ventIndex == null || L.ventIndex === R.ventIndex) continue;
+    if (!plainRoom(M) || !plainRoom(L) || !plainRoom(R) || M.regions.length !== 1) continue;
+    if (L.x1 !== M.x0 || M.x1 !== R.x0) continue;
+    bridged.add(i);
+  }
+  const byVent = [], runs = [];
+  let cur = null;
+  vents.forEach((v, k) => {
+    const first = rooms[v.rooms[0]];
+    const joins = cur && first && bridged.has(first.i - 1);
+    if (!joins) { cur = { i: k, x0: v.x0, x1: v.x1, rooms: [...v.rooms], grates: [...v.grates], from: [k], bridged: [] }; runs.push(cur); }
+    else { cur.bridged.push(first.i - 1); cur.rooms.push(first.i - 1, ...v.rooms); cur.grates.push(...v.grates); cur.x1 = v.x1; cur.from.push(k); }
+    byVent[k] = cur;
+  });
+  const over = new Set();
+  for (const r of runs) for (const i of r.rooms) over.add(i);
+  d = { runs, byVent, over, bridged };
+  ductCache.set(fd, d);
+  return d;
+}
+// Does this room have a duct along its top? Its ceiling line (y) for the hero.
+export const ductOver = (fd, r) => !!r.vent || ducts(fd).over.has(r.i);
+export const ceilOf = (fd, r) => (ductOver(fd, r) ? Math.max(r.ceil || 0, 16) : r.ceil || 0);
 
 export function regionAt(room, x) {
   // room.regions: [{ id, x0, x1 }] in absolute floor x, left to right.
@@ -47,7 +91,7 @@ export function buildGraph(fd, kind) {
     add(a, b); add(b, a);
   }
   if (kind === 'std') {
-    for (const v of fd.vents) {
+    for (const v of ducts(fd).runs) {
       const vn = `v${v.i}`;
       for (const g of v.grates) {
         const room = fd.rooms[g.room];
@@ -86,7 +130,7 @@ export function checkFloor(fd) {
     }
     // vents two-way: by construction every grate edge is added both ways;
     // check it anyway so a later change can't quietly break it.
-    if (kind === 'std') for (const v of fd.vents) for (const g of v.grates) {
+    if (kind === 'std') for (const v of ducts(fd).runs) for (const g of v.grates) {
       const room = fd.rooms[g.room];
       const n = nodeId(room, regionAt(room, g.x));
       if (!edges.get(n)?.has(`v${v.i}`) || !edges.get(`v${v.i}`)?.has(n)) return { ok: false, kind, reason: 'one-way grate' };

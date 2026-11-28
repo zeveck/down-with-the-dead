@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { generateTower, zoneOf, zoneFirst, isLanding, SET_PIECES, SPINE_REROLLS } from '../game/src/towergen.js';
-import { checkFloor, buildGraph, regionAt } from '../game/src/graph.js';
+import { checkFloor, buildGraph, regionAt, ducts } from '../game/src/graph.js';
 import { existsSync, readFileSync as readF } from 'node:fs';
 import { claimedEdges, traversalFile } from './lib/edges.mjs';
 import { ARSENAL, allowedAt, weaponReach } from '../game/src/arsenal.js';
@@ -67,7 +67,7 @@ function needTraversal(rm, fd, where) {
 const report = {};
 const t0 = Date.now();
 for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
-  const r = { towers: 0, floors: 0, maxFloorRerolls: 0, maxSpineRerolls: 0, spinesOver2: 0, floorRerollsTotal: 0, shafts: 0, vents: 0, oneWayRooms: 0, ms: 0 };
+  const r = { towers: 0, floors: 0, maxFloorRerolls: 0, maxSpineRerolls: 0, spinesOver2: 0, floorRerollsTotal: 0, shafts: 0, vents: 0, ductBridges: 0, oneWayRooms: 0, ms: 0 };
   const ts = Date.now();
   for (let s = 1; s <= N; s++) {
     // The first tower on a slot (teaching floors) is always Short; check it there.
@@ -116,6 +116,13 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
       if (f === H && fd.hand !== 'street') fail(`${hname} seed ${s}: last floor is not the Street Doors`);
       if (fd.rooms.some((rm) => rm.features.some((ft) => ft.t === 'shaft'))) r.shafts++;
       r.vents += fd.vents.length;
+      // joined ducts (issue #1): a duct passes only over one plain, flat room
+      // between two ordinary vent rooms, never a grate in it; every run's grates
+      // are its own rooms' and every fd.vents index resolves to a run holding it
+      { const dc = ducts(fd); r.ductBridges += dc.bridged.size;
+        for (const i of dc.bridged) { const b = fd.rooms[i], L = fd.rooms[i - 1], R = fd.rooms[i + 1];
+          if (b.vent || b.grateXs.length || b.regions.length !== 1 || b.setPiece || b.door || b.hidden || b.safe || b.kind === 'arena' || !L.vent || !R.vent || L.door || R.door || L.hidden || R.hidden) fail(`${hname} seed ${s} floor ${f}: a duct bridges room ${i} (${b.tpl}) it shouldn't`); }
+        fd.vents.forEach((v, k) => { const run = dc.byVent[k]; if (!run || run.x0 > v.x0 || run.x1 < v.x1 || !v.grates.every((g) => run.grates.includes(g))) fail(`${hname} seed ${s} floor ${f}: vent ${k} lost in the joined ducts`); }); }
       r.oneWayRooms += fd.rooms.filter((rm) => rm.edges.some((e) => e.oneWay)).length;
       // shaft landings: the floor below a drop has the shaft column as an entry
       for (const rm of fd.rooms) for (const ft of rm.features) if (ft.t === 'shaft' && ft.drop) {
@@ -293,7 +300,7 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         if (fd.landing || fd.setPiece || fd.hand || fd.specials.some((q) => ['rescue', 'nick', 'robotLab', 'keycard', 'vault', 'vaultKey', 'landingRescue'].includes(q))) fail(`${hname} seed ${s} floor ${f}: boss floor shares with ${fd.specials} ${fd.setPiece || ''} ${fd.landing ? 'landing' : ''}`);
         const ar = fd.rooms[b.room];
         if (!ar || ar.tpl !== 'boss-arena') { fail(`${hname} seed ${s} floor ${f}: no arena`); continue; }
-        if (ar.vent || fd.vents.some((v) => v.rooms.includes(ar.i))) fail(`${hname} seed ${s} floor ${f}: the arena has a duct`);
+        if (ar.vent || fd.vents.some((v) => v.rooms.includes(ar.i)) || ducts(fd).over.has(ar.i)) fail(`${hname} seed ${s} floor ${f}: the arena has a duct`);
         if (ar.features.length) fail(`${hname} seed ${s} floor ${f}: a feature in the arena`);
         if (b.x < ar.x0 + 20 || b.x > ar.x1 - 20) fail(`${hname} seed ${s} floor ${f}: the boss outside its arena`);
         // its doors are ordinary doors the seal lifts (modelled like the siege's: passable)

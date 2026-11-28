@@ -11,6 +11,7 @@
 import { FLOOR_W } from './consts.js';
 import { rect, frame, text, PAL } from './render.js';
 import { icon, COL, ICON_KINDS } from './mapicons.js';
+import { ducts } from './graph.js';
 
 export const blackbox = {
   level: 1,          // sensor Mk I..V
@@ -96,7 +97,7 @@ export function drawMapExtras(T, n, x, y, w, h, opts = {}) {
     if (m.intel.survivors && fd.survivors.some((v) => v.room === r.i && !(d && d.rescued.includes(v.id)))) { if (small) text('+', rx + rw / 2, y + 2, PAL.green, 'center'); else icon('survivor', rx + rw / 2, y + h - 1, s, COL.survivor); }
   }
   // vents (Mk IV, blueprints) as a thin line along the top
-  if (m.intel.vents) for (const v of fd.vents) rect(x + v.x0 * k, y + 1, (v.x1 - v.x0) * k, s, COL.vent);
+  if (m.intel.vents) for (const v of ducts(fd).runs) rect(x + v.x0 * k, y + 1, (v.x1 - v.x0) * k, s, COL.vent);
   // Mk II: enemies next to seen rooms, through the walls
   const dead = new Set(d ? d.dead : []);
   const zs = live ? live.zombies.filter((z) => !z.horde && !z.wave) : fd.zombies.filter((z) => !dead.has(z.id));

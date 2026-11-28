@@ -13,6 +13,7 @@ import { icon, spread, COL, ICON_KINDS, iconSize } from '../mapicons.js';
 import { mapMark } from '../mobsart.js';
 import { drumX } from '../mobs.js';
 import { blackbox } from '../blackbox.js';
+import { ductOver } from '../graph.js';
 import { respawnsActive, floorExempt } from '../respawn.js';
 
 // Radio intel on a re-walked floor: the respawned crowd in rooms nobody has
@@ -105,7 +106,7 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
     const flash = opts.flash && opts.flash.has(`${n}:${r.i}`) && Math.floor(opts.t * 4) % 2;
     if (seen) { rect(rx + 0.5, y + 1, rw - 1, h - 2, flash ? PAL.yellow : theme.wall2); if (ex0 < r.x0 || ex1 > r.x1) rect(x + ex0 * k + (ex0 < r.x0 ? 0.5 : rw), y + 1, (ex1 - ex0 - r.w) * k - 0.5, h - 2, '#141826'); }
     else frame(x + ex0 * k, y, (ex1 - ex0) * k, h, '#1e2436');
-    if (seen && r.vent) rect(rx + 0.5, y + 1, rw - 1, opts.s || 1, COL.vent);
+    if (seen && ductOver(v.fd, r)) rect(rx + 0.5, y + 1, rw - 1, opts.s || 1, COL.vent);
   }
   const Y = (f) => y + h - 2 - f;
   for (const rm of v.fd.rooms) for (const f of rm.features) {

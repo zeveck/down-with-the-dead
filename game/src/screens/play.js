@@ -415,7 +415,7 @@ export class PlayScreen {
     const h = f.hero;
     let roomId = f.roomAt(h.x), x = h.x;
     if (h.state === 'vent') { // a body in a vent rises under the nearest grate
-      const v = f.fd.vents[h.ventIdx];
+      const v = f.vents[h.ventIdx]; // the joined duct (graph.ducts)
       const g = v.grates.reduce((a, b) => (Math.abs(b.x - h.x) < Math.abs(a.x - h.x) ? b : a));
       roomId = g.room; x = g.x;
     }

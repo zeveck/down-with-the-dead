@@ -13,6 +13,7 @@ import { artOf, drawHeld, drawSwing, drawPickup, zombieOverlay, zombieLook } fro
 import { ARSENAL } from './arsenal.js';
 import { mobAnim, mobOverlay, drawSpecimen, drawMobBack } from './mobsart.js';
 import { settings as fxSettings } from './fx.js';
+import { ducts, ductOver, ceilOf } from './graph.js';
 // the world signs drawn this frame (world px): toasts skip over them
 export const signBoxes = [];
 import './m3debug.js';
@@ -197,10 +198,10 @@ export function lampLevel(fd, r, k, t) {
   return 1;
 }
 function sparkingWire(r) { const h = hashStr(`${r.id}:wire`); return !r.glass && r.tpl !== 'landing' && h % 7 === 0 ? { x: r.x0 + 16 + (h >> 4) % Math.max(1, r.w - 32), len: 7 + (h >> 9) % 7, h } : null; }
-function drawWire(r, cam, oy, t) {
+function drawWire(fd, r, cam, oy, t) {
   const w = sparkingWire(r);
   if (!w) return;
-  const X = sx(w.x, cam), top = oy + (r.vent ? DUCT_H : 0);
+  const X = sx(w.x, cam), top = oy + (ductOver(fd, r) ? DUCT_H : 0);
   // a cut cable hanging from a broken ceiling tile, swaying a pixel
   rect(X - 3, top, 7, 2, '#1a1c22');
   const sway = Math.round(Math.sin(t * 1.7 + w.h) * 1);
@@ -241,7 +242,7 @@ function warmTint(fd, r, X, oy, cam, on = 1, t = 0) {
   g.globalCompositeOperation = 'multiply';
   g.fillStyle = `rgba(${MUL[fd.zone]},${(wallId(fd, r).startsWith('window') ? 0.3 : 0.7) * on})`; g.fillRect(X, oy, r.w, ROOM_H);
   g.globalCompositeOperation = 'lighter';
-  const ceil = oy + (r.vent ? DUCT_H : 0) + 6;
+  const ceil = oy + (ductOver(fd, r) ? DUCT_H : 0) + 6;
   for (const [k, lx] of lights(r).entries()) {
     const L = sx(lx, cam), lv = lampLevel(fd, r, k, t);
     for (let s = 0; s < 3; s++) {
@@ -264,10 +265,10 @@ function drawRoomBack(fd, r, cam, oy, t) {
   g.save(); g.beginPath(); g.rect(X, oy, r.w, ROOM_H); g.clip();
   if (id === 'window-frame') { skyline(X, oy, r.w, cam.x); rainOn(X, oy, r.w, t, z); }
   tileRow(tile(z, id), X, oy, r.w);
-  if (r.vent) tileRow(tile(z, 'vent'), X, oy, r.w);
+  if (ductOver(fd, r)) tileRow(tile(z, 'vent'), X, oy, r.w); // a bridged room's duct too (graph.ducts)
   const cl = tile(z, 'ceiling-light');
   if (cl && cl.img) for (const [k, lx] of lights(r).entries()) {
-    const lxs = sx(lx, cam) - cl.anchor[0], ly = oy + (r.vent ? DUCT_H : 0);
+    const lxs = sx(lx, cam) - cl.anchor[0], ly = oy + (ductOver(fd, r) ? DUCT_H : 0);
     img(cl.img, lxs, ly);
     if (t && lampLevel(fd, r, k, t) < 1) { g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(70,70,90,1)'; g.fillRect(lxs, ly, cl.img.width, cl.img.height); g.globalCompositeOperation = 'source-over'; }
   }
@@ -302,7 +303,7 @@ function propBoxes(fd, r) {
     }
   }
   const cl = tile(fd.zone, 'ceiling-light');
-  if (cl?.img) for (const lx of lights(r)) { const y0 = r.vent ? DUCT_H : 0; out.push({ x0: lx - cl.anchor[0], x1: lx - cl.anchor[0] + cl.img.width, y0, y1: y0 + cl.img.height }); }
+  if (cl?.img) for (const lx of lights(r)) { const y0 = ductOver(fd, r) ? DUCT_H : 0; out.push({ x0: lx - cl.anchor[0], x1: lx - cl.anchor[0] + cl.img.width, y0, y1: y0 + cl.img.height }); }
   for (const f of r.features) {
     if (f.t === 'escTop') { const es = item('zone4/escalator'); if (es) out.push({ x0: f.x - es.size[0] + 18, x1: f.x + 18, y0: ROOM_H - 26, y1: ROOM_H }); }
     if (f.t === 'fuse') out.push({ x0: f.x - 12, x1: f.x + 12, y0: ROOM_H - 56, y1: ROOM_H - 20 });
@@ -323,7 +324,7 @@ export function signSpot(fd, roomIdx, key, x, y, w, h, kx = 1) {
   const r = fd.rooms[roomIdx];
   if (!r) return { x, y };
   const avoid = propBoxes(fd, r).concat([...fd._signs.values()].filter((q) => q.room === roomIdx).map((q) => ({ x0: q.x - q.w / 2 - 2, x1: q.x + q.w / 2 + 2, y0: q.y - 2, y1: q.y + q.h + 2 })));
-  const minY = (r.vent ? DUCT_H : 0) + 3, maxY = ROOM_H - h - 3;
+  const minY = (ductOver(fd, r) ? DUCT_H : 0) + 3, maxY = ROOM_H - h - 3;
   const lo = r.x0 + w / 2 + WALL_W / 2 + 5, hi = r.x1 - w / 2 - WALL_W / 2 - 5; // clear of the wall pillars
   let best = null, bs = Infinity;
   for (const dx of [0, -16, 16, -32, 32, -48, 48, -64, 64, -88, 88]) for (const dy of [0, -4, -8, -12, -16, -24, -32, 4, 8, 12, 16]) {
@@ -405,7 +406,7 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     for (const p of r.props) drawPropArt(p, z, cam, oy, r.flip);
     const lit = floor.rooms[r.i];
     warmTint(fd, r, sx(r.x0, cam), oy, cam, lit.fade, t);
-    if (lit.fade > 0.02) drawWire(r, cam, oy, t);
+    if (lit.fade > 0.02) drawWire(fd, r, cam, oy, t);
   }
   // scorch marks that stay: an irregular soot splash (a ragged floor band,
   // streaks licking up the wall, specks), never a round edge or dome
@@ -542,6 +543,7 @@ export function drawFloor(floor, cam, fx, opts = {}) {
   }
   // walls between rooms, doors behind their frames
   drawDoors(floor, fd, cam, oy, vis);
+  drawDuctEnds(fd, cam, oy, vis);
   for (const d of floor.drums) if (atDoor(d) && litAt(d.x) && vis(d.x - 70, d.x + 70)) drawDrum(d);
   drawOverDoors(floor, fd, cam, oy, vis, t);
 }
@@ -604,7 +606,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
   for (const u of floor.uvLamps) {
     if (!vis(u.x - 40, u.x + 40)) continue;
     const lit = litAt(u.x);
-    const ceil = oy + (fd.rooms[u.room].ceil || 0);
+    const ceil = oy + ceilOf(fd, fd.rooms[u.room]);
     const X = sx(u.x, cam);
     if (u.on && lit) {
       const g = ctx2d();
@@ -722,6 +724,34 @@ function drawOverDoors(floor, fd, cam, oy, vis, t) {
   }
 }
 
+// Ducts over the walls (issue #1): where a duct runs on through a wall, its
+// sleeve is drawn across the wall column, so the duct reads as one pipe; where
+// a duct ends, a bolted end cap sits at the wall, so it never looks like it
+// goes on behind the wall. Drawn after the walls.
+const DUCT_DARK = '#2a2e3c', DUCT_LIT = '#6a7088', DUCT_BOLT = '#9aa0b4';
+function drawDuctEnds(fd, cam, oy, vis) {
+  const vt = tile(fd.zone, 'vent');
+  for (const v of ducts(fd).runs) {
+    if (!vis(v.x0 - 10, v.x1 + 10)) continue;
+    for (const d of fd.doors) {
+      if (d.x <= v.x0 || d.x >= v.x1 || !vis(d.x - 10, d.x + 10)) continue;
+      const X = sx(d.x, cam) - WALL_W / 2 - 1, w = WALL_W + 2;
+      if (vt?.img) img(vt.img, X, oy, { sx: 16, sw: w, sh: DUCT_H }); else rect(X, oy, w, DUCT_H, '#4c5266');
+      rect(X, oy + DUCT_H - 1, w, 1, DUCT_DARK); // the duct's underside across the wall
+      for (const e of [X, X + w - 1]) { rect(e, oy, 1, DUCT_H, DUCT_DARK); rect(e, oy + 3, 1, 1, DUCT_BOLT); rect(e, oy + DUCT_H - 4, 1, 1, DUCT_BOLT); } // the flanges either side
+    }
+    // the end caps, just inside the wall at each end of the run
+    for (const [x, dir] of [[v.x0, 1], [v.x1, -1]]) {
+      const half = x <= 0 || x >= FLOOR_W ? 0 : WALL_W / 2;
+      const X = sx(x, cam) + dir * half - (dir < 0 ? 4 : 0);
+      rect(X, oy, 4, DUCT_H, DUCT_DARK);
+      rect(dir > 0 ? X + 3 : X, oy, 1, DUCT_H, DUCT_LIT);
+      rect(X + 1, oy + 3, 2, 2, DUCT_BOLT); rect(X + 1, oy + DUCT_H - 5, 2, 2, DUCT_BOLT);
+      rect(X, oy + DUCT_H - 1, 4, 1, '#1a1c26');
+    }
+  }
+}
+
 function drawDoors(floor, fd, cam, oy, vis) {
   const z = fd.zone;
   const st = tile(z, 'structure'), fr = tile(z, 'door-frame');
@@ -796,7 +826,7 @@ export function drawCeilingHoles(breaches, floor, cam, oy) {
     if (X < -20 || X > view.W + 20) continue;
     const r = fd.rooms.find((q) => x >= q.x0 && x < q.x1);
     if (!r || (floor.rooms[r.i]?.fade ?? 1) < 0.3) continue;
-    const top = oy + (r.vent ? DUCT_H : 0);
+    const top = oy + (ductOver(fd, r) ? DUCT_H : 0);
     rect(X - 8, oy - SLAB, 16, top - oy + SLAB + 2, '#05070c');
     for (const [dx, h] of [[-10, 3], [-8, 5], [-5, 2], [3, 4], [6, 6], [9, 3]]) rect(X + dx, top + 1, 2, h, '#4a4e58');
     rect(X - 9, top + 2, 1, 1, '#8a8f9c'); rect(X + 8, top + 3, 1, 1, '#8a8f9c');

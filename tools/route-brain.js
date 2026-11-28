@@ -202,7 +202,7 @@
     }
     // ---- in a vent: crawl to a grate in the next room and drop out
     if (h.state === 'vent') {
-      const v = fd.vents[h.ventIdx];
+      const v = (f.vents || fd.vents)[h.ventIdx]; // the joined duct (graph.js ducts)
       const gs = v.grates.filter((g) => nxt.room !== undefined && g.room === nxt.room && regionAt(fd.rooms[g.room], g.x) === nxt.reg);
       const g = gs.sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0] || v.grates[0];
       if (Math.abs(g.x - h.x) > 3) return { keys: toward(h, g.x, 1), why: 'crawl to grate' };
@@ -218,7 +218,7 @@
       return { keys: tap(mem, 'use'), why: 'take the stairs' };
     }
     if (nxt.vent !== undefined) {
-      const v = fd.vents[nxt.vent];
+      const v = (f.vents || fd.vents)[nxt.vent];
       const g = v.grates.filter((q) => q.room === cur.room).sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
       const prop = fd.rooms[cur.room].props.find((p) => p.plat && g.x >= p.x0 - 2 && g.x <= p.x1 + 2);
       const top = prop ? ROOM_H - prop.h : ROOM_H;
