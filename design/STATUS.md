@@ -69,6 +69,7 @@
 63. (typed) okay, guild it and file an issue proposing it for gamegen when it's a pwa game
 64. (typed, approving the gamegen issue) yes
 65. (typed) I should be able to kick explosive barrels to cause them to roll down the hallway so I can shoot them as they move.
+66. (typed) publish and report when current fixes are landeds
 
 ## Settings
 

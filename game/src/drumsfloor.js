@@ -126,7 +126,8 @@ export const drumsMethods = {
     let best = null, bt = 2;
     for (const d of this.drums) {
       if (d.state !== 'ok') continue;
-      const t = segHit(ox, oy, b.x, b.y, { x0: d.x - d.w / 2, y0: d.y - d.h, x1: d.x + d.w / 2, y1: d.y });
+      // 4 px of grace on top: a standing hero's shot flies at y 73 and a drum's top is at 74
+      const t = segHit(ox, oy, b.x, b.y, { x0: d.x - d.w / 2, y0: d.y - d.h - 4, x1: d.x + d.w / 2, y1: d.y });
       if (t !== null && (!wall || t <= wall.t) && t < bt) { bt = t; best = d; }
     }
     return best;
