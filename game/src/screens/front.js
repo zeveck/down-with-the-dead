@@ -150,12 +150,14 @@ export class TowerSelectScreen {
   drawWay(r, f) {
     drawPanel(r.x, r.y, r.w, r.h, f ? 1 : 0.85);
     if (f) frame(r.x, r.y, r.w, r.h, PAL.yellow);
-    const on = prefs.respawns !== false, my = r.y + Math.round((r.h - 21) / 2);
+    // all three settings, inside the frame (4 lines of 9 px, centred)
+    const on = prefs.respawns !== false, my = r.y + Math.round((r.h - 30) / 2) - 1;
     text('THE WAY BACK', r.x + r.w / 2, my, f ? PAL.yellow : PAL.orange, 'center');
-    text(`Respawns: ${on ? 'on' : 'off'}`, r.x + r.w / 2, my + 9, on ? PAL.white : PAL.grey, 'center');
-    text(`Restock: ${(RESTOCK_LABEL[prefs.restock] || 'Half').toLowerCase()}`, r.x + r.w / 2, my + 18, PAL.grey, 'center');
+    text(`Respawns: ${on ? 'On' : 'Off'}`, r.x + r.w / 2, my + 9, on ? PAL.white : PAL.grey, 'center');
+    text(`Restock: ${RESTOCK_LABEL[prefs.restock] || 'Half'}`, r.x + r.w / 2, my + 18, PAL.grey, 'center');
+    text(`Keep deepest: ${on && prefs.keepDeep !== false ? 'On' : 'Off'}`, r.x + r.w / 2, my + 27, PAL.grey, 'center');
   }
-  wayLabel() { return `Respawns: ${prefs.respawns !== false ? 'on' : 'off'} · Restock: ${(RESTOCK_LABEL[prefs.restock] || 'Half').toLowerCase()}`; }
+  wayLabel() { return `Respawns: ${prefs.respawns !== false ? 'On' : 'Off'} · Restock: ${RESTOCK_LABEL[prefs.restock] || 'Half'} · Keep deepest: ${prefs.keepDeep !== false ? 'On' : 'Off'}`; }
   items() {
     if (this.way) return this.wayItems();
     const W = view.W, cx = W / 2, gap = Math.min(150, (W - 60) / 3);
@@ -165,11 +167,12 @@ export class TowerSelectScreen {
     });
     const n = this.crew.length, cw = 88; // room for "5 hearts" clear of the rivets
     // the way back's box sits bottom right; the crew centre in what's left when they'd reach it
-    const ww = 100, wx = view.W - (view.safeR || 0) - 6 - ww, ccx = cx + (n * (cw + 4)) / 2 > wx - 4 ? (wx - 4) / 2 : cx;
+    const ww = 112, wx = view.W - (view.safeR || 0) - 6 - ww, ccx = cx + (n * (cw + 4)) / 2 > wx - 4 ? (wx - 4) / 2 : cx;
     this.crew.forEach((h, i) => out.push({ id: `c${i}`, label: HERO_INFO[h].name, x: Math.round(ccx - (n * (cw + 4)) / 2 + i * (cw + 4)), y: 228, w: cw, h: tapH(28), act: () => this.cycle(i), draw: (r, f, d) => this.drawCrew(r, f, d, h), silent: true }));
     out.push({ id: 'back', label: 'Back', x: 6, y: touchUI() ? 3 : 6, w: 60, h: tapH(16), act: () => this.app.toTitle() });
     // the way back, shown and changed here too (bottom right, by the crew)
-    out.push({ id: 'way', label: this.wayLabel(), x: wx, y: 225, w: ww, h: Math.max(33, tapH(28)), act: () => { this.way = true; this.board.focus = 'respawns'; }, draw: (r, f) => this.drawWay(r, f) });
+    const wh = Math.max(48, tapH(28));
+    out.push({ id: 'way', label: this.wayLabel(), x: wx, y: Math.min(225, 266 - wh), w: ww, h: wh, act: () => { this.way = true; this.board.focus = 'respawns'; }, draw: (r, f) => this.drawWay(r, f) });
     return out;
   }
   cycle(i) {
@@ -232,11 +235,12 @@ export class TowerSelectScreen {
     if (this.way) {
       rect(0, 0, view.W, 270, 'rgba(5,7,12,0.6)');
       const pw = touchUI() ? 272 : 232;
-      drawPanel(view.W / 2 - pw / 2, 40, pw, (this.wayBottom || 160) - 40 + 30);
+      const note = prefs.respawns !== false ? 'Re-walked floors refill as you reach them' : 'Re-walked floors stay as they were left';
+      const lines = wrap(note, pw - 24); // padded clear of the frame
+      drawPanel(view.W / 2 - pw / 2, 40, pw, (this.wayBottom || 160) - 40 + 18 + lines.length * 9);
       heading('THE WAY BACK', 48);
       this.board.draw();
-      const note = prefs.respawns !== false ? 'Re-walked floors refill as you reach them' : 'Re-walked floors stay as they were left';
-      text(note, view.W / 2, (this.wayBottom || 160) + 8, PAL.grey, 'center');
+      lines.forEach((l, k) => text(l, view.W / 2, (this.wayBottom || 160) + 8 + k * 9, PAL.grey, 'center'));
       return;
     }
     this.board.draw();
@@ -251,9 +255,9 @@ export class TowerSelectScreen {
 export function respawnRows() {
   const flip = (k) => { prefs[k] = prefs[k] === false; saveSettings(); };
   return [
-    { id: 'respawns', label: 'Respawns', value: () => (prefs.respawns !== false ? 'on' : 'off'), act: () => flip('respawns') },
+    { id: 'respawns', label: 'Respawns', value: () => (prefs.respawns !== false ? 'On' : 'Off'), act: () => flip('respawns') },
     { id: 'restock', label: 'Restock', value: () => RESTOCK_LABEL[prefs.restock] || 'Half', act: () => { const i = RESTOCKS.indexOf(prefs.restock); prefs.restock = RESTOCKS[(i + 1) % RESTOCKS.length]; saveSettings(); } },
-    { id: 'keepDeep', label: 'Keep deepest', value: () => (prefs.keepDeep !== false ? 'on' : 'off'), act: () => flip('keepDeep'), disabled: prefs.respawns === false },
+    { id: 'keepDeep', label: 'Keep deepest', value: () => (prefs.keepDeep !== false ? 'On' : 'Off'), act: () => flip('keepDeep'), disabled: prefs.respawns === false },
   ];
 }
 
@@ -486,9 +490,12 @@ export class HowToScreen {
     let y = gy + 20;
     // touch: each control's name over what to do, both left-aligned (the words are long)
     if (fam === 'touch') {
-      for (const [a, b] of this.controls()) { text(a, cx + 8, y, PAL.grey); text(b, cx + 8, y + 8, PAL.white); y += 19; }
+      // rows close up on short phones so the last line sits inside the panel, clear of its border
+      const list = this.controls(), bottom = 268 - TAP() - 4;
+      const step = Math.max(16, Math.min(19, Math.floor((bottom - 22 - y) / list.length)));
+      for (const [a, b] of list) { text(a, cx + 8, y, PAL.grey); text(b, cx + 8, y + 8, PAL.white); y += step; }
       this.board.draw();
-      text('Dying is how you scout', cx + cw / 2, Math.max(y + 2, 268 - TAP() - 16), PAL.cyan, 'center');
+      if (y + 2 <= bottom - 12) text('Dying is how you scout', cx + cw / 2, Math.max(y + 2, bottom - 14), PAL.cyan, 'center');
       return;
     }
     if (fam === 'keyboard') { this.drawKeys(cx, y, cw); this.board.draw(); return; }

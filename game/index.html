@@ -26,6 +26,8 @@
 <meta name="twitter:description" content="Send your crew down a zombie-filled skyscraper, one at a time. Each one who falls lights the way for the next.">
 <meta name="twitter:image" content="https://downwiththedead.synapticnoise.com/social-card.jpg">
 <meta name="twitter:image:alt" content="Down With the Dead: eight pixel-art action heroes lined up in front of an exploding skyscraper at night, zombies closing in from both sides.">
+<link rel="preload" href="fonts/Silkscreen-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/Silkscreen-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <script src="vendor/report.js"></script>
 <script src="src/saves.js"></script>
 <script src="src/controls.js"></script>
@@ -55,7 +57,7 @@
   #btn-swap.down { background: rgba(255,138,42,0.3); }
   body.has-found #btn-swap { display: block; }
   body.intro #touch #btn-swap { visibility: hidden; }
-  body.intro #touch #stick-zone, body.intro #touch #btn-fire, body.intro #touch #btn-jump, body.intro #touch #btn-kick, body.intro #touch #btn-special, body.intro #touch #btn-use { visibility: hidden; }
+  body.intro #touch #stick-zone, body.intro #touch #btn-fire, body.intro #touch #btn-jump, body.intro #touch #btn-kick, body.intro #touch #btn-special, body.intro #touch #btn-use, body.intro #touch #btn-map, body.intro #touch #btn-pause { visibility: hidden; }
   #btn-use span { font-size: 10px; max-width: 60px; text-align: center; line-height: 1.1; }
   #btn-pause, #btn-map { width: 48px; height: 48px; top: calc(6px + env(safe-area-inset-top)); border-radius: 10px; font-size: 11px; }
   #btn-pause { right: calc(8px + env(safe-area-inset-right)); }
@@ -77,15 +79,33 @@
   #turn img { width: 96px; height: 96px; image-rendering: pixelated; }
   @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
   /* shown from the first byte until the game's own loading bar takes over (slow networks) */
-  #boot-loader { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #121a2e; font: bold 18px monospace; color: #ff8a2a; letter-spacing: 2px; }
-  #boot-loader i { display: block; width: 200px; height: 6px; background: #0a0d16; border: 2px solid #3a4258; position: relative; overflow: hidden; }
-  #boot-loader i::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40px; background: #ff8a2a; animation: boot-slide 1.1s steps(16) infinite; }
-  #boot-loader span { font-size: 12px; color: #8a90a0; letter-spacing: 1px; }
-  @keyframes boot-slide { from { left: -40px; } to { left: 200px; } }
+  /* the first paint: the canvas loader's own layout, placed by the script below in game pixels (--k css px each),
+     so the hand-over is seamless: the same pixel font, title, empty bar and "Loading 0%" in the same spots */
+  #boot-loader { position: fixed; inset: 0; z-index: 40; background: #121a2e; --k: 2px; --ox: 0px; --oy: 0px; --w: 480; }
+  #boot-loader b, #boot-loader span { position: absolute; left: var(--ox); width: calc(var(--w) * var(--k)); text-align: center; font-family: 'Silkscreen', monospace; white-space: nowrap; }
+  #boot-loader b { top: calc(var(--oy) + 109 * var(--k)); transform: translateX(var(--k)); font-weight: bold; font-size: calc(16 * var(--k)); line-height: calc(16 * var(--k)); color: #ff8a2a; text-shadow: calc(2 * var(--k)) calc(2 * var(--k)) 0 #05070c; }
+  #boot-loader span { top: calc(var(--oy) + 165 * var(--k)); font-weight: normal; font-size: calc(8 * var(--k)); line-height: calc(8 * var(--k)); color: #8a8f9c; text-shadow: var(--k) var(--k) 0 #05070c; }
+  #boot-loader i { position: absolute; left: calc(var(--ox) + (var(--w) / 2 - 102) * var(--k)); top: calc(var(--oy) + 148 * var(--k)); width: calc(204 * var(--k)); height: calc(10 * var(--k)); box-sizing: border-box; background: #05070c; border: var(--k) solid #3a4258; }
 </style>
 </head>
 <body>
-<div id="boot-loader" aria-live="polite"><b>DOWN WITH THE DEAD</b><i></i><span>Loading...</span></div>
+<div id="boot-loader" aria-live="polite"><b>DOWN WITH THE DEAD</b><i></i><span>Loading 0%</span></div>
+<script>
+  // place the boot loader exactly where the canvas loader will draw (render.js resize(): the same sums)
+  (function () {
+    var L = document.getElementById('boot-loader'); if (!L) return;
+    function fit() {
+      var dpr = window.devicePixelRatio || 1, H = 270, dw = Math.round(innerWidth * dpr), dh = Math.round(innerHeight * dpr);
+      var W = Math.max(480, Math.min(600, Math.floor(dw / dh * H)));
+      var s = Math.floor(Math.min(dw / W, dh / H));
+      if (s < 1 || s * H < 0.85 * dh) s = Math.min(dw / W, dh / H);
+      W = Math.max(480, Math.min(600, Math.floor(dw / s))); s = Math.min(s, dw / W);
+      L.style.setProperty('--k', (s / dpr) + 'px'); L.style.setProperty('--w', W);
+      L.style.setProperty('--ox', (Math.floor((dw - W * s) / 2) / dpr) + 'px'); L.style.setProperty('--oy', (Math.floor((dh - H * s) / 2) / dpr) + 'px');
+    }
+    fit(); addEventListener('resize', fit);
+  })();
+</script>
 <canvas id="screen"></canvas>
 <div id="touch">
   <div id="stick-zone"><div id="stick-ring"><div id="stick-knob"></div></div></div>

@@ -753,8 +753,13 @@ export class SoundCheckScreen {
     const W = view.W;
     // tab widths follow their words, the spare room shared out
     const labels = TABS.map((n) => `${n} ${pads().filter((p) => p.tab === n).length}`);
-    const tws = labels.map((l) => textWidth(l) + 6);
-    const spare = Math.max(0, (W - 8 - (TABS.length - 1) * 2) - tws.reduce((a, b) => a + b, 0));
+    // too wide for a phone: names without counts, then the short names; never past the screen's edge
+    const avail = W - 8 - (TABS.length - 1) * 2, sum = (a) => a.reduce((p, q) => p + q, 0);
+    let tws = labels.map((l) => textWidth(l) + 6);
+    if (sum(tws) > avail) tws = TABS.map((n) => textWidth(n) + 6);
+    if (sum(tws) > avail) tws = TABS.map((n) => textWidth(n.split(' ')[0]) + 6);
+    if (sum(tws) > avail) { const k = avail / sum(tws); tws = tws.map((w) => Math.floor(w * k)); }
+    const spare = Math.max(0, avail - sum(tws));
     let tx = 4;
     TABS.forEach((n, i) => { const w = tws[i] + Math.floor(spare / TABS.length); const x = tx; tx += w + 2; out.push({ id: `tab${i}`, label: labels[i], x, y: touchUI() ? 1 : 3, w, h: LY().tabH, silent: true, act: () => this.setTab(i), draw: (r, f) => this.drawTab(r, f, i) }); });
     // the desk's top row

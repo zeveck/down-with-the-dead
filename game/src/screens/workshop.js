@@ -92,15 +92,16 @@ export class WorkshopScreen {
     rect(r.x + 4, r.y + 5, 28, 28, '#2a3248'); frame(r.x + 4, r.y + 5, 28, 28, '#46506c');
     rect(r.x + 5, r.y + 6, 26, 1, '#56607e');
     if (ic) img(vis ? lit(ic) : shade(ic), r.x + 6, r.y + 7);
-    // long single words break at a hyphen ("Double-" / "barrel") instead of touching the frame
-    const room = r.w - (own ? 50 : 40);
-    const nameLines = wrap((vis ? c.name : '???').split('-').join(textWidth(vis ? c.name : '') > room - 6 ? '- ' : '-'), room).map((l) => l.replace(/- /g, '-')).slice(0, 2); // clear of the owned check
+    // names wrap at spaces only ("Double-barrel" stays whole): the line runs to 4 px inside the frame
+    const room = r.w - 38;
+    const nameLines = wrap(vis ? c.name : '???', room).slice(0, 2);
     nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
     const coin = scIcon('coins');
     if (own) text('OWNED', r.x + 34, r.y + 31, PAL.green);
     else if (!vis) text('Secret hero', r.x + 34, r.y + 31, '#7a8098');
     else { if (coin) img(coin, r.x + 31, r.y + 27); text(String(c.cost), r.x + 49, r.y + 31, why ? '#c86a5a' : PAL.green); }
-    if (own) { rect(r.x + r.w - 12, r.y + 6, 7, 7, PAL.green); rect(r.x + r.w - 11, r.y + 9, 2, 2, PAL.ink); rect(r.x + r.w - 9, r.y + 10, 1, 1, PAL.ink); rect(r.x + r.w - 8, r.y + 7, 1, 3, PAL.ink); }
+    // the owned check sits bottom right, clear of the name
+    if (own) { const cy = r.y + r.h - 14; rect(r.x + r.w - 12, cy, 7, 7, PAL.green); rect(r.x + r.w - 11, cy + 3, 2, 2, PAL.ink); rect(r.x + r.w - 9, cy + 4, 1, 1, PAL.ink); rect(r.x + r.w - 8, cy + 1, 1, 3, PAL.ink); }
   }
   draw() {
     painting('roof-hub', 0.6);

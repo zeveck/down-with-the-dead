@@ -5,7 +5,7 @@ import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap, di
 import { input } from '../input.js';
 import { Menu, Board, nearest, touchUI, TAP, button, pointer, hit, drawPanel, promptLine, buttonsShownPush, PressGate } from '../ui.js';
 import { affordable, HERO_INFO } from '../workshop.js';
-import { bg, ui as uiArt, tile, item } from '../assets.js';
+import { bg, ui as uiArt, tile, item, im } from '../assets.js';
 import { drawFrame, portrait, anim, frameAt, charDef, sheetOf, handPoint } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
@@ -416,11 +416,45 @@ function weaponIcon(c, def, alt, x, y, w, h) {
   rect(x, y, w, h, '#4a5068'); frame(x - 1, y - 1, w + 2, h + 2, '#2a3046');
   const it = alt && item(`weapons/${ALT_ICON[def.alt]}`);
   if (it?.img?.width) { img(it.img, Math.round(x + (w - it.img.width) / 2), Math.round(y + (h - it.img.height) / 2)); return; }
-  const g = ctx2d(); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-  // at 2x, the hand at the box's left edge so the gun fills it
-  const hp = handPoint(c.hero, 'shoot', 0, 0, 0, 1) || { x: 4, y: -14 };
-  drawFrame(c.hero, 'shoot', 0, x + 4 - hp.x * 2, y + Math.round(h / 2) - hp.y * 2, 1, { variant: alt ? 'alt' : 'base', scale: 2 });
+  // the signature gun alone (the sheet's weapon mask), cropped to its own pixels, at 2x when it fits,
+  // centred on a lit well like the Workshop's so a dark gun reads
+  rect(x, y, w, h, '#2a3248'); rect(x, y, w, 1, '#56607e');
+  const gun = gunOnly(c.hero, alt ? 'alt' : 'base');
+  if (!gun) return;
+  const k = gun.width * 2 <= w - 2 && gun.height * 2 <= h - 2 ? 2 : 1;
+  const gx = Math.round(x + (w - gun.width * k) / 2), gy = Math.round(y + (h - gun.height * k) / 2);
+  const g = ctx2d(); g.save(); g.imageSmoothingEnabled = false;
+  g.globalAlpha = 0.55; g.filter = 'brightness(0) invert(0.82)';
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(gun, gx + dx, gy + dy, gun.width * k, gun.height * k);
+  g.globalAlpha = 1; g.filter = 'none';
+  g.drawImage(gun, gx, gy, gun.width * k, gun.height * k);
   g.restore();
+}
+const gunCache = new Map();
+function gunOnly(hero, variant) {
+  const key = `${hero}:${variant}`;
+  if (gunCache.has(key)) return gunCache.get(key);
+  const def = charDef(hero), sheet = sheetOf(hero, variant), an = def?.animations.shoot;
+  const mimg = def?.maskSheet ? im(`sprites/${def.maskSheet}`) : null;
+  if (!sheet || !an || !mimg || !mimg.width) return null;
+  const [fx, fy, fw, fh] = an.frames[0];
+  const c = document.createElement('canvas'); c.width = fw; c.height = fh;
+  const cg = c.getContext('2d'); cg.drawImage(sheet, fx, fy, fw, fh, 0, 0, fw, fh);
+  const mc = document.createElement('canvas'); mc.width = fw; mc.height = fh;
+  const mg = mc.getContext('2d'); mg.drawImage(mimg, fx, fy, fw, fh, 0, 0, fw, fh);
+  const d = cg.getImageData(0, 0, fw, fh), md = mg.getImageData(0, 0, fw, fh).data;
+  let x0 = fw, y0 = fh, x1 = -1, y1 = -1;
+  for (let yy = 0; yy < fh; yy++) for (let xx = 0; xx < fw; xx++) {
+    const i = (yy * fw + xx) * 4;
+    if (!(md[i] > 0 && md[i + 3] > 0) || d.data[i + 3] === 0) { d.data[i + 3] = 0; continue; }
+    x0 = Math.min(x0, xx); y0 = Math.min(y0, yy); x1 = Math.max(x1, xx); y1 = Math.max(y1, yy);
+  }
+  if (x1 < 0) { gunCache.set(key, null); return null; }
+  cg.putImageData(d, 0, 0);
+  const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  gunCache.set(key, out);
+  return out;
 }
 function smallHeart(x, y, v) {
   const shape = ['##.##', '#####', '.###.', '..#..'];
@@ -579,7 +613,7 @@ export class PauseScreen {
     else drawPanel(view.W / 2 - 100, 40, 200, 42 + n * 18); // the subtitle gets a gap above Resume
     text('PAUSED', view.W / 2, 50, PAL.orange, 'center', PAL.ink, 2);
     if (this.app.padLost) text('Controller disconnected', view.W / 2, 66, PAL.red, 'center');
-    else text(`Floor ${this.under.floor.n} of ${this.app.tower.height}`, view.W / 2, 66, PAL.grey, 'center');
+    else text(`Floor ${this.under.floor.n} / ${this.app.tower.height}`, view.W / 2, 66, PAL.grey, 'center');
     this.menu.draw();
     const tip = this.app.touch ? 'Overload: hold to blow the black box (a full scan, then a blast)' : 'Overload: hold to blow the black box  ({overload} in play)';
     const tw = promptLine(tip, 0, 0, PAL.grey, 'left', true);
