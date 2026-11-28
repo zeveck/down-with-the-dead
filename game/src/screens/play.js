@@ -4,7 +4,7 @@
 import { Floor } from '../floor.js';
 import { Fx } from '../fx.js';
 import { soundEvents, audio } from '../audio.js';
-import { input } from '../input.js';
+import { input, MOVES } from '../input.js';
 import { promptLine, pointer, keycap } from '../ui.js';
 import { hintsOn, setHints } from '../settings.js';
 import { HEROES } from '../crew.js';
@@ -64,6 +64,7 @@ export class PlayScreen {
     const z = zoneOf(n, T.height);
     audio.music(`music-z${z + 1}`);
     audio.loop('horde-loop', false);
+    audio.stopLoops('arsenal-');
     if (first || (n > 1 && zoneOf(n - 1, T.height) !== z && entryKind !== 'up')) this.toast(`${ZONES[z].name}`, 'zone');
     if (fd.landing) this.toast(T.landingsPowered.includes(n) ? 'Relay landing (powered)' : 'Relay landing: flip the fuse box', 'info');
     if (fd.setPiece === 'party') this.toast('Penthouse Party', 'zone');
@@ -72,7 +73,8 @@ export class PlayScreen {
     this.app.onFloorChange?.(n);
   }
 
-  leaveFloor() { this.floor.captureDelta(); this.tower.syncSeen(); this.tower.stats.kills += this.floor.kills || 0; this.floor.kills = 0; }
+  // a held stream, the chainsaw or the mini-gun stops at the stairs (the next floor starts it again if fire is still held)
+  leaveFloor() { this.floor.releaseFire?.(); audio.stopLoops('arsenal-'); this.floor.captureDelta(); this.tower.syncSeen(); this.tower.stats.kills += this.floor.kills || 0; this.floor.kills = 0; }
 
   toast(text, kind = 'info') {
     if (this.toasts.some((t) => t.text === text)) return;
@@ -207,7 +209,7 @@ export class PlayScreen {
     const it = this.intro;
     it.t += dt;
     const any = ['confirm', 'jump', 'fire', 'kick', 'use', 'special', 'left', 'right'].some((a) => input.pressed(a)) || !!pointer.up;
-    if (it.t > 0.4 && any && it.t < it.life - 0.25) { it.t = it.life - 0.25; input.block(); }
+    if (it.t > 0.4 && any && it.t < it.life - 0.25) { it.t = it.life - 0.25; input.block(MOVES); }
     if (input.pressed('pause')) { this.app.pause(); return; }
     this.fx.update(dt * 0.15);
     if (it.t >= it.life) {
@@ -295,10 +297,10 @@ export class PlayScreen {
     const c = this.bossCard;
     c.t += dt;
     const any = ['confirm', 'jump', 'fire', 'kick', 'use', 'special', 'left', 'right'].some((a) => input.pressed(a)) || !!pointer.up;
-    if (c.t > 0.45 && any && c.t < c.life - 0.25) { c.t = c.life - 0.25; input.block(); }
+    if (c.t > 0.45 && any && c.t < c.life - 0.25) { c.t = c.life - 0.25; input.block(MOVES); }
     if (input.pressed('pause')) { this.app.pause(); return; }
     this.fx.update(dt * 0.15);
-    if (c.t >= c.life) { this.bossCard = null; input.block(); }
+    if (c.t >= c.life) { this.bossCard = null; input.block(MOVES); }
   }
 
   // The Street Doors burst: a white-hot flash, the dawn light pouring in, the hero
@@ -387,7 +389,7 @@ export class PlayScreen {
     }
   }
 
-  go(fn, mid = 0.22) { this.trans = { t: 0, mid, go: fn, done: false }; input.block(); }
+  go(fn, mid = 0.22) { this.trans = { t: 0, mid, go: fn, done: false }; input.block(MOVES); }
 
   die(killer, overload = false) {
     // let the death effects play a beat, then freeze the last frame

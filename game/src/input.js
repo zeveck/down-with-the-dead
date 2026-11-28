@@ -28,6 +28,8 @@ export const BINDINGS = {
   mute: { name: 'Mute', keys: ['KeyM'], pad: [] },
   pause: { name: 'Pause', keys: ['Escape', 'KeyP'], pad: [9], fixed: true },
 };
+// held movement: never blocked by a boss card, the hero card or a floor change
+export const MOVES = ['left', 'right'];
 export const LAYOUT_ACTIONS = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special', 'swap'];
 // Swap weapon came after players had saved their own keys: a key or button they
 // already gave to another action stays theirs (Swap keeps whatever is left), so
@@ -134,7 +136,8 @@ export const input = {
   pressed: (a) => !!pressed[a],
   stick: () => stick,
   nav: () => navOut,
-  block() { for (const a of ACTIONS) if (held[a] || queue.has(a) || rawHeld(a)) blocked[a] = true; queue.clear(); for (const a of ACTIONS) pressed[a] = false; },
+  // keep: actions left alone (held movement carries through a card or the stairs)
+  block(keep = null) { for (const a of ACTIONS) { if (keep && keep.includes(a)) continue; if (held[a] || queue.has(a) || rawHeld(a)) blocked[a] = true; queue.delete(a); pressed[a] = false; } },
   init,
   update,
   setUse,
