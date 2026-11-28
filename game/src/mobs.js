@@ -24,11 +24,11 @@ export const MOB_ZT = {
   exec: { hp: 3, w: 10, h: 24, speed: 34, wander: 10 },
   janitor: { hp: 4, w: 10, h: 24, speed: 26, wander: 9 },
   swarm: { hp: 1, w: 10, h: 10, speed: 62, wander: 16 },
-  'maitre-d': { hp: 50, w: 24, h: 50, speed: 24, wander: 0 },
-  'middle-manager': { hp: 50, w: 22, h: 50, speed: 0, wander: 0 },
+  'maitre-d': { hp: 80, w: 24, h: 50, speed: 24, wander: 0 },
+  'middle-manager': { hp: 64, w: 22, h: 50, speed: 0, wander: 0 },
   specimen: { hp: 48, w: 56, h: 21, speed: 0, wander: 0 }, // the sac band: 34-55 px below the ceiling
-  'mall-santa': { hp: 50, w: 26, h: 50, speed: 22, wander: 0 },
-  doorman: { hp: 70, w: 24, h: 50, speed: 30, wander: 0 },
+  'mall-santa': { hp: 70, w: 26, h: 50, speed: 22, wander: 0 },
+  doorman: { hp: 110, w: 24, h: 50, speed: 30, wander: 0 },
 };
 export const MOB_NAMES = {
   riot: 'Riot zombie', mascot: 'Mall mascot', exec: 'Briefcase exec', janitor: 'Janitor', swarm: 'Crawler swarm',

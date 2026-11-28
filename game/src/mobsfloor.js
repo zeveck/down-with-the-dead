@@ -300,9 +300,9 @@ export const mobsMethods = {
     }
   },
   // a thrown thing on an arc that lands near tx in about T s
-  lob(z, kind, x, y, tx, halves, T = 0.8) {
+  lob(z, kind, x, y, tx, halves, T = 0.8, vmax = 200) {
     const g = 520, dx = tx - x;
-    const vx = Math.max(-200, Math.min(200, dx / T));
+    const vx = Math.max(-vmax, Math.min(vmax, dx / T));
     const vy = -(g * T) / 2 + (ROOM_H - 12 - y) / T;
     this.mobShots.push({ kind, x, y, vx, vy, g, halves, from: z.id, t: 0, name: MOB_NAMES[z.type] || 'Zombie' });
   },
@@ -347,20 +347,20 @@ export const mobsMethods = {
           const reach = { x0: z.face > 0 ? z.x : z.x - z.w / 2 - 16, x1: z.face > 0 ? z.x + z.w / 2 + 16 : z.x, y0: z.y - z.h + 6, y1: z.y };
           if (!h.dead && overlap(aabb(h), reach) && this.hurtHero(2, MOB_NAMES[z.bossId], z.x, { knock: 200 })) this.emit({ t: 'bite', x: h.x, y: h.y - 14 });
         }
-        if (a.t >= 0.65) { z.act = null; z.cd = Math.max(z.cd, 1.6); }
+        if (a.t >= 0.65) { z.act = null; z.cd = Math.max(z.cd, z.bossId === 'mall-santa' ? 2.2 : 1.6); } // Santa: a longer breather (he closes in now)
       } else if (a.k === 'throw') {
         if (!a.done && a.t >= 0.35) {
           a.done = true;
           if (z.bossId === 'maitre-d') { this.lob(z, 'bottle', z.x + z.face * 10, z.y - 44, h.x, 1, 0.85); this.sfx('briefcase-whoosh', { rate: 0.8 }); }
-          else { this.lob(z, 'stapler', z.x + z.face * 8, z.y - 34, h.x, 1, 0.7); this.sfx('briefcase-whoosh', { rate: 1.2 }); }
+          else { const far = Math.abs(h.x - z.x); this.lob(z, 'stapler', z.x + z.face * 8, z.y - 34, h.x, 1, Math.max(0.7, Math.min(0.95, far / 240)), 300); this.sfx('briefcase-whoosh', { rate: 1.2 }); }
         }
-        if (a.t >= 0.6) { z.act = null; z.cd = z.bossId === 'maitre-d' ? 2.3 : 2.6; }
+        if (a.t >= 0.6) { z.act = null; z.cd = z.bossId === 'maitre-d' ? 3.1 : 3.3; } // (doubled boss HP: a little longer between throws)
       } else if (a.k === 'summon') {
         if (!a.done && a.t >= 0.5) { a.done = true; this.summonAdds(z, 2); }
-        if (a.t >= 0.9) { z.act = null; z.cd2 = z.bossId === 'maitre-d' ? 9 : 8; }
+        if (a.t >= 0.9) { z.act = null; z.cd2 = z.bossId === 'maitre-d' ? 9 : 11; } // the manager's adds reach the hero now: fewer of them
       } else if (a.k === 'fling') {
         if (!a.done && a.t >= 0.45) { a.done = true; this.flingCrawlers(z, h); }
-        if (a.t >= 0.8) { z.act = null; z.cd2 = 8; }
+        if (a.t >= 0.8) { z.act = null; z.cd2 = 10; } // Santa closes in to swipe now: a longer gap between sacks
       }
       return busy();
     }
@@ -379,7 +379,13 @@ export const mobsMethods = {
     }
     // move: the manager stays behind his desk; the others close to mid range
     const T = this.ztOf(z);
-    const want = z.bossId === 'middle-manager' ? 0 : adx > (z.bossId === 'maitre-d' ? 90 : 40) ? 1 : 0;
+    // ... and walk in to swipe range when the swipe is ready and nothing else fits (no dead zone at arm's length)
+    const reach = z.w / 2 + 14;
+    // (a hero who stands there more than half a second; a passing one isn't chased)
+    const band = z.cd <= 0 && adx >= reach - 4 && adx <= (z.bossId === 'maitre-d' ? 36 : 40) && Math.abs(h.y - z.y) < 34;
+    z.dz = band ? (z.dz || 0) + dt : 0;
+    const closeIn = band && z.dz > 0.5;
+    const want = z.bossId === 'middle-manager' ? 0 : adx > (z.bossId === 'maitre-d' ? 90 : 40) || closeIn ? 1 : 0;
     z.vx = want * Math.sign(dx) * T.speed * (z.slow > 0 ? 0.5 : 1);
     stepBody(z, this.world, dt); this.clampArena(z);
   },
@@ -387,7 +393,10 @@ export const mobsMethods = {
     const B = BOSSES.doorman;
     if (z.charge) {
       const c = z.charge; c.t += dt;
-      if (c.t < c.wind) { z.vx = 0; stepBody(z, this.world, dt); this.clampArena(z); return; } // the 0.6 s tell
+      if (c.t < c.wind) {  // the 0.6 s tell; a hero who slips behind it is followed until the last 0.15 s
+        if (c.t < c.wind - 0.15 && Math.abs(dx) > 12 && Math.sign(dx) !== c.dir) { c.dir = Math.sign(dx); z.face = c.dir; this.emit({ t: 'bruteWind', x: z.x, y: z.y - z.h, id: z.id, dir: c.dir, unseen: false }); }
+        z.vx = 0; stepBody(z, this.world, dt); this.clampArena(z); return;
+      }
       z.vx = c.dir * 205 * (z.slow > 0 ? 0.5 : 1); z.face = c.dir;
       stepBody(z, this.world, dt); this.clampArena(z);
       // head down: the damaging box is the head, cap and fists, 24 px tall, its top 27 px off the floor
@@ -413,7 +422,7 @@ export const mobsMethods = {
     }
     z.face = Math.sign(dx) || z.face;
     z.wallStun = false;
-    if (adx < 26 && Math.abs(h.y - z.y) < 34 && z.cd <= 0) { z.act = { k: 'swipe', t: 0 }; this.emit({ t: 'bossWind', x: z.x, y: z.y - z.h, id: z.id, k: 'swipe' }); return; }
+    if (adx < 30 && Math.abs(h.y - z.y) < 34 && z.cd <= 0) { z.act = { k: 'swipe', t: 0 }; this.emit({ t: 'bossWind', x: z.x, y: z.y - z.h, id: z.id, k: 'swipe' }); return; }
     if (z.cd <= 0 && adx > 50 && adx < 210 && Math.abs(h.y - z.y) < 30) {
       z.charge = { t: 0, dir: Math.sign(dx) || z.face, wind: 0.6 };
       z.face = z.charge.dir;
@@ -421,7 +430,8 @@ export const mobsMethods = {
       this.sfx(B.roar, { max: 1 });
       return;
     }
-    z.vx = adx > 30 ? Math.sign(dx) * 30 * (z.slow > 0 ? 0.5 : 1) : 0;
+    // walks in from 24 px (swipe reach 30: no dead zone between them)
+    z.vx = adx > 24 ? Math.sign(dx) * 30 * (z.slow > 0 ? 0.5 : 1) : 0;
     stepBody(z, this.world, dt); this.clampArena(z);
   },
   chargeBox(z) {
@@ -461,9 +471,18 @@ export const mobsMethods = {
   summonAdds(z, n) {
     const a = this.arena, h = this.hero;
     const cap = MAX_ADDS[z.bossId] - this.zombies.filter((q) => q.add).length;
+    const dk = this.desk, side = dk ? Math.sign(h.x - dk.x) || 1 : 0;
     for (let k = 0; k < Math.min(n, cap); k++) {
-      const ends = [a.x0 + 14, a.x1 - 14].filter((x) => Math.abs(x - h.x) >= 64);
-      const x = (ends.length ? ends[k % ends.length] : (Math.abs(a.x0 - h.x) > Math.abs(a.x1 - h.x) ? a.x0 + 14 : a.x1 - 14)) + (k * 6 - 3);
+      let x;
+      if (dk) {
+        // never behind his own desk: the hero's side, the arena end or just in front of the desk, 40+ px from the hero
+        const all = [side < 0 ? a.x0 + 14 : a.x1 - 14, dk.x + side * (dk.w / 2 + 10)];
+        const opts = all.filter((q) => Math.abs(q - h.x) >= 40 && Math.sign(q - dk.x) === side);
+        x = (opts.length ? opts[k % opts.length] : all.reduce((p, q) => (Math.abs(q - h.x) > Math.abs(p - h.x) ? q : p))) + (k * 6 - 3);
+      } else {
+        const ends = [a.x0 + 14, a.x1 - 14].filter((q) => Math.abs(q - h.x) >= 64);
+        x = (ends.length ? ends[k % ends.length] : (Math.abs(a.x0 - h.x) > Math.abs(a.x1 - h.x) ? a.x0 + 14 : a.x1 - 14)) + (k * 6 - 3);
+      }
       const add = this.spawnAdd('shambler', x, ROOM_H, Math.sign(h.x - x) || 1);
       if (z.bossId === 'maitre-d') add.party = true;
       else add.variant = 'office';
@@ -500,6 +519,14 @@ export const mobsMethods = {
         d.sealed = true; d.wasState = d.state; d.state = 'closed'; d.panel.off = false; d.swing = 0;
         // a zombie caught in the doorway is pushed out (the arena is the boss's)
         for (const z of this.zombies) if (!z.boss && !z.add && Math.abs(z.x - d.x) < 10) z.x = d.x + (d.rooms[0] === a.room ? 12 : -12);
+      }
+      // a zombie that wandered in (a mascot, a drift-in) goes out by the nearest door: the arena is the boss's alone
+      const ads = this.doors.filter((d) => d.rooms.includes(a.room));
+      for (const z of this.zombies) {
+        if (z.boss || z.add || z.dead || z.x <= a.x0 || z.x >= a.x1 || !ads.length) continue;
+        const d = ads.reduce((p, q) => (Math.abs(q.x - z.x) < Math.abs(p.x - z.x) ? q : p));
+        z.x = d.x + (d.x < (a.x0 + a.x1) / 2 ? -12 - (z.w || 10) / 2 : 12 + (z.w || 10) / 2);
+        z.room = this.roomAt(z.x); z.vx = 0;
       }
       B.aware = true; B.alert = 0.8;
       this.sfx('lockdown-slam');
@@ -615,7 +642,7 @@ export const mobsMethods = {
   blastDesk(x, y, r, o) {
     const dk = this.desk;
     if (!dk || Math.abs(dk.x - x) > r + dk.w / 2 || y < ROOM_H - dk.h - r) return;
-    dk.hp -= o.dmg || (o.bruteDmg ? 8 : 10); dk.flash = 0.15;
+    dk.hp -= Math.max(5, o.dmg || (o.bruteDmg ? 8 : 10)); dk.flash = 0.15; // two grenades or one drum bring it down
     this.emit({ t: 'deskHit', x: dk.x, y: ROOM_H - dk.h });
     if (dk.hp <= 0) {
       this.world.solids = this.world.solids.filter((s) => s !== dk.solid);

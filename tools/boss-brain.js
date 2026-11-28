@@ -60,6 +60,12 @@
       const ac = (f.acid || []).find((q) => !q.own && Math.abs(q.x - h.x) < 18);
       if (ac) { const d = [Math.sign(h.x - ac.x) || 1, -(Math.sign(h.x - ac.x) || 1)].find((q) => okAt(h.x + q * 24)); if (d) return { keys: [d > 0 ? 'right' : 'left'], why: 'out of the acid' }; }
     }
+    // a boss winding up a swipe close by comes before any add: step back out of reach
+    if (!onTop && !melee && B.act && B.act.k === 'swipe' && B.act.t < 0.4 && Math.abs(B.x - h.x) < B.w / 2 + 24 && Math.abs(B.y - h.y) < 34) {
+      const away = Math.sign(h.x - B.x) || 1;
+      const d = [away, -away].find((q) => okAt(h.x + q * 24));
+      if (d) return { keys: [d > 0 ? 'right' : 'left'], why: 'swipe first: back off' };
+    }
     // an add close by on the floor: deal with it first (not from up on a ledge)
     if (!onTop) {
       const add = f.zombies.filter((z) => z.add && !z.asleep && Math.abs(z.x - h.x) < 46 && Math.abs(z.y - h.y) < 30).sort((p, q) => Math.abs(p.x - h.x) - Math.abs(q.x - h.x))[0];
@@ -111,7 +117,7 @@
         const spot = melee ? B.x + away * 31 : dk.x + away * 8;
         const onDesk = onTop && Math.abs(h.x - dk.x) <= dk.w / 2 + 3 && h.y <= ROOM_H - dk.h + 1;
         if (lob) { // grenades lobbed over the desk from out front
-          const sx = Math.min(a.x1 - 14, Math.max(a.x0 + 14, B.x + away * 70));
+          const sx = Math.min(a.x1 - 14, Math.max(a.x0 + 14, B.x + away * 95)); // 60-70 px off, the grenades sail over him and the desk
           if (Math.abs(h.x - sx) > 4) return { keys: toward(h, sx, 2), why: 'lob spot' };
           const fk = faceTo(h, B.x); if (fk.length) return { keys: fk, why: 'face' };
           fire(); return { keys, why: 'lob over the desk' };
