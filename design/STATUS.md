@@ -60,6 +60,7 @@
 54. (typed) Could we have respawn be a toggle in settings for now? So whether a run re-spawns enemies can be turned on/off? Maybe also a restock toggle that determines whether supplies stay empty, restock half, or restock full?
 55. (typed) This way I could try the game different ways.
 56. (typed) With respawns on, is there also a "deepest floor" checkbox or toggle? / sure
+57. (typed) See Screenshot_20261127-222101.png. On mobile it just says "USE" but not what to use, and it's unclear how to do anything other than Ease the door open and it never expanded the prompt?
 
 ## Settings
 
