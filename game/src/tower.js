@@ -11,10 +11,11 @@ import { rules, respawnsActive, refillPlan, restockList, floorExempt, bankRound,
 
 export class Tower {
   // mobs: 1 = the new zombies (every new tower); a save without it is mobs 0 and keeps the old mix
-  constructor({ seed, height, firstTower, templates, handFloors, crew = null, mobs = 1 }) {
+  constructor({ seed, height, firstTower, templates, handFloors, crew = null, mobs = 1, drops = 1 }) {
     this.seed = seed >>> 0; this.height = height; this.firstTower = !!firstTower;
     this.mobs = mobs ? 1 : 0;
-    this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower, mobs: this.mobs });
+    this.drops = drops ? 1 : 0;  // 1: the bosses' drops differ (a save without it keeps its old drops)
+    this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops });
     this.lifeNo = 0;
     this.deepest = 0;
     this.landingsPowered = [];
@@ -263,7 +264,7 @@ export class Tower {
       };
     }
     return {
-      seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, lifeNo: this.lifeNo, deepest: this.deepest,
+      seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, lifeNo: this.lifeNo, deepest: this.deepest,
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
       crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null })), out: this.out ? { ...this.out } : null,
       floors, streetAttempts: this.streetAttempts, found: { ...this.found }, spare: this.spare ? { ...this.spare } : null, rodeUp: this.rodeUp ? { ...this.rodeUp, reached: this.rodeUp.reached.slice() } : null, respawnV: 1,
@@ -271,7 +272,7 @@ export class Tower {
     };
   }
   static restore(s, templates, handFloors) {
-    const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors, mobs: s.mobs ? 1 : 0 });
+    const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors, mobs: s.mobs ? 1 : 0, drops: s.drops ? 1 : 0 });
     Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0, found: { ...t.found, ...(s.found || {}) }, lastSummary: s.lastSummary || null });
     for (const c of t.crew) { c.keys ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; }
     // a save written mid-death by an older build: the survivor out goes on with half a heart, not none

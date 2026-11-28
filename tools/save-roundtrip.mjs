@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Tower } from '../game/src/tower.js';
+import { generateTower } from '../game/src/towergen.js';
 import { Floor, emptyDelta } from '../game/src/floor.js';
 import { HEROES } from '../game/src/crew.js';
 import { blackbox } from '../game/src/blackbox.js';
@@ -166,6 +167,15 @@ for (const n of [6, 8, 11]) {
   const g = new Floor(TT2.fd(bossN), TT2.delta(bossN), { seed: TT2.seed, lifeNo: TT2.lifeNo, crew: c2, heroDef: HEROES[c2.hero], map: TT2.mapOf(bossN), entryX: TT2.fd(bossN).arrivalX, entryKind: 'stairs', god: true, tower: TT2 });
   check(g.bossZ && Math.abs(g.bossZ.hp - hpLeft) < 1e-6 && !g.zombies.some((q) => q.add) && g.arena.state === 'idle' && !g.doors.some((d) => d.sealed), 'restored: the boss keeps its damage, no adds, the arena waits unsealed');
   if (swN) { const h = new Floor(TT2.fd(swN), TT2.delta(swN), { seed: TT2.seed, lifeNo: TT2.lifeNo, crew: c2, heroDef: HEROES[c2.hero], map: TT2.mapOf(swN), entryX: TT2.fd(swN).arrivalX, entryKind: 'stairs', god: true, tower: TT2 }); check(!h.swarm && h.zombies.filter((q) => q.type === 'swarm').length === 5, 'restored: the swarm stays burst, its 5 crawlers saved'); }
+  // a Tall save from before the bosses' drops differed (no drops field): the same rewards as then
+  {
+    const od = JSON.parse(JSON.stringify(a1)); delete od.drops;
+    const Td = Tower.restore(od, templates, handFloors);
+    const then = generateTower({ seed: TT.seed, height: 50, templates, handFloors, firstTower: false, mobs: 1, drops: 0 });
+    const rw = (g) => g.floors.filter((fd) => fd && fd.boss).map((fd) => fd.boss.reward).join(',');
+    check(Td.drops === 0 && rw(Td.gen) === rw(then) && fullFingerprint(Td.gen) === fullFingerprint(then), 'an old Tall save keeps its bosses\' old drops');
+    check(TT.drops === 1 && new Set(rw(TT.gen).split(',')).size === TT.gen.floors.filter((fd) => fd && fd.boss).length, 'a new Tall tower: each boss drops a different weapon');
+  }
   // an old Tall save: written before the new zombies (no mobs, no boss fields)
   const old = JSON.parse(JSON.stringify(a1));
   delete old.mobs;

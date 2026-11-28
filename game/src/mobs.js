@@ -120,18 +120,25 @@ export function waysIn(fd) {
 export const nearWay = (fd, x, d = HAZARD_CLEAR, ways = waysIn(fd)) => ways.some((w) => Math.abs(w - x) < d);
 
 // A boss's rare/legendary reward from the Arsenal (its own stream).
-function bossReward(seed, f, z) {
+// given: rewards earlier bosses in this tower drop (drops 1: never the same
+// twice while another fits; towers from before keep their old picks).
+function bossReward(seed, f, z, given = null) {
   const rng = new Rng(hash(seed, 'arsenal', 'boss', f));
   const tiers = z >= 3 ? ['rare', 'legendary'] : ['rare'];
   const pool = towerPool(seed);
   const ok = (id) => tiers.includes(ARSENAL[id].tier) && !['freeze-ray', 'tennis-cannon', 'acid-squirter', 'cork-cannon'].includes(id);
   let c = pool.filter(ok);
   if (!c.length) c = ARSENAL_IDS.filter(ok);
+  if (given) {
+    const fresh = c.filter((id) => !given.includes(id));
+    const wide = ARSENAL_IDS.filter((id) => ok(id) && !given.includes(id));
+    c = fresh.length ? fresh : wide.length ? wide : c;
+  }
   return rng.pick(c);
 }
 
 // The post-pass. floors: [null, fd1..fdH]; mutates them. Short: nothing at all.
-export function mobsPass(seed, H, floors) {
+export function mobsPass(seed, H, floors, { drops = 1 } = {}) {
   if (H < 50) return { bosses: [] };
   const swapP = SWAP[H] || SWAP[100], eliteP = ELITE_P[H] || ELITE_P[100];
   const bosses = [];
@@ -195,7 +202,7 @@ export function mobsPass(seed, H, floors) {
       if (type === 'middle-manager') x = cx + away * 84; // behind his desk on the far side, clear of the catwalk
       else if (type === 'specimen') x = cx - away * 30; // over the near end of the catwalk: its far end is clear of the lash
       else x = cx + away * 60;
-      const reward = bossReward(seed, f, zoneIdx(f, H));
+      const reward = bossReward(seed, f, zoneIdx(f, H), drops ? bosses.map((b) => b.reward) : null);
       fd.boss = { id: `${f}-boss`, type, room: r.i, x: Math.round(x), face: -away, reward, rewardX: Math.round(cx), supplies: 12 + zoneIdx(f, H) * 3 };
       if (type === 'middle-manager') fd.boss.desk = { x: Math.round(x - away * 34), w: 40, h: 30, hp: 10 };
       bosses.push({ f, type, reward });

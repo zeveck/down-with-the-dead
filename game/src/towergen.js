@@ -741,7 +741,8 @@ function buildHandFloor(ctx, fl, def, z, rng) {
 }
 
 // ---------------------------------------------------------------- tower
-export function generateTower({ seed, height, templates, handFloors, firstTower = false, mobs = 0 }) {
+// drops: 1 = bosses never drop the same weapon twice (towers saved before it are 0)
+export function generateTower({ seed, height, templates, handFloors, firstTower = false, mobs = 0, drops = 1 }) {
   const H = height;
   const trng = streams.tower(seed, 0);
   const elevatorX = onGrid(trng.range(320, 1120)) ;
@@ -794,8 +795,8 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
   const arsenal = placeArsenal(seed, H, floors, zoneOf);
   // the new zombies (tower.mobs = 1): kind swaps, elites, swarms, bosses, on
   // their own streams after everything else (Short: nothing; mobs.js)
-  const mob = mobs ? mobsPass(seed, H, floors) : null;
-  return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats, arsenal, mobs: mobs ? 1 : 0, mob };
+  const mob = mobs ? mobsPass(seed, H, floors, { drops }) : null;
+  return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats, arsenal, mobs: mobs ? 1 : 0, drops: drops ? 1 : 0, mob };
 }
 
 export { hash };
