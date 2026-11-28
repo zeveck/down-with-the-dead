@@ -41,7 +41,8 @@ it is. "Point" means an anchored position `{a, x}` like a spawn.
   chosen near the art's size. The older 19 templates have no `art`; a mapping
   for their `t` names: desk `zone2/office-desk` (zone 1 `zone1/executive-desk`,
   zone 5 `zone5/lobby-desk`), cabinet `zone2/filing-cabinet`, shelf
-  `common/shelves`, crates/crate `common/crate`, table `zone2/conference-table`
+  `common/shelves`, crates/crate `common/box-stack` (cardboard
+  boxes, never the loot crate's art), table `zone2/conference-table`
   (breakroom: `zone1/snack-table`), cooler `zone2/water-cooler`, stalls
   `common/restroom-stalls`, bookshelf `zone1/bookshelf`, sofa
   `zone1/party-sofa` (zone 5 `zone5/lobby-sofa`), piano `zone1/grand-piano`,
@@ -53,6 +54,11 @@ it is. "Point" means an anchored position `{a, x}` like a spawn.
   `zone4/shop-counter`, bed `zone4/hotel-bed`, monitors `common/monitor-bank`.
   No art yet: hallway bench, plant, screen, statue, sink, pipes, cart, dresser,
   chandelier (keep the code shapes).
+  Never give a prop a pickup's or a container's art (`common/crate`, medkit,
+  snack, keycard, vault key, fuel drum, weapons, a closed `common/gun-locker`)
+  unless it marks the real thing's own spot (a `gunLocker`'s footprint prop):
+  background clutter must not look like something you can take or open. The
+  armory lab's flanking lockers are `common/gun-locker-open` (emptied).
 - **`props[].y`**: for a wall-mounted decor prop (elevator sign), the top of the
   prop in room y (0 = ceiling) instead of standing on the floor.
 - **`props[].spansAbove`**: the prop is taller than the room (the 100 px

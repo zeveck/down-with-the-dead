@@ -185,3 +185,11 @@ New kinds, swarm crawlers, five bosses, elite overlays, the desk-fortress prop a
 Images: 81 imagegen2 images (64 animation frames incl. 6 dropped janitor + 2 rejected charge, 14 mocks incl. 5 retries, 3 props/fx), about $4.39 of tokens; at the flat $0.08 an image $6.48. Audio: 18 sfx × $0.12 = $2.16 (Creator plan), normalised with norm.py like the rest and listed in audio/manifest.json (group "mobs", suggested volumes, notes). **$8.64.**
 
 Running total (flat rates): $43.23 + $8.64 = **$51.87**
+
+**Storage boxes (2026-11-28).** The decorative `crates` room prop drew the loot crate's art, so floor 1's storage room showed two supplies you could take next to two you couldn't. It now has its own art: a stack of taped cardboard storage boxes (no stencils, markings or glow), and no prop uses a pickup's art.
+
+| box-stack | items/common/box-stack.png (26×20) | imagegen2 (anchor-deuce + the loot crate as refs), cut, k-means 6 colours to the env palette, 1 px outline, one ramp step darker, hard alpha | 3 taped cardboard boxes, one flap open | 1 | $0.08 |
+
+Images: 1 imagegen2 image, about $0.055 of tokens; at the flat $0.08 an image $0.08.
+
+Running total (flat rates): $51.87 + $0.08 = **$51.95**

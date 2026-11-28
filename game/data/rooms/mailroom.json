@@ -33,7 +33,7 @@
    "x": 0,
    "w": 26,
    "h": 20,
-   "art": "common/crate"
+   "art": "common/box-stack"
   }
  ],
  "spawns": [

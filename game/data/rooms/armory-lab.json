@@ -17,7 +17,7 @@
    "x": 12,
    "w": 17,
    "h": 36,
-   "art": "common/gun-locker",
+   "art": "common/gun-locker-open",
    "decor": true
   },
   {
@@ -34,7 +34,7 @@
    "x": 12,
    "w": 17,
    "h": 36,
-   "art": "common/gun-locker",
+   "art": "common/gun-locker-open",
    "decor": true
   }
  ],

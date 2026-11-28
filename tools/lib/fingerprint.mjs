@@ -5,6 +5,13 @@
 // prove the Arsenal's own seeded streams left everything else as it was.
 import { createHash } from 'node:crypto';
 
+// Prop art renamed after the baselines were written (art only: layout, sizes
+// and every gameplay field are unchanged). Decorative crates got their own
+// cardboard-box art and the armory lab's flanking lockers show empty, so no
+// background prop looks like loot. Hashed under the old names.
+const ART_WAS = { 'common/box-stack': 'common/crate', 'common/gun-locker-open': 'common/gun-locker' };
+const roomOf = ({ _signs, _boxes, ...q }) => (q.props ? { ...q, props: q.props.map((p) => (ART_WAS[p.art] ? { ...p, art: ART_WAS[p.art] } : p)) } : q);
+
 export function fingerprint(tw) {
   const strip = (fd) => {
     if (!fd) return null;
@@ -15,7 +22,7 @@ export function fingerprint(tw) {
     o.survivors = (fd.survivors || []).map(({ weapon, ...q }) => q);
     o.loot = (fd.loot || []).map((q) => q);
     if (fd.siege) { const { reward, rewardX, ...s } = fd.siege; o.siege = s; }
-    o.rooms = fd.rooms.map((r) => { const { _signs, _boxes, ...q } = r; return q; });
+    o.rooms = fd.rooms.map(roomOf);
     return o;
   };
   const body = JSON.stringify({ seed: tw.seed, height: tw.height, elevatorX: tw.elevatorX, placements: tw.placements, floors: tw.floors.map(strip) }, (k, v) => (v === undefined ? undefined : v));
@@ -30,7 +37,7 @@ export const genFirst = (s, H) => H === 25 && s % 2 === 0;
 // tools/fixtures/pre-mobs-fingerprints.json (tools/mobs-baseline.mjs, written
 // from the build before the new zombies, commit 529136c).
 export function fullFingerprint(tw) {
-  const clean = (fd) => (fd ? { ...fd, rooms: fd.rooms.map((r) => { const { _signs, _boxes, ...q } = r; return q; }) } : null);
+  const clean = (fd) => (fd ? { ...fd, rooms: fd.rooms.map(roomOf) } : null);
   const body = JSON.stringify({ seed: tw.seed, height: tw.height, firstTower: tw.firstTower, elevatorX: tw.elevatorX, spines: tw.spines, placements: tw.placements, arsenal: tw.arsenal, floors: tw.floors.map(clean) });
   return createHash('sha1').update(body).digest('hex').slice(0, 16);
 }

@@ -22,6 +22,9 @@ const hashStr = (s) => { let h = 2166136261; for (const c of String(s)) h = Math
 
 // ---------------------------------------------------------------- props
 // Template prop types -> art, zone-specific first. The closest fit by size wins.
+// Never a pickup's or a container's art (loot crate, medkit, snack, keys,
+// weapons, fuel drum, a closed gun locker): background clutter must not look
+// like something you can take or open. Crates are cardboard storage boxes.
 const PROP_ART = {
   desk: ['zone1/executive-desk', 'zone2/office-desk', 'zone3/lab-desk', 'zone4/shop-counter', 'zone5/lobby-desk', 'common/blueprint-table'],
   planter: ['zone5/planter', 'zone1/potted-palm', 'zone4/fountain'],
@@ -29,9 +32,9 @@ const PROP_ART = {
   bench: ['zone3/lab-bench', 'zone5/lobby-sofa', 'zone1/party-sofa', 'zone4/balcony-rail', 'zone2/conference-table', 'common/workbench'],
   sofa: ['zone1/party-sofa', 'zone5/lobby-sofa', 'zone4/hotel-bed'],
   shelf: ['common/shelves', 'zone3/chemical-shelf', 'zone1/wine-rack', 'zone2/mail-sorter'],
-  cabinet: ['zone2/filing-cabinet', 'zone3/specimen-fridge', 'zone1/bookshelf', 'zone4/vending-machine', 'common/gun-locker'],
+  cabinet: ['zone2/filing-cabinet', 'zone3/specimen-fridge', 'zone1/bookshelf', 'zone4/vending-machine'],
   table: ['zone2/conference-table', 'zone1/snack-table', 'zone3/lab-bench', 'zone4/shop-counter', 'zone5/lobby-desk'],
-  cubicle: ['zone2/cubicle-wall'], crates: ['common/crate'], crate: ['common/crate'],
+  cubicle: ['zone2/cubicle-wall'], crates: ['common/box-stack'], crate: ['common/box-stack'],
   bar: ['zone1/ballroom-bar', 'zone4/shop-counter', 'zone5/lobby-desk'], piano: ['zone1/grand-piano'],
   cooler: ['zone2/water-cooler'], sink: ['zone2/water-cooler', 'zone3/decon-shower'], tank: ['zone3/lab-tank'],
   statue: ['zone4/mannequin', 'zone1/coat-rack'], stalls: ['common/restroom-stalls'], screen: ['common/monitor-bank'],

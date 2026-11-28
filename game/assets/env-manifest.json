@@ -1556,6 +1556,19 @@
     25
    ]
   },
+  "common/box-stack": {
+   "file": "items/common/box-stack.png",
+   "size": [
+    26,
+    20
+   ],
+   "mount": "floor",
+   "anchor": [
+    13,
+    20
+   ],
+   "use": "decorative cardboard storage boxes (the 'crates' room prop); deliberately unlike the loot crate"
+  },
   "common/broken-glass": {
    "file": "items/common/broken-glass.png",
    "size": [
