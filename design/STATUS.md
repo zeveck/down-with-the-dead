@@ -78,6 +78,7 @@
 72. (typed) They may need alternate lines? It's okay to generate some more. / Not saying all of that they need to, just, maybe a cheap way to differentiate or lean into the joke, depending. / But I think it's better for exactly the reason you gave / And it's not much spend//effort
 73. (typed) when done that, also fix the issues that landed and publish no-confirm and report
 74. (typed) The Update on the main screen makes sense when it detects we're behind, but I don't think we need the Install button on the main screen since it's in the Settings menu?
+75. (typed) publish it now (run as `/gamegen --out down-with-the-dead --publish --no-confirm`)
 
 ## Settings
 
