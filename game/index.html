@@ -85,6 +85,7 @@
   #boot-loader b, #boot-loader span { position: absolute; left: var(--ox); width: calc(var(--w) * var(--k)); text-align: center; font-family: 'Silkscreen', monospace; white-space: nowrap; }
   #boot-loader b { top: calc(var(--oy) + 109 * var(--k)); transform: translateX(var(--k)); font-weight: bold; font-size: calc(16 * var(--k)); line-height: calc(16 * var(--k)); color: #ff8a2a; text-shadow: calc(2 * var(--k)) calc(2 * var(--k)) 0 #05070c; }
   #boot-loader span { top: calc(var(--oy) + 165 * var(--k)); font-weight: normal; font-size: calc(8 * var(--k)); line-height: calc(8 * var(--k)); color: #8a8f9c; text-shadow: var(--k) var(--k) 0 #05070c; }
+  #boot-loader:not(.ready) > * { visibility: hidden; } /* all at once when the pixel font is in (never the bar alone) */
   #boot-loader i { position: absolute; left: calc(var(--ox) + (var(--w) / 2 - 102) * var(--k)); top: calc(var(--oy) + 148 * var(--k)); width: calc(204 * var(--k)); height: calc(10 * var(--k)); box-sizing: border-box; background: #05070c; border: var(--k) solid #3a4258; }
 </style>
 </head>
@@ -104,6 +105,9 @@
       L.style.setProperty('--ox', (Math.floor((dw - W * s) / 2) / dpr) + 'px'); L.style.setProperty('--oy', (Math.floor((dh - H * s) / 2) / dpr) + 'px');
     }
     fit(); addEventListener('resize', fit);
+    var show = function () { L.classList.add('ready'); };
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('bold 16px Silkscreen'), document.fonts.load('8px Silkscreen')]).then(show, show); else show();
+    setTimeout(show, 1500);
   })();
 </script>
 <canvas id="screen"></canvas>
