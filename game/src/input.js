@@ -97,7 +97,12 @@ const MENU_PAD = { 0: ['confirm'], 1: ['back'], 4: ['tabL'], 5: ['tabR'], 12: ['
 // A gameplay action's keyboard name: which layout's key to show follows the
 // movement keys the player last used in play (so with both on, the prompts match
 // the hand; arrows in the menus don't switch it).
-let kbSlot = 0;
+// Remembered across reloads; menus follow the keys pressed in them (menuSlot),
+// play follows the keys pressed in play (kbSlot), and play also sets menuSlot.
+const SLOT_KEY = 'dwtd-kbslot';
+let kbSlot = 0, menuSlot = 0;
+try { const v = JSON.parse(localStorage.getItem(SLOT_KEY) || 'null'); if (v) { kbSlot = v.play | 0; menuSlot = v.menu | 0; } } catch (e) {}
+function saveSlots() { try { localStorage.setItem(SLOT_KEY, JSON.stringify({ play: kbSlot, menu: menuSlot })); } catch (e) {} }
 function keyActs(code) {
   const out = [];
   const a = controls ? controls.keyAction(code) : null;
@@ -185,7 +190,15 @@ function init({ touchRoot }) {
     if (e.repeat) return;
     // the movement keys say which layout is in the player's hands
     const a = controls?.keyAction(e.code);
-    if (input.inPlay && a && ['left', 'right', 'use', 'down'].includes(a)) { const i = controls.keys(a).indexOf(e.code); if (i >= 0) kbSlot = i; }
+    if (a && ['left', 'right', 'use', 'down'].includes(a)) {
+      const i = controls.keys(a).indexOf(e.code);
+      if (i >= 0) {
+        const was = kbSlot + ':' + menuSlot;
+        if (input.inPlay) kbSlot = i;
+        menuSlot = i;
+        if (was !== kbSlot + ':' + menuSlot) saveSlots();
+      }
+    }
     keyHeld[e.code] = acts;
     for (const a2 of acts) { src.key[a2] = true; queue.add(a2); }
     if (acts.includes('mute')) input.onMute?.();
@@ -391,7 +404,7 @@ export function padFamily(id) {
   return 'xbox';
 }
 // The key for an action in the layout in use ('' if none).
-export function keyFor(a, slot = kbSlot) {
+export function keyFor(a, slot = input.inPlay ? kbSlot : menuSlot) {
   if (!controls) return '';
   const ks = controls.keys(a);
   const code = ks[slot] ?? ks[0];

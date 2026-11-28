@@ -70,6 +70,7 @@
 64. (typed, approving the gamegen issue) yes
 65. (typed) I should be able to kick explosive barrels to cause them to roll down the hallway so I can shoot them as they move.
 66. (typed) publish and report when current fixes are landeds
+67. (typed) Why does the "Who goes down?" prompt on the room sometimes show AD and sometimes left/right arrows? / I just used arrows, but all full page reloads goes back to AD / Showing both is noisy and seldom the right answer
 
 ## Settings
 
