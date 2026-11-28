@@ -268,6 +268,7 @@ export function psShape(ch, cx, cy, col = PS[ch] || PAL.white) {
 export function keycap(a, x, y) { return keycapName(input.label(a), x, y, input.family()); }
 // A cap for a given name ("W", "←", "✕") in a family's style.
 export function keycapName(name, x, y, fam = 'keyboard') {
+  if (fam === 'touch') return touchCap(name, x, y);
   if (fam === 'ps' && PS[name]) {
     rect(x + 1, y, 7, 9, '#0a0d16'); rect(x, y + 1, 9, 7, '#0a0d16');
     psShape(name, x + 4, y + 4);
@@ -282,10 +283,30 @@ export function keycapName(name, x, y, fam = 'keyboard') {
   text(name, x + 3, y + 2, col, 'left', null);
   return w;
 }
+// On touch a cap is the on-screen control itself: a round-ended button with
+// its name ("USE", "KICK"; Use in the Use button's green), or the stick with
+// a tiny arrow for "stick down" / "stick up" (the font has no arrows).
+const TOUCH_STICK = { 'stick down': 1, 'stick up': -1 };
+const touchCapW = (name) => (TOUCH_STICK[name] ? textWidth('stick') + 12 : textWidth(name) + 6);
+function touchCap(name, x, y) {
+  const w = touchCapW(name), stick = TOUCH_STICK[name];
+  rect(x + 1, y, w - 2, 9, '#0a0d16'); rect(x, y + 1, w, 7, '#0a0d16');
+  const col = name === 'Use' ? '#7bd84a' : stick ? '#ff8a2a' : '#c8a64a';
+  rect(x + 1, y, w - 2, 1, col); rect(x + 1, y + 8, w - 2, 1, col); rect(x, y + 1, 1, 7, col); rect(x + w - 1, y + 1, 1, 7, col);
+  if (!stick) { text(name, x + 3, y + 2, name === 'Use' ? '#b8f08a' : PAL.white, 'left', null); return w; }
+  text('stick', x + 3, y + 2, PAL.white, 'left', null);
+  stickArrow(x + w - 7, y + 2, stick, '#ffd23f');
+  return w;
+}
+// a 5x5 arrow, down (dir 1) or up (-1), top-left at (x, y)
+export function stickArrow(x, y, dir, col) {
+  const rows = ['..#..', '..#..', '#####', '.###.', '..#..'];
+  rows.forEach((r, j) => { for (let i = 0; i < 5; i++) if (r[i] === '#') rect(x + i, y + (dir > 0 ? j : 4 - j), 1, 1, col); });
+}
 // "{jump} Jump  {kick} Kick": text with caps; returns the width. measure=true only measures.
 export function promptLine(s, x, y, color = PAL.white, align = 'left', measure = false) {
   const parts = String(s).split(/(\{\w+\})/).filter(Boolean);
-  const wOf = (p) => { const m = p.match(/^\{(\w+)\}$/); if (!m) return textWidth(p) + 1; const name = input.label(m[1]); return input.family() === 'ps' && PS[name] ? 10 : textWidth(name) + 7; };
+  const wOf = (p) => { const m = p.match(/^\{(\w+)\}$/); if (!m) return textWidth(p) + 1; const name = input.label(m[1]); const fam = input.family(); return fam === 'touch' ? touchCapW(name) + 1 : fam === 'ps' && PS[name] ? 10 : textWidth(name) + 7; };
   const W = parts.reduce((t, p) => t + wOf(p), 0);
   if (measure) return W;
   let cx = Math.round(align === 'center' ? x - W / 2 : align === 'right' ? x - W : x);

@@ -438,7 +438,7 @@ export class HowToScreen {
     const fam = input.family();
     if (fam === 'touch') return [
       ['Move', 'Left thumb: the stick'], ['Fire', 'The big button, right'], ['Jump, Kick, Special', 'In the row beside it'],
-      ['Use', 'Pops up at the left'], ['Way up', 'Hold Use or the stick up'], ['Crouch / listen', 'Stick down'],
+      ['Use', 'Shows what it will do'], ['Way up', 'Hold Use or the stick up'], ['Crouch / listen', 'Stick down (at a door)'],
       ['Swap weapon', 'Tap the found weapon'], ['Overload (hold)', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
     ];
     if (fam === 'keyboard') return [

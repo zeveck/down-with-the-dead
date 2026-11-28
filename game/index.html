@@ -50,15 +50,27 @@
   #btn-jump { width: 64px; height: 64px; right: calc(122px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); }
   #btn-kick { width: 64px; height: 64px; right: calc(194px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); }
   #btn-special { width: 64px; height: 64px; right: calc(266px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); font-size: 9px; } /* clear of its ring */
-  #btn-use { width: 64px; height: 64px; right: calc(338px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); display: none; flex-direction: column; font-size: 10px; border-color: #7bd84a; }
-  #btn-use.show { display: flex; }
+  /* Use: always at the row's left end; dim "Use" with nothing to use, else the verb, bright, one pulse when it changes */
+  #btn-use { width: 64px; height: 64px; right: calc(338px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); border-color: rgba(123,216,74,0.45); opacity: 0.35; }
+  #btn-use.live { border-color: #7bd84a; opacity: 0.9; background: rgba(28,52,24,0.7); color: #fff; }
+  #btn-use.bad { border-color: #ff6a5a; }
+  #btn-use.down { background: rgba(255,138,42,0.75); }
+  #btn-use.pulse { animation: use-pulse 0.45s ease-out 1; }
+  @keyframes use-pulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(123,216,74,0.9); } 40% { transform: scale(1.14); } 100% { transform: scale(1); box-shadow: 0 0 0 12px rgba(123,216,74,0); } }
+  /* a way up: hold it; the ring fills round the button */
+  #btn-use.hold::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(#ffd23f calc(var(--hold, 0) * 1turn), rgba(255,210,63,0.25) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
+  /* at a closed door, Kick wears a little door: it kicks it in */
+  #btn-kick.door::after { content: ''; position: absolute; top: -4px; right: -2px; width: 12px; height: 17px; border: 2px solid #ffd23f; border-radius: 2px; background: #6a3e22 radial-gradient(circle at 75% 55%, #ffd23f 1.5px, transparent 2px); pointer-events: none; }
   /* the Arsenal: a tap on the HUD's found-weapon box is Swap weapon (play.js places it over the box, 44 px or more) */
   #btn-swap { display: none; border-radius: 8px; background: transparent; border: 2px solid rgba(255,210,63,0.35); opacity: 1; }
   #btn-swap.down { background: rgba(255,138,42,0.3); }
   body.has-found #btn-swap { display: block; }
   body.intro #touch #btn-swap { visibility: hidden; }
   body.intro #touch #stick-zone, body.intro #touch #btn-fire, body.intro #touch #btn-jump, body.intro #touch #btn-kick, body.intro #touch #btn-special, body.intro #touch #btn-use, body.intro #touch #btn-map, body.intro #touch #btn-pause { visibility: hidden; }
-  #btn-use span { font-size: 10px; max-width: 60px; text-align: center; line-height: 1.1; }
+  #btn-use span { font-size: 10px; max-width: 58px; text-align: center; line-height: 1.15; }
+  #btn-use.long span { font-size: 8px; }
   #btn-pause, #btn-map { width: 48px; height: 48px; top: calc(6px + env(safe-area-inset-top)); border-radius: 10px; font-size: 11px; }
   #btn-pause { right: calc(8px + env(safe-area-inset-right)); }
   #btn-map { right: calc(62px + env(safe-area-inset-right)); }
@@ -117,7 +129,7 @@
   <div class="tb" id="btn-jump" data-act="jump">Jump</div>
   <div class="tb" id="btn-kick" data-act="kick">Kick</div>
   <div class="tb" id="btn-special" data-act="special">Special</div>
-  <div class="tb" id="btn-use" data-act="use,up">Use<span></span></div>
+  <div class="tb" id="btn-use" data-act="use,up" aria-label="Use"><span>Use</span></div>
   <div class="tb" id="btn-swap" data-act="swap" aria-label="Swap weapon"></div>
   <div class="tb" id="btn-pause" data-act="pause">||</div>
   <div class="tb" id="btn-map" data-act="map">Map</div>

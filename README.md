@@ -86,8 +86,8 @@ Two keyboard layouts are on at once, so either hand can move: **WASD** with J K 
 | | WASD layout | Arrows layout | Phone | Controller (PlayStation / Xbox) |
 |---|---|---|---|---|
 | **Move** | A / D | ← / → | Left thumb stick | Left stick or d-pad |
-| **Use** (open a door quietly, stairs down, vents, switches, pick up, rescue; hold 0.3 s for a way back up: stairs up, the Roof, the elevator) | W | ↑ | Use (shows up when there's something to use; hold it for a way up) | R1 / RB |
-| **Crouch** (shoot low; at a closed door, listen) | S | ↓ | Stick down | Down |
+| **Use** (open a door quietly, stairs down, vents, switches, pick up, rescue; hold 0.3 s for a way back up: stairs up, the Roof, the elevator) | W | ↑ | Use (left end of the button row; it says what it'll do: Open, Takedown, Stairs down; hold it for a way up) | R1 / RB |
+| **Crouch** (shoot low; at a closed door, listen) | S | ↓ | Stick down (stand still at a door to see all three door choices) | Down |
 | **Jump** | Space | Z | Jump | ✕ / A |
 | **Fire** (hold for auto) | J | X | Fire | □ / X, or R2 / RT |
 | **Kick** (kick a door in, shove) / **Takedown** | K | C | Kick | ○ / B |

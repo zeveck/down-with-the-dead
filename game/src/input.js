@@ -141,6 +141,7 @@ export const input = {
   init,
   update,
   setUse,
+  setKickDoor,
   label,
   family: () => (input.last === 'gamepad' ? padFamily(input.padId) : input.last),
   // let go of everything (the bug-report form opening)
@@ -248,14 +249,31 @@ function initTouch(root) {
   }
 }
 
-let useState = null;
-function setUse(text) { // touch Use button: changes only when its label does
-  if (text === useState) return;
-  useState = text;
-  const b = document.getElementById('btn-use');
+// The touch Use button is always in the row: dim "Use" with nothing to use,
+// else the verb (bright, one pulse when it changes), with a ring for a hold.
+let useState, holdState = -1, kickDoor = null;
+function setUse(text, { hold = false, k = 0, bad = false } = {}) {
+  const b = typeof document !== 'undefined' && document.getElementById('btn-use');
   if (!b) return;
-  if (text) { b.querySelector('span').textContent = text; b.classList.add('show'); }
-  else b.classList.remove('show');
+  const key = text ? `${text}|${hold}|${bad}` : '';
+  if (key !== useState) {
+    useState = key;
+    b.querySelector('span').textContent = text || 'Use';
+    b.classList.toggle('live', !!text);
+    b.classList.toggle('hold', !!text && hold);
+    b.classList.toggle('bad', !!text && bad);
+    b.classList.toggle('long', !!text && Math.max(...text.split(' ').map((w) => w.length)) > 6); // "Takedown" fits a 64 px button at 8 px
+    b.classList.remove('pulse');
+    if (text) { void b.offsetWidth; b.classList.add('pulse'); }
+  }
+  const q = text && hold ? Math.round(Math.min(1, k) * 20) / 20 : 0;
+  if (q !== holdState) { holdState = q; b.style.setProperty('--hold', String(q)); }
+}
+function setKickDoor(on) {
+  if (on === kickDoor) return;
+  kickDoor = on;
+  const b = typeof document !== 'undefined' && document.getElementById('btn-kick');
+  if (b) b.classList.toggle('door', on);
 }
 
 // ---------------------------------------------------------------- update

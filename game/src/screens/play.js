@@ -168,10 +168,13 @@ export class PlayScreen {
     const target = h.x - vw / 2 + h.face * 30;
     this.cam.x += (target - this.cam.x) * Math.min(1, dt * 5);
     this.cam.x = Math.max(-20, Math.min(FLOOR_W - vw + 20, this.cam.x));
-    // touch Use button label
+    // the touch Use button: always there, dim "Use" with nothing to use, else
+    // the verb a tap (or a hold, with its ring) does
     const ut = h.useTarget;
-    const ul = ut ? (/^(Take|Swap) /.test(ut.label) && ut.label.length > 12 ? ut.label.split(' ')[0] : ut.label) : ''; // the touch button: "Take", not "Take Golf Driver"
-    input.setUse(ut && !h.dead ? (ut.hold ? (ul.length > 6 ? `Hold ${ul.split(' ')[0]}` : `Hold: ${ul}`) : ul) : null); // two lines at most on the button
+    const tv = ut && !h.dead ? touchVerb(ut) : null;
+    input.setUse(tv ? tv.verb : null, { hold: !!ut?.hold, k: h.upHoldT / 0.3, bad: !!tv?.bad });
+    // at an ordinary closed door the Kick button wears a little door: it kicks it in
+    input.setKickDoor(!!(ut && ut.k === 'door' && ut.label === 'Open' && !h.dead && h.state === 'normal'));
     // standing still at a closed door, no movement or action input, for
     // DOOR_WAIT s opens up its three choices (look only); any input resets it
     const stirred = DOOR_STIR.some((a) => input.held(a) || input.pressed(a)) || Math.abs(input.stick().x) > 0.3 || Math.abs(input.stick().y) > 0.3;
@@ -207,7 +210,7 @@ export class PlayScreen {
     const bio = (def.bio || '').split('.')[0];
     this.intro = { t: 0, life: 1.6, line, name: (crew.name || def.name).toUpperCase(), bio, take: T.lifeNo || 1, def,
       weapon: this.floor.weapon()?.name || '', seed: Math.random() * 1000 };
-    input.setUse(null);
+    input.setUse(null); input.setKickDoor(false);
     audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 }); // the file is quiet (peak -13 dB)
   }
   updateIntro(dt) {
@@ -293,7 +296,7 @@ export class PlayScreen {
   // boss's own), the floor waits, any button skips after a beat.
   startBossCard(e) {
     this.bossCard = { t: 0, life: 2.1, id: e.id, name: e.name, tag: e.tag, hp: e.hp, maxHp: e.maxHp, touch: this.app.touch };
-    input.setUse(null);
+    input.setUse(null); input.setKickDoor(false);
     audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 });
     audio.sfx(BOSSES[e.id].sting, { vary: false, max: 1 });
     this.fx.shake(4);
@@ -314,7 +317,7 @@ export class PlayScreen {
     this.outro = { t: 0, life: 1.9, x: this.floor.hero.x };
     audio.sfx('revolving-door'); audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 });
     this.fx.shake(6);
-    input.block(); input.setUse(null);
+    input.block(); input.setUse(null); input.setKickDoor(false);
   }
   updateOutro(dt) {
     const o = this.outro;
@@ -399,7 +402,7 @@ export class PlayScreen {
   die(killer, overload = false) {
     // let the death effects play a beat, then freeze the last frame
     this.dying = { t: 0, killer, overload };
-    input.setUse(null);
+    input.setUse(null); input.setKickDoor(false);
     audio.stopLoops();
   }
   finishDeath() {
@@ -499,15 +502,20 @@ export class PlayScreen {
     if (h.dead || this.outro || this.intro || this.bossCard) return;
     const X = Math.round(h.x - cam.x), top = oy + Math.round(h.y - h.h);
     const ut = h.useTarget;
-    if (ut && h.state !== 'creak' && ut.k === 'door' && ut.label === 'Open' && !this.app.touch && this.doorStand >= DOOR_WAIT && h.listenT <= 0) {
-      this.drawDoorChoices(X, top - 21);
-    } else if (ut && h.state !== 'creak' && !this.fx.words.some((w) => w.t < 0.6 && w.scale >= 2 && Math.abs(w.x - h.x) < 100)) { // a fresh callout near the hero goes first
-      const s = this.app.touch ? (ut.hold ? `Hold: ${ut.label}` : ut.label) : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
-      const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8;
+    const touch = input.family() === 'touch';
+    if (ut && h.state !== 'creak' && ut.k === 'door' && ut.label === 'Open' && this.doorStand >= DOOR_WAIT && h.listenT <= 0) {
+      // on touch, over the door itself, in the touch controls' own names
+      this.drawDoorChoices(touch ? Math.round(ut.door.x - cam.x) : X, top - 21);
+    } else if (ut && h.state !== 'creak' && !(h.listenT > 0 && h.listenDoor && !h.listenDone) && !this.fx.words.some((w) => w.t < 0.6 && w.scale >= 2 && Math.abs(w.x - h.x) < 100)) { // a fresh callout near the hero goes first
+      // touch: a little Use button (a green-ringed dot) where the keyboard shows its key cap
+      const s = touch ? `${ut.hold ? 'hold ' : ''}${ut.label}` : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
+      const bw = touch ? 11 : 0;
+      const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8 + bw;
       rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
       frame(X - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : ut.tier ? TIER_COLOUR[ut.tier] : PAL.orange);
       if (ut.tier) rect(X - w / 2 + 1, top - 20, w - 2, 1, TIER_COLOUR[ut.tier]);
-      promptLine(s, X, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
+      if (touch) useDot(X - w / 2 + 4, top - 19);
+      promptLine(s, X + bw / 2, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
       if (h.upHoldT > 0) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
     }
     this.drawClimbHint(cam, oy);
@@ -574,7 +582,7 @@ export class PlayScreen {
   hintText(full) {
     const fam = input.family();
     const carrying = !!this.floor?.crew?.heavy;
-    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold Use or stick up: way up', 'Use pops up', ...(carrying ? ['tap the weapon: swap'] : []), 'Overload: in Pause'];
+    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold Use or stick up: way up', 'Use shows what it does', ...(carrying ? ['tap the weapon: swap'] : []), 'Overload: in Pause'];
     const L = ['{move} move', '{use} use', '{down} crouch', '{jump} jump', '{fire} fire', ...(carrying ? ['{swap} swap'] : []), '{kick} kick', '{special} special', '{overload} overload'];
     if (fam === 'keyboard') { if (full) L.push('{map} map'); L.push('{hints} show controls'); }
     else L.push('{map} map');
@@ -587,7 +595,7 @@ export class PlayScreen {
     const join = (l) => l.join(input.family() === 'touch' ? '  ·  ' : ' · ');
     // drop the least needed until it fits
     while (L.length > 4 && promptLine(join(L), 0, 0, PAL.white, 'left', true) > W) {
-      const drop = ['{map} map', '{hints} show controls', '{special} special', '{down} crouch', '{overload} overload', 'Use pops up'].find((d) => L.includes(d)); // Overload outlasts Special and Crouch
+      const drop = ['{map} map', '{hints} show controls', '{special} special', '{down} crouch', '{overload} overload', 'Use shows what it does'].find((d) => L.includes(d)); // Overload outlasts Special and Crouch
       if (!drop) { L = L.slice(0, -1); continue; }
       L = L.filter((d) => d !== drop);
     }
@@ -717,6 +725,30 @@ const ICONS = {
   ear: ['.##..', '#..#.', '..#..', '.#...', '.#...'],
   boot: ['.##..', '.##..', '.##..', '.###.', '####.'],
 };
+// the touch Use button in little: a 9 px dark dot ringed in its green
+function useDot(x, y) {
+  rect(x + 2, y, 5, 9, '#0a0d16'); rect(x, y + 2, 9, 5, '#0a0d16'); rect(x + 1, y + 1, 7, 7, '#0a0d16');
+  for (const [a, b] of [[2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [1, 1], [7, 1], [0, 2], [8, 2], [0, 3], [8, 3], [0, 4], [8, 4], [0, 5], [8, 5], [0, 6], [8, 6], [1, 7], [7, 7], [2, 8], [3, 8], [4, 8], [5, 8], [6, 8]]) rect(x + a, y + b, 1, 1, '#7bd84a');
+  rect(x + 3, y + 3, 3, 3, '#b8f08a');
+}
+
+// What the touch Use button says for a use target: a short verb (two short
+// lines at most in a 64 px button), "Hold: Roof" for a way up.
+export function touchVerb(t) {
+  const L = t.label;
+  const V = {
+    door: L === 'Open' || L === 'Open vault' ? 'Open' : L === 'Sealed' ? 'Sealed' : L === 'Locked down' ? 'Locked' : 'Needs key',
+    lockdown: 'Switch', trapSwitch: 'Switch', uvOff: 'Switch', fuse: 'Fuse box',
+    takedown: 'Takedown', down: 'Stairs down', exit: 'Exit', shaft: 'Drop', balcony: 'Drop', hole: 'Drop', escDown: 'Down',
+    'dead-elevator': 'No power', big: 'Too big', ventIn: 'Vent', ventOut: 'Drop out',
+    loot: t.l?.kind === 'snack' ? 'Eat' : 'Take', item: /^Swap/.test(L) ? 'Swap' : /^Take/.test(L) ? 'Take' : 'No thanks',
+    rescue: L === 'Rescue' ? 'Rescue' : 'Fuse first', cameras: 'Cameras', plans: 'Read', locker: 'Open', coffin: 'Open',
+    bay: /^Swipe/.test(L) ? 'Swipe' : 'Needs card',
+    up: L === 'Roof' ? 'Roof' : 'Stairs up', ride: 'Ride up', escUp: 'Up',
+  }[t.k] || L.split(' ')[0];
+  return { verb: t.hold ? `Hold: ${V}` : V, bad: L.includes('fatal') };
+}
+
 function tinyIcon(k, x, y, col) { ICONS[k].forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') rect(x + i, y + j - 1, 1, 1, col); }); }
 
 function heart(x, y, v) {

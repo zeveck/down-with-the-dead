@@ -681,6 +681,9 @@ export class Floor {
     // after anyone): the kick becomes a Takedown
     const z = this.kickTarget();
     if (z && this.canTakedown(z) && !this.doorInFront()) { this.startTakedown(z); return; }
+    // the one Use offers as Takedown, a step further than a shove reaches: Kick does it too
+    const td = this.takedownNear();
+    if (td && Math.sign(td.x - h.x) === h.face && (!z || z === td) && !this.doorInFront()) { this.startTakedown(td); return; }
     h.state = 'kick'; h.stateT = 0; h.kickHit = false; h.crouch = false; h.h = HERO_H;
     this.emit({ t: 'kickSwing', x: h.x, y: h.y, face: h.face });
   }
@@ -723,7 +726,11 @@ export class Floor {
     for (const z of this.zombies) {
       if (z.vent !== null || !this.canTakedown(z)) continue;
       const adx = Math.abs(z.x - h.x);
-      if (adx > 14 + (z.w - 10) / 2 || Math.abs(z.y - h.y) > 20 || !this.clearBetween(h.x, z.x)) continue;
+      // in front, from the moment the sprites all but meet (a 28 px step: the
+      // hero's gun hand reaches out; the old 14 px felt like nothing would
+      // happen right beside a sleeper); behind, closer. Kick takes the same one.
+      const reach = (Math.sign(z.x - h.x) === h.face ? 28 : 14) + (z.w - 10) / 2;
+      if (adx > reach || Math.abs(z.y - h.y) > 20 || !this.clearBetween(h.x, z.x)) continue;
       if (adx < bd) { bd = adx; best = z; }
     }
     return best;
