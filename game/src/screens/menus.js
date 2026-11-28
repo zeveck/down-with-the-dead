@@ -82,7 +82,7 @@ export class TitleScreen {
     const last = app.saves.last();
     const sm = last ? app.saves.list().find((r) => r.id === last)?.summary : null;
     const items = [];
-    if (last) items.push({ label: sm?.inTower ? `Continue: ${sm.height}, floor ${Math.max(1, sm.deepest)}` : 'Continue', act: () => app.resumeSlot(last) });
+    if (last) items.push({ label: sm?.inTower ? `Continue: floor ${Math.max(1, sm.deepest)} of ${sm.floors}` : 'Continue', act: () => app.resumeSlot(last) });
     // a first visit (nothing saved): New Game leads, and Load (three empty slots) isn't offered
     const any = app.saves.list().some((r) => !r.empty);
     if (any) items.push({ label: 'Load', act: () => app.open('load') });
@@ -255,7 +255,26 @@ export class RoofScreen {
         if (++col === 2) { col = 0; row++; }
       }
     }
-    return [...this.cardItems(), ...defs];
+    // the picked survivor's weapon row on the card: tap (or focus and press) to swap
+    const sw = c && this.canSwap(c) && weaponRow;
+    const swap = sw ? [{ id: 'swap', label: `Swap to ${c.weapon === 'alt' ? HERO_INFO[c.hero].sig : HERO_INFO[c.hero].alt}`, x: sw.x, y: sw.y, w: sw.w, h: sw.h, act: () => this.swapWeapon(c), draw: () => {} }] : [];
+    return [...this.cardItems(), ...swap, ...defs];
+  }
+  // the radio screen's floors: the wheel or a drag scrolls them, a tap opens the Map there
+  monitorInput() {
+    const m = this.mon; if (!m) return;
+    const inMon = (p) => p && p.x >= m.x0 && p.x <= m.x1 && p.y >= m.y0 && p.y <= m.y1;
+    if (pointer.wheel && inMon(pointer)) { this.monWheel = (this.monWheel || 0) + pointer.wheel; while (Math.abs(this.monWheel) >= 40) { this.monScroll = (this.monScroll || 0) + Math.sign(this.monWheel); this.monWheel -= Math.sign(this.monWheel) * 40; } pointer.wheel = 0; }
+    if (pointer.down && inMon(pointer.down)) { this.monDrag = { y: pointer.down.y, s: this.monScroll || 0, moved: false }; pointer.down = null; }
+    if (this.monDrag && pointer.held) { const d = Math.round((this.monDrag.y - pointer.y) / 12); if (d) this.monDrag.moved = true; this.monScroll = this.monDrag.s + d; }
+    if (this.monDrag && pointer.up) { const tap = !this.monDrag.moved; this.monDrag = null; pointer.up = null; if (tap) this.app.openMap(); }
+  }
+  canSwap(c) { return !!c && this.app.slot.unlocks.weapons.includes(c.hero); }
+  swapWeapon(c) {
+    if (!this.canSwap(c)) return;
+    c.weapon = c.weapon === 'alt' ? 'sig' : 'alt';
+    this.app.save();
+    audio.sfx('pickup-weapon', { vol: 0.7 });
   }
   update(dt) {
     this.t += dt;
@@ -268,6 +287,7 @@ export class RoofScreen {
       pointer.down = null;
     }
     this.board.armAfter = this.armed() ? 0 : Infinity;
+    this.monitorInput();
     this.board.update(dt, this.items());
     if (this.app.screen === this && input.pressed('map')) this.app.openMap();
   }
@@ -284,13 +304,7 @@ export class RoofScreen {
     text(c.name, r.x + r.w / 2, r.y + 36 + dy, sel ? PAL.yellow : PAL.white, 'center');
     const nh = Math.ceil(c.hearts / 2), step = Math.min(8, Math.floor((r.w - 4) / Math.max(1, nh)));
     for (let k = 0; k < nh; k++) heartIcon(r.x + r.w / 2 - (nh * step) / 2 + k * step + 1, r.y + 44 + dy, c.hearts - k * 2 >= 2 ? 2 : 1);
-    // picked by a tap: "tap again" pulses over the portrait
-    if (sel && this.tapReady === this.choice) {
-      const on = Math.floor(this.t * 3) % 2, s2 = textWidth('TAP AGAIN') <= r.w - 4 ? 'TAP AGAIN' : 'AGAIN';
-      rect(r.x + 1, r.y + 2 + dy, r.w - 2, 9, 'rgba(10,13,22,0.88)');
-      text(s2, r.x + r.w / 2, r.y + 4 + dy, on ? PAL.green : PAL.white, 'center', null);
-      frame(r.x - 3, r.y - 3 + dy, r.w + 6, r.h + 6, on ? PAL.green : PAL.yellow);
-    }
+    // (request 93: no "TAP AGAIN" over the portrait; a second tap, or Send, still sends)
     if (sel) { const by = r.y - 9 + Math.round(Math.sin(this.t * 5) * 1.5); const cx = Math.round(r.x + r.w / 2); rect(cx - 3, by, 7, 1, PAL.yellow); rect(cx - 2, by + 1, 5, 1, PAL.yellow); rect(cx - 1, by + 2, 3, 1, PAL.yellow); rect(cx, by + 3, 1, 1, PAL.yellow); }
   }
   // fun pass: the roof is alive. Searchlights sweep the sky, a helicopter crosses now
@@ -384,7 +398,14 @@ export class RoofScreen {
     text(T.deepest ? `Deepest: floor ${T.deepest} / ${T.height}` : `${T.height} floors to the street`, 18, y + 1, '#4a9a5a');
     const deepest = Math.max(1, T.deepest);
     const sy = Math.max(54, y + 12), rowsN = Math.min(5, Math.floor((114 - sy) / 12));
-    const top = Math.max(1, Math.min(T.height - rowsN + 1, deepest - Math.min(3, rowsN - 1)));
+    // request 104: the wheel or a drag scrolls these floors (monScroll), a tap opens the Map
+    const auto = deepest - Math.min(3, rowsN - 1);
+    const top = Math.max(1, Math.min(T.height - rowsN + 1, auto + (this.monScroll || 0)));
+    this.monScroll = top - auto; // never past either end
+    this.mon = { x0: 12, y0: sy - 2, x1: 12 + mw, y1: sy + rowsN * 12, rows: rowsN };
+    const tri = (x, y, down) => { for (let i = 0; i < 3; i++) rect(x - i, down ? y + 2 - i : y + i, 2 * i + 1, 1, '#4a9a5a'); };
+    if (top > 1) tri(12 + mw - 6, sy - 6, false);
+    if (top + rowsN - 1 < T.height) tri(12 + mw - 6, sy + rowsN * 12 - 3, true);
     for (let i = 0; i < rowsN && top + i <= T.height; i++) {
       const n = top + i;
       text(String(n), 30, sy + 1 + i * 12, '#4a9a5a', 'right');
@@ -410,7 +431,7 @@ export class RoofScreen {
     });
     if (L.hidden) text(`+${L.hidden} lost`, L.x0 + (L.rd.length) * (L.cw + L.gap) - L.gap + 4, L.y + L.h + 2, PAL.red, 'left');
     const c = this.picked();
-    if (c) { const r = this.cardRect(); loadoutCard(c, r.x, r.y, r.w, r.h, r.slim, this.t); }
+    if (c) { const r = this.cardRect(); loadoutCard(c, r.x, r.y, r.w, r.h, r.slim, this.t, this.canSwap(c), this.board.focused?.()?.id === 'swap'); }
     this.board.draw(items);
     // a badge on Workshop when something's affordable
     const wr = items.find((i) => i.id === 'workshop');
@@ -499,7 +520,9 @@ function carried(c, x, y) {
 // weapon (signature or alternate) with its bars and trait, special and its
 // cooldown, signature takedown, what they carry, and their set-out line.
 // Phones get the slim one (name, hearts, weapon, special, takedown).
-function loadoutCard(c, x, y, w, h, slim, t) {
+// the weapon row of the last card drawn, and whether it can swap (the Roof's Swap item)
+let weaponRow = null;
+function loadoutCard(c, x, y, w, h, slim, t, canSwap = false, swapFocus = false) {
   const info = HERO_INFO[c.hero], def = HEROES[c.hero];
   if (!info || !def) return;
   const alt = c.weapon === 'alt', wp = WEAPONS[alt ? def.alt : def.weapon];
@@ -519,9 +542,17 @@ function loadoutCard(c, x, y, w, h, slim, t) {
   yy += 11;
   weaponIcon(c, def, alt, ix, yy, 22, 14);
   const wname = alt ? info.alt : info.sig;
+  // request 92: the alternate is swapped right here, on a gold Swap chip
+  weaponRow = canSwap ? { x: ix - 2, y: yy - 2, w: rx - ix + 4, h: 18, chip: { x: rx - 30, y: yy + 1, w: 30, h: 11 } } : null;
+  if (weaponRow) {
+    const ch = weaponRow.chip, on = swapFocus || Math.floor(t * 2) % 2 === 0;
+    rect(ch.x, ch.y, ch.w, ch.h, on ? PAL.yellow : '#c8a030'); frame(ch.x, ch.y, ch.w, ch.h, PAL.ink);
+    text('SWAP', ch.x + ch.w / 2, ch.y + 3, PAL.ink, 'center');
+    if (swapFocus) frame(weaponRow.x, weaponRow.y, weaponRow.w, weaponRow.h, PAL.yellow);
+  }
   const tag = wp ? (wp.silent ? 'silent' : wp.pierce ? 'pierces' : wp.lob ? 'lobs' : wp.pellets > 1 ? 'spread' : wp.chain ? 'chains' : wp.melee ? 'melee' : '') : '';
   if (slim) {
-    const end = carried(c, rx, yy + 7);
+    const end = carried(c, weaponRow ? rx - 34 : rx, yy + 7);
     text(wname, ix + 27, yy + 1, alt ? PAL.green : PAL.white);
     text(alt ? 'Alternate' : 'Signature', ix + 27, yy + 9 - 1, PAL.grey);
     if (tag && textWidth(alt ? 'Alternate' : 'Signature') + textWidth(tag) + 6 < end - ix - 27) text(tag, ix + 27 + textWidth(alt ? 'Alternate' : 'Signature') + 5, yy + 8, wp.silent ? PAL.cyan : PAL.yellow);

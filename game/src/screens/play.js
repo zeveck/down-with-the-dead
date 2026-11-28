@@ -22,7 +22,8 @@ import { zoneOf } from '../towergen.js';
 import { drawMobFront, drawBossBar, drawBossCard } from '../mobsart.js';
 import { BOSSES } from '../mobs.js';
 import { bankRound } from '../respawn.js';
-import { radioIntel, intelText } from './map.js';
+import { radioIntel, intelText, drawFloorStrip } from './map.js';
+const CCTV_S = 4.5; // how long the cameras' feed stays up
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
 const DOOR_WAIT = 1.5, DOOR_STIR = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'swap'];
@@ -80,9 +81,9 @@ export class PlayScreen {
   // a held stream, the chainsaw or the mini-gun stops at the stairs (the next floor starts it again if fire is still held)
   leaveFloor() { this.floor.releaseFire?.(); audio.stopLoops('arsenal-'); this.floor.captureDelta(); this.tower.syncSeen(); this.tower.stats.kills += this.floor.kills || 0; this.floor.kills = 0; }
 
-  toast(text, kind = 'info') {
+  toast(text, kind = 'info', life = null) {
     if (this.toasts.some((t) => t.text === text)) return;
-    this.toasts.push({ text, kind, life: kind === 'listen' ? 3 : 2.4 });
+    this.toasts.push({ text, kind, life: life ?? (kind === 'listen' ? 3 : 2.4) });
     if (this.toasts.length > 3) this.toasts.shift();
   }
 
@@ -128,7 +129,7 @@ export class PlayScreen {
     const live = !(f.hitStop > 0) && !(f.scanBeat > 0);
     f.update(live && this.carry.size ? this.carried : input, dt);
     if (live) this.carry.clear();
-    for (const e of f.events) { if (e.t === 'toast') this.toast(e.text, e.kind); if (e.t === 'arsenalFound') this.app.rackAdd?.(e.type); if (e.t === 'bossCard') this.startBossCard(e); }
+    for (const e of f.events) { if (e.t === 'toast') this.toast(e.text, e.kind, e.life); if (e.t === 'cameras' && e.to >= e.from) this.cctv = { t: 0, from: e.from, to: e.to }; if (e.t === 'arsenalFound') this.app.rackAdd?.(e.type); if (e.t === 'bossCard') this.startBossCard(e); }
 
     this.decorate(f);
     this.fx.consume(f.events, f);
@@ -162,6 +163,8 @@ export class PlayScreen {
     this.fx.update(dt);
     const talking = this.fx.bubbles.length > 0 || !!this.fx.banner; // a quip or a banner goes first: the quieter toasts wait for it
     for (const t of this.toasts) if (!(talking && TOAST_WAITS.includes(t.kind))) t.life -= dt;
+    if (this.cctv && (this.cctv.t += dt) > CCTV_S) this.cctv = null;
+    { const m = this.miniRect, p = pointer.up; if (m && p && p.x >= m.x0 && p.x <= m.x1 && p.y >= m.y0 && p.y <= m.y1) { pointer.up = null; this.app.openMap(); return; } }
     this.toasts = this.toasts.filter((t) => t.life > 0);
     // camera: hero a little ahead of centre in the facing direction
     const h = f.hero;
@@ -490,6 +493,7 @@ export class PlayScreen {
     if (this.intro) { this.drawIntro(); return; }
     if (this.bossCard) { const h = this.floor.hero, Z = this.zoom(), bz = this.floor.bossZ || h; drawBossCard(this.bossCard, view.W, Math.round((bz.x - this.cam.x) * Z), Math.round((this.floorY() + (bz.ceiling ? 40 : bz.y - 24)) * Z)); return; }
     this.drawHud();
+    if (this.cctv) this.drawCctv();
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {
@@ -650,6 +654,30 @@ export class PlayScreen {
     const key = `${Math.round(a.x)},${Math.round(a.y)},${Math.round(w)},${Math.round(h)}`;
     if (key !== this.swapKey) { this.swapKey = key; Object.assign(b.style, { left: `${Math.round(a.x)}px`, top: `${Math.round(a.y)}px`, width: `${Math.round(w)}px`, height: `${Math.round(h)}px` }); }
   }
+  // The security cameras' feed (request 87): for a few seconds after you
+  // switch them on, a CCTV panel shows the floors below that just went onto
+  // your map, each as a live monitor strip of its rooms and what's in them.
+  drawCctv() {
+    const c = this.cctv, n = c.to - c.from + 1;
+    const W = view.W, pw = Math.min(300, W - 40), sh = 11, ph = 22 + n * (sh + 5) + 10;
+    const px = Math.round(W / 2 - pw / 2), py = 40;
+    const k = Math.min(1, c.t / 0.25, (CCTV_S - c.t) / 0.4); // pops in, fades out
+    const g = ctx2d(); g.save(); g.globalAlpha = Math.max(0, k);
+    rect(px, py, pw, ph, 'rgba(6,10,14,0.94)'); frame(px, py, pw, ph, PAL.green);
+    if (Math.floor(c.t * 2) % 2 === 0) rect(px + 6, py + 6, 4, 4, PAL.red);
+    text(`SECURITY CAMERAS: FLOOR${n > 1 ? 'S' : ''} ${c.from}${n > 1 ? '-' + c.to : ''} ON YOUR MAP`, px + 14, py + 6, PAL.green);
+    for (let i = 0; i < n; i++) {
+      const fy = py + 20 + i * (sh + 5), fx = px + 22, fw = pw - 30;
+      text(String(c.from + i), px + 8, fy + 2, PAL.grey);
+      // each monitor comes on in turn through a burst of static
+      const on = c.t - 0.3 - i * 0.25;
+      if (on > 0) drawFloorStrip(this.app, c.from + i, fx, fy, fw, sh, { t: this.floor.t, small: true });
+      if (on < 0.25) for (let s = 0; s < 40; s++) rect(fx + Math.floor(Math.random() * fw), fy + Math.floor(Math.random() * sh), 2, 1, Math.random() < 0.5 ? '#6a7a6a' : '#2a342a');
+      for (let y = fy; y < fy + sh; y += 2) rect(fx, y, fw, 1, 'rgba(0,0,0,0.18)'); // scan lines
+      frame(fx - 1, fy - 1, fw + 2, sh + 2, '#2a4a32');
+    }
+    g.restore();
+  }
   drawHud() {
     const f = this.floor, T = this.tower;
     const crew = T.crewById(T.out?.crewId) || {};
@@ -688,6 +716,18 @@ export class PlayScreen {
     const pc = this.fx.payChain;
     if (pc) text(`x${pc.n}`, right - textWidth(sup) - 5, 16, pc.n >= 4 ? PAL.orange : PAL.yellow, 'right');
     if (f.isClear()) text('CLEAR: sprint', right, 26, PAL.green, 'right');
+    // request 105: a mini map of this floor under it, with the Map key, so the
+    // map is never a secret (touch has its own Map button); a click opens it
+    this.miniRect = null;
+    if (!this.app.touch) {
+      const mw = 96, mx = right - mw, my = (f.isClear() ? 32 : 22) + 6;
+      rect(mx - 4, my - 3, mw + 8, 22, 'rgba(10,13,22,0.72)');
+      drawFloorStrip(this.app, f.n, mx, my, mw, 6, { t: f.t, small: true });
+      const hx = mx + Math.round((f.hero.x / FLOOR_W) * mw); rect(hx, my - 1, 1, 8, PAL.yellow); // you
+      const cw = keycap('map', mx, my + 9) || 12;
+      text('Map', mx + cw + 3, my + 11, PAL.grey);
+      this.miniRect = { x0: mx - 4, y0: my - 3, x1: mx + mw + 4, y1: my + 19 };
+    }
     // a boss fight: its health bar and the seal's countdown (top centre)
     drawBossBar(f.bossInfo?.(), this.app.touch, f.t);
     // toasts, stacked, under the top bar

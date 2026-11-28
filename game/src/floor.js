@@ -368,7 +368,7 @@ export class Floor {
   }
 
   emit(e) { this.events.push(e); }
-  toast(text, kind = 'info') { this.emit({ t: 'toast', text, kind }); }
+  toast(text, kind = 'info', life = null) { this.emit({ t: 'toast', text, kind, life }); }
   sfx(id, opts) { this.emit({ t: 'sfx', id, opts }); }
 
   // ------------------------------------------------------------ reveal / noise
@@ -1085,8 +1085,9 @@ export class Floor {
       revealAll(m, T.fd(f));
       if (T.newRooms) for (const r of T.fd(f).rooms) T.newRooms.add(`${f}:${r.i}`);
     }
-    this.toast(last > this.n ? `Cameras: floors ${this.n + 1}-${last} on the map` : 'Cameras: nothing below', 'good');
-    this.emit({ t: 'cameras', x: cam.x });
+    // said plainly and held longer (request 85: it read as "nothing happened")
+    this.toast(last > this.n ? `Cameras on: floors ${this.n + 1}-${last} below are now on your map` : 'Cameras on: no floors below to show', 'good', 5);
+    this.emit({ t: 'cameras', x: cam.x, from: this.n + 1, to: last });
   }
   usePlans(bp) {
     this.useSwitch(bp.id);

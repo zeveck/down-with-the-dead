@@ -54,9 +54,13 @@ export class WorkshopScreen {
     // the Workshop's kit reaches the crew already on the roof
     const T = this.app.tower;
     if (T && c.kit === 'heart') for (const m of T.crew) if (m.status !== 'dead') { const mx = kitHearts(m, this.slot.unlocks.kit); m.hearts = Math.min(mx, m.hearts + 2); m.maxHearts = mx; }
+    // an alternate weapon is put straight into that hero's hands (request 86:
+    // "pick it on the crew card" was hard to find); the crew card swaps it back
+    let equipped = null;
+    if (T && c.tab === 'Weapons' && c.hero) for (const m of T.crew) if (m.hero === c.hero && m.status !== 'dead') { m.weapon = 'alt'; equipped = HERO_INFO[c.hero]?.name || equipped; }
     this.app.save();
     audio.sfx('workshop-buy', { vary: false });
-    this.flashT = 0.5; this.msg = { s: `${c.name}: bought!`, t: 2 };
+    this.flashT = 0.5; this.msg = { s: equipped ? `${c.name}: bought, and in ${equipped}'s hands!` : `${c.name}: bought!`, t: 3 };
     const r = this.board.get(c.id);
     if (r) for (let k = 0; k < 24; k++) this.sparks.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, vx: cr.range(-90, 90), vy: cr.range(-120, -20), life: cr.range(0.4, 0.9), c: cr.pick([PAL.yellow, PAL.white, PAL.orange]) });
     this.board.setFocus(c.id);
@@ -131,7 +135,7 @@ export class WorkshopScreen {
       wrap(desc, W - 150).slice(0, 2).forEach((l, k) => text(l, 18, 165 + dy + k * 9, PAL.white));
       const why = vis ? blocker(this.slot, s, this.app.wallet()) : null;
       if (why && why !== 'Owned') text(why, 18, 185 + dy, '#c86a5a');
-      else if (s.tab === 'Weapons' && owned(this.slot, s)) text('Pick it on the crew card', 18, 185 + dy, PAL.green);
+      else if (s.tab === 'Weapons' && owned(this.slot, s)) text('Owned. Swap it on the Roof: the SWAP chip on their panel', 18, 185 + dy, PAL.green);
     }
     this.board.draw();
     for (const p of this.sparks) rect(p.x, p.y, 1, 1, p.c);
@@ -152,7 +156,8 @@ export class CrewCardScreen {
     const altOwned = u.weapons.includes(c.hero);
     const info = HERO_INFO[c.hero];
     const T = touchUI(), h = tapH(16), step = T ? h + 4 : 20;
-    out.push({ id: 'weapon', label: 'Weapon', value: () => (c.weapon === 'alt' ? info.alt : info.sig), x, y: T ? 148 : 150, w: 200, h, disabled: !altOwned,
+    // request 89: say what it does ("Switch to: <the other weapon>"), shown only once the alternate is owned
+    if (altOwned) out.push({ id: 'weapon', label: 'Switch to', value: () => (c.weapon === 'alt' ? info.sig : info.alt), x, y: T ? 148 : 150, w: 200, h,
       onSide: () => this.toggleWeapon(), act: () => this.toggleWeapon() });
     if (u.overload >= 3) out.push({ id: 'dms', label: "Dead Man's Switch", value: () => (c.deadMansOff ? 'off' : 'on'), x, y: (T ? 148 : 150) + step, w: 200, h, act: () => { c.deadMansOff = !c.deadMansOff; c.deadMans = !c.deadMansOff; setDeadMans(c.deadMans); this.app.save(); } });
     out.push({ id: 'back', label: 'Back', x, y: T ? 254 - h : 234, w: 90, h, act: () => this.back() });
@@ -199,7 +204,7 @@ export class CrewCardScreen {
     // the set-out line only where it fits above the weapon row
     if (say && y + 9 + wrap(`"${say}"`, 196).length * 8 <= 137) line('Setting out', `"${say}"`, PAL.cyan);
     if (!this.app.slot.unlocks.weapons.includes(c.hero)) { const full = `Alternate: ${info.alt}, in the Workshop`; text(textWidth(full) <= px + 392 - tx ? full : `Alternate: ${info.alt}`, tx, 140, '#8a8f9c'); }
-    else text(c.weapon === 'alt' ? info.altText : 'Signature weapon', tx, 140, PAL.green);
+    else text(`Carrying: ${c.weapon === 'alt' ? info.alt : info.sig}`, tx, 140, PAL.green);
     this.drawLoadout(c, def, tx);
     this.board.draw();
   }

@@ -116,16 +116,18 @@ export function weaponReach(fd) {
   return (x) => { const rm = fd.rooms.find((r) => x >= r.x0 && x < r.x1); return !!rm && seen.has(`r${rm.i}:${regionAt(rm, x)}`); };
 }
 
-// a free spot on the floor in this room: clear of features, doors, props, loot and other items
+// a free spot on the floor in this room: clear of features, doors (DOOR_CLEAR: an
+// open door's leaf never covers it, request 83), props, loot and other items
+const DOOR_CLEAR = 30;
 function spotIn(fd, room, rng, near = null) {
   const r = fd.rooms[room];
   if (!r) return null;
   const taken = [...fd.items.map((q) => q.x), ...fd.loot.map((q) => q.x), ...fd.lockers.map((q) => q.x), ...fd.survivors.map((q) => q.x), ...(fd.traps || []).map((q) => q.x)];
   const bad = (x) => r.features.some((f) => Math.abs(f.x - x) < 26) || r.props.some((p) => p.solid && x > p.x0 - 8 && x < p.x1 + 8)
-    || x < r.x0 + 18 || x > r.x1 - 18 || taken.some((t) => Math.abs(t - x) < 12) || (fd.drums || []).some((d) => Math.abs(d.x - x) < 14)
+    || x < r.x0 + DOOR_CLEAR || x > r.x1 - DOOR_CLEAR || taken.some((t) => Math.abs(t - x) < 12) || (fd.drums || []).some((d) => Math.abs(d.x - x) < 14)
     || (r.grateXs || []).some((g) => Math.abs(g - x) < 12);
   const cands = [];
-  for (let x = r.x0 + 18; x <= r.x1 - 18; x += 4) if (!bad(x)) cands.push(x);
+  for (let x = r.x0 + DOOR_CLEAR; x <= r.x1 - DOOR_CLEAR; x += 4) if (!bad(x)) cands.push(x);
   if (!cands.length) return null;
   if (near != null) return cands.reduce((b, x) => (Math.abs(x - near) < Math.abs(b - near) ? x : b), cands[0]);
   return rng.pick(cands);

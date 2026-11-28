@@ -640,6 +640,22 @@ export class Fx {
       case 'vesper': for (let k = 0; k < 5; k++) this.part(x, y - 18, cr.range(-30, 30), cr.range(-60, -20), cr.range(0.3, 0.5), k % 2 ? '#a8222c' : '#e0404a', 1, 260); break;
     }
   }
+  // the first solid upright (door, lockdown, wall) a body moving from x0 to x1
+  // would run into at body height, if any: only ones ahead of it (its half
+  // width, 5 px, reaching the near face), never the one it rests against
+  corpseWall(x0, x1) {
+    const solids = this.floor?.world?.solids;
+    if (!solids) return null;
+    const dir = Math.sign(x1 - x0);
+    let best = null;
+    for (const q of solids) {
+      if (q.off || q.y1 < ROOM_H - 4 || q.y0 > ROOM_H - 20 || q.x1 - q.x0 > 40) continue; // uprights only, not floors or desks
+      const face = dir > 0 ? q.x0 : q.x1;
+      if (dir > 0 ? !(face >= x0 + 5 - 0.5 && face <= x1 + 5) : !(face <= x0 - 5 + 0.5 && face >= x1 - 5)) continue;
+      if (!best || Math.abs(face - x0) < Math.abs((dir > 0 ? best.x0 : best.x1) - x0)) best = q;
+    }
+    return best;
+  }
   update(dt) {
     this.updateOverload(dt);
     this.flash = Math.max(0, this.flash - dt * 1.4);
@@ -699,7 +715,13 @@ export class Fx {
       if (st === 'heap') continue;
       if (st === 'stagger' && c.t < 0.45) { c.x += c.vx * dt; c.rot = Math.sin(c.t * 22) * 0.12; continue; }
       if (st === 'knees' && c.t < 0.35) { c.sink = Math.min(1, c.t / 0.25); continue; }
-      c.vy += 520 * dt; c.x += c.vx * dt; c.oy += c.vy * dt;
+      c.vy += 520 * dt;
+      // a flying body hits a closed door, a shut lockdown or a wall and drops
+      // back off it (request 83): never through it
+      const nx = c.x + c.vx * dt, wall = c.vx ? this.corpseWall(c.x, nx) : null;
+      if (wall) { c.x = c.vx > 0 ? wall.x0 - 5 : wall.x1 + 5; c.vx = -c.vx * 0.25; c.spin = (c.spin || 0) * -0.5; if (!c.thud) { c.thud = true; this.dust(c.x, ROOM_H, 3); } }
+      else c.x = nx;
+      c.oy += c.vy * dt;
       if (!c.landed) {
         if (st === 'fly' || st === 'spin') c.rot += c.spin * dt * (st === 'spin' ? 0.8 : 1);
         else c.rot += (c.dir * -c.face > 0 ? -1 : 1) * dt * (st === 'backflop' ? 7 : 6) * -1;

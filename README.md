@@ -12,7 +12,7 @@ The dead chased your crew up a skyscraper, and the only way out is down. Send ou
 
 ## The tower
 
-Pick a Short (25 floors), Tall (50) or Skyscraper (100) tower. Each is built new every run, floor by floor, from penthouse suites and offices down through labs, a hotel and mall, to the lobby and the street.
+Pick a Low-rise (25 floors), High-rise (50) or Skyscraper (100) tower. Each is built new every run, floor by floor, from penthouse suites and offices down through labs, a hotel and mall, to the lobby and the street.
 
 | | |
 |---|---|
@@ -25,15 +25,15 @@ Pick a Short (25 floors), Tall (50) or Skyscraper (100) tower. Each is built new
 
 **Rolling drums:** kick a fuel drum and it tips over and rolls down the hall (through open doors, nudging zombies aside); shoot it mid-roll to blow it up right among them.
 
-### New zombies and bosses on Tall and Skyscraper
+### New zombies and bosses on High-rise and Skyscraper
 
-Every zone dresses its dead for the job (party caterers, office workers with ID badges, lab coats, bellhops and shoppers, lobby guards). On a **Tall** or **Skyscraper** tower they bring friends:
+Every zone dresses its dead for the job (party caterers, office workers with ID badges, lab coats, bellhops and shoppers, lobby guards). On a **High-rise** or **Skyscraper** tower they bring friends:
 
 - **Elites**, one at most to a room, each with its own outline: **armoured** (steel, a helmet and vest: front shots glance off for a third of the damage, so hit it from behind, kick it round or blow it up), **burning** (its bite sets you alight), **toxic** (dies in a gas cloud), **rager** (red, and fast), **tough** (gold, double health). Better sensors mark them on the map.
 - **New kinds:** the **riot zombie** (its shield stops shots from the front: flank it, kick the shield up, or use explosives), the **briefcase exec** (keeps its distance and lobs briefcases), the **janitor** (slides in on a wet floor that's slippery for you too), the **mall mascot** (a foam costume that soaks 20 hits before the shambler inside crawls out) and the **crawler swarm** (a vent grate bursts and five small crawlers pour out).
 - **Bosses**, each in a sealed arena with an 80s name card and a health bar: **The Maître d'** (champagne bottles and party guests), **The Middle Manager** (behind a desk fortress: get up on it, or blow it), **The Specimen** (a fused lab mass on the ceiling: climb the catwalk and pop its sacs), **The Mall Santa** (a sack full of crawlers) and **The Doorman** (a head-down charge you have to jump). Tall towers meet the Specimen and the Doorman; a Skyscraper meets all five. The arena opens when the boss falls or after 90 seconds; its damage stays across lives, and it drops a rare or legendary found weapon.
 
-Short towers keep their classic mix, and a tower saved before the new zombies plays exactly as it did.
+Low-rise towers keep their classic mix.
 
 | | |
 |---|---|

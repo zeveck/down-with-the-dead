@@ -44,7 +44,7 @@ const newSlot = () => ({
 
 // the three save slots (gamegen's saves.js, loaded before this module)
 const saves = window.gameSaves.setup({ key: 'dwtd', slots: 3, version: 1 });
-const HEIGHT_LABEL = { 25: 'Short', 50: 'Tall', 100: 'Skyscraper' };
+const HEIGHT_LABEL = { 25: 'Low-rise', 50: 'High-rise', 100: 'Skyscraper' };
 // What a slot shows on the Load screen.
 function summaryOf(slot, T) {
   const beaten = slot.towersBeaten.short + slot.towersBeaten.tall + slot.towersBeaten.sky;
@@ -54,7 +54,7 @@ function summaryOf(slot, T) {
 }
 export function slotLine(sm) {
   if (!sm) return '';
-  if (sm.inTower) return `${sm.height}, floor ${Math.max(1, sm.deepest)}`;
+  if (sm.inTower) return `${sm.height}, floor ${Math.max(1, sm.deepest)} of ${sm.floors}`;
   if (sm.beaten || sm.best || sm.supplies || sm.bought || sm.found) return 'Between towers';
   return 'New crew, no tower yet';
 }

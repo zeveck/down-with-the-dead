@@ -86,6 +86,27 @@
 80. (typed) The "early weapon" shouldn't be before floor 2 or 3.
 81. (typed) It'd be great to always have, say, a weapon, a hidden room, and a rescue in the top 5 floors, probably none on the first.
 82. (typed) But I'm just hand waving the idea
+83. (typed) The lockdown door is a little confusing. It blocks my progress but appears like 2d view of a door that's facing me, but it seems like it's meant to be more like a door that's slammed down in my way. In some rooms it just appears in the middle of room. It needs to look a little more like it's in my way. / I found a shotgun but it was nearly hidden by a door. Found weapons should always been fairly prominent/visible so you can't miss them and are excited to see them. / An exploding barrel can throw a zombie through a locked door, which is confusing. They should just hit the door or bounce back, not just go through it like it's not there.
+84. (typed) Please fix and publish with all these.
+85. (typed) I found a security camera thing and flipped it and it says ON AIR but nothing else happened? What's it supposed to have done?
+86. (typed) I bought the silenced SMG which is Whisper's alterante and it says "pick it on the crew card" but I didn't see any way to do so?
+87. (typed) That's a cool thing for the security cam to do, but we have to make it more visible that that's what happened somehow.
+88. (typed) I wasn't saying it had to equip it right away, though that probably makes sense. But what did it mean to select it on the crew card?
+89. (typed) I'm on the roof looking at the crew card for Whisper and see no way to toggle the weapon
+90. (typed) What does Whisper's smoke do?
+91. (typed) I STILL don't see the control. Also, somehow left/right arrows again dropped to AD just from me using the elevator or something.
+92. (typed) Yea, but you said it worked before the fix. I don't see a gold bar near her weapon on the card. It says SILENCED PISTOL and SIGNATURE SILENT but nothing else
+93. (typed) Saying "AGAIN" when I click a portrait is confusing/weird and we shouldn't do that unless I'm missing something. The user can figure out to double click or to click SEND
+94. (typed) What did you mean by the "crew card"?
+95. (typed) Even entering the building with her, I don't see the SMG anywhere.
+96. (typed) Ohhh. I see now. Yea, that's a little buried.
+97. (typed) But I can see how you might have trouble fitting it on the roof card.
+98. (typed) Cool. I don't know what happened with the AD. Mostly it's showing arrows. It even went back to arrows. But I briefly saw the AD.
+99. (typed) How do I get to a taller tower?
+100. (typed) CONTINUE: SHORT, FLOOR 7 the "SHORT" is confusing. What would we call them instead?
+101. (typed) Sounds good. (to: rename the heights Low-rise / High-rise / Skyscraper, and Continue: floor 7 of 25)
+102. (typed) Then publish no-confirm.
+103. (typed) Once you've fixed all the pending things
 
 ## Settings
 
@@ -169,3 +190,4 @@ After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bu
 - [x] Change (request 74): Install no longer on the title (it's in Settings > App, with the iPhone/iPad Share hint); the title keeps only the Update ready: Restart toast. Checked at 1280x720, 390x844 and 844x390 with an install offer and a waiting update faked: title shows New Game, Settings and the toast only; Settings > App shows Install app and the update; no console errors. Not published yet.
 - [x] Published 2026-11-28: the title without Install, and pages.yml split into build and deploy jobs (gamegen 2026.11.28's template, keeping this game's BUILT stamp). Deploy 76730d2 passed first try (build ✓, deploy ✓); live game checked at 1280x720, 390x844 and 844x390: title shows no Install even when offered, Update toast still appears, Settings > App has Install app; no errors.
 - [x] Change (requests 76-82), 2026-11-28: a mix early, not a pile. Floor 1 a calm start; floors 2-5 always a weapon to find, a hidden room (first towers: by floor 8, since 1-3 and 5 are tutorial/party/landing) and a rescue or Nick; rescues off floors 1-2, Nick floor 4+, rescues never on neighbouring floors and 3+ apart where blocks allow (Nick's block has no other rescue); trap switch 36 px out where clear (~86%), needed switches on a hazard plate with a glow. No compat layer (by request): every tower's layout changes. Proof: gen-check 1000/height PASS (fingerprint baselines re-written on purpose), 740/740 traversals re-found (find-traversals now tries another instance) and replayed twice in the browser, balance/save-roundtrip/newcomer/respawn/arsenal-soak PASS, floors 1-6 of seed 555 by real keys on life 1. Switch looked at in game.
+- [x] Change (requests 83-105), 2026-11-28: lockdowns drawn as a side-on steel bulkhead slammed down from a ceiling housing (trap doors and mid-room alarm lockdowns); found weapons 30 px clear of doors and drawn last on a warm pillar of light with a tier-coloured floor glow; blast-flung bodies stop at closed doors/lockdowns/walls (fx.corpseWall, ahead only); cameras pop a 4.5 s CCTV panel of the floors revealed + a 5 s toast; buying an alternate equips it; Roof panel weapon row has a gold SWAP chip; crew card reads Carrying / Switch to; no TAP AGAIN on portraits; heights renamed Low-rise / High-rise / Skyscraper, Continue: floor N of H; Roof radio monitor scrolls (wheel/drag) and a tap opens the Map; a mini map with the Map key under the floor readout in play (click opens the Map). Proof: gen-check 1000/height PASS (mobs baseline re-written: weapon spots moved), balance and arsenal-soak PASS, floors 1-4 seed 555 by real keys, each change looked at in game (bulkhead, alarm lockdown, weapon glow, CCTV, roof SWAP on desktop and phone, crew card, Tower Select, Continue, Load, mini map click); bodies tested against a lockdown from both sides. Not reproduced: the brief A/D hint flash after the elevator.

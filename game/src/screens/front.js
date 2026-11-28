@@ -129,7 +129,7 @@ export class LoadScreen {
 }
 
 // ------------------------------------------------------------ Tower Select
-const TOWERS = [{ k: 'short', n: 25, name: 'Short', h: 54 }, { k: 'tall', n: 50, name: 'Tall', h: 90 }, { k: 'sky', n: 100, name: 'Skyscraper', h: 128 }];
+const TOWERS = [{ k: 'short', n: 25, name: 'Low-rise', h: 54 }, { k: 'tall', n: 50, name: 'High-rise', h: 90 }, { k: 'sky', n: 100, name: 'Skyscraper', h: 128 }];
 const BASE = 174;
 export class TowerSelectScreen {
   constructor(app) {

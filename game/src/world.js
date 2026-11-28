@@ -10,7 +10,7 @@ import { tile, item, bg, im } from './assets.js';
 import { drawFrame, anim, frameAt, charDef, zombieSprite, handPoint } from './sprites.js';
 import { HEAVY } from './crew.js';
 import { artOf, drawHeld, drawSwing, drawPickup, zombieOverlay, zombieLook } from './arsenalart.js';
-import { ARSENAL } from './arsenal.js';
+import { ARSENAL, TIER_COLOUR } from './arsenal.js';
 import { mobAnim, mobOverlay, drawSpecimen, drawMobBack } from './mobsart.js';
 import { settings as fxSettings } from './fx.js';
 import { ducts, ductOver, ceilOf } from './graph.js';
@@ -546,6 +546,32 @@ export function drawFloor(floor, cam, fx, opts = {}) {
   drawDuctEnds(fd, cam, oy, vis);
   for (const d of floor.drums) if (atDoor(d) && litAt(d.x) && vis(d.x - 70, d.x + 70)) drawDrum(d);
   drawOverDoors(floor, fd, cam, oy, vis, t);
+  drawFoundWeapons(floor, cam, oy, vis, litAt, t);
+}
+
+// Found weapons (request 83): never hidden. Drawn after the doors and walls,
+// on a soft pillar of light in their tier's colour with a pulsing glow on
+// the floor, a bigger bob, and a sparkle over the top, so one reads from
+// across the room and is a thrill to spot.
+function drawFoundWeapons(floor, cam, oy, vis, litAt, t) {
+  const F = ROOM_H;
+  for (const it of floor.items) {
+    if (it.kind !== 'heavy' || !vis(it.x - 20, it.x + 20) || !litAt(it.x)) continue;
+    const X = sx(it.x, cam), w = ARSENAL[it.type], col = TIER_COLOUR[w?.tier] || '#ffffff';
+    const p = 0.5 + 0.5 * Math.sin(t * 4 + it.x), bob = Math.round(1 + 1.5 * Math.sin(t * 3 + it.x));
+    const g = ctx2d();
+    g.save();
+    const grad = g.createLinearGradient(0, oy + F - 56, 0, oy + F);
+    grad.addColorStop(0, 'rgba(255,236,160,0)'); grad.addColorStop(1, 'rgba(255,236,160,1)');
+    g.globalAlpha = 0.34 + 0.2 * p; g.fillStyle = grad; g.fillRect(X - 10, oy + F - 56, 20, 56);
+    g.globalAlpha = 0.55 + 0.3 * p; g.fillRect(X - 4, oy + F - 40, 8, 40); // a brighter core
+    g.globalAlpha = 0.7 + 0.3 * p; g.fillStyle = w?.tier === 'common' ? '#ffe9a0' : col; g.fillRect(X - 12, oy + F - 2, 24, 2);
+    g.restore();
+    const h2 = drawPickup(it.type, X, oy + F - 3, bob);
+    glint(X, oy + F - h2 - 6 - bob, t, it.x);
+    if (Math.floor(t * 3 + it.x) % 3 === 0) { const sy = oy + F - h2 - 12 - bob; rect(X - 1, sy - 2, 1, 5, PAL.white); rect(X - 3, sy, 5, 1, PAL.white); }
+    if (w?.tier === 'legendary' && Math.floor(t * 4 + it.x) % 2) rect(X - 1, oy + F - h2 - 10 - bob, 3, 1, '#ffd23f');
+  }
 }
 
 // ---------------------------------------------------------------- milestone 3: security, rescues, secrets
@@ -634,9 +660,8 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     if (!vis(q.x - 30, q.x + 30)) continue;
     const X = sx(q.x, cam);
     const shut = !q.panel.off;
-    rect(X - 4, oy, 8, 6, '#2a2e38');
-    if (shut) { const it = item('common/lockdown-door'); if (it?.img) img(it.img, X - it.anchor[0], oy + F - it.anchor[1]); rect(X - 3, oy + 6, 6, F - 48, '#3a3e48'); for (let y = 10; y < F - 42; y += 6) rect(X - 3, oy + y, 6, 1, '#5a5e66'); if (q.shut > 0) text(String(Math.ceil(q.shut)), X, oy + 40, PAL.red, 'center'); }
-    else { rect(X - 4, oy + 6, 8, 3, '#4a4e58'); rect(X - 5, oy + 9, 10, 1, PAL.yellow); }
+    drawBulkhead(X, oy + ceilOf(fd, fd.rooms[q.room] || {}) , oy + F, shut, t);
+    if (shut && q.shut > 0) text(String(Math.ceil(q.shut)), X + 12, oy + 40, PAL.red, 'left');
     if (litAt(q.x)) for (const sx2 of q.switches) { if (shut) needSwAt(sx2, PAL.red); else swAt(sx2, false); }
   }
   // trap rooms' wall switches (outside, on the side you reach them from)
@@ -670,7 +695,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
   for (const it of floor.items) {
     if (!vis(it.x - 16, it.x + 16) || !litAt(it.x)) continue;
     const X = sx(it.x, cam), bob = Math.floor(t * 3 + it.x) % 2;
-    if (it.kind === 'heavy') { const h2 = drawPickup(it.type, X, oy + F - 1, bob); glint(X, oy + F - h2 - 4 - bob, t, it.x); if (ARSENAL[it.type]?.tier === 'legendary' && Math.floor(t * 4 + it.x) % 2) rect(X - 1, oy + F - h2 - 8 - bob, 3, 1, '#ffd23f'); continue; }
+    if (it.kind === 'heavy') continue; // found weapons: drawn last, over the doors (drawFoundWeapons)
     const id = it.type === 'keycard' ? 'common/keycard' : 'common/vault-key';
     const a = itemAt(id, X, oy + F - 1 - bob);
     glint(X, oy + F - (a ? a.size[1] : 8) - 4 - bob, t, it.x);
@@ -714,6 +739,26 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
   }
 }
 
+// A lockdown shutter seen from the side (request 83): a steel bulkhead that
+// has slammed down out of its ceiling housing into your path, floor to
+// housing, with a hazard-striped foot and a red warning light. Open, it's
+// pulled up into the housing with only its striped foot showing.
+export function drawBulkhead(X, yTop, yBot, shut, t, jx = 0) {
+  const HY = '#ffd23f', BK = '#1a1a1a';
+  // the housing it drops from
+  rect(X - 8, yTop, 16, 6, '#2a2e38'); rect(X - 8, yTop, 16, 1, '#4a4e58'); rect(X - 8, yTop + 6, 16, 1, '#14161c');
+  rect(X - 1, yTop + 2, 2, 2, shut ? (Math.floor(t * 4) % 2 ? PAL.red : '#601010') : '#3a8040');
+  const x0 = X - 6 + jx, w = 12, top = yTop + 7;
+  if (!shut) { for (let i = 0; i < w; i++) rect(x0 + i, top, 1, 3, (i >> 1) % 2 ? BK : HY); return; }
+  const h = yBot - top;
+  rect(x0, top, w, h, '#5c626e');                 // the slab
+  rect(x0, top, 1, h, '#9aa0ae'); rect(x0 + 1, top, 1, h, '#7a808e'); // lit edge
+  rect(x0 + w - 1, top, 1, h, '#24272e'); rect(x0 + w - 2, top, 1, h, '#3a3e48'); // shaded edge
+  for (let y = top + 10; y < yBot - 8; y += 12) { rect(x0 + 2, y, w - 4, 1, '#3e434c'); rect(x0 + 2, y + 1, w - 4, 1, '#727886'); rect(x0 + 3, y - 4, 1, 1, '#a8aebc'); rect(x0 + w - 4, y - 4, 1, 1, '#a8aebc'); }
+  for (let y = yBot - 7; y < yBot; y++) for (let i = 0; i < w; i++) rect(x0 + i, y, 1, 1, ((i + y) >> 1) % 2 ? BK : HY); // striped foot
+  rect(x0 - 3, yBot - 1, w + 6, 1, 'rgba(0,0,0,0.55)'); // where it meets the floor
+}
+
 // Doors that aren't ordinary: lockdown shutters (trap rooms, a sealed siege),
 // the vault door. Drawn over the frame like a shutter.
 function drawOverDoors(floor, fd, cam, oy, vis, t) {
@@ -727,12 +772,10 @@ function drawOverDoors(floor, fd, cam, oy, vis, t) {
     }
     if (d.kind === 'lockdown' || d.sealed) {
       const closed = d.state === 'closed';
-      const it = item(closed ? 'common/lockdown-door' : 'common/lockdown-door-open');
       // a siege wave pounding on it from outside: it jumps and bulges with each blow
       const blow = d.pound > 0 ? (d.pound * 3) % 1 : 1, jx = blow < 0.35 ? (Math.floor(t * 40) % 2 ? 1 : -1) : 0;
-      if (it?.img) img(it.img, X - it.anchor[0] + jx, oy + ROOM_H - it.anchor[1]);
-      if (blow < 0.35 && it?.img) { const by = oy + ROOM_H - 40; rect(X - 1 + jx, by, 3, 14, 'rgba(255,90,60,0.55)'); rect(X - 2 + jx, by + 4, 5, 6, 'rgba(255,200,120,0.35)'); }
-      if (closed && (d.sealed || d.kind === 'lockdown')) rect(X - 1, oy + ROOM_H - 46, 2, 2, Math.floor(t * 4) % 2 ? PAL.red : '#401010');
+      drawBulkhead(X, oy + DOOR_TOP - 7, oy + ROOM_H, closed, t, jx);
+      if (blow < 0.35) { const by = oy + ROOM_H - 40; rect(X - 1 + jx, by, 3, 14, 'rgba(255,90,60,0.55)'); rect(X - 2 + jx, by + 4, 5, 6, 'rgba(255,200,120,0.35)'); }
     }
   }
 }

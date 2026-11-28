@@ -37,5 +37,6 @@ export const ZONES = [
   { n: 5, name: 'Lobby', short: 'Lobby' },
 ];
 export const HEIGHTS = { short: 25, tall: 50, sky: 100 };
-export const HEIGHT_NAMES = { 25: 'Short', 50: 'Tall', 100: 'Skyscraper' };
+// shown names (request 99; the save keys stay short/tall/sky)
+export const HEIGHT_NAMES = { 25: 'Low-rise', 50: 'High-rise', 100: 'Skyscraper' };
 export const SLEEP_CHANCE = [0.5, 0.4, 0.3, 0.25, 0.2];
