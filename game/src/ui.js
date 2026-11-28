@@ -48,7 +48,10 @@ export function nearest(items, cur, d) {
     const along = dx ? ix - cx : iy - cy;
     if (along * (dx || dy) <= 2) continue;
     if ((dx && gx < -cur.w / 2) || (dy && gy < -cur.h / 2)) continue;
-    const ortho = dx ? Math.abs(iy - cy) : Math.abs(ix - cx);
+    // lined up (their spans overlap across the move): barely counts, so a full-width row
+    // above two half buttons reaches them instead of skipping to the next full row
+    const over = dx ? it.y < cur.y + cur.h && cur.y < it.y + it.h : it.x < cur.x + cur.w && cur.x < it.x + it.w;
+    const ortho = (dx ? Math.abs(iy - cy) : Math.abs(ix - cx)) * (over ? 0.05 : 1);
     const sc = Math.max(0, dx ? gx : gy) + Math.abs(along) * 0.1 + ortho * 2;
     if (sc < bs) { bs = sc; best = it; }
   }

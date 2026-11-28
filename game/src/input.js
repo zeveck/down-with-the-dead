@@ -136,6 +136,8 @@ export const input = {
   pressed: (a) => !!pressed[a],
   stick: () => stick,
   nav: () => navOut,
+  // a press used up before the screen sees it (the title's corner buttons, the update toast); 'nav' is the menu direction
+  eat(...as) { for (const a of as) { if (a === 'nav') navOut = null; else pressed[a] = false; } },
   // keep: actions left alone (held movement carries through a card or the stairs)
   block(keep = null) { for (const a of ACTIONS) { if (keep && keep.includes(a)) continue; if (held[a] || queue.has(a) || rawHeld(a)) blocked[a] = true; queue.delete(a); pressed[a] = false; } },
   init,

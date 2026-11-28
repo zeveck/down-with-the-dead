@@ -13,6 +13,7 @@ import { RESTOCKS } from '../respawn.js';
 import { painting, logo } from './menus.js';
 import { HERO_INFO, unlockedHeroes } from '../workshop.js';
 import { slotLine } from '../main.js';
+import { pwa } from '../pwa.js';
 
 const backPressed = () => input.pressed('back') || (input.pressed('pause') && !input.pressed('back'));
 // what an overlay draws behind itself: the frozen game (from pause) or title-art
@@ -309,6 +310,8 @@ export class SettingsScreen {
     row({ id: 'sound', label: 'Sound Check', act: () => this.app.open('soundCheck'), half: true });
     row({ id: 'rack', label: 'Gun Rack', act: () => this.app.open('gunRack'), half: true });
     if (window.gameReport?.shown?.()) row({ id: 'report', label: 'Report a bug', act: () => window.gameReport.open(), half: true });
+    // install and updates (screens/app.js); says so when an update is waiting
+    row({ id: 'app', label: 'App', ...(pwa.ready ? { value: () => 'update ready', badge: true } : {}), act: () => this.app.open('app'), half: true });
     row({ id: 'credits', label: 'Credits', act: () => this.app.open('credits'), half: true });
     row({ id: 'back', label: 'Back', act: () => this.back(), half: !!T });
     if (col) y += T ? TAP() + gap : 18;

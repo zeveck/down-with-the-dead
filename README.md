@@ -101,7 +101,9 @@ Two keyboard layouts are on at once, so either hand can move: **WASD** with J K 
 
 E (Use) and Space (Jump) work in both layouts. **Takedown:** walk up to a sleeping zombie, or one with its back to you, and press Use (or Kick): every hero finishes it their own way, silently. **Controls screen** (Settings, Controls): keep both layouts or pick WASD or Arrows, or change any action's keys (two each) and controller button; Pause stays fixed so the menus are always reachable. A slim strip along the bottom of the screen lists your keys (or buttons); press H, or use **Show controls** in the pause menu or Settings, to hide or show it. Plug in a PS5 controller (USB or Bluetooth) and press any button; it works best in Chrome or Edge.
 
-- On a phone, hold it sideways. You can install the game from your browser's menu to play full screen, even offline.
+- On a phone, hold it sideways.
+- **Install:** where the browser can install it as an app (Chrome, Edge, Android), a small **Install** button sits at the top left of the title screen, and **Settings, App, Install app** does the same: both open the browser's own install dialog. On iPhone and iPad, Settings, App says how (tap Share, then Add to Home Screen), and the title shows that once until you tap it away. Installed, it plays full screen, even offline.
+- **Updates:** a new version downloads in the background and waits, so a game in progress never changes under you. When it's in, **Update ready: Restart** shows on the title, the Roof, Settings and the pause menu (never during play): tap it, or press Special, to save and restart into it. **Settings, App, Check for updates** checks now and shows the version's date; the game also checks at launch and when you come back to it (at most every 30 minutes).
 - Each hero has a few hearts. When they're gone, the next survivor sets out from the Roof (or rides the elevator down to the deepest relay landing you've powered). Rescue trapped survivors to grow the crew; lose the whole crew and the tower falls.
 - The game saves by itself, in three save slots: every new floor, every death and every Workshop purchase.
 

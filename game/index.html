@@ -28,6 +28,12 @@
 <meta name="twitter:image:alt" content="Down With the Dead: eight pixel-art action heroes lined up in front of an exploding skyscraper at night, zombies closing in from both sides.">
 <link rel="preload" href="fonts/Silkscreen-Bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/Silkscreen-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<script>
+  // install (pwa.js): keep the browser's install offer for our own Install buttons, from the first moment
+  window.__pwa = { bip: null };
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__pwa.bip = e; });
+  addEventListener('appinstalled', function () { window.__pwa.bip = null; window.__pwa.installedEarly = true; });
+</script>
 <script src="vendor/report.js"></script>
 <script src="src/saves.js"></script>
 <script src="src/controls.js"></script>
@@ -145,7 +151,7 @@
 <script type="module" src="src/main.js"></script>
 <script>
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  if ('serviceWorker' in navigator && (!local || new URLSearchParams(location.search).has('sw'))) navigator.serviceWorker.register('sw.js');
+  if ('serviceWorker' in navigator && (!local || new URLSearchParams(location.search).has('sw'))) window.__pwa.reg = navigator.serviceWorker.register('sw.js'); // pwa.js: updates
 </script>
 <script type="module" src="vendor/gh-feedback.js"></script>
 <gh-feedback id="report" trigger="none" repo="zeveck/down-with-the-dead" template="bug.yml" heading="Report a bug" types="bug,feature" theme="dark" color="#ff8a2a"></gh-feedback>

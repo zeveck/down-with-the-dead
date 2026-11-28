@@ -16,6 +16,7 @@ import { drawFloorStrip } from './map.js';
 import { hintsOn, setHints } from '../settings.js';
 import { cosmetic as cr } from '../rng.js';
 import { respawnsActive } from '../respawn.js';
+import { titleCorner, drawTitleCorner } from './app.js';
 
 // Paintings are 600x270 with the important part in the centre 480.
 export function painting(id, dim = 0) {
@@ -88,13 +89,37 @@ export class TitleScreen {
     items.push({ label: 'Settings', act: () => app.open('settings') });
     this.menu = new Menu(items, { x: () => view.W / 2, y: 136, w: 176, h: 16, gap: 4, armAfter: 0.3, touch: { cols: 2, w: 150, y: 128, order: ['Continue', 'New Game'], wide: last ? ['Continue', 'New Game'] : [] } }); // phones: Continue and New Game full width, Load and Settings side by side
   }
+  // the corner (top left): Install, or the iPhone hint (screens/app.js)
+  corner() { return titleCorner(); }
   update(dt) {
     this.t += dt;
+    const corner = this.corner();
+    if (this.cornerFocus && !corner.some((c) => c.id === this.cornerFocus)) { this.cornerFocus = null; this.menu.focus = this.menuFocus ?? 0; } // it went (installed)
+    // a tap on the corner is its own (it doesn't start the game or press the menu)
+    if (pointer.down) { const c = corner.find((q) => hit(q, pointer.down)); if (c) { this.cornerDown = c.id; pointer.down = null; } }
+    if (pointer.up && this.cornerDown) {
+      const c = corner.find((q) => q.id === this.cornerDown); this.cornerDown = null;
+      const ok = c && hit(c, pointer.up); pointer.up = null;
+      if (ok) { audio.play('select'); c.act(); }
+    }
+    if (!pointer.held) this.cornerDown = null;
     if (!this.started) {
       if (ACTIONS_ANY() || pointer.up) { this.started = true; audio.start(); input.block(); pointer.up = null; }
       return;
     }
+    // keys and pads: up from the menu's top row reaches the corner; down (or back) returns
+    if (this.cornerFocus) {
+      const c = corner.find((q) => q.id === this.cornerFocus), n = input.nav();
+      if (n === 'down' || n === 'right' || input.pressed('back')) { this.cornerFocus = null; this.menu.focus = this.menuFocus ?? 0; audio.play('ui'); }
+      else if (input.pressed('confirm')) { audio.play('select'); c.act(); }
+      input.eat('nav', 'confirm', 'back');
+      if (!this.corner().length) { this.cornerFocus = null; this.menu.focus = this.menuFocus ?? 0; }
+    } else if (corner.length && input.nav() === 'up') {
+      const rs = this.menu.rects(), cur = rs[this.menu.focus];
+      if (cur && cur.y <= Math.min(...rs.map((r) => r.y))) { this.cornerFocus = corner[0].id; this.menuFocus = this.menu.focus; this.menu.focus = -1; this.menu.keyUsed = true; audio.play('ui'); input.eat('nav'); }
+    }
     this.menu.update(dt);
+    if (this.cornerFocus && this.menu.focus !== -1) this.cornerFocus = null; // a tap on the menu took the focus back
   }
   draw() {
     const ox = painting('title');
@@ -120,6 +145,7 @@ export class TitleScreen {
       // a pulse, not a blink: the plate is never empty
       text(s, view.W / 2, 158, Math.floor(T * 2) % 2 === 0 ? PAL.yellow : PAL.orange, 'center');
     } else this.menu.draw();
+    drawTitleCorner(this.corner(), this.cornerFocus, this.cornerDown && pointer.held ? this.cornerDown : null);
     // no credit line here: credits live on the Credits screen (Settings > Credits)
   }
 

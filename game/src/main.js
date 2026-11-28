@@ -13,6 +13,8 @@ import { WorkshopScreen, CrewCardScreen } from './screens/workshop.js';
 import { SoundCheckScreen, soundCheckHook } from './screens/soundcheck.js';
 import { ControlsScreen } from './screens/controls.js';
 import { GunRackScreen } from './screens/rack.js';
+import { AppScreen, toastInput, drawToast } from './screens/app.js';
+import './pwa.js';
 import { ARSENAL, ARSENAL_IDS } from './arsenal.js';
 import { pointer, beginFrame, buttonsShown } from './ui.js';
 import { HEROES } from './crew.js';
@@ -285,7 +287,7 @@ const app = {
   open(kind, opts = {}) {
     const back = this.screen;
     const ret = () => this.setScreen(back);
-    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen, controls: ControlsScreen, gunRack: GunRackScreen }[kind];
+    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen, controls: ControlsScreen, gunRack: GunRackScreen, app: AppScreen }[kind];
     this.setScreen(new S(this, { back: ret, under: back, ...opts }));
   },
 };
@@ -377,6 +379,7 @@ function setFavicon() {
 
 function tick() {
   input.update(STEP);
+  toastInput(app); // "Update ready: Restart" on calm screens
   app.screen.update(STEP);
   if (app.play && app.screen === app.play && app.tower) app.tower.stats.timeMs += STEP * 1000;
   pointer.down = null; pointer.up = null; pointer.wheel = 0;
@@ -385,6 +388,7 @@ function draw() {
   checkSize();
   beginFrame();
   app.screen.draw();
+  drawToast(app);
   if (app.saveFailed) saveBanner();
   // a controller press can't start sound in a browser: ask for a key, click or tap
   if (input.last === 'gamepad' && audio.waiting && !document.hidden && (app.screen.name === 'title' || app.screen.name === 'pause')) {
