@@ -64,6 +64,11 @@
 58. (typed) Is there a way to force PWA install? Or for an PWA installed app to update? Should we put it in settings somewhere?
 59. (typed) So we can trigger updates, just not install?
 60. (typed) Oh, yes, like on Android an Install popup appears, but it's random and seldom. If we can prompt that, great.
+61. (typed) Should we file an issue explaining what we want to add?
+62. (typed) I wonder if all games would want it so prominent or if it's another flag? We have a lot of flags though. but it could be --pwa on|off|hidden? right now it's k inda hidden? it's THERE but random seeming? good/bad?
+63. (typed) okay, guild it and file an issue proposing it for gamegen when it's a pwa game
+64. (typed, approving the gamegen issue) yes
+65. (typed) I should be able to kick explosive barrels to cause them to roll down the hallway so I can shoot them as they move.
 
 ## Settings
 
