@@ -10,7 +10,7 @@ import { hintsOn, setHints } from '../settings.js';
 import { HEROES } from '../crew.js';
 import { HERO_INFO } from '../workshop.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
-import { drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
+import { signBoxes, drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
 import { handPoint, portrait, anim, frameAt } from '../sprites.js';
 import { drawFloorArsenal, muzzleAt } from '../arsenalart.js';
 import { ARSENAL, TIER_COLOUR } from '../arsenal.js';
@@ -20,7 +20,7 @@ import { HEIGHT_NAMES, ZONES } from '../consts.js';
 import { zoneOf } from '../towergen.js';
 import { drawMobFront, drawBossBar, drawBossCard } from '../mobsart.js';
 import { BOSSES } from '../mobs.js';
-import { fmtSupplies } from '../respawn.js';
+import { bankRound } from '../respawn.js';
 import { radioIntel, intelText } from './map.js';
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
@@ -28,6 +28,9 @@ const DOOR_WAIT = 1.5, DOOR_STIR = ['left', 'right', 'up', 'down', 'jump', 'fire
 
 // gameplay presses that wait through a hit-stop or slow-mo step
 const CARRY = ['jump', 'fire', 'kick', 'special', 'use', 'down', 'up', 'swap'];
+
+// toasts that wait while the hero says a quip (alarms and zone names never wait)
+const TOAST_WAITS = ['good', 'bad', 'info'];
 
 export class PlayScreen {
   constructor(app, { floor, entryKind = 'stairs', x = null }) {
@@ -156,7 +159,8 @@ export class PlayScreen {
     const sl = f.siegeLeft?.();
     if (sl !== null && sl !== undefined && sl <= 5 && sl > 0) { const n = Math.ceil(sl); if (n !== this.lastBeep) { this.lastBeep = n; audio.sfx('turret-beep', { vary: false, rate: n <= 2 ? 1.5 : 1.2, vol: 1.1 }); } }
     this.fx.update(dt);
-    for (const t of this.toasts) t.life -= dt;
+    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner; // a quip or a banner goes first: the quieter toasts wait for it
+    for (const t of this.toasts) if (!(talking && TOAST_WAITS.includes(t.kind))) t.life -= dt;
     this.toasts = this.toasts.filter((t) => t.life > 0);
     // camera: hero a little ahead of centre in the facing direction
     const h = f.hero;
@@ -166,7 +170,8 @@ export class PlayScreen {
     this.cam.x = Math.max(-20, Math.min(FLOOR_W - vw + 20, this.cam.x));
     // touch Use button label
     const ut = h.useTarget;
-    input.setUse(ut && !h.dead ? (ut.hold ? `Hold: ${ut.label}` : ut.label) : null);
+    const ul = ut ? (/^(Take|Swap) /.test(ut.label) && ut.label.length > 12 ? ut.label.split(' ')[0] : ut.label) : ''; // the touch button: "Take", not "Take Golf Driver"
+    input.setUse(ut && !h.dead ? (ut.hold ? (ul.length > 6 ? `Hold ${ul.split(' ')[0]}` : `Hold: ${ul}`) : ul) : null); // two lines at most on the button
     // standing still at a closed door, no movement or action input, for
     // DOOR_WAIT s opens up its three choices (look only); any input resets it
     const stirred = DOOR_STIR.some((a) => input.held(a) || input.pressed(a)) || Math.abs(input.stick().x) > 0.3 || Math.abs(input.stick().y) > 0.3;
@@ -448,7 +453,7 @@ export class PlayScreen {
     drawSlab(oy + ROOM_H, zn);
     drawSlice(T.fd(f.n + 2), T.map[f.n + 2], cam, oy + FLOOR_PITCH * 2, false, f.n + 2 - T.height);
     drawSlab(oy + ROOM_H + FLOOR_PITCH, zn);
-    drawFloor(f, { x: cam.x }, this.fx, { oy, signText: (s) => this.app.signText(s) });
+    drawFloor(f, { x: cam.x }, this.fx, { oy, signText: (s) => this.app.signText(s), signLine: (l, x, y, measure = false) => promptLine(l, x, y, PAL.yellow, 'center', measure) });
     drawCeilingHoles(T.floors[f.n - 1]?.breaches, f, cam, oy);
     this.fx.drawBack(cam, oy, f);
     // zombies (only in lit rooms)
@@ -496,7 +501,7 @@ export class PlayScreen {
     const ut = h.useTarget;
     if (ut && h.state !== 'creak' && ut.k === 'door' && ut.label === 'Open' && !this.app.touch && this.doorStand >= DOOR_WAIT && h.listenT <= 0) {
       this.drawDoorChoices(X, top - 21);
-    } else if (ut && h.state !== 'creak') {
+    } else if (ut && h.state !== 'creak' && !this.fx.words.some((w) => w.t < 0.6 && w.scale >= 2 && Math.abs(w.x - h.x) < 100)) { // a fresh callout near the hero goes first
       const s = this.app.touch ? (ut.hold ? `Hold: ${ut.label}` : ut.label) : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
       const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8;
       rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
@@ -582,7 +587,7 @@ export class PlayScreen {
     const join = (l) => l.join(input.family() === 'touch' ? '  ·  ' : ' · ');
     // drop the least needed until it fits
     while (L.length > 4 && promptLine(join(L), 0, 0, PAL.white, 'left', true) > W) {
-      const drop = ['{map} map', '{hints} show controls', '{special} special', '{overload} overload', 'Use pops up'].find((d) => L.includes(d)); // Overload outlasts Special
+      const drop = ['{map} map', '{hints} show controls', '{special} special', '{down} crouch', '{overload} overload', 'Use pops up'].find((d) => L.includes(d)); // Overload outlasts Special and Crouch
       if (!drop) { L = L.slice(0, -1); continue; }
       L = L.filter((d) => d !== drop);
     }
@@ -667,7 +672,7 @@ export class PlayScreen {
     const fl = `Floor ${f.n} / ${T.height}`;
     rect(right - Math.max(textWidth(fl), 60) - 6, 2, Math.max(textWidth(fl), 60) + 10, f.isClear() ? 32 : 22, 'rgba(10,13,22,0.72)');
     text(fl, right, 6, PAL.white, 'right');
-    const sup = `${fmtSupplies(T.out ? T.out.supplies : 0)} supplies`;
+    const sup = `${bankRound(T.out ? T.out.supplies : 0)} supplies`; // whole supplies, as they'll bank (fractions kept inside)
     text(sup, right, 16, this.fx.payTick > 0 ? PAL.white : PAL.green, 'right');
     // a kill-pay chain: a small "x3" by the count
     const pc = this.fx.payChain;
@@ -676,11 +681,16 @@ export class PlayScreen {
     // a boss fight: its health bar and the seal's countdown (top centre)
     drawBossBar(f.bossInfo?.(), this.app.touch, f.t);
     // toasts, stacked, under the top bar
-    this.toasts.forEach((t, i) => {
+    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner;
+    // stacked under the top bar, stepping down past any world sign they'd cover
+    const Z = this.zoom(), signs = signBoxes.map((b) => ({ x0: b.x0 * Z, x1: b.x1 * Z, y0: b.y0 * Z, y1: b.y1 * Z }));
+    let ty = 36;
+    this.toasts.filter((t) => !(talking && TOAST_WAITS.includes(t.kind))).forEach((t) => {
       const a = Math.min(1, t.life / 0.3);
       const col = t.kind === 'bad' || t.kind === 'alarm' ? PAL.red : t.kind === 'good' ? PAL.green : t.kind === 'listen' ? PAL.cyan : t.kind === 'zone' ? PAL.yellow : PAL.white;
       const w = textWidth(t.text) + 10;
-      const y = 36 + i * 14;
+      for (const b of signs) if (b.x1 > view.W / 2 - w / 2 && b.x0 < view.W / 2 + w / 2 && b.y1 > ty && b.y0 < ty + 12) ty = Math.ceil(b.y1) + 2;
+      const y = ty; ty += 14;
       const g = this.app.g;
       g.globalAlpha = a;
       rect(view.W / 2 - w / 2, y, w, 12, 'rgba(10,13,22,0.88)');

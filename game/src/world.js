@@ -13,6 +13,8 @@ import { artOf, drawHeld, drawSwing, drawPickup, zombieOverlay, zombieLook } fro
 import { ARSENAL } from './arsenal.js';
 import { mobAnim, mobOverlay, drawSpecimen, drawMobBack } from './mobsart.js';
 import { settings as fxSettings } from './fx.js';
+// the world signs drawn this frame (world px): toasts skip over them
+export const signBoxes = [];
 import './m3debug.js';
 
 export const DOOR_H = () => ROOM_H - DOOR_TOP;
@@ -400,19 +402,23 @@ export function drawFloor(floor, cam, fx, opts = {}) {
       for (const [dx, dy, k] of pat) if (k === a) g.fillRect(X + dx, oy + ROOM_H - 1 - dy, 1, 1);
     }
   }
-  // signs (drawn in code, naming the key for the device)
+  // signs (drawn in code, naming the key for the device); where they landed, for the HUD's toasts to step round
+  signBoxes.length = 0;
   for (const s of fd.signs) {
     if (!vis(s.x - 60, s.x + 60)) continue;
-    const tx = opts.signText ? opts.signText(s.text) : s.text;
+    // keys as keycaps, like the prompts (opts.signLine), else "[W]" in the text
+    const kc = !!opts.signLine;
+    const tx = kc ? s.text : opts.signText ? opts.signText(s.text) : s.text;
     // a sign may have two lines ("\n"): one plaque, the lines 10 px apart
     const ls = tx.split('\n'), extra = (ls.length - 1) * 10;
-    const w = Math.max(...ls.map((l) => textWidth(l))) + 8;
+    const w = Math.max(...ls.map((l) => (kc ? opts.signLine(l, 0, 0, true) : textWidth(l)))) + 8;
     const p = signSpot(fd, s.room, `t:${s.text}@${s.x}`, s.x, s.y - 6, w, 14 + extra);
     const X = sx(p.x, cam), Y = oy + p.y + 6;
+    signBoxes.push({ x0: X - w / 2, x1: X + w / 2, y0: Y - 6, y1: Y + 8 + extra });
     rect(X - w / 2, Y - 3, w, 11 + extra, 'rgba(18,26,46,0.88)');
     frame(X - w / 2, Y - 3, w, 11 + extra, PAL.yellow);
     rect(X - w / 2 + 3, Y - 6, 1, 3, '#5a5a66'); rect(X + w / 2 - 4, Y - 6, 1, 3, '#5a5a66');
-    ls.forEach((l, k) => text(l, X, Y + k * 10, PAL.yellow, 'center', null));
+    ls.forEach((l, k) => (kc ? opts.signLine(l, X, Y + k * 10) : text(l, X, Y + k * 10, PAL.yellow, 'center', null)));
   }
   // loot, drums, turrets (only in lit rooms)
   const litAt = (x) => floor.rooms[floor.roomAt(x)].fade > 0.02;
@@ -719,9 +725,11 @@ function drawDoors(floor, fd, cam, oy, vis) {
     // listen count recorded on the door
     const heard = floor.map.heard[d.id];
     if (heard && d.state === 'closed') {
-      const s = `${heard[0]}`;
-      rect(X - 5, fy - 10, 11, 9, 'rgba(10,13,22,0.9)'); frame(X - 5, fy - 10, 11, 9, heard[1] ? PAL.red : PAL.cyan);
-      text(s, X, fy - 8, heard[1] ? PAL.red : PAL.cyan, 'center', null);
+      // beside the frame on the far side from the hero (the hero's Open prompt sits over the door)
+      const s = `${heard[0]}`, side = floor.hero.x > d.x ? -1 : 1, half = fr ? Math.max(fr.anchor[0], (fr.img?.width || 34) - fr.anchor[0]) : 17;
+      const tx = X + side * (half + 7);
+      rect(tx - 5, fy + 2, 11, 9, 'rgba(10,13,22,0.9)'); frame(tx - 5, fy + 2, 11, 9, heard[1] ? PAL.red : PAL.cyan);
+      text(s, tx, fy + 4, heard[1] ? PAL.red : PAL.cyan, 'center', null);
     }
   }
 }

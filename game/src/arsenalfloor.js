@@ -150,7 +150,8 @@ export const arsenalMethods = {
     h.fireCd = Math.max(h.fireCd, 0.35);
     this.sfx('arsenal-empty-drop');
     this.emit({ t: 'weaponDrop', type: hv.type, x: h.x + h.face * 6, y: h.y - 14, face: h.face, broke });
-    this.toast(def ? (broke || def.unit === 'kills' ? `${def.short} broke` : `${def.short}: empty`) : 'Empty', 'bad');
+    // a one-shot weapon (the One-Liner) says nothing: its quip is the moment
+    if (!(def && def.ammo === 1 && !broke)) this.toast(def ? (broke || def.unit === 'kills' ? `${def.short} broke` : `${def.short}: empty`) : 'Empty', 'bad');
     this.emit({ t: 'heavyGone' });
   },
   // fire let go: streams and the chainsaw stop

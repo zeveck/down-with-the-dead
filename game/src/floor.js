@@ -16,7 +16,7 @@ import { reachesExit } from './graph.js';
 import { ARSENAL } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
-import { MOB_ZT, MOB_NAMES } from './mobs.js';
+import { MOB_ZT, MOB_NAMES, drumX } from './mobs.js';
 import { respawn, respawnsActive, restockAmount, PAY, PAY_CHAIN_GAP, chainMult } from './respawn.js';
 
 // The live tower and floor, for the parts of a floor that reach past it
@@ -203,7 +203,7 @@ export class Floor {
       }
     }
     const blown = new Set(d.drums || []);
-    this.drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => ({ ...q, y: ROOM_H, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 }));
+    this.drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => ({ ...q, x: drumX(fd, q), y: ROOM_H, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 }));
     const taken = new Set(d.loot);
     this.loot = fd.loot.filter((l) => !taken.has(l.id)).map((l) => ({ ...l, y: ROOM_H }));
     // restocked crates (respawns): half or full, taken again into the record
@@ -1467,7 +1467,7 @@ export class Floor {
     if (!T || !T.out || !(amt > 0)) return 0;
     T.out.supplies = Math.round((T.out.supplies + amt) * 1000) / 1000;
     this.paid = (this.paid || 0) + amt;
-    this.emit({ t: 'killPay', x, y, amt, chain: o.chain || 0, label: o.label || null });
+    this.emit({ t: 'killPay', x, y, amt, total: T.out.supplies, chain: o.chain || 0, label: o.label || null });
     return amt;
   }
   // a respawned zombie down; the room's whole refill down: "Room swept" +3
@@ -1942,7 +1942,7 @@ export class Floor {
         for (const z of this.zombies) if (Math.abs(z.x - d.x) < 6) z.x = d.x + (d.rooms[0] === s.room ? -8 : 8);
       }
       this.sfx('lockdown-slam'); this.sfx('tripwire-alarm');
-      this.toast(`LOCKDOWN! Survive ${n} waves (${s.liftAt} s)`, 'alarm');
+      // (no toast: the LOCKDOWN! banner says it, in one wording)
       this.emit({ t: 'siegeStart', x: room.x0 + room.w / 2, of: n, liftAt: s.liftAt });
       return;
     }
@@ -1973,7 +1973,7 @@ export class Floor {
         this.zombies.push(z);
         this.emit({ t: 'waveIn', x: z.x, y: ROOM_H - 10 });
       }
-      this.toast(`Wave ${s.wave + 1} of ${n}`, 'alarm');
+      // (no toast: the WAVE n / 3 plate and banner say it)
       this.emit({ t: 'siegeWave', n: s.wave + 1, of: n, x: room.x0 + room.w / 2 });
       s.wave++; s.spots = null;
       s.next = s.wave < n ? s.waves[s.wave] + SIEGE_WARN : Infinity;
@@ -1989,9 +1989,8 @@ export class Floor {
       s.state = 'done'; this.d.setPiece = 'done';
       for (const d of this.doors) if (d.sealed) { d.sealed = false; d.pound = 0; d.state = 'open'; d.panel.off = true; d.swing = 1; this.d.doors[d.id] = this.d.doors[d.id] === 'kicked' ? 'kicked' : 'open'; }
       this.sfx('lockdown-slam', { rate: 1.3 }); this.sfx('rescue-fanfare', { vol: 0.6 });
-      this.toast('Lockdown lifted', 'good');
       // the copy room's reward: a found weapon drops where the lockdown held (arsenal.js picked it)
-      if (s.reward && ARSENAL[s.reward]) { this.dropItem({ kind: 'heavy', type: s.reward, ammo: ARSENAL[s.reward].ammo }, s.rewardX ?? room.x0 + room.w / 2); this.toast(`The lockdown cabinet opens: ${ARSENAL[s.reward].name}`, 'good'); this.emit({ t: 'pickup', x: room.x0 + room.w / 2, y: ROOM_H - 20, text: ARSENAL[s.reward].short }); }
+      if (s.reward && ARSENAL[s.reward]) { this.dropItem({ kind: 'heavy', type: s.reward, ammo: ARSENAL[s.reward].ammo }, s.rewardX ?? room.x0 + room.w / 2); this.toast(`The lockdown cabinet opens: ${ARSENAL[s.reward].name}`, 'good'); } // (no name pop over the hero: the Take prompt names it)
       this.emit({ t: 'siegeEnd', x: room.x0 + room.w / 2, doors: this.doors.filter((d) => d.rooms.includes(s.room)).map((d) => d.x), early: s.t < s.liftAt });
     }
   }

@@ -14,7 +14,7 @@ import { audio } from './audio.js';
 import { input } from './input.js';
 import { HEROES } from './crew.js';
 import { mobFx } from './mobsfx.js';
-import { fmtSupplies, respawnsActive } from './respawn.js';
+import { bankRound, respawnsActive } from './respawn.js';
 
 const FLOOR_PITCH_FX = FLOOR_PITCH; // the floors above and below, for falling dust
 const CHAIN_GAP = 1.8; // s between kills that keeps a chain going
@@ -84,7 +84,9 @@ export class Fx {
         }
         case 'killPay': {
           // kill pay: a small green "+1" / "+½" rising from the kill; a bonus label bigger
-          const txt = e.label || `+${fmtSupplies(e.amt)}`;
+          // whole supplies on screen (fractions stay inside): "+1" as the count goes up a whole one, else a small "+"
+          const whole = e.total != null ? bankRound(e.total) - bankRound(e.total - e.amt) : Math.round(e.amt);
+          const txt = e.label || (whole >= 1 ? `+${whole}` : '+');
           // stacked a line apart when kills come close together, drawn over the comic words
           const near = this.pays.filter((p) => Math.abs(p.x - e.x) < 24 && p.age < 0.4).length;
           this.pays.push({ x: e.x, y: e.y - 6 - near * 8, s: txt, c: e.label ? PAL.yellow : e.chain >= 3 ? PAL.orange : PAL.green, life: e.label ? 1.4 : 1, age: 0 });
@@ -158,7 +160,6 @@ export class Fx {
       case 'pound': this.dust(e.x, ROOM_H, 3); for (let k = 0; k < 2; k++) this.part(e.x + cr.range(-8, 8), cr.range(4, 10), cr.range(-10, 10), cr.range(0, 20), cr.range(0.4, 0.8), '#8a8270', 1, 200); this.shake(1); return true;
       case 'siegeWave': this.shake(2); this.alarmT = Math.max(this.alarmT || 0, 1); return true;
       case 'siegeEnd':
-        this.word(e.x, 30, 'LIFTED!', PAL.green, 2);
         this.showBanner('LOCKDOWN LIFTED', e.early ? 'EVERY WAVE DOWN' : 'YOU HELD OUT', PAL.green);
         this.shake(4); this.white = 2;
         // the shutters fly up in a shower of sparks
@@ -281,7 +282,8 @@ export class Fx {
     if (!b) return;
     const t = b.t, out = Math.max(0, (t - (b.life - 0.25)) / 0.25);
     const open = Math.min(1, t / 0.12) * (1 - out);
-    const big = b.subScale > 1, cy = big ? 192 : 190, hh = Math.round((big ? (b.small ? 30 : 26) : 22) * open); // over the dark floor below, never over the fight
+    // touch: up under the HUD, clear of the button row (desktop: over the dark floor below)
+    const big = b.subScale > 1, cy = input.touchSeen ? (big ? 68 : 64) : big ? 192 : 190, hh = Math.round((big ? (b.small ? 30 : 26) : 22) * open); // over the dark floor below, never over the fight
     if (hh <= 0) return;
     rect(0, cy - hh, view.W, hh * 2, 'rgba(8,10,16,0.82)');
     rect(0, cy - hh, view.W, 2, b.c); rect(0, cy + hh - 2, view.W, 2, b.c);
@@ -978,15 +980,15 @@ export class Fx {
     this.swapRect = null;
     let x0 = 4;
     if (h.heavy) {
-      const W = input.touchSeen ? 36 : 40, H = input.touchSeen ? 34 : 24, x = 4, y = 34, hv = h.heavy, col = TIER_COLOUR[hv.tier] || PAL.grey;
+      const hv = h.heavy, W = Math.max(input.touchSeen ? 36 : 40, hv.inHand ? 0 : textWidth('OWN GUN') + 6), H = input.touchSeen ? 34 : 24, x = 4, y = 34, col = TIER_COLOUR[hv.tier] || PAL.grey; // own gun up: wide enough to say so
       rect(x, y, W, H, 'rgba(10,13,22,0.85)');
       frame(x, y, W, H, hv.inHand ? col : '#3a4258');
       if (hv.inHand) rect(x + 1, y + 1, W - 2, 1, col);
       drawIcon(hv.type, x + W / 2, y + (input.touchSeen ? 12 : 9), { alpha: hv.inHand ? 1 : 0.4 });
       const ay = y + H - 9;
       if (hv.unit === 's') { const bw = W - 8, k = Math.max(0, Math.min(1, hv.ammo / hv.max)); rect(x + 4, ay + 2, bw, 4, '#1a1e2a'); rect(x + 4, ay + 2, Math.round(bw * k), 4, k < 0.25 ? PAL.red : col === PAL.grey ? PAL.white : col); }
-      else text(ammoText(hv.type, hv.ammo), x + W / 2, ay, hv.ammo <= 1 ? PAL.red : PAL.white, 'center', PAL.ink);
-      if (!hv.inHand) text(textWidth('OWN GUN') <= W - 2 ? 'OWN GUN' : 'OWN', x + W / 2, y + 2, PAL.grey, 'center', null);
+      else text(ammoText(hv.type, hv.ammo), x + W / 2, ay, !hv.inHand ? '#6a7080' : hv.ammo <= 1 ? PAL.red : PAL.white, 'center', PAL.ink); // dimmed with the own gun up
+      if (!hv.inHand) { rect(x + 2, y + 1, W - 4, 8, 'rgba(10,13,22,0.9)'); text('OWN GUN', x + W / 2, y + 2, PAL.white, 'center', null); }
       this.swapRect = { x, y, w: W, h: H };
       if (!input.touchSeen) { const kw = promptLine('{swap}', 0, 0, PAL.white, 'left', true); promptLine('{swap}', x + W + 2, y + 2); x0 = x + W + kw + 6; }
       else x0 = x + W + 4;
@@ -1005,7 +1007,7 @@ export class Fx {
       text(s, x + 3, y + 2, c);
       x += w + 2;
     }
-    if (h.siege) {
+    if (h.siege && !this.banner) { // the plates wait while a banner says it
       const left = Math.ceil(h.siege.left);
       // desktops: the wave plate and the clock side by side, centred; phones:
       // stacked at the bottom left (wave over clock), clear of the Special / Kick / Jump buttons
