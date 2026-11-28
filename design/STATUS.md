@@ -75,6 +75,8 @@
 69. (typed) I feel like I should be able to use down to drop out of the vent instead of up?
 70. (typed) I'm stepping in something that's hurting me? What is it? / Early on. Maybe it's shiny? It's really unclear what it is. Oh. It may be broken glass, but it' sjust randomly everywhere. Is thi sbecause I'm Nick? if so, we need to tone this way down or drop the broken glass idea. / Him having an extra thing that's dangerous just to force the line is meh
 71. (typed) Why do we have Mags II? Who looks identical to Mags? Am I missing a joke? / I don't understand. Why would we ever rescue somebody we have? / How do you unlock people? / Named newcomers is fine. Can make new art if it makes it read better, but I'm not sure, since these aren't additional characters, but purposely rehashes?
+72. (typed) They may need alternate lines? It's okay to generate some more. / Not saying all of that they need to, just, maybe a cheap way to differentiate or lean into the joke, depending. / But I think it's better for exactly the reason you gave / And it's not much spend//effort
+73. (typed) when done that, also fix the issues that landed and publish no-confirm and report
 
 ## Settings
 
