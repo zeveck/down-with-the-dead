@@ -217,6 +217,9 @@ export class MapScreen {
   update(dt) {
     this.t += dt;
     if (this.top === null) { this.top = this.cur - (this.tip ? 1 : Math.floor((this.rows - 1) / 2)); this.clampTop(); }
+    // request 106: after a beat on the death floor, the map glides up to the
+    // roof, so the whole tower mapped so far passes by
+    if (this.tip && this.t > 1.2 && this.top > 1) { this.glide = (this.glide || 0) + dt; while (this.glide >= 0.07 && this.top > 1) { this.top--; this.glide -= 0.07; } }
     if (this.gate) { if (this.gate.update(this.t)) this.close(); return; }
     // the key: E / RB / R1 (fixed menu keys), or the Key button on touch
     const kr = this.keyRect();
@@ -285,7 +288,7 @@ export class MapScreen {
     if (this.tip) {
       // clear of the death floor: the map scrolls it to the second row, so the
       // tip sits low (or high, when the floor is near the bottom of the tower)
-      const row = this.cur - this.top, low = row < this.rows / 2;
+      const row = this.cur - this.top, low = row < this.rows / 2 || row >= this.rows; // off below: keep the roof's floors clear
       const ty = low ? y0 + rowH * this.rows - 56 : y0 + 2;
       drawPanel(20, ty, view.W - 40, 52);
       text(this.tip[0], view.W / 2, ty + 11, PAL.white, 'center');

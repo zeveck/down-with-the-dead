@@ -258,7 +258,7 @@ const app = {
     if (showTip) {
       const next = T.nextUp();
       this.setScreen(new MapScreen(this, {
-        tip: [`Everything ${sum.name} saw is on the map now.`, next ? 'The next one goes in knowing.' : ''],
+        tip: [`Everything ${sum.name} saw is on the map now.`, next ? 'Next: back to the Roof to send someone else.' : ''],
         flash: new Set(sum.newRooms), scrollTo: sum.floor, onClose: () => this.toRoof(),
       }));
       return;
