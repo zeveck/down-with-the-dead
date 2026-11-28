@@ -117,6 +117,25 @@ export function waysIn(fd) {
   for (const l of fd.lasers || []) xs.push(l.x);
   return xs.filter((x) => x != null);
 }
+// A fuel drum in a siege room stands 96+ px from the room's ways in (its doors
+// and any stairs or grates in it): applied where the floor is built and drawn,
+// never in the generator (old towers and Short fingerprints stay the same).
+export const SIEGE_DRUM_CLEAR = 96;
+export function drumX(fd, q) {
+  const sg = fd.siege, r = sg && fd.rooms[sg.room];
+  if (!r) return q.x;
+  const doors = [r.x0, r.x1, ...(fd.doors || []).filter((d) => d.rooms.includes(r.i)).map((d) => d.x)];
+  const inside = q.x >= r.x0 && q.x < r.x1;
+  // inside: clear of its doors, the shutters by them and any stairs or grates; next door: clear of its doors
+  const ways = inside ? [...doors, ...(sg.waveFrom || []).filter((w) => Math.min(w - r.x0, r.x1 - w) < 48), ...waysIn(fd).filter((w) => w > r.x0 && w < r.x1)] : doors;
+  const R = inside ? r : fd.rooms.find((o) => q.x >= o.x0 && q.x < o.x1);
+  if (!R) return q.x;
+  const ok = (x) => ways.every((w) => Math.abs(w - x) >= SIEGE_DRUM_CLEAR) && !R.props.some((p) => p.solid && x > p.x0 - 8 && x < p.x1 + 8);
+  if (ok(q.x)) return q.x;
+  let best = null;
+  for (let x = R.x0 + 8; x <= R.x1 - 8; x += 2) if (ok(x) && !(fd.drums || []).some((o) => o !== q && Math.abs(o.x - x) < 16) && (best === null || Math.abs(x - q.x) < Math.abs(best - q.x))) best = x;
+  return best ?? q.x;
+}
 export const nearWay = (fd, x, d = HAZARD_CLEAR, ways = waysIn(fd)) => ways.some((w) => Math.abs(w - x) < d);
 
 // A boss's rare/legendary reward from the Arsenal (its own stream).

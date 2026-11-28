@@ -427,6 +427,7 @@ export const mobsMethods = {
       z.charge = { t: 0, dir: Math.sign(dx) || z.face, wind: 0.6 };
       z.face = z.charge.dir;
       this.emit({ t: 'bruteWind', x: z.x, y: z.y - z.h, id: z.id, dir: z.charge.dir, unseen: false });
+      this.emit({ t: 'bossWind', x: z.x, y: z.y - z.h, id: z.id, k: 'charge' });
       this.sfx(B.roar, { max: 1 });
       return;
     }

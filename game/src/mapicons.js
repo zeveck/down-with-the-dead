@@ -4,7 +4,7 @@
 import { rect, PAL } from './render.js';
 
 export const COL = {
-  awake: '#ff4a3a', asleep: '#7a9ae8', risen: '#c070ff', peek: 'rgba(255,74,58,0.55)',
+  awake: '#ff4a3a', boss: '#ff4ad8', asleep: '#7a9ae8', risen: '#c070ff', peek: 'rgba(255,74,58,0.55)',
   drum: PAL.orange, crate: PAL.green, food: '#ff8ab0', key: PAL.yellow, heavy: '#ff9a4a', survivor: '#9af06a',
   turret: '#b8c0d0', turretOff: '#5a6070', uv: PAL.violet, laser: '#ff3030', vent: '#9aa0b0',
   down: PAL.green, up: '#d8a840', elevator: PAL.cyan, shaft: '#8a8f9c', hero: PAL.yellow, death: PAL.white,

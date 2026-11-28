@@ -176,7 +176,7 @@ export function drawBossCard(card, W, hx, hy) {
   }
   const bar = Math.round(24 * ease(t / 0.15) * (1 - out));
   rect(0, 0, W, bar, PAL.ink); rect(0, 270 - bar, W, bar, PAL.ink);
-  if (bar >= 20) { text('BOSS', 10, 9, PAL.red, 'left', null, 1, true); text(`${Math.ceil(card.hp)} / ${card.maxHp}`, W - (card.touch ? 96 : 10), 9, PAL.yellow, 'right', null); }
+  if (bar >= 20) { text('BOSS', 10, 9, PAL.red, 'left', null, 1, true); text(`BOSS HP ${Math.ceil(card.hp)} / ${card.maxHp}`, W - 10, 9, PAL.yellow, 'right', null); } // touch: Map and Pause hide during the card
   const sk = ease((t - 0.05) / 0.2), wSlab = Math.min(W - 40, 380), sxs = Math.round(W - wSlab + 360 * (1 - sk) - out * (W + 40));
   const y0 = 150, y1 = 212, slant = 18;
   g.fillStyle = PAL.ink; g.beginPath(); g.moveTo(sxs + 3, y0 + 3); g.lineTo(W + 20, y0 + 3); g.lineTo(W + 20, y1 + 3); g.lineTo(sxs + slant + 3, y1 + 3); g.fill();
@@ -205,9 +205,10 @@ export function drawBossCard(card, W, hx, hy) {
 }
 
 // Mk II+ map marks: an elite's ring in its colour, a boss's crown
-export function mapMark(z, x, y, s) {
-  if (blackbox.level < 2) return;
+// a boss's crown shows whenever the boss is on the map; elites' marks at Mk II+ (always: the key)
+export function mapMark(z, x, y, s, always = false) {
   if (z.boss) { const c = PAL.red; rect(x - 2 * s, y - 9 * s, 5 * s, s, c); rect(x - 2 * s, y - 10 * s, s, s, c); rect(x, y - 10 * s, s, s, c); rect(x + 2 * s, y - 10 * s, s, s, c); return; }
+  if (blackbox.level < 2 && !always) return;
   if (z.elite) { const c = ELITE_COL[z.elite] || PAL.yellow; rect(x - s, y - 7 * s, 3 * s, s, c); rect(x, y - 8 * s, s, 3 * s, c); }
 }
 export { anim };

@@ -11,6 +11,7 @@ import { img } from '../render.js';
 import { zkind } from '../floor.js';
 import { icon, spread, COL, ICON_KINDS, iconSize } from '../mapicons.js';
 import { mapMark } from '../mobsart.js';
+import { drumX } from '../mobs.js';
 import { blackbox } from '../blackbox.js';
 import { respawnsActive, floorExempt } from '../respawn.js';
 
@@ -74,7 +75,7 @@ export function floorView(app, n) {
       for (const q of T.crowdOf(n)) { if (rdead.has(q.id)) continue; const x = rs.moved[q.id] ? rs.moved[q.id][1] : q.x; const ri = fd.rooms.findIndex((r) => x >= r.x0 && x < r.x1); if (lit.has(ri)) zombies.push({ x, asleep: q.asleep && !rwoke.has(q.id), type: zkind(q.type), elite: q.elite || null }); }
     }
     const blown = new Set(d ? d.drums || [] : []), taken = new Set(d ? d.loot : []);
-    drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => q.x);
+    drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => drumX(fd, q));
     loot = fd.loot.filter((l) => !taken.has(l.id)).map((l) => ({ x: l.x, k: l.kind }));
   }
   const roomOf = (x) => fd.rooms.findIndex((r) => x >= r.x0 && x < r.x1);
@@ -136,7 +137,7 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
       const r = v.fd.rooms[ri];
       for (const z of spread(list, x + r.x0 * k + 1, x + r.x1 * k - 1, 5 * s)) {
         const kind = z.risen ? 'risen' : z.boss ? 'boss' : ICON_KINDS.has(z.type) ? z.type : 'shambler';
-        icon(kind, z.px, base, s, z.risen ? COL.risen : z.asleep ? COL.asleep : COL.awake);
+        icon(kind, z.px, base, s, z.risen ? COL.risen : z.boss ? COL.boss : z.asleep ? COL.asleep : COL.awake);
         mapMark(z, z.px, base, s); // Mk II+: elites in their colour, a boss's crown
         if (z.asleep && s > 1) text('z', z.px + 5, base - 13, COL.asleep, 'left', null);
       }
@@ -182,6 +183,7 @@ const KEY = [
   ['Screamer', (x, y, s) => icon('screamer', x, y, s, COL.awake)], ['Bloater', (x, y, s) => icon('bloater', x, y, s, COL.awake)],
   ['Brute', (x, y, s) => icon('brute', x, y, s, COL.awake)], ['Crawler', (x, y, s) => icon('crawler', x, y, s, COL.awake)],
   ['Red: awake', (x, y, s) => icon('shambler', x, y, s, COL.awake)], ['Blue: asleep', (x, y, s) => icon('shambler', x, y, s, COL.asleep)],
+  ['Boss', (x, y, s) => { icon('boss', x, y, s, COL.boss); mapMark({ boss: true }, x, y, s, true); }, 10], ['Elite (Mk II)', (x, y, s) => { icon('shambler', x, y, s, COL.awake); mapMark({ elite: 'armoured' }, x, y, s, true); }, 8],
   ['Risen crew', (x, y, s) => icon('risen', x, y, s, COL.risen)], ['Sensed, unseen', (x, y, s) => icon('shambler', x, y, s, COL.peek)],
   ['Fuel drum', (x, y, s) => icon('drum', x, y, s, COL.drum)], ['Supplies', (x, y, s) => icon('crate', x, y, s, COL.crate)],
   ['Food, medkit', (x, y, s) => icon('food', x, y, s, COL.food)], ['Key', (x, y, s) => icon('key', x, y, s, COL.key)],
@@ -268,13 +270,14 @@ export class MapScreen {
         const c = T.crewById(d.crewId);
         const risen = v.risen.find((r) => r.crewId === d.crewId);
         const still = risen && !risen.dead ? `, ${c ? c.name : 'crew'} rose here` : '';
-        const l = { x: x + d.x * (w / FLOOR_W), y: y + so - (B ? 10 : 7), s: `${d.killer}${still}` };
-        const lw = textWidth(l.s, s); l.lx = Math.min(x + w - 2 - lw, Math.max(x, l.x - lw / 2)); l.lw = lw;
+        const l = { x: x + d.x * (w / FLOOR_W), y: y + so - (B ? 8 : 7), s: `${d.killer}${still}` };
+        const lw = textWidth(l.s, 1, B); l.lx = Math.min(x + w - 2 - lw, Math.max(x, l.x - lw / 2)); l.lw = lw;
         if (placed.some((q) => l.lx < q.lx + q.lw + 6 && q.lx < l.lx + l.lw + 6)) continue;
         placed.push(l); deathLabels.push(l);
       }
     }
-    for (const l of deathLabels) { const lw = l.lw, lx = l.lx, ly = l.y - (B ? 1 : 0); rect(lx - 2, ly - 2, lw + 4, 5 * s + 4, 'rgba(10,13,22,0.9)'); text(l.s, lx, ly, PAL.white, 'left', null, s, false); }
+    // 1x (bold on phones) in the gap over its own strip, never across the floor above
+    for (const l of deathLabels) { const lw = l.lw, lx = l.lx, ly = l.y; rect(lx - 2, ly - 2, lw + 4, 9, 'rgba(10,13,22,0.9)'); text(l.s, lx, ly, PAL.white, 'left', null, 1, B); }
     // scroll hints when there are floors above or below
     if (this.top > 1) up(12, y0 - 2, s);
     if (this.top + this.rows - 1 < T.height) up(12, y0 + rowH * this.rows - 6 - 3 * s, s, true);
@@ -303,12 +306,15 @@ export class MapScreen {
     this.menu.draw();
   }
   drawKey(s) {
-    const W = view.W, lh = s > 1 ? 14 : 13, is = 2; // the icons at 2x in the key
+    const W = view.W, is = 2; // the icons at 2x in the key
     const colW = Math.max(...KEY.map(([l]) => textWidth(l, s, s > 1))) + 12 * is + 10;
     const cols = Math.max(2, Math.min(4, Math.floor((W - 24) / colW)));
     const rows = Math.ceil(KEY.length / cols);
+    // phones: rows close up until the panel ends above the Hide key button
+    const room = s > 1 ? (this.keyRect().y - 6) : 246;
+    const lh = s > 1 ? Math.max(11, Math.min(14, Math.floor((room - 22 - 4) / rows))) : 13;
     const pw = cols * colW + 16, ph = rows * lh + (s > 1 ? 22 : 22);
-    const px = Math.round(W / 2 - pw / 2), py = Math.max(2, Math.round((s > 1 ? 236 : 246) / 2 - ph / 2));
+    const px = Math.round(W / 2 - pw / 2), py = Math.max(2, Math.min(room - ph, Math.round((s > 1 ? 236 : 246) / 2 - ph / 2)));
     rect(0, 0, W, 270, 'rgba(5,7,12,0.55)');
     drawPanel(px, py, pw, ph);
     text('MAP KEY', W / 2, py + 6, PAL.orange, 'center', PAL.ink, s > 1 ? 2 : 1, true);

@@ -5,6 +5,9 @@ import { ROOM_H } from './consts.js';
 import { PAL } from './render.js';
 import { audio } from './audio.js';
 
+const TAUNTS = {
+  'maitre-d:summon': ['TABLE FOR TWO!', 'SEAT THEM!'], 'middle-manager:summon': ["LET'S CIRCLE BACK!", 'ALL HANDS!'], 'doorman:charge': ['NO TICKET!', 'OUT!'],
+};
 export function mobFx(fx, e, floor) {
   const P = (n, x, y, vx0, vx1, vy0, vy1, life, cols, size = 1, grav = 300, bounce = false) => { for (let k = 0; k < n; k++) fx.part(x, y, cr.range(vx0, vx1), cr.range(vy0, vy1), cr.range(life * 0.6, life), cols[k % cols.length], size, grav, bounce); };
   switch (e.t) {
@@ -21,7 +24,14 @@ export function mobFx(fx, e, floor) {
     case 'heroBurn': P(2, e.x + cr.range(-4, 4), e.y, -10, 10, -50, -20, 0.35, [PAL.orange, PAL.yellow], 1, -40); return true;
     case 'execWind': fx.texts.push({ x: e.x, y: e.y - 6, s: '!', c: PAL.orange, life: 0.3, max: 0.3 }); return true;
     case 'janitorSlide': fx.dust(e.x, ROOM_H, 3); fx.texts.push({ x: e.x, y: ROOM_H - 32, s: 'SQUEAK', c: '#9ae8ff', life: 0.6, max: 0.6 }); return true;
-    case 'bossWind': fx.texts.push({ x: e.x, y: e.y - 8, s: e.k === 'summon' ? '!!' : '!', c: e.k === 'swipe' || e.k === 'lash' ? PAL.red : PAL.orange, life: 0.45, max: 0.45 }); if (e.k === 'summon' || e.k === 'fling') fx.shake(2); return true;
+    case 'bossWind': {
+      fx.texts.push({ x: e.x, y: e.y - 8, s: e.k === 'summon' ? '!!' : '!', c: e.k === 'swipe' || e.k === 'lash' ? PAL.red : PAL.orange, life: 0.45, max: 0.45 });
+      if (e.k === 'summon' || e.k === 'fling') fx.shake(2);
+      // a taunt over the boss as it calls its help or charges (Santa's sack has its own HO HO HO)
+      const b = floor?.bossZ?.bossId, line = TAUNTS[`${b}:${e.k}`];
+      if (line) fx.texts.push({ x: e.x, y: e.y - 18, s: cr.pick(line), c: PAL.white, life: 1.2, max: 1.2 });
+      return true;
+    }
     case 'addIn': fx.dust(e.x, e.y, 5); P(4, e.x, e.y - 10, -30, 30, -60, -10, 0.4, ['#b0a898'], 1, 200); return true;
     case 'sackFling': P(8, e.x, e.y, e.face * 20, e.face * 90, -90, -20, 0.4, ['#6a4a2a', '#8a6a3a'], 1, 300); fx.word(e.x, e.y - 16, 'HO HO HO!', '#f4efe6', 2); return true;
     case 'arenaSeal': fx.shake(4); fx.alarmT = 1.5; for (const x of e.doors || []) fx.dust(x, ROOM_H, 6); return true;
