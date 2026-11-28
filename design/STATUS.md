@@ -108,7 +108,22 @@ fixed:
 
 ## Bug check 2 (2026-11-28)
 
-After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bugcheck2/findings.md (BH1–5, PO1–10 + small, PT1–9). Main: two supply farms (ride-up refills, Street horde re-entry), weapon loops after stairs, held movement blocked after boss card, boss dead zones, Middle Manager adds stuck behind the desk, bosses too short (~9 s), siege banner pile-ups, listen tag hidden, loadout icons cropped, "9¼" reads as junk, first-load jump, map spills on phones. Status: fixing all (pre-approved).
+After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bugcheck2/findings.md (BH1–5, PO1–10 + small, PT1–9). Main: two supply farms (ride-up refills, Street horde re-entry), weapon loops after stairs, held movement blocked after boss card, boss dead zones, Middle Manager adds stuck behind the desk, bosses too short (~9 s), siege banner pile-ups, listen tag hidden, loadout icons cropped, "9¼" reads as junk, first-load jump, map spills on phones. Status: all fixed (pre-approved), 2026-11-28 (.gamegen/progress/fixes4.md).
+
+- [x] BH1 ride-up refill farm: a floor refills at most once a life; a survivor back on the roof alive keeps the floors they walked (`rodeUp`, saved; old saves count floors 1..deepest) (1427687)
+- [x] BH2 Street horde pay: once a tower (`hordeAttempt` on the Street's record) (1427687)
+- [x] BH3 arsenal loops after stairs: fire let go and arsenal loops stopped on leaving and entering a floor (65e1050)
+- [x] BH4 held movement after the boss card / hero card / stairs: only the skip presses are blocked (65e1050)
+- [x] BH5 same boss drop twice: never repeats while another fits; `drops: 1` on new towers, old saves keep theirs (01099cd)
+- [x] PT1 boss dead zones (Doorman, Maitre d', Santa) and the charge stalemate (0e11dce)
+- [x] PT2 Middle Manager adds on the hero's side, stapler reaches the arena (0e11dce)
+- [x] PT4 boss HP: Maitre d' 80, Manager 64 + desk, Santa 70, Doorman 110 (Specimen 48); mob soak 80/80 in 11–42 s (0e11dce)
+- [x] PT6 other zombies put out of a sealing arena (0e11dce)
+- [x] PO8 / PT9 map on phones (death label, key fits, Boss/Elite rows, bosses drawn as bosses) (0e816ca)
+- [x] PT8 / PO-small boss card "BOSS HP", touch Map/Pause hidden during cards (0e816ca, 9f51201)
+- [x] PT-also siege drums 96+ px from ways in; boss taunts (0e816ca)
+- [x] PO1 siege start, PO2 siege lifted, PO3 listen tag, PO7 whole supplies, PO10 street signs, PT3 prompt/quip, PT5 hint strip Overload, PT7 OWN GUN box, signs with keycaps (243cc05)
+- [x] PO4 loadout icons, PO5 first load, PO6 How to play touch, PO9 the way back box, PO-small wording / Workshop names / Sound Check tabs (9f51201)
 
 ## Phases
 

@@ -1,0 +1,4 @@
+fixes4 (bug check 2 fixes): the Doorman at 110 hp by real keys (mix layout) by tools/play-route.js (route bot + tools/boss-brain.js), Chromium 1280x720, god off, Tall tower seed 4292 (mobs 1, drops 1), Deuce with his own dual pistols.
+The scene is set by the debug hook (__game.newTower, __game.goto; the floor's other zombies, turrets, lasers and drums cleared so the run is the fight itself); every move, jump and shot after that is a real key press.
+floor 49 life 1 deuce [mix keys]: cleared at 0.6 min (38 s on the floor)
+  boss delta after: {"hp":0,"dead":true}; Deuce left on all 4 hearts; the rocket launcher (rare) dropped in the arena. Console: 0 errors.
