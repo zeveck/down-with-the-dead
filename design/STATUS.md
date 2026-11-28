@@ -74,6 +74,7 @@
 68. (typed) On the first floor I see a room where there are two supplies I can get then two slightly smaller ones I can't. I think they're in the background, but let's not show things that look just like things I can get, but can't
 69. (typed) I feel like I should be able to use down to drop out of the vent instead of up?
 70. (typed) I'm stepping in something that's hurting me? What is it? / Early on. Maybe it's shiny? It's really unclear what it is. Oh. It may be broken glass, but it' sjust randomly everywhere. Is thi sbecause I'm Nick? if so, we need to tone this way down or drop the broken glass idea. / Him having an extra thing that's dangerous just to force the line is meh
+71. (typed) Why do we have Mags II? Who looks identical to Mags? Am I missing a joke? / I don't understand. Why would we ever rescue somebody we have? / How do you unlock people? / Named newcomers is fine. Can make new art if it makes it read better, but I'm not sure, since these aren't additional characters, but purposely rehashes?
 
 ## Settings
 
