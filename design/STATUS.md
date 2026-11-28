@@ -61,6 +61,9 @@
 55. (typed) This way I could try the game different ways.
 56. (typed) With respawns on, is there also a "deepest floor" checkbox or toggle? / sure
 57. (typed) See Screenshot_20261127-222101.png. On mobile it just says "USE" but not what to use, and it's unclear how to do anything other than Ease the door open and it never expanded the prompt?
+58. (typed) Is there a way to force PWA install? Or for an PWA installed app to update? Should we put it in settings somewhere?
+59. (typed) So we can trigger updates, just not install?
+60. (typed) Oh, yes, like on Android an Install popup appears, but it's random and seldom. If we can prompt that, great.
 
 ## Settings
 
