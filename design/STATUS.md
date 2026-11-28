@@ -106,6 +106,10 @@ fixed:
 - PO10 "↑ ROOF" sign: left as is: feature signs are the same on every device (place names); the control is in the prompt ("Hold: Roof" on touch, "hold [W] Roof" with keys)
 - Proof: gen-check 1000 PASS, save-roundtrip PASS, an old-build save loads, 736 traversal cases replayed twice (0 failed), seed 555 floors 1-6 by real keys (design/solutions/route-run-fixes3-seed555-floors1-6.txt), screen tour at 1280×720, 844×390, 667×375 (+ portrait) clean
 
+## Bug check 2 (2026-11-28)
+
+After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bugcheck2/findings.md (BH1–5, PO1–10 + small, PT1–9). Main: two supply farms (ride-up refills, Street horde re-entry), weapon loops after stairs, held movement blocked after boss card, boss dead zones, Middle Manager adds stuck behind the desk, bosses too short (~9 s), siege banner pile-ups, listen tag hidden, loadout icons cropped, "9¼" reads as junk, first-load jump, map spills on phones. Status: fixing all (pre-approved).
+
 ## Phases
 
 - [x] 1 Brief: BRIEF.md written (checklist of 21 asks)
