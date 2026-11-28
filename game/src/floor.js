@@ -237,7 +237,9 @@ export class Floor {
     this.uvLamps = (fd.uvLamps || []).map((q) => ({ ...q, on: !uvOff.has(q.id) }));
     this.cameras = fd.cameras || [];
     this.blueprints = fd.blueprints || [];
-    this.glass = fd.glass || [];
+    // broken glass was dropped (request 70): towergen still rolls it, so towers and saves
+    // stay the same, but a floor neither draws it nor hurts anyone with it
+    this.glass = [];
     this.lockers = (fd.lockers || []).map((q) => ({ ...q, open: sw.has(q.id) }));
     this.items = [...(fd.items || []).filter((q) => !taken.has(q.id)), ...d.items.map((q) => ({ ...q, room: q.roomId, dropped: true }))];
     const rescued = new Set(d.rescued);
@@ -541,15 +543,11 @@ export class Floor {
     this.toast(`${why ? why + ': ' : ''}+${got} ${got === 1 ? 'heart' : 'hearts'}`, 'good');
   }
 
-  // Broken glass (Nick), acid puddles, UV lamps (Vesper), laser beams.
+  // Acid puddles, UV lamps (Vesper), laser beams.
   heroHazards(dt) {
     const h = this.hero, def = h.def;
     if (h.state === 'vent' || h.dead) return;
     const mist = h.state === 'mist';
-    h.glassT = Math.max(0, h.glassT - dt);
-    if (def.barefoot && h.onGround && h.glassT <= 0) {
-      for (const g of this.glass) if (h.x + 3 > g.x0 && h.x - 3 < g.x1) { h.glassT = 1; this.hurtHero(1, 'Broken glass', null, { glass: true, soft: true }); break; }
-    }
     // acid: half a heart a second (UNIT-9 is immune)
     h.acidT = Math.max(0, h.acidT - dt);
     if (!def.acidProof && !mist && h.onGround && h.y > ROOM_H - 2 && h.acidT <= 0) { // (not from up on a desk or ledge)

@@ -75,7 +75,7 @@ const LABEL = {
   hurt: 'Ouch', 'death-male': 'Death grunt (m)', 'death-female': 'Death grunt (f)', 'robot-shutdown': 'Robot shutdown', 'roll-whoosh': 'Roll', 'shoulder-slam': 'Shoulder slam', 'smoke-puff': 'Smoke',
   'heal-chime': 'Patch up', 'elbow-drop': 'Elbow drop', 'shield-hum': 'Overcharge', 'mist-whoosh': 'Mist dash', jump: 'Jump', land: 'Land', 'steps-shoes': 'Footsteps', 'steps-bare': 'Bare feet',
   'door-creak': 'Door creak', 'door-kick': 'Door kick', 'door-kick-shove': 'Shove', 'door-smash': 'Brute smash', 'lockdown-slam': 'Lockdown', 'vault-door': 'Vault door', 'revolving-door': 'Revolving door',
-  'glass-crunch': 'Broken glass', 'uv-burn': 'UV burn', 'tripwire-alarm': 'Tripwire alarm', 'vent-crawl': 'Vent crawl', 'elevator-ding': 'Elevator ding', 'elevator-hum': 'Elevator hum',
+  'glass-crunch': 'Glass smash', 'uv-burn': 'UV burn', 'tripwire-alarm': 'Tripwire alarm', 'vent-crawl': 'Vent crawl', 'elevator-ding': 'Elevator ding', 'elevator-hum': 'Elevator hum',
   'fuse-flip': 'Fuse box', 'switch-click': 'Switch', 'keycard-beep': 'Keycard', 'coffin-creak': 'Coffin', 'robot-powerup': 'Robot power-up', 'pickup-supplies': 'Supplies', 'pickup-medkit': 'Medkit', 'pickup-weapon': 'Weapon pickup',
   'takedown-deuce': 'Takedown: heel drop', 'takedown-mags': 'Takedown: wrench', 'takedown-whisper': 'Takedown: pistol-whip', 'takedown-kaboom': 'Takedown: headbutt',
   'takedown-patch': 'Takedown: defib', 'takedown-nick': 'Takedown: haymaker', 'takedown-unit9': 'Takedown: crush grip', 'takedown-vesper': 'Takedown: bite',
@@ -451,7 +451,7 @@ function crewShow(pad) {
     return {
       dur: Math.max(2.2, pad.dur + 0.8),
       draw(st, t) {
-        if (yelp) { propAt('common/broken-glass', st.cx, FY); const hop = Math.abs(Math.sin(t * 9)) * 6; heroAt('nick', st.cx + Math.sin(t * 4) * 6, t, { anim: 'idle', dy: -hop, rot: Math.sin(t * 9) * 0.12, face: Math.sin(t * 4) > 0 ? 1 : -1 }); if (Math.floor(t * 9) % 3 === 0) rect(st.cx - 6 + (Math.floor(t * 30) % 12), FY - 3, 1, 1, PAL.cyan); }
+        if (yelp) { const hop = Math.abs(Math.sin(t * 9)) * 6; heroAt('nick', st.cx + Math.sin(t * 4) * 6, t, { anim: 'idle', dy: -hop, rot: Math.sin(t * 9) * 0.12, face: Math.sin(t * 4) > 0 ? 1 : -1 }); if (Math.floor(t * 9) % 3 === 0) rect(st.cx - 6 + (Math.floor(t * 30) % 12), FY - 3, 1, 1, PAL.cyan); }
         else heroAt(hero, st.cx + 10, t, { anim: t % 1.4 < 0.4 ? 'shoot' : 'idle', dy: t % 1.4 < 0.4 ? -Math.round(Math.sin((t % 1.4) / 0.4 * Math.PI) * 4) : 0, face: -1 });
       },
       drawTop(st, t) {
