@@ -110,6 +110,18 @@ for (let s = 1; s <= 300; s++) {
   const before = JSON.stringify(T.floors[7].respawn);
   T.reachFloor(7);
   if (JSON.stringify(T.floors[7].respawn) !== before) fail(`tower ${s}: floor 7 refilled twice in a life`);
+  // a ride up alive and back down (same life): nothing walked this life refills, no restock, through a save too
+  {
+    const recs = JSON.stringify([5, 6, 7, 8].map((n) => T.floors[n].respawn || null));
+    T.out.floor = 5; T.backOnRoof();
+    const W = Tower.restore(JSON.parse(JSON.stringify(T.serialise())), DATA.templates, DATA.handFloors);
+    for (const X of [T, W]) {
+      X.sendOut(X.crew[0].id);
+      if (X.lifeNo !== life) fail(`tower ${s}: a ride up started a new life`);
+      for (const n of [5, 6, 7, 8]) X.reachFloor(n);
+      if (JSON.stringify([5, 6, 7, 8].map((n) => X.floors[n].respawn || null)) !== recs) fail(`tower ${s}: a ride up and back down refilled`);
+    }
+  }
   // the life after: floor 9 is no longer spared, but it's the deepest (kept)
   T.death({ floor: 7, roomId: 1, x: 300, killer: 'x' });
   T.sendOut(T.nextUp().id);
@@ -145,7 +157,7 @@ for (let s = 1; s <= 300; s++) {
 Object.assign(rules, R0);
 
 console.log(`respawn(): ${pure}`);
-console.log(`tower rules: ${towers} towers (deepest kept / refilled with Keep deepest off, death floor spared one life, one refill per life, toggles stored, Respawns off: no refill and no drift-ins, gentle first tower)`);
+console.log(`tower rules: ${towers} towers (deepest kept / refilled with Keep deepest off, death floor spared one life, one refill per life incl. a ride up and back down (and through a save), toggles stored, Respawns off: no refill and no drift-ins, gentle first tower)`);
 console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`);
 if (fails.length) { console.log('FAIL'); for (const f of fails) console.log('  ' + f); process.exit(1); }
 console.log('PASS');

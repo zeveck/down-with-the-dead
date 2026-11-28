@@ -32,6 +32,7 @@ export class Tower {
     this.foundNow = null;
     this.liveFloor = null;
     this.spare = null;            // { life, floor }: the last death's floor, never refilled for that next life
+    this.rodeUp = null;           // { life, crewId, reached, start, drifted }: a survivor back on the roof alive
     hooks.tower = this;
     liveTowers.clear(); liveTowers.add(this);
   }
@@ -85,9 +86,13 @@ export class Tower {
   sendOut(crewId) {
     const c = this.crewById(crewId);
     if (!c.aliveOnRoof) this.lifeNo++;
+    // the same life going back down: the floors it already walked stay walked (no second refill, no second drift-ins)
+    const same = c.aliveOnRoof && this.rodeUp && this.rodeUp.life === this.lifeNo && this.rodeUp.crewId === crewId ? this.rodeUp : null;
     c.aliveOnRoof = false;
     c.status = 'out';
-    this.out = { crewId, floor: 0, supplies: 0, drifted: false, reached: [] };
+    this.out = { crewId, floor: 0, supplies: 0, drifted: same ? !!same.drifted : false, reached: same ? same.reached.slice() : [] };
+    if (same && same.start != null) this.out.start = same.start;
+    this.rodeUp = null;
     this.newRooms = new Set();
     for (const k of Object.keys(this.map)) this.map[k].newThisLife = this.newRooms;
     this.lifeStart = { deaths: 0 };
@@ -117,6 +122,9 @@ export class Tower {
   // into cleared floors between where they start and the deepest floor
   // reached (one per floor, nearest first). From the life stream: seeded.
   driftIns(start) {
+    // once a life: riding up alive and back down brings no second trickle
+    const tag = `drift-${this.lifeNo}-`;
+    if (Object.values(this.floors).some((d) => (d.drift || []).some((q) => q.id.startsWith(tag)))) return 0;
     const rng = new Rng(hash(this.seed, 'drift', this.lifeNo));
     let n = 0;
     for (let f = start; f <= this.deepest && n < 3; f++) {
@@ -152,6 +160,8 @@ export class Tower {
     if (this.spare && this.spare.life === this.lifeNo && this.spare.floor === n) return null; // the last death's floor
     if (floorExempt(fd, this.height)) return null;
     const d = this.delta(n), m = this.mapOf(n);
+    // never twice in one life: a survivor who rode up alive and came back down finds it as they left it
+    if (d.respawn && d.respawn.life === this.lifeNo) return null;
     const plan = refillPlan(fd, d, m.seen, this.height);
     const restocked = restockList(fd, d, rules.restock);
     if (!plan.length && !restocked.length) return null;
@@ -225,6 +235,7 @@ export class Tower {
   backOnRoof() {
     const c = this.crewById(this.out.crewId);
     c.status = 'ready'; c.aliveOnRoof = true;
+    this.rodeUp = { life: this.lifeNo, crewId: c.id, reached: (this.out.reached || []).slice(), start: this.out.start ?? null, drifted: !!this.out.drifted };
     const banked = this.bank();
     this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, rooms: this.newRooms ? this.newRooms.size : 0, floor: this.out.floor, alive: true, banked, newRooms: [...(this.newRooms || [])] };
     this.out = null;
@@ -255,7 +266,7 @@ export class Tower {
       seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, lifeNo: this.lifeNo, deepest: this.deepest,
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
       crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null })), out: this.out ? { ...this.out } : null,
-      floors, streetAttempts: this.streetAttempts, found: { ...this.found }, spare: this.spare ? { ...this.spare } : null, respawnV: 1,
+      floors, streetAttempts: this.streetAttempts, found: { ...this.found }, spare: this.spare ? { ...this.spare } : null, rodeUp: this.rodeUp ? { ...this.rodeUp, reached: this.rodeUp.reached.slice() } : null, respawnV: 1,
       lastSummary: this.lastSummary ? { ...this.lastSummary, newRooms: [] } : null, // the Roof radio's last report
     };
   }
@@ -267,6 +278,10 @@ export class Tower {
     const o = t.out && t.crew.find((c) => c.id === t.out.crewId);
     if (o && !(o.hearts > 0)) o.hearts = 1;
     t.spare = s.spare || null;
+    t.rodeUp = s.rodeUp || null;
+    // an older save with a survivor back on the roof alive: that life has walked every floor down to the deepest
+    const up = !t.rodeUp && !t.out && t.crew.find((c) => c.aliveOnRoof && c.status === 'ready');
+    if (up) { t.rodeUp = { life: t.lifeNo, crewId: up.id, reached: [], start: 1, drifted: true }; for (let f = 1; f <= t.deepest; f++) t.rodeUp.reached.push(f); }
     // a save from before respawns with a survivor out: the floors from the
     // start to where they are count as done for this life (nothing refills under them)
     if (t.out && !Array.isArray(t.out.reached)) { const top = Math.max(1, t.out.floor || 1); t.out.reached = []; for (let f = 1; f <= top; f++) t.out.reached.push(f); t.out.start = 1; }

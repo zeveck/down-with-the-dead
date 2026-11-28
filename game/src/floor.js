@@ -1438,14 +1438,15 @@ export class Floor {
   // ------------------------------------------------------------ kill pay
   // GAME_DESIGN.md "Kill pay, exact": ordinary 1, respawned 0.5, elite 3,
   // boss 25; nothing for risen crew, boss adds, siege waves and the Street
-  // horde after the first attempt, swarm and mascot extras, turret kills.
+  // horde after the first attempt (or first walk in), swarm and mascot extras, turret kills.
   // Kills within 2 s chain: the 3rd x1.25, the 4th and on x1.5.
   killBase(z) {
     if (this._turretHit) return 0;
     if (z.risenOf || z.add) return 0;
     if (z.boss) return PAY.boss;
     if (z.wave) return (this.siege?.attempt || 1) > 1 ? 0 : PAY.ordinary;
-    if (z.horde) return (this.ctx.streetAttempt || 0) > 0 && this.fd.setPiece === 'street' ? 0 : PAY.ordinary;
+    // the horde pays once a tower: not after a death on the Street, nor on walking back in
+    if (z.horde) return ((this.ctx.streetAttempt || 0) > 0 && this.fd.setPiece === 'street') || (this.horde && this.horde.attempt > 1) ? 0 : PAY.ordinary;
     if (z.driftOf && z.driftOf.src === 'swarm') return /-sw0$/.test(z.id) ? PAY.ordinary : 0;
     if (z.driftOf && z.driftOf.src === 'mascot') return 0;
     if (z.rsOf) return PAY.respawned;
@@ -2015,7 +2016,7 @@ export class Floor {
     const hd = this.horde;
     if (!hd || this.hero.dead) return;
     if (!hd.started) {
-      if (this.roomAt(this.hero.x) >= hd.room) { hd.started = true; hd.rng = new Rng(hash(this.ctx.seed, 'set', this.n, this.ctx.streetAttempt || 0)); this.toast('Here they come!', 'alarm'); this.emit({ t: 'horde' }); }
+      if (this.roomAt(this.hero.x) >= hd.room) { hd.started = true; hd.attempt = (this.d.hordeAttempt = (this.d.hordeAttempt || 0) + 1); hd.rng = new Rng(hash(this.ctx.seed, 'set', this.n, this.ctx.streetAttempt || 0)); this.toast('Here they come!', 'alarm'); this.emit({ t: 'horde' }); }
       return;
     }
     if (hd.left <= 0) return;
