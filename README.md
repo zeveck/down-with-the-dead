@@ -23,6 +23,8 @@ Pick a Short (25 floors), Tall (50) or Skyscraper (100) tower. Each is built new
 | ![The death screen: Signal Lost](media/screenshots/signal-lost.png) | ![The tower map, lit up by black-box records](media/screenshots/map.png) |
 | Signal lost. The black box radios home... | ...and everything that hero saw is on the map for the next. |
 
+**Rolling drums:** kick a fuel drum and it tips over and rolls down the hall (through open doors, nudging zombies aside); shoot it mid-roll to blow it up right among them.
+
 ### New zombies and bosses on Tall and Skyscraper
 
 Every zone dresses its dead for the job (party caterers, office workers with ID badges, lab coats, bellhops and shoppers, lobby guards). On a **Tall** or **Skyscraper** tower they bring friends:

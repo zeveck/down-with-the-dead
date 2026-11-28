@@ -134,7 +134,7 @@ export class PlayScreen {
     soundEvents(f.events, f);
     for (const e of f.events) {
       if (e.t === 'hurt') input.rumble(0.7, 0.4, 140);
-      else if (e.t === 'doorKick' || e.t === 'shove') input.rumble(0.45, 0.25, 90);
+      else if (e.t === 'doorKick' || e.t === 'shove' || e.t === 'drumKick') input.rumble(0.45, 0.25, 90);
       else if (e.t === 'boom') input.rumble(0.9, 0.6, 220);
     }
     const h0 = f.hero;
@@ -508,13 +508,14 @@ export class PlayScreen {
       this.drawDoorChoices(touch ? Math.round(ut.door.x - cam.x) : X, top - 21);
     } else if (ut && h.state !== 'creak' && !(h.listenT > 0 && h.listenDoor && !h.listenDone) && !this.fx.words.some((w) => w.t < 0.6 && w.scale >= 2 && Math.abs(w.x - h.x) < 100)) { // a fresh callout near the hero goes first
       // touch: a little Use button (a green-ringed dot) where the keyboard shows its key cap
-      const s = touch ? `${ut.hold ? 'hold ' : ''}${ut.label}` : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
-      const bw = touch ? 11 : 0;
+      // at a fuel drum the prompt names the kick that rolls it
+      const s = ut.kick ? (touch ? 'Kick: roll drum' : `{kick} ${ut.label}`) : touch ? `${ut.hold ? 'hold ' : ''}${ut.label}` : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
+      const bw = touch && !ut.kick ? 11 : 0;
       const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8 + bw;
       rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
       frame(X - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : ut.tier ? TIER_COLOUR[ut.tier] : PAL.orange);
       if (ut.tier) rect(X - w / 2 + 1, top - 20, w - 2, 1, TIER_COLOUR[ut.tier]);
-      if (touch) useDot(X - w / 2 + 4, top - 19);
+      if (bw) useDot(X - w / 2 + 4, top - 19);
       promptLine(s, X + bw / 2, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
       if (h.upHoldT > 0) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
     }
@@ -744,7 +745,7 @@ export function touchVerb(t) {
     loot: t.l?.kind === 'snack' ? 'Eat' : 'Take', item: /^Swap/.test(L) ? 'Swap' : /^Take/.test(L) ? 'Take' : 'No thanks',
     rescue: L === 'Rescue' ? 'Rescue' : 'Fuse first', cameras: 'Cameras', plans: 'Read', locker: 'Open', coffin: 'Open',
     bay: /^Swipe/.test(L) ? 'Swipe' : 'Needs card',
-    up: L === 'Roof' ? 'Roof' : 'Stairs up', ride: 'Ride up', escUp: 'Up',
+    up: L === 'Roof' ? 'Roof' : 'Stairs up', ride: 'Ride up', escUp: 'Up', drum: 'Kick: roll drum',
   }[t.k] || L.split(' ')[0];
   return { verb: t.hold ? `Hold: ${V}` : V, bad: L.includes('fatal') };
 }

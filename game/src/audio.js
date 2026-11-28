@@ -422,6 +422,7 @@ export function soundEvents(events, floor) {
       // a hero's own takedown sound (audio manifest 'takedown-<hero>') replaces the crunch
       case 'stomp': if (e.hero && A.has(`takedown-${e.hero}`)) { A.sfx(`takedown-${e.hero}`, { max: 1 }); sig = true; } else if (e.brute) A.sfx('silent-crunch', { rate: 0.7 }); break;
       case 'shove': A.sfx('door-kick-shove'); break;
+      case 'drumKick': A.sfx('door-kick-shove'); A.sfx('shield-clang', { rate: 0.7, vol: 0.9 }); break;
       case 'doorKick': A.sfx(e.blast ? 'door-smash' : 'door-kick'); break;
       case 'creak': A.sfx('door-creak', { vary: false }); break;
       case 'wake': A.sfx('wake-sting', { max: 2 }); break;

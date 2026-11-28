@@ -299,6 +299,7 @@ export const arsenalMethods = {
       else if (k === 'hose') { this.shoveZ(z, h.face * 240, 0.3); this.stunZ(z, 0.2); z.burn = 0; }
       else { this.stunZ(z, 2); z.burn = 0; if (!brute(z)) { z.vx += h.face * 25; z.slip = 0.5; } }
     }
+    if (k === 'blower' || k === 'hose') this.pushDrums(reach, k === 'hose' ? 170 : 110); // fuel drums roll away too
     const lo = Math.min(h.x, h.x + h.face * reach), hi = Math.max(h.x, h.x + h.face * reach);
     if (k === 'blower') { const n = this.acid.length; this.acid = this.acid.filter((a) => !(a.x > lo && a.x < hi && this.clearBetween(h.x, a.x))); if (this.acid.length < n) this.emit({ t: 'acidClear', x: (lo + hi) / 2 }); }
     if (k === 'hose') for (const d of this.drums) if (d.state === 'fuse' && d.x > lo && d.x < hi && this.clearBetween(h.x, d.x)) { d.state = 'ok'; d.fuse = 0; this.emit({ t: 'fizz', x: d.x, y: d.y - 10 }); this.sfx('acid-sizzle', { rate: 1.4, max: 1 }); }
@@ -381,6 +382,7 @@ export const arsenalMethods = {
     this.noiseOf(def);
     this.emit({ t: 'sax', x, y, face: h.face });
     for (const z of this.inFront(150, 40, y)) { this.stunZ(z, 2); this.shoveZ(z, h.face * 260, 0.45); }
+    this.pushDrums(150, 200);
     this.useAmmo(1);
   },
   // ---- the boombox: set it down; it blares 4 s, pulling and stunning up to 8 within 96 px
@@ -546,10 +548,7 @@ export const arsenalMethods = {
         if (b.harpoon || b.flare) { dead = true; break; }
         if (b.hitSet.size > b.pierce) { dead = true; break; }
       }
-      if (!dead) for (const d of this.drums) {
-        if (d.state !== 'ok') continue;
-        if (Math.abs(b.x - d.x) <= d.w / 2 && b.y >= d.y - d.h && b.y <= d.y) { this.lightDrum(d, 0.1, 0); if (b.kind !== 'water' && b.kind !== 'acid') { dead = true; break; } }
-      }
+      if (!dead) { const d = this.drumOnShot(ox, oy, b, wall); if (d) { this.lightDrum(d, 0.1, 0); if (b.kind !== 'water' && b.kind !== 'acid') dead = true; } }
       if (!dead) for (const t of this.turrets) if (t.on && Math.abs(b.x - t.box) < 5 && Math.abs(b.y - (ROOM_H - 26)) < 7) { this.turretOff(t); dead = true; break; }
       if (!dead && b.y < 52) for (const u of this.uvLamps) if (u.on && Math.abs(b.x - u.x) < 6) { this.breakUv(u); dead = true; break; }
       if (!dead && wall) {

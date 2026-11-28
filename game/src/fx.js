@@ -63,6 +63,7 @@ export class Fx {
         case 'wake': this.part(e.x, e.y - 4, 0, -20, 0.3, PAL.yellow, 1, 0); break;
         case 'fuseFlip': for (let k = 0; k < 14; k++) this.part(e.x, 54, cr.range(-90, 90), cr.range(-120, 10), cr.range(0.2, 0.5), k % 2 ? PAL.yellow : PAL.white, 1, 300); this.word(e.x, 30, 'POWER!', PAL.green); break;
         case 'shove': this.dust(e.x + e.face * 4, e.y + 10, 4); this.shake(1.5, e.face > 0 ? 0 : Math.PI); break;
+        case 'drumKick': this.dust(e.x - e.face * 4, e.y + 8, 5); this.shake(2, e.face > 0 ? 0 : Math.PI); this.word(e.x + e.face * 18, e.y - 14, cr.pick(['CLONK!', 'BONG!', 'KLANG!']), PAL.orange, 1); break;
         case 'kickSwing': break;
         case 'takedownStart': this.takedownStart(e); break;
         case 'stomp': // the takedown's stomp: a puff of dust both ways, grit, a small thump

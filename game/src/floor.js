@@ -16,6 +16,7 @@ import { reachesExit } from './graph.js';
 import { ARSENAL } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
+import { drumsMethods } from './drumsfloor.js';
 import { MOB_ZT, MOB_NAMES, drumX } from './mobs.js';
 import { respawn, respawnsActive, restockAmount, PAY, PAY_CHAIN_GAP, chainMult } from './respawn.js';
 
@@ -203,7 +204,12 @@ export class Floor {
       }
     }
     const blown = new Set(d.drums || []);
-    this.drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => ({ ...q, x: drumX(fd, q), y: ROOM_H, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 }));
+    // a kicked drum lies where it stopped (drumAt), tipped on its side
+    const at = d.drumAt || {};
+    this.drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => {
+      const p = at[q.id];
+      return { ...q, x: p ? p[0] : drumX(fd, q), y: p ? p[1] : ROOM_H, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0, vx: 0, vy: 0, tipped: !!p, rot: p ? 1 : 0, roll: 0 };
+    });
     const taken = new Set(d.loot);
     this.loot = fd.loot.filter((l) => !taken.has(l.id)).map((l) => ({ ...l, y: ROOM_H }));
     // restocked crates (respawns): half or full, taken again into the record
@@ -398,6 +404,7 @@ export class Floor {
     if (this.bruteRest > 0) this.bruteRest -= dt;
     this.updateZombies(dt);
     this.updateMobs(dt);
+    this.updateRolls(dt);
     this.updateDrums(dt);
     this.updateTurrets(dt);
     this.updateBullets(dt);
@@ -790,9 +797,12 @@ export class Floor {
     for (const t of this.turrets) if (t.on && Math.abs(t.box - reach) < 12) { this.turretOff(t); return; }
     // a zombie in front
     const z = this.kickTarget();
-    if (!z) return;
     // (one that turned its back mid-swing still goes down quietly)
-    if (this.canTakedown(z)) { this.startTakedown(z); h.stateT = 0.1; return; }
+    if (z && this.canTakedown(z)) { this.startTakedown(z); h.stateT = 0.1; return; }
+    // a fuel drum in front: it tips and rolls away (before any shove)
+    const dr = this.drumInFront();
+    if (dr) { this.kickDrum(dr, h.face); return; }
+    if (!z) return;
     if (z.mob || z.elite) { if (this.mobKick(z)) return; }
     if (z.type === 'brute' && z.face === h.face) {
       // a kick to a brute's back stuns it 2 s
@@ -906,6 +916,8 @@ export class Floor {
     for (const q of this.coffins) if (near(q.x, 18) && !q.open) out.push({ k: 'coffin', q, label: 'Open the coffin', d: Math.abs(q.x - h.x) });
     for (const hole of this.holes) if (near(hole.x, 10)) out.push({ k: 'hole', hole, label: 'Drop through', d: Math.abs(hole.x - h.x) });
     out.sort((a, b) => a.d - b.d);
+    // nothing else here and a drum just in front: the prompt names the kick (a Use tap kicks too)
+    if (!out.length && h.state === 'normal' && h.onGround && !this.kickTarget() && this.drumInFront()) out.push({ k: 'drum', label: 'Roll drum', kick: true, d: 0 });
     return out;
   }
 
@@ -933,6 +945,7 @@ export class Floor {
   doUse(t) {
     const h = this.hero, c = this.crew;
     switch (t.k) {
+      case 'drum': this.startKick(); break;
       case 'door': {
         const d = t.door;
         const inside = this.fd.rooms[this.roomAt(h.x)];
@@ -1733,10 +1746,9 @@ export class Floor {
           if (b.hitSet && b.hitSet.size < b.pierce) { b.hitSet.add(z); this.emit({ t: 'pierce', x: b.x, y: b.y }); continue; }
           dead = true; break;
         }
-        if (!dead) for (const d of this.drums) {
-          if (d.state !== 'ok') continue;
-          if (Math.abs(b.x - d.x) <= d.w / 2 && b.y >= d.y - d.h && b.y <= d.y) { if (b.rocket) this.rocketBoom(b); else this.lightDrum(d, 0.1, 0); dead = true; break; }
-        }
+        // swept like the walls: a drum resting against a door (or rolling at the shot) is still hit
+        const d = dead ? null : this.drumOnShot(ox, oy, b, wall);
+        if (d) { if (b.rocket) this.rocketBoom(b); else this.lightDrum(d, 0.1, 0); dead = true; }
         if (!dead) for (const t of this.turrets) {
           if (t.on && Math.abs(b.x - t.box) < 5 && Math.abs(b.y - (ROOM_H - 26)) < 7) { this.turretOff(t); dead = true; break; }
         }
@@ -2081,6 +2093,7 @@ export class Floor {
     const d = this.d;
     this.captureZombies();
     this.saveBoss();
+    this.saveDrums();
     // a siege (or a boss arena's seal) in progress isn't saved: its doors go back as they were
     for (const dr of this.doors) if (dr.sealed && dr.wasState && dr.wasState !== 'closed') d.doors[dr.id] = dr.wasState === 'kicked' ? 'kicked' : 'open';
     d.known = [...this.map.known];
@@ -2121,14 +2134,14 @@ export function riseSpot(fd, roomId, x, extra = []) {
   return nb || own || { x: Math.round(x), roomId };
 }
 
-Object.assign(Floor.prototype, arsenalMethods, mobsMethods);
+Object.assign(Floor.prototype, arsenalMethods, mobsMethods, drumsMethods);
 Floor.prototype.ZT = ZT;
 
 export function emptyDelta() {
   return {
     seen: [], known: [], peek: [], intel: null, heard: {}, doors: {}, dead: [], woken: [], moved: {}, drift: [], loot: [],
     turretsOff: [], uvOff: [], lockdownsOpen: [], switches: [], breaches: [], rescued: [], deaths: [],
-    risen: [], items: [], setPiece: null, burst: [], drums: [], scorch: [], siegeAttempt: 0, wander: null,
+    risen: [], items: [], setPiece: null, burst: [], drums: [], drumAt: {}, scorch: [], siegeAttempt: 0, wander: null,
     boss: null, swarmDone: false, mobLoot: [],
   };
 }

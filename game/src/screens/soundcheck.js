@@ -22,6 +22,7 @@ import { painting } from './menus.js';
 import { ARSENAL, RACK_ORDER } from '../arsenal.js';
 import { HEROES } from '../crew.js';
 import { drawHeld, drawSwing, swingFrame, artOf } from '../arsenalart.js';
+import { drawDrumTurned } from '../world.js';
 import { BOSSES } from '../mobs.js';
 import { mobFx } from '../mobsfx.js';
 import { mobOverlay } from '../mobsart.js';
@@ -292,10 +293,10 @@ function boomShow(pad, chainK = 0, xAt = null) {
     dur: 2.4,
     start(st) {
       this.x = xAt ?? st.cx;
-      this.obj = id === 'explosion' ? ['drum', 'grenade', 'rocket'][take % 3] : 'charge';
+      this.obj = id === 'explosion' ? ['drum', 'roll', 'grenade', 'rocket'][take % 4] : 'charge';
     },
     update(st, t) {
-      const go = id === 'explosion' ? (this.obj === 'drum' ? 0.12 : 0.45) : id === 'overload-blast' ? 0.15 : -1;
+      const go = id === 'explosion' ? (this.obj === 'drum' ? 0.12 : this.obj === 'roll' ? 0.5 : 0.45) : id === 'overload-blast' ? 0.15 : -1;
       if (go >= 0 && !this.blown && t >= go) {
         this.blown = true;
         const ov = id === 'overload-blast';
@@ -306,8 +307,15 @@ function boomShow(pad, chainK = 0, xAt = null) {
       if (id === 'breach-beep' && Math.floor(t * 6) !== Math.floor((t - 1 / 60) * 6) && t < 1.2) parts(st, this.x, FY - 2, 1, PAL.red, 10, 0.2, 0);
     },
     draw(st, t) {
+      if (id === 'explosion' && this.obj === 'roll') heroAt('kaboom', this.x - 80, t, t < 0.15 ? { anim: 'kick', frame: 1 } : { anim: t > 0.35 && t < 0.7 ? 'shoot' : 'idle' });
       if (id === 'explosion' && !this.blown) {
         if (this.obj === 'drum') propAt('common/fuel-drum', this.x, FY, {});
+        // a kicked drum rolls in (slowing, a quarter turn every 11 px) and is shot mid-roll
+        if (this.obj === 'roll') {
+          const k = Math.min(1, t / 0.5), dist = 66 * (1 - (1 - k) * (1 - k)), x = this.x - 66 + dist;
+          const dr = item('common/fuel-drum');
+          drawDrumTurned(dr?.img, x, FY, (1 + Math.floor(dist / 11)) % 4);
+        }
         if (this.obj === 'grenade') { const k = Math.min(1, t / 0.45); const x = st.x0 + (this.x - st.x0) * k, y = FY - 30 * Math.sin(k * Math.PI) - 2; rect(x - 1, y - 1, 3, 3, '#4a5a3a'); if (Math.floor(t * 14) % 2) rect(x, y - 2, 1, 1, PAL.red); }
         if (this.obj === 'rocket') { const k = Math.min(1, t / 0.45); const x = st.x0 + (this.x - st.x0) * k; rect(x - 5, FY - 12, 7, 3, '#8a8f9c'); rect(x + 2, FY - 11, 2, 1, PAL.red); rect(x - 8, FY - 11, 3, 1, PAL.orange); }
       }

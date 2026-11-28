@@ -61,6 +61,20 @@ function propArt(zone, p) {
   artCache.set(key, best);
   return best;
 }
+// A rolling (or tipped) drum: its sprite turned in quarter steps about a whole
+// pixel, so it stays crisp; feet at Y (screen), centred on X. rot 1 and 3 lie
+// on a side (16 wide), 0 and 2 stand (on end, upside down for 2).
+export function drawDrumTurned(i, X, Y, rot) {
+  if (!i) return;
+  const g = ctx2d(), w = i.width, h = i.height, ax = Math.floor(w / 2), ay = Math.floor(h / 2);
+  // how far below the turning point the sprite's lowest row ends, for each quarter
+  const below = [h - ay, w - ax, ay, ax][rot & 3];
+  g.save();
+  g.translate(Math.round(X), Math.round(Y) - below);
+  g.rotate((rot & 3) * Math.PI / 2);
+  g.drawImage(i, -ax, -ay);
+  g.restore();
+}
 // A white copy of an image (hit flashes, the drum's fuse blink).
 const whiteCache = new Map();
 export function whiteOf(i) {
@@ -458,13 +472,22 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     }
   }
   const drum = item('common/fuel-drum');
-  for (const d of floor.drums) {
-    if (!litAt(d.x) || !vis(d.x - 70, d.x + 70)) continue;
-    const X = sx(d.x, cam), Y = oy + ROOM_H;
+  const drawDrum = (d) => {
+    const X = sx(d.x, cam), Y = oy + Math.round(d.y);
     const blink = d.state === 'fuse' && Math.floor(t * 24) % 2;
-    if (drum?.img) img(blink ? whiteOf(drum.img) : drum.img, X - drum.anchor[0] + (d.state === 'fuse' ? Math.round(Math.sin(t * 90)) : 0), Y - drum.anchor[1]);
+    const jig = d.state === 'fuse' ? Math.round(Math.sin(t * 90)) : 0;
+    if (drum?.img) {
+      if (d.tipped) drawDrumTurned(blink ? whiteOf(drum.img) : drum.img, X + jig, Y, d.rot || 0);
+      else img(blink ? whiteOf(drum.img) : drum.img, X - drum.anchor[0] + jig, Y - drum.anchor[1]);
+    }
     // a lit drum's danger ring (not over the Overload's blast: that one has no rings)
     if (d.state === 'fuse' && !fx?.oblast) ring(X, Y - 8, 64, Math.floor(t * 30) % 2 ? PAL.yellow : PAL.orange);
+  };
+  // a drum rolled up against a door goes in front of its frame (drawn after the doors)
+  const atDoor = (d) => d.tipped && fd.doors.some((q) => Math.abs(q.x - d.x) < 20);
+  for (const d of floor.drums) {
+    if (!litAt(d.x) || !vis(d.x - 70, d.x + 70) || atDoor(d)) continue;
+    drawDrum(d);
   }
   for (const tr of floor.turrets) {
     if (!vis(Math.min(tr.x, tr.box) - 40, Math.max(tr.x, tr.box) + 40) || !litAt(tr.x)) continue;
@@ -516,6 +539,7 @@ export function drawFloor(floor, cam, fx, opts = {}) {
   }
   // walls between rooms, doors behind their frames
   drawDoors(floor, fd, cam, oy, vis);
+  for (const d of floor.drums) if (atDoor(d) && litAt(d.x) && vis(d.x - 70, d.x + 70)) drawDrum(d);
   drawOverDoors(floor, fd, cam, oy, vis, t);
 }
 

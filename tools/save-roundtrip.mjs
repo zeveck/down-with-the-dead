@@ -48,6 +48,7 @@ play(6, (f, fd) => {
   f.revealRoom(3); f.revealRoom(4);                                            // seen, known, peek
   f.d.siegeAttempt = 1;
   if (f.drums[0]) f.lightDrum(f.drums[0], 0, 0);                               // drums, scorch
+  if (f.drums[1]) f.rollDrum(f.drums[1], 140);                                 // drumAt: a kicked drum, rolled and tipped
   f.d.breaches.push('2@400');
 });
 play(P.robotLab, (f) => { if (f.uvLamps[0]) f.uvOff(f.uvLamps[0]); if (f.bays[0]) { c.keys.push('keycard'); f.doUse({ k: 'bay', b: f.bays[0] }); } });
