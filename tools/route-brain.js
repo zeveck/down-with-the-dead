@@ -81,6 +81,11 @@
     // ---- a lit drum (its fuse is short): away from it, before anything else
     const lit = (f.drums || []).find((d) => d.state === 'fuse' && Math.abs(d.x - h.x) < 90);
     if (lit && h.state !== 'vent') return { keys: [lit.x > h.x ? 'left' : 'right'], why: 'run from a lit drum' };
+    // ---- hemmed in between drums (see below): keep going until clear of the last one's blast
+    if (mem.drumRun) {
+      if (f.t < mem.drumRun.until && Math.abs(mem.drumRun.x - h.x) > 3 && h.state === 'normal') return { keys: moveKeys(f, h, mem.drumRun.x, null, mem), why: 'run clear of the drums' };
+      mem.drumRun = null;
+    }
     // ---- a brute's charge, whatever else is near: stand and jump it at 46-60 px
     for (const z of f.zombies) {
       if (z.type !== 'brute' || !z.charge || z.vent !== null || Math.abs(z.y - h.y) > 20) continue;
@@ -148,7 +153,23 @@
       if (drum) {
         // a drum close by: get clear of its blast before shooting (or, if it's
         // beyond the target and we're already clear of it, shoot anyway)
-        if (Math.abs(drum.x - h.x) < 70) return { keys: [drum.x > h.x ? 'left' : 'right'], why: 'back away from the drum' };
+        if (Math.abs(drum.x - h.x) < 70) {
+          // another drum on the way back, its blast meeting this one's (under 144 px apart): there is
+          // no safe spot between them (the bot used to step back and forth there for good), so
+          // run away from the zombie, on past the last drum of the row that way, and fight from beyond it
+          const away = drum.x > h.x ? -1 : 1;
+          const oks = f.drums.filter((d) => d.state === 'ok' && d !== drum);
+          if (oks.some((d) => Math.sign(d.x - h.x) === away && Math.abs(d.x - drum.x) < 144)) {
+            const run = -dir;
+            let edge = null;
+            for (const d2 of f.drums.filter((d) => d.state === 'ok' && Math.sign(d.x - h.x) === run).sort((p, q) => Math.abs(p.x - h.x) - Math.abs(q.x - h.x))) {
+              if (Math.abs(d2.x - (edge ? edge.x : h.x)) < 146) edge = d2; else break;
+            }
+            mem.drumRun = { x: (edge ? edge.x : h.x) + run * 76, until: f.t + 5 };
+            return { keys: [run > 0 ? 'right' : 'left'], why: 'run clear of the drums' };
+          }
+          return { keys: [drum.x > h.x ? 'left' : 'right'], why: 'back away from the drum' };
+        }
         if (Math.abs(drum.x - z.x) > 70) return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off: drum in the line of fire' };
       }
       // a claw has to be close: walk in (an exec keeps its distance)
