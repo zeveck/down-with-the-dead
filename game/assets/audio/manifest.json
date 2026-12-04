@@ -67,6 +67,24 @@
    "volume": 0.75,
    "file": "assets/audio/music/sting-win.mp3",
    "duration": 8.072
+  },
+  {
+   "id": "convoy-jingle",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/music/convoy-jingle.mp3",
+   "duration": 7.499,
+   "note": "ice-cream van jingle: original music-box tune, one-shot (the van is ready / rolls out)",
+   "group": "getaway"
+  },
+  {
+   "id": "music-convoy-outro",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/music/music-convoy-outro.mp3",
+   "duration": 25.27,
+   "note": "\"Radio Free Downtown\" outro: original 80s late-night radio rock instrumental for the convoy scene; plays once, its own fade-out over the last ~5 s",
+   "group": "getaway"
   }
  ],
  "sfx": [
@@ -1259,6 +1277,132 @@
    "duration": 1.08,
    "note": "Doorman roar (charge tell, 0.6 s before the charge)",
    "group": "mobs"
+  },
+  {
+   "id": "convoy-radio-tune",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/convoy-radio-tune.mp3",
+   "duration": 1.259,
+   "note": "radio tuning sweep (Tune in at a reception spot); last 0.11 s of the take cut (a clipped blip), 60 ms fade",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-part-pickup",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/convoy-part-pickup.mp3",
+   "duration": 0.722,
+   "note": "part pickup jingle: four quick rising notes",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-hatch",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/convoy-hatch.mp3",
+   "duration": 0.709,
+   "note": "parcel hatch clunk then a bell ding (stowing parts at a landing)",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-radio-hum",
+   "loop": true,
+   "volume": 0.3,
+   "file": "assets/audio/sfx/convoy-radio-hum.mp3",
+   "duration": 3.0,
+   "note": "radio hum, native seamless 3 s loop (ElevenLabs --loop), -20 LUFS like the other loops; no trim or fade",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-engine-amb",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/convoy-engine-amb.mp3",
+   "duration": 2.422,
+   "note": "ambulance engine start: starter, rev, steady idle",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-engine-van",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/convoy-engine-van.mp3",
+   "duration": 2.48,
+   "note": "ice-cream van engine start: sputtery start, rattly idle",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-engine-bus",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/convoy-engine-bus.mp3",
+   "duration": 3.0,
+   "note": "bus engine start: heavy churn, deep diesel idle",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-siren-whoop",
+   "loop": false,
+   "volume": 0.45,
+   "file": "assets/audio/sfx/convoy-siren-whoop.mp3",
+   "duration": 1.48,
+   "note": "one ambulance siren whoop (rises then falls); dense sound, keep it under the voice",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-bus-horn",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/convoy-bus-horn.mp3",
+   "duration": 1.2,
+   "note": "bus air horn, one blast",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-van-toot",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/convoy-van-toot.mp3",
+   "duration": 0.422,
+   "note": "Kilowatt's van horn: one short toot (0.2 s); play twice 0.25 s apart for a beep-beep",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-pull-away",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/convoy-pull-away.mp3",
+   "duration": 3.0,
+   "note": "convoy pull-away: engines rev and drive off, fading; bass-heavy",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-cheer",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/convoy-cheer.mp3",
+   "duration": 2.361,
+   "note": "small crowd cheer and clapping",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-tally-tick",
+   "loop": false,
+   "volume": 0.4,
+   "file": "assets/audio/sfx/convoy-tally-tick.mp3",
+   "duration": 0.178,
+   "note": "tally tick: one click cut from a two-click take; safe to retrigger fast",
+   "group": "getaway"
+  },
+  {
+   "id": "convoy-tally-hit",
+   "loop": false,
+   "volume": 0.65,
+   "file": "assets/audio/sfx/convoy-tally-hit.mp3",
+   "duration": 0.798,
+   "note": "tally hit: synth stab that rings out",
+   "group": "getaway"
   }
  ],
  "vo": [

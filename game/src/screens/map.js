@@ -15,6 +15,7 @@ import { drumX } from '../mobs.js';
 import { blackbox } from '../blackbox.js';
 import { ductOver } from '../graph.js';
 import { respawnsActive, floorExempt } from '../respawn.js';
+import { vehicleStatus, whereIs, levelOf } from '../convoy.js';
 
 // Radio intel on a re-walked floor: the respawned crowd in rooms nobody has
 // looked into again this life, by room ([{ type, asleep }]), and what a listen
@@ -118,6 +119,7 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
     if (f.t === 'shaft') rect(fx - s, y + 1, 2 * s, h - 2, COL.shaft);
   }
   if (bbox?.drawMapExtras) { try { bbox.drawMapExtras(app.tower, n, x, y, w, h, opts); } catch (e) { if (!drawFloorStrip.warned) { drawFloorStrip.warned = true; console.warn('drawMapExtras', e); } } }
+  if (bbox?.drawMapParts) bbox.drawMapParts(app.tower, n, x, y, w, h, opts); // the getaway's parts, whatever else is known of the floor
   if (opts.small) { // the Roof monitor's little map: dots
     for (const dx of v.drums) rect(x + dx * k - 1, Y(1), 2, 2, PAL.orange);
     for (const l of v.loot) rect(x + l.x * k - 1, Y(1), 2, 2, l.k === 'crate' ? PAL.green : COL.food);
@@ -188,7 +190,7 @@ const KEY = [
   ['Risen crew', (x, y, s) => icon('risen', x, y, s, COL.risen)], ['Sensed, unseen', (x, y, s) => icon('shambler', x, y, s, COL.peek)],
   ['Fuel drum', (x, y, s) => icon('drum', x, y, s, COL.drum)], ['Supplies', (x, y, s) => icon('crate', x, y, s, COL.crate)],
   ['Food, medkit', (x, y, s) => icon('food', x, y, s, COL.food)], ['Key', (x, y, s) => icon('key', x, y, s, COL.key)],
-  ['Heavy weapon', (x, y, s) => icon('heavy', x, y, s, COL.heavy)], ['Survivor', (x, y, s) => icon('survivor', x, y, s, COL.survivor)],
+  ['Heavy weapon', (x, y, s) => icon('heavy', x, y, s, COL.heavy)], ['Vehicle part', (x, y, s) => icon('part', x, y, s, COL.part)], ['Survivor', (x, y, s) => icon('survivor', x, y, s, COL.survivor)],
   ['Turret', (x, y, s) => icon('turret', x, y - 3 * s, s, COL.turret, true)], ['Turret (off)', (x, y, s) => icon('turret', x, y - 3 * s, s, COL.turretOff, true)],
   ['UV lamp', (x, y, s) => icon('uv', x, y - 2 * s, s, COL.uv, true)], ['Laser', (x, y, s) => { for (let k = 0; k < 3; k++) rect(x, y - s - k * 2 * s, s, s, COL.laser); }, 5],
   ['Stairs down', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.down), 5], ['Stairs up', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.up), 5],
@@ -254,6 +256,7 @@ export class MapScreen {
     rect(x - 8, y0 - 4, w + 14, rowH * this.rows + 4, 'rgba(18,26,46,0.85)'); frame(x - 8, y0 - 4, w + 14, rowH * this.rows + 4, '#2a3250');
     if (B) text(`TOWER MAP  ${T.height} FLOORS`, 8, 4, PAL.orange, 'left', PAL.ink, 2, true);
     else text(`TOWER MAP  ${T.height} floors  (black box records)`, 8, 6, PAL.orange);
+    drawConvoyStrip(T, view.W - 8, B ? 8 : 6);
     const deathLabels = [];
     for (let i = 0; i < this.rows; i++) {
       const n = this.top + i;
@@ -266,6 +269,8 @@ export class MapScreen {
       const lw = textWidth(String(n), s);
       // a relay landing: a little lift-door icon beside the number
       if (fd.landing) icon('landing', x - 6 - lw - 3 - 2 * s, ny + 5 * s, s, col);
+      // the getaway: a part known only to be on this floor: a spanner by the number
+      else if (T.partsHinted(n)) icon('part', x - 6 - lw - 3 - 2 * s, ny + 5 * s, s, COL.part);
       const v = drawFloorStrip(this.app, n, x, y + so, w, sh, { flash: this.flash, t: this.t, s });
       if (v.clear) text('CLEAR', x + w - 2, y + so - (B ? 10 : 7), PAL.green, 'right', PAL.ink, 1, B);
       // newest first; an older death whose label would overlap one already placed on this floor goes without (its cross stays)
@@ -334,7 +339,32 @@ export class MapScreen {
   }
 }
 // an icon's height in its own pixels, from the bitmap it draws
-const KEY_ICON = { Shambler: 'shambler', Runner: 'runner', Screamer: 'screamer', Bloater: 'bloater', Brute: 'brute', Crawler: 'crawler', 'Red: awake': 'shambler', 'Blue: asleep': 'shambler', 'Risen crew': 'risen', 'Sensed, unseen': 'shambler', 'Fuel drum': 'drum', Supplies: 'crate', 'Food, medkit': 'food', Key: 'key', 'Heavy weapon': 'heavy', Survivor: 'survivor', Turret: 'turret', 'Turret (off)': 'turret', 'UV lamp': 'uv', 'Relay landing': 'landing', Death: 'death' };
+const KEY_ICON = { Shambler: 'shambler', Runner: 'runner', Screamer: 'screamer', Bloater: 'bloater', Brute: 'brute', Crawler: 'crawler', 'Red: awake': 'shambler', 'Blue: asleep': 'shambler', 'Risen crew': 'risen', 'Sensed, unseen': 'shambler', 'Fuel drum': 'drum', Supplies: 'crate', 'Food, medkit': 'food', Key: 'key', 'Heavy weapon': 'heavy', 'Vehicle part': 'part', Survivor: 'survivor', Turret: 'turret', 'Turret (off)': 'turret', 'UV lamp': 'uv', 'Relay landing': 'landing', Death: 'death' };
 const keyIconH = (label) => iconSize(KEY_ICON[label] || 'shambler')[1];
 function up(x, y, s, down = false) { for (let i = 0; i < 3 * s; i++) rect(x - i, down ? y + 3 * s - i : y + i, 2 * i + 1, 1, '#8a8f9c'); }
 const hitBack = (p) => buttonsShown().some((b) => b.label === 'Back' && hit(b, p));
+
+// The getaway's strip along the map's top edge (towers with the convoy, once
+// Kilowatt has introduced herself): each vehicle's short name and one pip per
+// part: empty, known (outlined), carried, on a body or the floor, banked.
+// Right-aligned at xr. "AMB # VAN #- BUS --".
+export function drawConvoyStrip(T, xr, y) {
+  if (!T.parts || !T.convoy.revealed) return 0;
+  const vs = vehicleStatus(T);
+  const W = vs.reduce((a, v) => a + textWidth(v.short) + 3 + v.need * 7 + 7, 0) - 7;
+  let cx = xr - W;
+  rect(cx - 4, y - 3, W + 8, 11, 'rgba(10,13,22,0.85)');
+  for (const v of vs) {
+    cx += text(v.short, cx, y, v.done ? PAL.green : PAL.white, 'left', null) + 3;
+    for (const id of v.ids) {
+      const w = whereIs(T, id), lv = levelOf(T, id);
+      if (w.at === 'banked') rect(cx, y, 5, 5, PAL.green);
+      else if (w.at === 'carried') rect(cx, y, 5, 5, PAL.yellow);
+      else if (w.at === 'risen' || w.at === 'dropped') rect(cx, y, 5, 5, COL.risen);
+      else { frame(cx, y, 5, 5, lv ? COL.part : '#4a5068'); if (lv) rect(cx + 2, y + 2, 1, 1, COL.part); }
+      cx += 7;
+    }
+    cx += 7;
+  }
+  return W;
+}

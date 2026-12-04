@@ -111,7 +111,25 @@ export function drawMapExtras(T, n, x, y, w, h, opts = {}) {
   const off = new Set(d ? d.uvOff : []);
   for (const u of fd.uvLamps) if (m.seen.has(u.room) && !off.has(u.id)) { if (small) rect(x + u.x * k - 1, y + 1, 3, 3, PAL.violet); else icon('uv', x + u.x * k, y + 1, s, COL.uv, true); }
   const taken = new Set(d ? d.loot : []);
-  const items = [...fd.items.filter((q) => !taken.has(q.id)), ...(d ? d.items : [])];
+  const items = [...fd.items.filter((q) => !taken.has(q.id)), ...(d ? d.items.filter((q) => q.kind !== 'part') : [])];
   for (const it of items) if (m.seen.has(it.room ?? it.roomId)) { if (small) rect(x + it.x * k - 1, y + h / 2 - 2, 3, 3, it.kind === 'key' ? PAL.yellow : PAL.orange); else icon(it.kind === 'key' ? 'key' : 'heavy', x + it.x * k, y + h - 1, s, it.kind === 'key' ? COL.key : COL.heavy); }
   for (const v of fd.survivors) if (m.seen.has(v.room) && !(d && d.rescued.includes(v.id))) { if (small) text('+', x + v.x * k, y + 2, PAL.green, 'center'); else icon('survivor', x + v.x * k, y + h - 1, s, COL.survivor); }
+}
+// The getaway: vehicle parts, from the saved knowledge level and nothing else
+// (so a part shows on a floor nobody has walked yet). Level 2: the room's
+// outline with a spanner and "?"; 3: the spanner at its spot; on a risen body:
+// beside it. Level 1 is a spanner by the floor number (map.js).
+export function drawMapParts(T, n, x, y, w, h, opts = {}) {
+  const fd = T.fd(n), list = fd && T.partsOnMap ? T.partsOnMap(n) : [];
+  if (!list.length) return;
+  const k = w / FLOOR_W, small = !!opts.small, s = small ? 1 : opts.s || 1;
+  for (const p of list) {
+    const r = fd.rooms[p.room];
+    const px = p.level >= 3 || !r ? x + p.x * k : x + ((r.x0 + r.x1) / 2) * k;
+    if (p.level < 3 && r) { const on = !(opts.flash && opts.flash.has(`${n}:${r.i}`)) || Math.floor((opts.t || 0) * 4) % 2; if (on) frame(x + r.x0 * k, y, r.w * k, h, COL.part); }
+    if (small) { rect(px - 1, y + 1, 3, 3, COL.part); continue; }
+    if (p.at === 'risen') { icon('part', px + 4 * s, y + h - 1 - 5 * s, s, COL.part); continue; }
+    icon('part', px, y + h - 1, s, COL.part);
+    if (p.level < 3) text('?', px + 3 * s, y + h - 1 - 6 * s, COL.part, 'left', PAL.ink, s, false);
+  }
 }

@@ -23,6 +23,8 @@ import { drawMobFront, drawBossBar, drawBossCard } from '../mobsart.js';
 import { BOSSES } from '../mobs.js';
 import { bankRound } from '../respawn.js';
 import { radioIntel, intelText, drawFloorStrip } from './map.js';
+import { drawFloorConvoy, drawReadyPlate, spanner, PART_COL } from '../convoyart.js';
+import { playLine, carriedBy, SFX, VEHICLE_PAY, TUNE_S } from '../convoy.js';
 const CCTV_S = 4.5; // how long the cameras' feed stays up
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
@@ -72,6 +74,8 @@ export class PlayScreen {
     audio.stopLoops('arsenal-');
     if (first || (n > 1 && zoneOf(n - 1, T.height) !== z && entryKind !== 'up')) this.toast(`${ZONES[z].name}`, 'zone');
     if (fd.landing) this.toast(T.landingsPowered.includes(n) ? 'Relay landing (powered)' : 'Relay landing: flip the fuse box', 'info');
+    if (fd.landing && carriedBy(crew).length) this.toast('Parts on you: stow them at the lift', 'good', 4); // the getaway's nudge
+    audio.loop(SFX.hum, false);
     if (fd.setPiece === 'party') this.toast('Penthouse Party', 'zone');
     if (fd.setPiece === 'street') this.toast('The Street Doors', 'zone');
     if (first && n === 1 && T.lifeNo === 1) this.stripT = 4;
@@ -129,7 +133,7 @@ export class PlayScreen {
     const live = !(f.hitStop > 0) && !(f.scanBeat > 0);
     f.update(live && this.carry.size ? this.carried : input, dt);
     if (live) this.carry.clear();
-    for (const e of f.events) { if (e.t === 'toast') this.toast(e.text, e.kind, e.life); if (e.t === 'cameras' && e.to >= e.from) this.cctv = { t: 0, from: e.from, to: e.to }; if (e.t === 'arsenalFound') this.app.rackAdd?.(e.type); if (e.t === 'bossCard') this.startBossCard(e); }
+    for (const e of f.events) { if (e.t === 'toast') this.toast(e.text, e.kind, e.life); if (e.t === 'cameras' && e.to >= e.from) this.cctv = { t: 0, from: e.from, to: e.to }; if (e.t === 'arsenalFound') this.app.rackAdd?.(e.type); if (e.t === 'bossCard') this.startBossCard(e); this.convoyEvent(e); }
 
     this.decorate(f);
     this.fx.consume(f.events, f);
@@ -157,6 +161,8 @@ export class PlayScreen {
     audio.loop('vent-crawl', h0.state === 'vent' && Math.abs(h0.vx || 0) + (h0.walkT > 0 ? 1 : 0) > 0 && this.ventMoving(h0));
     f.events.length = 0;
     this.ambience(dt);
+    this.radioHum();
+    if (this.plate && (this.plate.t += dt) >= this.plate.life) this.plate = null;
     // the siege's last five seconds beep
     const sl = f.siegeLeft?.();
     if (sl !== null && sl !== undefined && sl <= 5 && sl > 0) { const n = Math.ceil(sl); if (n !== this.lastBeep) { this.lastBeep = n; audio.sfx('turret-beep', { vary: false, rate: n <= 2 ? 1.5 : 1.2, vol: 1.1 }); } }
@@ -185,6 +191,26 @@ export class PlayScreen {
     if (ut && ut.k === 'door' && ut.label === 'Open' && Math.abs(h.vx) < 5 && h.state === 'normal') { if (this.doorAt !== ut.door || stirred) { this.doorAt = ut.door; this.doorStand = 0; } else this.doorStand += dt; }
     else { this.doorAt = null; this.doorStand = 0; }
     if (f.request) this.handle(f.request);
+  }
+
+  // The getaway's events: Kilowatt's line for each (queued by the app; the ON AIR
+  // strip is a later milestone), a save on stowing, the vehicle-ready plate.
+  convoyEvent(e) {
+    const T = this.tower, slot = this.app.slot;
+    if (e.t === 'partsStowed') { this.app.dj?.(playLine(T, slot, { t: 'stow', stowed: e.ids, ready: e.ready })); this.app.save?.(); }
+    else if (e.t === 'vehicleReady') { this.plate = { vehicle: e.vehicle, text: e.text, sub: `+${VEHICLE_PAY} supplies`, t: 0, life: 3 }; this.fx.shake?.(2); }
+    else if (e.t === 'lastCall') this.app.dj?.(playLine(T, slot, { t: 'lastCall' }));
+    else if (e.t === 'tuned') {
+      this.app.dj?.(playLine(T, slot, { t: 'tune', res: e.res }));
+      if (e.res.kind === 'tip') this.app.mapFlash = { rooms: new Set([`${e.res.n}:${e.res.room}`]), floor: e.res.n }; // the map flashes it when next opened
+      this.app.save?.();
+    }
+  }
+  // the reception radio's quiet hum: beside an unused one, in its room (silent past 96 px)
+  radioHum() {
+    const f = this.floor, h = f.hero;
+    const near = !h.dead && (f.radios || []).some((q) => !q.used && Math.abs(q.x - h.x) < 96 && f.roomAt(q.x) === f.roomAt(h.x));
+    if (near !== !!this.humming) { this.humming = near; audio.loop(SFX.hum, near, 0.6); }
   }
 
   // Events get the look the floor can't know: the muzzle at the gun's hand
@@ -392,6 +418,7 @@ export class PlayScreen {
         const banked = T.powerLanding(n);
         f.ctx.landingPowered = true;
         this.toast('Elevator connected to the roof', 'good');
+        this.app.dj?.(playLine(T, this.app.slot, { t: 'fuse' })); // the first fuse: Kilowatt's reveal
         if (banked) this.toast(`${banked} supplies banked`, 'good');
         audio.sfx('elevator-ding'); audio.sfx('rescue-fanfare', { vol: 0.7 });
         this.app.save?.();
@@ -405,6 +432,7 @@ export class PlayScreen {
   go(fn, mid = 0.22) { this.trans = { t: 0, mid, go: fn, done: false }; input.block(MOVES); }
 
   die(killer, overload = false) {
+    this.humming = false;
     // let the death effects play a beat, then freeze the last frame
     this.dying = { t: 0, killer, overload };
     input.setUse(null); input.setKickDoor(false);
@@ -478,6 +506,7 @@ export class PlayScreen {
       rect(X - 1, Y, 2, 1, b.from === 'turret' ? PAL.red : PAL.white);
     }
     drawFloorArsenal(f, cam, oy, f.t);
+    drawFloorConvoy(f, cam, oy, f.t); // parts, radios, the parcel hatch: drawn last in the room
     drawMobFront(f, cam, oy, f.t);
     drawHero(f.hero, cam, oy, f.t, { crew: T.crewById(T.out?.crewId) });
     this.fx.draw(cam, oy);
@@ -495,6 +524,7 @@ export class PlayScreen {
     if (this.bossCard) { const h = this.floor.hero, Z = this.zoom(), bz = this.floor.bossZ || h; drawBossCard(this.bossCard, view.W, Math.round((bz.x - this.cam.x) * Z), Math.round((this.floorY() + (bz.ceiling ? 40 : bz.y - 24)) * Z)); return; }
     this.drawHud();
     if (this.cctv) this.drawCctv();
+    if (this.plate && !this.outro) drawReadyPlate(this.plate, view.W / 2, 64, textWidth);
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {
@@ -518,12 +548,15 @@ export class PlayScreen {
       const s = ut.kick ? (touch ? 'Kick: roll drum' : `{kick} ${ut.label}`) : touch ? (ut.k === 'ventOut' ? 'Stick down: drop out' : `${ut.hold ? 'hold ' : ''}${ut.label}`) : ut.k === 'ventOut' ? `{down} ${ut.label}` : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
       const bw = touch && !ut.kick ? 11 : 0;
       const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8 + bw;
-      rect(X - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
-      frame(X - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : ut.tier ? TIER_COLOUR[ut.tier] : PAL.orange);
-      if (ut.tier) rect(X - w / 2 + 1, top - 20, w - 2, 1, TIER_COLOUR[ut.tier]);
-      if (bw) useDot(X - w / 2 + 4, top - 19);
-      promptLine(s, X + bw / 2, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
-      if (h.upHoldT > 0) ring(X + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
+      // a long prompt by the floor's end (the Street doors naming what's short) stays on screen
+      const PX = Math.round(Math.max(w / 2 + 2, Math.min(view.W - w / 2 - 2, X)));
+      rect(PX - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
+      frame(PX - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : ut.tier ? TIER_COLOUR[ut.tier] : PAL.orange);
+      if (ut.tier) rect(PX - w / 2 + 1, top - 20, w - 2, 1, TIER_COLOUR[ut.tier]);
+      if (bw) useDot(PX - w / 2 + 4, top - 19);
+      promptLine(s, PX + bw / 2, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
+      if (h.upHoldT > 0) ring(PX + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
+      if (h.tune) ring(PX + w / 2 + 7, top - 15, 5, PAL.cyan, Math.min(1, h.tune.t / TUNE_S), 2); // the Tune in ring: the Use-hold ring's style, cyan
     }
     this.drawClimbHint(cam, oy);
     this.drawIntelTags(cam, oy);
@@ -709,13 +742,16 @@ export class PlayScreen {
     // top-right: floor, supplies (pause/map buttons are HTML on touch)
     const right = view.W - (view.safeR || 0) - (this.app.touch ? 96 : 6); // clear of the HTML Map and Pause buttons
     const fl = `Floor ${f.n} / ${T.height}`;
-    rect(right - Math.max(textWidth(fl), 60) - 6, 2, Math.max(textWidth(fl), 60) + 10, f.isClear() ? 32 : 22, 'rgba(10,13,22,0.72)');
-    text(fl, right, 6, PAL.white, 'right');
     const sup = `${bankRound(T.out ? T.out.supplies : 0)} supplies`; // whole supplies, as they'll bank (fractions kept inside)
+    // a kill-pay chain: a small "x3" by the count; vehicle parts carried: a spanner and "×2" left of both
+    const pc = this.fx.payChain, np = carriedBy(crew).length;
+    const chainW = pc ? textWidth(`x${pc.n}`) + 5 : 0, partsW = np ? textWidth(`×${np}`) + 7 + 5 : 0;
+    const bw = Math.max(textWidth(fl), 60, textWidth(sup) + chainW + partsW); // the backing box widens for them
+    rect(right - bw - 6, 2, bw + 10, f.isClear() ? 32 : 22, 'rgba(10,13,22,0.72)');
+    text(fl, right, 6, PAL.white, 'right');
     text(sup, right, 16, this.fx.payTick > 0 ? PAL.white : PAL.green, 'right');
-    // a kill-pay chain: a small "x3" by the count
-    const pc = this.fx.payChain;
     if (pc) text(`x${pc.n}`, right - textWidth(sup) - 5, 16, pc.n >= 4 ? PAL.orange : PAL.yellow, 'right');
+    if (np) { const px = right - textWidth(sup) - 5 - chainW; text(`×${np}`, px, 16, PART_COL, 'right'); spanner(px - textWidth(`×${np}`) - 7, 15, 1, PART_COL); }
     if (f.isClear()) text('CLEAR: sprint', right, 26, PAL.green, 'right');
     // request 105: a mini map of this floor under it, with the Map key, so the
     // map is never a secret (touch has its own Map button); a click opens it
@@ -785,7 +821,7 @@ export function touchVerb(t) {
     takedown: 'Takedown', down: 'Stairs down', exit: 'Exit', shaft: 'Drop', balcony: 'Drop', hole: 'Drop', escDown: 'Down',
     'dead-elevator': 'No power', big: 'Too big', ventIn: 'Vent', ventOut: 'Drop out',
     loot: t.l?.kind === 'snack' ? 'Eat' : 'Take', item: /^Swap/.test(L) ? 'Swap' : /^Take/.test(L) ? 'Take' : 'No thanks',
-    rescue: L === 'Rescue' ? 'Rescue' : 'Fuse first', cameras: 'Cameras', plans: 'Read', locker: 'Open', coffin: 'Open',
+    rescue: L === 'Rescue' ? 'Rescue' : 'Fuse first', cameras: 'Cameras', plans: 'Read', locker: 'Open', coffin: 'Open', tune: 'Tune in',
     bay: /^Swipe/.test(L) ? 'Swipe' : 'Needs card',
     up: L === 'Roof' ? 'Roof' : 'Stairs up', ride: 'Ride up', escUp: 'Up', drum: 'Kick: roll drum',
   }[t.k] || L.split(' ')[0];

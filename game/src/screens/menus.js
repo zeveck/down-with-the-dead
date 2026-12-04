@@ -832,8 +832,11 @@ export class EndScreen {
       ['Deepest floor', `${T.deepest} / ${T.height}`], ['Zombies killed', T.stats.kills], ['Rescues', T.stats.rescues],
       ['Supplies banked', this.won && T.stats.winBonus ? `${T.stats.banked} (+${T.stats.winBonus} win)` : T.stats.banked], ['Time', fmt(T.stats.timeMs)], ['Lives used', T.lifeNo],
     ];
+    // the getaway: who got out (the convoy scene and the board come with the next milestone)
+    const cv = this.won && T.stats.convoy;
+    if (cv) { rows.push(['People out of the city', cv.people]); if (T.parts) rows.push(['Vehicles in the convoy', `${cv.vehicles} of ${cv.of}`]); }
     const px = this.won ? 14 : Math.round(view.W / 2 - 100);
-    drawPanel(px, 62, 200, 98, 0.95);
+    drawPanel(px, 62, 200, 20 + rows.length * 13, 0.95);
     rows.forEach(([a, b], i) => { text(a, px + 12, 72 + i * 13, PAL.grey); text(String(b), px + 188, 72 + i * 13, PAL.white, 'right'); });
     this.menu.draw();
   }
