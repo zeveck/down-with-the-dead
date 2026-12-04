@@ -9,14 +9,19 @@ import { Rng, hash } from './rng.js';
 import { identityFor, makeNewcomer, migrateCrew } from './newcomers.js';
 import { newKindsFor } from './mobs.js';
 import { rules, respawnsActive, refillPlan, restockList, floorExempt, bankRound, respawn } from './respawn.js';
+import { newConvoy, restoreConvoy, noteArrival, dropSpot, stow, learn, carriedBy, genParts, whereIs, levelOf } from './convoy.js';
 
 export class Tower {
   // mobs: 1 = the new zombies (every new tower); a save without it is mobs 0 and keeps the old mix
-  constructor({ seed, height, firstTower, templates, handFloors, crew = null, mobs = 1, drops = 1 }) {
+  // parts: 1 = the getaway's vehicle parts and reception radios (every new tower); a save without it has none
+  constructor({ seed, height, firstTower, templates, handFloors, crew = null, mobs = 1, drops = 1, parts = 1 }) {
     this.seed = seed >>> 0; this.height = height; this.firstTower = !!firstTower;
     this.mobs = mobs ? 1 : 0;
     this.drops = drops ? 1 : 0;  // 1: the bosses' drops differ (a save without it keeps its old drops)
-    this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops });
+    this.parts = parts ? 1 : 0;
+    this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, parts: this.parts });
+    this.convoy = newConvoy();     // the getaway: banked parts, what the box knows of each, used radios, Kilowatt's lines (convoy.js)
+    noteArrival(this, { kind: 'new' });
     this.lifeNo = 0;
     this.deepest = 0;
     this.landingsPowered = [];
@@ -65,6 +70,7 @@ export class Tower {
     c.id = `c${this.crew.length + 1}`;
     makeNewcomer(c, identityFor(this, heroId, key ?? c.id));
     c.status = status;
+    if (this.parts) c.parts = [];  // vehicle parts carried (ids)
     this.crew.push(c);
     return c;
   }
@@ -208,7 +214,8 @@ export class Tower {
     c.status = 'dead'; c.hearts = 0;
     const d = this.delta(floor);
     d.deaths.push({ crewId: c.id, roomId, x: Math.round(x), killer });
-    const drops = [...c.keys.map((k) => ({ kind: 'key', type: k })), ...(c.heavy && c.heavy.ammo > 0 ? [{ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }] : [])];
+    const parts = carriedBy(c).slice();
+    const drops = [...c.keys.map((k) => ({ kind: 'key', type: k })), ...(c.heavy && c.heavy.ammo > 0 ? [{ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }] : []), ...parts.map((id) => ({ kind: 'part', id }))];
     const wreck = overload || HEROES[c.hero].robot;
     // the body rises clear of the stairs, lifts and grates (never on the next one's way in)
     let rise = riseSpot(this.fd(floor), roomId, x);
@@ -222,14 +229,21 @@ export class Tower {
         if (sp.roomId !== ar) { rise = sp; break; }
       }
     }
-    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, ...(c.look ? { look: c.look } : {}), roomId: rise.roomId, x: Math.round(rise.x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, dead: false, seen: false });
-    else drops.forEach((q, k) => d.items.push({ id: `${floor}-drop-${c.id}-${k}`, ...q, roomId, x: Math.round(x) + k * 10 }));
-    c.keys = []; c.heavy = null;
+    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, ...(c.look ? { look: c.look } : {}), roomId: rise.roomId, x: Math.round(rise.x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, ...(parts.length ? { parts } : {}), dead: false, seen: false });
+    else {
+      // a wreck's or an Overload's drops: the one rule for every death drop (convoy.dropSpot)
+      const at = dropSpot(fdx, roomId, x);
+      drops.forEach((q, k) => d.items.push({ id: `${floor}-drop-${c.id}-${k}`, ...q, roomId: at.roomId, x: at.x }));
+    }
+    // a part moved by a death (on a body, dropped): the black box saw it
+    for (const id of parts) learn(this, id, 3);
+    c.keys = []; c.heavy = null; if (c.parts) c.parts = [];
     if (floor === this.height) this.streetAttempts++;
     this.spare = { life: this.lifeNo + 1, floor }; // the next life finds this floor as it was left
     const rooms = this.newRooms ? this.newRooms.size : 0;
     this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, look: c.look || 0, rooms, floor, killer, banked, overload: !!overload, wreck: !!HEROES[c.hero].robot, newRooms: [...(this.newRooms || [])] };
     this.out = null;
+    noteArrival(this, { kind: 'death', crewId: c.id });
     if (!this.alive().length) this.fallen = true;
     return this.lastSummary;
   }
@@ -240,6 +254,9 @@ export class Tower {
     const c = this.crewById(this.out.crewId);
     c.status = 'ready'; c.aliveOnRoof = true;
     this.rodeUp = { life: this.lifeNo, crewId: c.id, reached: (this.out.reached || []).slice(), start: this.out.start ?? null, drifted: !!this.out.drifted };
+    // the ride up stows carried parts too (a finished vehicle's pay banks with the rest)
+    const sent = stow(this, c);
+    noteArrival(this, { kind: 'alive', crewId: c.id, stowed: sent.stowed, ready: sent.ready });
     const banked = this.bank();
     this.lastSummary = { crewId: c.id, name: c.name, hero: c.hero, look: c.look || 0, rooms: this.newRooms ? this.newRooms.size : 0, floor: this.out.floor, alive: true, banked, newRooms: [...(this.newRooms || [])] };
     this.out = null;
@@ -252,6 +269,20 @@ export class Tower {
     if (!this.landingsPowered.includes(n)) this.landingsPowered.push(n);
     return this.bank();
   }
+
+  // The getaway on the map: the parts the box places on floor n (level 2: its
+  // room; 3: its spot, or where a death left it), and how many it only knows
+  // to be somewhere on the floor (level 1: a spanner by the floor number).
+  partsOnMap(n) {
+    const out = [];
+    for (const p of genParts(this)) {
+      const w = whereIs(this, p.id), lv = levelOf(this, p.id);
+      if (w.n !== n || lv < 2) continue;
+      out.push({ id: p.id, type: p.type, at: w.at, room: w.room, x: w.x, level: w.at === 'spot' ? lv : 3 });
+    }
+    return out;
+  }
+  partsHinted(n) { return genParts(this).filter((p) => { const w = whereIs(this, p.id); return w.at === 'spot' && w.n === n && levelOf(this, p.id) === 1; }).length; }
 
   // ------------------------------------------------------------ saving
   serialise() {
@@ -267,17 +298,19 @@ export class Tower {
       };
     }
     return {
-      seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, lifeNo: this.lifeNo, deepest: this.deepest,
+      seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, parts: this.parts, lifeNo: this.lifeNo, deepest: this.deepest,
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
-      crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null })), out: this.out ? { ...this.out } : null,
+      crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null, ...(c.parts ? { parts: c.parts.slice() } : {}) })), out: this.out ? { ...this.out } : null,
       floors, streetAttempts: this.streetAttempts, found: { ...this.found }, spare: this.spare ? { ...this.spare } : null, rodeUp: this.rodeUp ? { ...this.rodeUp, reached: this.rodeUp.reached.slice() } : null, respawnV: 1,
       lastSummary: this.lastSummary ? { ...this.lastSummary, newRooms: [] } : null, // the Roof radio's last report
+      convoy: restoreConvoy(this.convoy), // a copy
     };
   }
   static restore(s, templates, handFloors) {
-    const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors, mobs: s.mobs ? 1 : 0, drops: s.drops ? 1 : 0 });
+    const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors, mobs: s.mobs ? 1 : 0, drops: s.drops ? 1 : 0, parts: s.parts ? 1 : 0 });
+    t.convoy = restoreConvoy(s.convoy); // a save from before the getaway: none (and no parts flag, so no parts)
     Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0, found: { ...t.found, ...(s.found || {}) }, lastSummary: s.lastSummary || null });
-    for (const c of t.crew) { c.keys ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; }
+    for (const c of t.crew) { c.keys ||= []; if (t.parts) c.parts ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; }
     // a save written mid-death by an older build: the survivor out goes on with half a heart, not none
     const o = t.out && t.crew.find((c) => c.id === t.out.crewId);
     if (o && !(o.hearts > 0)) o.hearts = 1;

@@ -20,6 +20,8 @@ import { drumsMethods } from './drumsfloor.js';
 import { MOB_ZT, MOB_NAMES, drumX } from './mobs.js';
 import { respawn, respawnsActive, restockAmount, PAY, PAY_CHAIN_GAP, chainMult } from './respawn.js';
 import { identityFor, linesOf, voiceOf, lookOf } from './newcomers.js';
+import { convoyMethods } from './convoyfloor.js';
+import { sense } from './convoy.js';
 
 // The live tower and floor, for the parts of a floor that reach past it
 // (rescues join the crew, cameras light other floors). Tower sets `tower`.
@@ -75,6 +77,7 @@ export class Floor {
     this.map = ctx.map;
     ensure(this.map, this.d);
     onVisit(this.map, fd);
+    sense(this.tower, fd.n, 'visit'); // the getaway: what the box learns of this floor's parts by stepping onto it
     // the ducts as built: joined runs (graph.ducts, issue #1), indexed by any fd.vents index
     this.vents = ducts(fd).byVent;
     this.buildGeometry();
@@ -244,7 +247,7 @@ export class Floor {
     // stay the same, but a floor neither draws it nor hurts anyone with it
     this.glass = [];
     this.lockers = (fd.lockers || []).map((q) => ({ ...q, open: sw.has(q.id) }));
-    this.items = [...(fd.items || []).filter((q) => !taken.has(q.id)), ...d.items.map((q) => ({ ...q, room: q.roomId, dropped: true }))];
+    this.items = [...(fd.items || []).filter((q) => !taken.has(q.id)), ...d.items.filter((q) => q.kind !== 'part').map((q) => ({ ...q, room: q.roomId, dropped: true }))];
     const rescued = new Set(d.rescued);
     this.survivors = (fd.survivors || []).filter((v) => !rescued.has(v.id)).map((v) => ({ ...v, hero: this.survivorHero(v) }));
     this.survivorLooks();
@@ -257,6 +260,7 @@ export class Floor {
     this.charges = [];
     this.siege = fd.siege ? { ...fd.siege, state: d.setPiece === 'done' ? 'done' : 'idle', t: 0, wave: 0 } : null;
     this.initMobs(); // the new zombies: boss and arena, swarm grate, hazards (mobsfloor.js)
+    this.initConvoy(); // the getaway: vehicle parts, reception radios, the parcel hatch (convoyfloor.js)
     this.alarmT = 0;
     this.breachX = null;
     // A new survivor, or back after time away: the awake ones that were
@@ -383,6 +387,7 @@ export class Floor {
     this.map.seen.add(i);
     this.map.newThisLife.add(`${this.n}:${i}`);
     onSeen(this.map, this.fd, i);
+    sense(this.tower, this.n);
     if (!silent) this.emit({ t: 'reveal', room: i, how });
   }
   noise(roomI, spread = 1, cause = 'noise') {
@@ -424,6 +429,7 @@ export class Floor {
     if (this.scanBeat > 0) { this.scanBeat -= dt; if (this.scanBeat <= 1e-6) { this.scanBeat = 0; this.overload(); } return; }
     const h = this.hero;
     if (!h.dead) this.updateHero(inp, dt);
+    this.convoyStep(dt); // the getaway: parts walked over, the hatch, the Tune in ring
     if (this.bruteRest > 0) this.bruteRest -= dt;
     this.updateZombies(dt);
     this.updateMobs(dt);
@@ -902,7 +908,7 @@ export class Floor {
       if (dist > 14) continue;
       if (f.t === 'stairsUp') out.push({ k: 'up', f, label: f.roof ? 'Roof' : 'Stairs up', d: dist, upward: true, hold: true });
       if (f.t === 'stairsDown') out.push({ k: 'down', f, label: 'Stairs down', d: dist });
-      if (f.t === 'exit') out.push({ k: 'exit', f, label: 'Revolving doors', d: dist });
+      if (f.t === 'exit') out.push({ k: 'exit', f, label: this.exitLabel(), d: dist });
       if (f.t === 'shaft' && f.drop) out.push({ k: 'shaft', f, label: c.hearts <= 2 ? 'Drop (fatal)' : 'Drop', d: dist });
       if (f.t === 'fuse' && !this.ctx.landingPowered) out.push({ k: 'fuse', f, label: 'Flip fuse', d: dist }); // once on, nothing to do
       if (f.t === 'elevator' && this.ctx.landingPowered) out.push({ k: 'ride', f, label: 'Ride up', d: dist, upward: true, hold: true });
@@ -930,6 +936,7 @@ export class Floor {
     for (const u of this.uvLamps) if (u.on) for (const sx of u.switches) if (near(sx, 10)) out.push({ k: 'uvOff', u, label: 'UV lamp off', d: Math.abs(sx - h.x) });
     for (const cam of this.cameras) if (near(cam.x, 14) && !this.switchesUsed.has(cam.id)) out.push({ k: 'cameras', cam, label: 'Security cameras', d: Math.abs(cam.x - h.x) });
     for (const bp of this.blueprints) if (near(bp.x, 14) && !this.switchesUsed.has(bp.id)) out.push({ k: 'plans', bp, label: 'Read blueprints', d: Math.abs(bp.x - h.x) });
+    this.tuneTargets(out);
     for (const q of this.lockers) if (near(q.x, 12) && !q.open) out.push({ k: 'locker', q, label: 'Open gun locker', d: Math.abs(q.x - h.x) });
     for (const b of this.bays) if (near(b.x, 18) && !b.on) out.push({ k: 'bay', b, label: c.keys.includes('keycard') ? 'Swipe keycard' : 'Bay: needs keycard', d: Math.abs(b.x - h.x) });
     for (const q of this.coffins) if (near(q.x, 18) && !q.open) out.push({ k: 'coffin', q, label: 'Open the coffin', d: Math.abs(q.x - h.x) });
@@ -1039,6 +1046,7 @@ export class Floor {
       case 'cameras': this.useCameras(t.cam); break;
       case 'plans': this.usePlans(t.bp); break;
       case 'locker': this.openLocker(t.q); break;
+      case 'tune': this.startTune(t.q); break;
       case 'bay': {
         if (!c.keys.includes('keycard')) { this.toast('The charging bay needs a keycard', 'bad'); this.sfx('switch-click'); break; }
         c.keys = c.keys.filter((k) => k !== 'keycard');
@@ -1084,6 +1092,7 @@ export class Floor {
       const m = T.mapOf(f);
       revealAll(m, T.fd(f));
       if (T.newRooms) for (const r of T.fd(f).rooms) T.newRooms.add(`${f}:${r.i}`);
+      sense(T, f); // parts in the rooms the cameras show
     }
     // said plainly and held longer (request 85: it read as "nothing happened")
     this.toast(last > this.n ? `Cameras on: floors ${this.n + 1}-${last} below are now on your map` : 'Cameras on: no floors below to show', 'good', 5);
@@ -1372,6 +1381,7 @@ export class Floor {
     const dir = fromX === null ? -h.face : Math.sign(h.x - fromX) || 1;
     if (h.state !== 'vent' && !o.soft) { h.vx = dir * (o.knock || 120); h.vy = Math.min(h.vy, -90); }
     if (h.state === 'creak') { h.state = 'normal'; if (h.creakDoor) this.finishCreak(); }
+    if (h.tune) { this.emit({ t: 'tuneCancel', x: h.tune.q.x }); h.tune = null; } // a hit cancels the Tune in ring
     this.emit({ t: 'hurt', x: h.x, y: h.y - 14, halves, glass: !!o.glass, soft: !!o.soft });
     if (this.ctx.crew.hearts <= 0) {
       this.ctx.crew.hearts = 0;
@@ -1405,7 +1415,9 @@ export class Floor {
       if (f < 1 || f > this.H) continue;
       revealAll(T.mapOf(f), T.fd(f));
       if (T.newRooms) for (const r of T.fd(f).rooms) T.newRooms.add(`${f}:${r.i}`);
+      sense(T, f, 'scan');
     }
+    sense(T, this.n, 'scan'); // every part on the floor, hidden rooms too
     this.emit({ t: 'overload', x: h.x, y: h.y - 14, line: h.def.lines.overload, auto: !!auto });
     if (auto) this.toast("Dead Man's Switch!", 'alarm');
     const k0 = this.kills || 0;
@@ -1470,12 +1482,11 @@ export class Floor {
     if (z.horde || z.wave) { this.emit({ t: 'zdie', x: z.x, y: z.y, type: z.type, how, dir, party: z.party, hero: z.hero }); this.kills = (this.kills || 0) + 1; return; }
     if (z.risenOf) {
       z.risenOf.dead = true;
-      // a risen survivor drops their keys and found weapon
+      // a risen survivor drops their keys, found weapon and vehicle parts, by the one rule for death drops
       const r = z.risenOf;
-      for (const k of r.keys || []) this.dropItem({ kind: 'key', type: k }, z.x);
-      if (r.heavy) this.dropItem({ kind: 'heavy', type: r.heavy.type, ammo: r.heavy.ammo }, z.x + 8);
-      if ((r.keys || []).length || r.heavy) this.toast(`${r.name || 'Their'} gear dropped`, 'good');
-      r.keys = []; r.heavy = null;
+      this.dropGear(z, r);
+      if ((r.keys || []).length || r.heavy || (r.parts || []).length) this.toast(`${r.name || 'Their'} gear dropped`, 'good');
+      r.keys = []; r.heavy = null; if (r.parts) r.parts = [];
     } else if (z.driftOf) z.driftOf.dead = true;
     else if (z.rsOf) this.rsDead(z);
     else this.d.dead.push(z.id);
@@ -2087,7 +2098,7 @@ export class Floor {
       keys: c.keys.slice(), charges: this.hero.def.special === 'breach' ? c.charges || 0 : null,
       patchUsed: this.hero.def.special === 'patch' ? c.patchFloor === this.n : null,
       siege: this.siegeInfo(), shield: this.hero.shield, medkit: !!c.medkit, boss: this.bossInfo(), burning: this.burnHero > 0,
-      weapon: this.weapon().name,
+      weapon: this.weapon().name, parts: this.convoyInfo().carried,
     };
   }
 
@@ -2163,7 +2174,7 @@ export function riseSpot(fd, roomId, x, extra = []) {
   return nb || own || { x: Math.round(x), roomId };
 }
 
-Object.assign(Floor.prototype, arsenalMethods, mobsMethods, drumsMethods);
+Object.assign(Floor.prototype, arsenalMethods, mobsMethods, drumsMethods, convoyMethods);
 Floor.prototype.ZT = ZT;
 
 export function emptyDelta() {

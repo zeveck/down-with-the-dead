@@ -1,0 +1,501 @@
+// convoy.js: the getaway (issue #2). Kilowatt's convoy: the vehicles and
+// their parts per tower height, where a tower puts the parts and the reception
+// radios, where each part is now, what the black box knows of it (levels 0-3),
+// stowing, the tally (seats + crew alive), Kilowatt's line picker and the caption
+// pager. DOM-free (the placement runs inside towergen in Node too).
+//
+// Placement uses streams of its own, after rooms, the Arsenal and the zombies:
+//   a part's floor and spot    hash(seed, 'parts', j)
+//   a reception radio's        hash(seed, 'parts', 'radio', j)
+// Its output lives at tower level (gen.parts, gen.radios), never in a floor's
+// data, so both fingerprint baselines stay as they were and a tower saved
+// before this change (no `parts` flag) rebuilds exactly as it was, with none.
+import { Rng, hash } from './rng.js';
+import { buildGraph, regionAt } from './graph.js';
+import { spotIn, weaponReach } from './arsenal.js';
+import { blackbox } from './blackbox.js';
+
+// ---------------------------------------------------------------- tables
+export const VEHICLES = {
+  amb: { id: 'amb', name: 'Ambulance', lower: 'ambulance', short: 'AMB', tag: 'Ambulance', seats: 6, line: 'ready-amb', sfx: 'convoy-engine-amb', colour: '#f4efe6' },
+  van: { id: 'van', name: 'Ice-cream van', lower: 'ice-cream van', short: 'VAN', tag: 'Van', seats: 10, line: 'ready-van', sfx: 'convoy-engine-van', colour: '#ff8ab0' },
+  bus: { id: 'bus', name: 'City bus', lower: 'bus', short: 'BUS', tag: 'Bus', seats: 40, line: 'ready-bus', sfx: 'convoy-engine-bus', colour: '#3ac0b0' },
+};
+export const VEHICLE_IDS = ['amb', 'van', 'bus'];
+const DESK = ['security-desk', 'security-office', 'office', 'corner-office', 'lab-office'];
+const STORE = ['storage', 'server-row', 'mailroom', 'mall-shop', 'loading-dock', 'luggage-room'];
+const FUEL = ['storage', 'breakroom', 'wine-cellar', 'chem-store', 'loading-dock'];
+const SHOW = ['lounge', 'mall-shop', 'hotel-suite', 'exec-suite'];
+export const PARTS = {
+  A1: { vehicle: 'amb', name: 'Ignition keys', tag: 'Keys', pref: DESK },
+  A2: { vehicle: 'amb', name: 'Siren fuse', tag: 'Fuse', pref: DESK },
+  V1: { vehicle: 'van', name: 'Fan belt', tag: 'Belt', pref: STORE },
+  V2: { vehicle: 'van', name: 'Fuel can', tag: 'Fuel', pref: FUEL },
+  V3: { vehicle: 'van', name: 'Jingle tape', tag: 'Tape', pref: SHOW },
+  B1: { vehicle: 'bus', name: 'Battery', tag: 'Battery', pref: STORE },
+  B2: { vehicle: 'bus', name: 'Spark plugs', tag: 'Plugs', pref: STORE },
+  B3: { vehicle: 'bus', name: 'Spare wheel', tag: 'Wheel', pref: STORE },
+  B4: { vehicle: 'bus', name: 'Diesel can', tag: 'Diesel', pref: FUEL },
+};
+// a tower's parts, top stretch to bottom stretch, and its reception spots
+export const TOWER_PARTS = { 25: ['A1', 'V1'], 50: ['A1', 'V1', 'B1', 'V2', 'B2'], 100: ['A1', 'V1', 'B1', 'A2', 'V2', 'B2', 'V3', 'B3', 'B4'] };
+export const TOWER_RADIOS = { 25: 2, 50: 3, 100: 5 };
+export const VEHICLE_PAY = 25, RADIO_PAY = 3;
+export const PICK_R = 10;      // px: walking this close to a part takes it
+export const TUNE_S = 1;       // s: the Tune in ring
+export const HEIGHT_KEY = { 25: 'short', 50: 'tall', 100: 'sky' };
+// the sounds this change calls (audio.js stays silent for an id it doesn't have)
+export const SFX = {
+  tune: 'convoy-radio-tune', pickup: 'convoy-part-pickup', hatch: 'convoy-hatch', hum: 'convoy-radio-hum',
+  siren: 'convoy-siren-whoop', airhorn: 'convoy-bus-horn', toot: 'convoy-van-toot', pullaway: 'convoy-pull-away', cheer: 'convoy-cheer', tick: 'convoy-tally-tick', hit: 'convoy-tally-hit',
+  jingle: 'convoy-jingle', outro: 'music-convoy-outro',
+};
+export const voiceId = (line) => `dj-${line}`; // Kilowatt's lines in the audio manifest (hero key 'dj')
+
+export const partsFor = (H) => TOWER_PARTS[H] || [];
+// the vehicles a tower of this height has, and the parts each needs there
+export function vehiclesFor(H) {
+  const list = partsFor(H);
+  return VEHICLE_IDS.filter((v) => list.some((t) => PARTS[t].vehicle === v)).map((v) => ({ ...VEHICLES[v], parts: list.filter((t) => PARTS[t].vehicle === v) }));
+}
+export const seatsFor = (H) => vehiclesFor(H).reduce((a, v) => a + v.seats, 0);
+
+// ---------------------------------------------------------------- placement
+// floors 4 to H-1 that are not a relay landing, a set-piece floor, a boss floor or the Street
+export function plainFloors(H, floors) {
+  const out = [];
+  for (let n = 4; n <= H - 1; n++) { const fd = floors[n]; if (fd && fd.kind === 'gen' && !fd.landing && !fd.setPiece && !fd.boss && !fd.hand) out.push(n); }
+  return out;
+}
+// cut a list into k contiguous stretches, sizes differing by at most one, the upper ones taking the extra
+export function stretches(list, k) {
+  const out = [], base = Math.floor(list.length / k), extra = list.length % k;
+  let i = 0;
+  for (let j = 0; j < k; j++) { const n = base + (j < extra ? 1 : 0); out.push(list.slice(i, i + n)); i += n; }
+  return out;
+}
+export const ordinaryRoom = (r) => !r.door && !r.safe && !r.start && !r.hidden;
+// where both movement kinds can walk to from the floor's ways in, with no
+// cracked wall, vault or locked door in the way (the floor graph as it stands)
+function footReach(fd) {
+  const sets = ['std', 'u9'].map((kind) => {
+    const { edges, entries } = buildGraph(fd, kind);
+    const seen = new Set([...entries].filter((n) => edges.has(n)));
+    const q = [...seen];
+    while (q.length) { const n = q.pop(); for (const m of edges.get(n) || []) if (!seen.has(m)) { seen.add(m); q.push(m); } }
+    return seen;
+  });
+  return (ri, x) => { const rm = fd.rooms[ri], n = `r${rm.i}:${regionAt(rm, x)}`; return sets[0].has(n) && sets[1].has(n); };
+}
+const HIDDEN_P = 0.35; // Skyscraper: how often the bus's last part tries a hidden room first
+
+export function placeConvoy(seed, H, floors) {
+  const types = partsFor(H);
+  if (!types.length) return { parts: [], radios: [] };
+  const plain = plainFloors(H, floors);
+  const reachOf = new Map();
+  const reach = (n) => { if (!reachOf.has(n)) reachOf.set(n, footReach(floors[n])); return reachOf.get(n); };
+  const parts = [];
+  const taken = (n, ri) => parts.filter((p) => p.n === n && p.room === ri).map((p) => p.x);
+  stretches(plain, types.length).forEach((st, j) => {
+    const type = types[j], def = PARTS[type];
+    const rng = new Rng(hash(seed, 'parts', j));
+    const order = rng.shuffle(st.slice());
+    let got = null;
+    const tryRooms = (n, rooms, ok) => {
+      const fd = floors[n];
+      for (const ri of rng.shuffle(rooms.map((r) => r.i))) {
+        const x = spotIn(fd, ri, rng, null, taken(n, ri));
+        if (x != null && ok(fd, ri, x)) return { n, room: ri, x };
+      }
+      return null;
+    };
+    // Skyscraper only: the bus's last part may sit in a hidden room (a kick opens its cracked wall)
+    if (type === 'B4' && H === 100 && rng.chance(HIDDEN_P)) {
+      for (const n of order) { got = tryRooms(n, floors[n].rooms.filter((r) => r.hidden), (fd, ri, x) => weaponReach(fd)(x)); if (got) { got.hidden = true; break; } }
+    }
+    const foot = (fd, ri, x) => reach(fd.n)(ri, x);
+    // a sensible room first, else any ordinary room
+    if (!got) for (const n of order) { got = tryRooms(n, floors[n].rooms.filter((r) => ordinaryRoom(r) && def.pref.includes(r.tpl)), foot); if (got) break; }
+    if (!got) for (const n of order) { got = tryRooms(n, floors[n].rooms.filter(ordinaryRoom), foot); if (got) break; }
+    if (got) parts.push({ id: `part-${j}`, type, vehicle: def.vehicle, n: got.n, room: got.room, x: got.x, hidden: !!got.hidden });
+  });
+  // reception spots: their own even split of the same floors, one a stretch, never in a part's room
+  const radios = [];
+  stretches(plain, TOWER_RADIOS[H] || 0).forEach((st, j) => {
+    const rng = new Rng(hash(seed, 'parts', 'radio', j));
+    for (const n of rng.shuffle(st.slice())) {
+      const fd = floors[n];
+      const rooms = rng.shuffle(fd.rooms.filter((r) => ordinaryRoom(r) && !parts.some((p) => p.n === n && p.room === r.i)).map((r) => r.i));
+      let got = null;
+      for (const ri of rooms) { const x = spotIn(fd, ri, rng); if (x != null && reach(n)(ri, x)) { got = { id: `radio-${j}`, n, room: ri, x }; break; } }
+      if (got) { radios.push(got); break; }
+    }
+  });
+  return { parts, radios };
+}
+
+// ---------------------------------------------------------------- death drops
+// The one rule for every death drop (keys, weapons, parts): the nearest
+// floor-level x in the death room's own region (the part of the room the body
+// was in), at least DROP_IN px inside the room's walls and clear of solid props.
+export const DROP_IN = 12;
+export function dropSpot(fd, roomId, x) {
+  const r = fd.rooms[roomId];
+  if (!r) return { roomId, x: Math.round(x) };
+  const regs = r.regions && r.regions.length ? r.regions : [{ x0: r.x0, x1: r.x1 }];
+  const reg = regs.find((g) => x >= g.x0 && x < g.x1) || (x < regs[0].x0 ? regs[0] : regs[regs.length - 1]);
+  const lo = Math.ceil(Math.max(r.x0 + DROP_IN, reg.x0)), hi = Math.floor(Math.min(r.x1 - DROP_IN, reg.x1 - 1));
+  let best = null;
+  for (let c = lo; c <= hi; c++) {
+    if (r.props.some((p) => p.solid && c > p.x0 - 8 && c < p.x1 + 8)) continue;
+    if (best === null || Math.abs(c - x) < Math.abs(best - x)) best = c;
+  }
+  return { roomId, x: best ?? Math.max(lo, Math.min(hi, Math.round(x))) };
+}
+
+// ---------------------------------------------------------------- state
+export const newConvoy = () => ({ banked: [], known: {}, radiosUsed: [], boardShown: false, revealed: false, lastCall: false, lastLine: null, said: {}, quiet: 0, arrival: null, firstMeet: false });
+export const newSlotConvoy = () => ({ saved: 0, best: { short: null, tall: null, sky: null }, vehicles: [], met: false, mourned: [], walked: false });
+// a save's convoy (or none: a tower or slot from before the getaway)
+export function restoreConvoy(s) {
+  const c = newConvoy();
+  if (!s) return c;
+  return { ...c, ...s, banked: (s.banked || []).slice(), known: { ...(s.known || {}) }, radiosUsed: (s.radiosUsed || []).slice(), said: { ...(s.said || {}) }, arrival: s.arrival ? { ...s.arrival } : null };
+}
+export function slotConvoy(slot) {
+  const f = newSlotConvoy(), c = slot.convoy || {};
+  slot.convoy = { ...f, ...c, best: { ...f.best, ...(c.best || {}) }, vehicles: (c.vehicles || []).slice(), mourned: (c.mourned || []).slice() };
+  return slot.convoy;
+}
+const cv = (T) => (T.convoy ||= newConvoy());
+export const genParts = (T) => (T.parts && T.gen.parts) || [];
+export const genRadios = (T) => (T.parts && T.gen.radios) || [];
+export const partById = (T, id) => genParts(T).find((p) => p.id === id) || null;
+export const partDef = (T, id) => { const p = partById(T, id); return p ? PARTS[p.type] : null; };
+export const carriedBy = (c) => (c && c.parts) || [];
+
+// Where a part is now. Always exactly one place: banked, carried by a crew
+// member, on a risen body, dropped on a floor, or still at its generated spot.
+export function whereIs(T, id) {
+  const p = partById(T, id);
+  if (!p) return null;
+  if (cv(T).banked.includes(id)) return { at: 'banked' };
+  for (const c of T.crew) if (carriedBy(c).includes(id)) return { at: 'carried', crewId: c.id, name: c.name };
+  for (const [n, d] of Object.entries(T.floors)) {
+    for (const r of d.risen || []) if (!r.dead && (r.parts || []).includes(id)) return { at: 'risen', n: +n, room: r.roomId, x: r.x, crewId: r.crewId, name: r.name };
+    for (const q of d.items || []) if (q.kind === 'part' && q.id === id) return { at: 'dropped', n: +n, room: q.roomId, x: q.x };
+  }
+  return { at: 'spot', n: p.n, room: p.room, x: p.x };
+}
+// the parts lying on floor n (at their spot or dropped), for the live floor
+export function partsOnFloor(T, n) {
+  const out = [];
+  for (const p of genParts(T)) { const w = whereIs(T, p.id); if ((w.at === 'spot' || w.at === 'dropped') && w.n === n) out.push({ id: p.id, type: p.type, vehicle: p.vehicle, x: w.x, room: w.room, dropped: w.at === 'dropped' }); }
+  return out;
+}
+
+// ---------------------------------------------------------------- what the box knows
+export const levelOf = (T, id) => cv(T).known[id] || 0;
+// a level only goes up
+export function learn(T, id, level) {
+  const k = cv(T).known;
+  if ((k[id] || 0) >= level) return false;
+  k[id] = level;
+  return true;
+}
+// The black box looks at floor n. how: null (a room was seen, peeked or lit by
+// the cameras), 'visit' (a survivor stepped onto the floor) or 'scan' (an Overload).
+export function sense(T, n, how = null) {
+  if (!T || !T.parts) return;
+  const m = T.map[n], lv = blackbox.level;
+  for (const p of genParts(T)) {
+    // Mk V: the first step into a zone puts every part of that zone on its floor
+    if (how === 'visit' && lv >= 5 && T.zone(p.n) === T.zone(n)) learn(T, p.id, 1);
+    if (p.n !== n || whereIs(T, p.id).at !== 'spot') continue;
+    if (how === 'scan' || (m && (m.seen.has(p.room) || (m.peek && m.peek.has(p.room)))) || (how === 'visit' && lv >= 3 && (!p.hidden || lv >= 4))) learn(T, p.id, 3);
+  }
+}
+
+// ---------------------------------------------------------------- vehicles, stowing, the tally
+// each vehicle of this tower: its parts' ids, how many are banked, whether it runs
+export function vehicleStatus(T) {
+  const banked = new Set(cv(T).banked);
+  return vehiclesFor(T.parts ? T.height : 0).map((v) => {
+    const ids = genParts(T).filter((p) => p.vehicle === v.id).map((p) => p.id);
+    const have = ids.filter((id) => banked.has(id)).length;
+    return { ...v, ids, have, need: ids.length, done: ids.length > 0 && have === ids.length };
+  });
+}
+// A crew member's carried parts go down the hatch. Returns the parts stowed
+// and the vehicles that finished with them (each pays VEHICLE_PAY into out.supplies).
+export function stow(T, c) {
+  const ids = carriedBy(c).slice();
+  if (!ids.length) return { stowed: [], ready: [] };
+  const before = new Set(vehicleStatus(T).filter((v) => v.done).map((v) => v.id));
+  c.parts = [];
+  for (const id of ids) if (!cv(T).banked.includes(id)) cv(T).banked.push(id);
+  const ready = vehicleStatus(T).filter((v) => v.done && !before.has(v.id)).map((v) => v.id);
+  if (T.out) T.out.supplies += ready.length * VEHICLE_PAY;
+  return { stowed: ids, ready };
+}
+// People out of the city (one tower): seats of every finished vehicle + crew alive
+export function tally(T) {
+  const vs = vehicleStatus(T), done = vs.filter((v) => v.done);
+  const crew = T.alive().length, seats = done.reduce((a, v) => a + v.seats, 0);
+  return { people: seats + crew, seats, crew, vehicles: done.length, of: vs.length, ids: done.map((v) => v.id) };
+}
+// The tower is won: the slot's running total, its best per height, the vehicles
+// ever finished. Returns the tally plus { first: the slot's first win on foot }.
+export function recordWin(T, slot) {
+  const sc = slotConvoy(slot), t = tally(T), k = HEIGHT_KEY[T.height] || 'short';
+  sc.saved += t.people;
+  const b = sc.best[k];
+  if (!b || t.people > b.people || (t.people === b.people && t.vehicles > b.vehicles)) sc.best[k] = { people: t.people, vehicles: t.vehicles, of: t.of };
+  for (const id of t.ids) if (!sc.vehicles.includes(id)) sc.vehicles.push(id);
+  const first = !sc.walked;
+  if (!t.vehicles) sc.walked = true;
+  const line = !T.parts ? 'end-foot-first' : t.vehicles && t.vehicles === t.of ? 'end-full' : t.vehicles ? 'end-some' : first ? 'end-foot-first' : 'end-foot';
+  return { ...t, total: sc.saved, line };
+}
+export const bestText = (b) => (b ? `${b.people} people · ${b.vehicles} of ${b.of} vehicles` : 'none yet');
+// What the Street doors' prompt names: null when nothing is short (or no convoy here).
+// Parts carried count: walking out stows them.
+export function shortText(T, c = null) {
+  if (!T || !T.parts) return null;
+  const have = new Set([...cv(T).banked, ...carriedBy(c)]);
+  const short = vehicleStatus(T).map((v) => ({ v, n: v.ids.filter((id) => !have.has(id)).length })).filter((q) => q.n > 0);
+  if (!short.length) return null;
+  if (short.length === 1) return `${short[0].v.lower} ${short[0].n} ${short[0].n === 1 ? 'part' : 'parts'} short`;
+  return `${short.length} vehicles short`;
+}
+// "Fan belt: for the ice-cream van (1 of 2)": banked or in this survivor's hands, of what the vehicle needs here
+export function pickupText(T, id, c) {
+  const p = partById(T, id), def = PARTS[p.type], v = vehicleStatus(T).find((q) => q.id === p.vehicle);
+  const have = new Set([...cv(T).banked, ...carriedBy(c)]);
+  return `${def.name}: for the ${v.lower} (${v.ids.filter((q) => have.has(q)).length} of ${v.need})`;
+}
+export function stowText(T, ids) {
+  return ids.length === 1 ? `${partDef(T, ids[0]).name} sent down to Kilowatt` : `${ids.length} parts sent down to Kilowatt`;
+}
+export const readyText = (v) => `${VEHICLES[v].name.toUpperCase()} READY: +${VEHICLES[v].seats} SEATS`;
+// "Storage, floor 14": a room's name for a tag, short enough that the tag fits
+// the ON AIR strip (118 px at 1x with ", floor 100")
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const ROOM_TAG = {
+  'lab-corridor': 'Corridor', 'hotel-corridor': 'Corridor', 'secure-corridor': 'Corridor', 'security-desk': 'Security', 'security-office': 'Security', 'security-hq': 'Security',
+  'corner-office': 'Office', 'penthouse-kitchen': 'Kitchen', 'glass-walkway': 'Walkway', 'server-lasers': 'Servers', 'server-row': 'Servers', 'records-room': 'Records',
+  'fountain-court': 'Fountain', 'vending-nook': 'Vending', 'luggage-room': 'Luggage', 'restroom-crawlers': 'Restroom', 'elevator-bank': 'Elevators', 'loading-dock': 'Loading',
+  'vampire-vault': 'Vault', 'atrium-upper': 'Atrium', 'atrium-lower': 'Atrium', 'hidden-stash': 'Hidden room', 'hidden-armory': 'Hidden room', 'hidden-vent-stash': 'Hidden room',
+};
+export const roomTag = (tpl) => ROOM_TAG[tpl] || cap(String(tpl).replace(/^set-/, '').replace(/-/g, ' '));
+export const roomName = (T, n, ri) => { const r = T.fd(n)?.rooms[ri]; return r ? roomTag(r.tpl) : 'Room'; };
+// the last call's tag: "Bus: 1 part short" (the ambulance's drops a word to fit)
+export const shortTag = (v, n) => (v === 'amb' ? `Ambulance: ${n} short` : `${VEHICLES[v].tag}: ${n} ${n === 1 ? 'part' : 'parts'} short`);
+
+// ---------------------------------------------------------------- reception spots
+// Tune in at a spot (its ring is done). A pointer to the nearest part that is
+// neither banked nor carried, in either direction by floor distance (ties go
+// to the lower floor), parts dropped or on a risen body included; its level
+// becomes at least 2. Nothing left to find: +3 supplies.
+export function tuneIn(T, radioId, n) {
+  const c = cv(T);
+  if (c.radiosUsed.includes(radioId)) return null;
+  c.radiosUsed.push(radioId);
+  let best = null;
+  for (const p of genParts(T)) {
+    const w = whereIs(T, p.id);
+    if (w.at === 'banked' || w.at === 'carried') continue;
+    const d = Math.abs(w.n - n);
+    if (!best || d < best.d || (d === best.d && w.n > best.w.n)) best = { p, w, d };
+  }
+  if (!best) {
+    if (T.out) T.out.supplies += RADIO_PAY;
+    return { kind: 'found', pay: RADIO_PAY, line: c.revealed ? vary(T, 'found', 2) : null, tag: 'All found' };
+  }
+  learn(T, best.p.id, 2);
+  return { kind: 'tip', part: best.p.id, n: best.w.n, room: best.w.room, at: best.w.at, line: c.revealed ? vary(T, 'tip', 2) : null, tag: `${roomName(T, best.w.n, best.w.room)}, floor ${best.w.n}`, text: `${PARTS[best.p.type].name}: ${roomName(T, best.w.n, best.w.room).toLowerCase()}, floor ${best.w.n}` };
+}
+
+// ---------------------------------------------------------------- Kilowatt on the air
+// The subtitle is the recording, word for word (GAME_DESIGN.md "Voice: Kilowatt").
+export const LINES = {
+  "frag-1": "Radio Free Downtown. Anybody up in that tower? Party's on the street. Come DOWN.",
+  "frag-2": "To the tall one on Ninth: I see your lights, sugar. Pick up. Pick up the phone.",
+  "reveal-1": "Well, well. Line one's lit up. Tower, you're on the air with Kilowatt, Radio Free Downtown. I've got a kerb full of people and a car park full of junk that almost runs. You bring me the parts, I'll bring the party. Don't keep a lady waiting.",
+  "reveal-2": "Downtown, we've got a live one! Tower, sugar: anything you find, drop it down the lift hatch. Any landing. Kilowatt's got hands waiting.",
+  opener: "New tower, same show. You know the request line, sugar: parts down, people out.",
+  "stow-1": "Ooh, the hatch just rang. Downtown, the tower's playing our song.",
+  "stow-2": "Special delivery! Somebody upstairs loves you, city.",
+  "stow-3": "That's a part in my hand and a grin on my face. Keep 'em coming, tower.",
+  "stow-4": "Grease monkeys on Grand Street, wake up. The tower sent you a present.",
+  "stow-5": "Another one down the chute. Tower, you're my favourite caller tonight.",
+  "ready-amb": "Hear that siren, Downtown? That one's OURS. Six seats. Wounded ride first.",
+  "ready-van": "Is that a jingle? It is! Ten seats and sprinkles. Kids up front, Downtown.",
+  "ready-bus": "Oh, she's a big girl and she is RUNNING. Forty seats! Line up, Downtown!",
+  "ded-1": "This one goes out to a friend of the show. Dead air. Then we play on.",
+  "ded-2": "Lighters up, Downtown. The tower lost a good one tonight.",
+  "ded-3": "Went down swinging, that one. Next record's yours, sugar. We heard you.",
+  "ded-last": "One left up there. Whole city's got its ear to the radio, sugar. No pressure.",
+  "risen-1": "Tower, your parts just got up and walked off. Go ask for 'em back. Firmly.",
+  "risen-2": "Don't panic, listeners. The delivery's just running late. And hungry.",
+  "ident-1": "Radio Free Downtown. Still on the air. Fifth Street roof: so are you. Wave!",
+  "ident-2": "You're listening to Kilowatt. Laundromat on Grand: keep that door shut, babies.",
+  "ident-3": "Radio Free Downtown. All night, no ads. The sponsors got eaten.",
+  "ident-4": "Shout-out to the bowling alley crew: hold your lane. Wheels are coming.",
+  "ident-5": "This is Kilowatt. If you can hear me, you're not alone. And that's the news.",
+  "ident-6": "Request line's open, Downtown. So far everybody wants the same song: a ride.",
+  "ident-7": "Kilowatt here. Lights are out, Downtown. I'm not.",
+  "tip-1": "Caller on line two's got a hot tip for the tower. Check your map, sugar.",
+  "tip-2": "A little bird with binoculars says: look right about... there.",
+  "found-1": "That's every last piece, tower. Nothing left to bring me but yourselves.",
+  "found-2": "You cleaned the place out! Now it's just stairs. I'll keep the engines warm.",
+  "last-1": "Last call, tower! After this it's the street, and my convoy's still short.",
+  "last-2": "Last landing before the lobby. Anything you leave up there stays for good.",
+  "fallen-1": "The tower's gone quiet, Downtown. Leave the light on. Somebody always climbs.",
+  "fallen-2": "Dead air for the ones upstairs. Okay. Next building. Who's on line one?",
+  "end-foot": "You walked out! That's a win, sugar. Next time, bring me some wheels.",
+  "end-foot-first": "Downtown, look who just walked out the front door. That'll do for one night.",
+  "end-some": "Engines on! It ain't everybody, not yet. But look who's rolling, Downtown.",
+  "end-full": "Every seat full! Radio Free Downtown is leaving the building. Kilowatt, out.",
+};
+export const LINE_IDS = Object.keys(LINES);
+// the eight named heroes a dedication can go out to
+export const NAMED = ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'];
+// Variants rotate and never repeat back to back: the next of a group's n lines.
+export function vary(T, group, n) {
+  const said = cv(T).said;
+  const k = ((said[group] ?? -1) + 1) % n;
+  said[group] = k;
+  return `${group}-${k + 1}`;
+}
+const said = (T, line) => { cv(T).lastLine = line.id; cv(T).quiet = 0; return line; };
+// the tag for parts stowed: "Belt stowed" or "3 parts stowed"
+export const stowTag = (T, ids) => (ids.length === 1 ? `${partDef(T, ids[0]).tag} stowed` : `${ids.length} parts stowed`);
+export const readyTag = (v) => `${VEHICLES[v].tag} ready: +${VEHICLES[v].seats}`;
+
+// The signal is static until the tower's first relay landing is powered.
+export const signalClear = (T) => T.landingsPowered.length > 0;
+// how much of a fragment is legible: 0 (static) to 4, one step a new deepest floor
+export const staticLevel = (T) => Math.min(4, T.deepest || 0);
+// A fragment's caption at level L: its key words, plus L/4 of the other words; the rest as "…".
+const KEY_WORDS = { 'frag-1': ['Radio', 'Free', 'Downtown.', 'tower?', 'street.', 'Come', 'DOWN.'], 'frag-2': ['tall', 'one', 'lights,', 'Pick', 'up.'] };
+export function fragmentText(id, L) {
+  const words = LINES[id].split(' '), keys = KEY_WORDS[id] || [];
+  const others = words.map((w, i) => i).filter((i) => !keys.includes(words[i]));
+  const show = new Set(others.filter((_, k) => (k * 7 + 3) % 4 < L)); // a fixed spread, so a line clears the same way each time
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    if (keys.includes(words[i]) || show.has(i)) out.push(words[i]);
+    else if (out[out.length - 1] !== '…') out.push('…');
+  }
+  return out.join(' ').replace(/^(?!…)/, '…').replace(/ …$/, '…');
+}
+
+// ---- arrivals: what the next Roof visit is about (set by the tower, read once by roofLine)
+// kind 'new' (a new tower's first Roof), 'death' or 'alive' (rode or climbed back up)
+export function noteArrival(T, a) { cv(T).arrival = { kind: 'alive', stowed: [], ready: [], crewId: null, ...a }; }
+
+// In play (each event is voiced once, where it happens). ev:
+//   { t: 'fuse' }                  the first fuse flips: the reveal (or the opener on a later tower)
+//   { t: 'stow', stowed, ready }   parts down the hatch: a ready line, otherwise one stow line
+//   { t: 'tune', res }             a reception spot (tuneIn's result)
+//   { t: 'lastCall' }              the last relay landing with a vehicle unfinished
+// Returns { id, tag, text } or null (nothing to say: no convoy here, or before the reveal).
+export function playLine(T, slot, ev) {
+  const c = cv(T), sc = slotConvoy(slot);
+  const line = (id, tag = '') => said(T, { id, tag, text: LINES[id] });
+  if (ev.t === 'fuse') {
+    if (c.revealed || !T.parts) return null;
+    c.revealed = true;
+    const id = sc.met ? 'opener' : 'reveal-1';
+    c.firstMeet = !sc.met; // the next Roof's board opens with reveal-2
+    sc.met = true;
+    return line(id);
+  }
+  if (!T.parts || !c.revealed) return null; // parts stowed before the reveal get only the clunk and the toast
+  if (ev.t === 'stow') {
+    if (ev.ready && ev.ready.length) { const v = ev.ready[ev.ready.length - 1]; return line(VEHICLES[v].line, readyTag(v)); }
+    if (ev.stowed && ev.stowed.length) return line(vary(T, 'stow', 5), stowTag(T, ev.stowed));
+    return null;
+  }
+  if (ev.t === 'tune') return ev.res && ev.res.line ? line(ev.res.line, ev.res.tag) : null;
+  if (ev.t === 'lastCall') {
+    if (c.lastCall) return null;
+    const short = vehicleStatus(T).filter((v) => !v.done);
+    if (!short.length) return null;
+    c.lastCall = true;
+    const s = short[0], n = s.need - s.have;
+    return line(vary(T, 'last', 2), short.length === 1 ? shortTag(s.id, n) : `${short.length} vehicles short`);
+  }
+  return null;
+}
+export const lastLanding = (H) => H - 5;
+
+// On the Roof: at most one line per visit, the first that applies, otherwise
+// silence. Reads the pending arrival and clears it, so Continue (or coming
+// back from the Workshop) says nothing twice. Returns
+//   { id, tag, text, board?, static? } or null.
+// board: the Convoy board opens once by itself on the first Roof after the reveal.
+export function roofLine(T, slot) {
+  const c = cv(T), sc = slotConvoy(slot), a = c.arrival;
+  if (!a) return null;
+  c.arrival = null;
+  const line = (id, tag = '', more = {}) => said(T, { id, tag, text: LINES[id], ...more });
+  const quiet = () => { c.quiet = (c.quiet || 0) + 1; return null; };
+  const dedication = () => {
+    if (a.kind !== 'death' || !a.crewId) return null;
+    const dead = T.crewById(a.crewId);
+    if (!dead) return null;
+    if (!dead.persona && NAMED.includes(dead.hero) && !sc.mourned.includes(dead.hero)) { sc.mourned.push(dead.hero); return line(vary(T, 'ded', 3), `For ${dead.name}`); }
+    const left = T.alive();
+    if (left.length === 1) return line('ded-last', `Last one: ${left[0].name}`);
+    return null;
+  };
+  const ident = () => ((c.quiet || 0) >= 2 ? line(vary(T, 'ident', 7)) : quiet());
+  // a tower from before the getaway: once a landing is powered, idents and dedications only
+  if (!T.parts) return signalClear(T) ? dedication() || ident() : null;
+  if (!c.revealed) {
+    // static: fragments, clearer with each new deepest floor
+    const L = staticLevel(T), id = a.kind === 'new' || !c.said.frag ? 'frag-1' : c.said.frag === 1 ? 'frag-2' : 'frag-1';
+    c.said.frag = id === 'frag-1' ? 1 : 2;
+    return said(T, { id, tag: '', text: fragmentText(id, L), static: 4 - L });
+  }
+  if (!c.boardShown) {
+    // the first Roof after the reveal: the board opens once, with reveal-2 the slot's first time; no other line that visit
+    c.boardShown = true;
+    if (c.firstMeet) return line('reveal-2', '', { board: true });
+    c.quiet = (c.quiet || 0) + 1;
+    return { id: null, tag: '', text: '', board: true };
+  }
+  if (a.ready && a.ready.length) { const v = a.ready[a.ready.length - 1]; return line(VEHICLES[v].line, readyTag(v)); }
+  if (a.stowed && a.stowed.length) return line(vary(T, 'stow', 5), stowTag(T, a.stowed));
+  // parts on a risen body: "Belt: floor 9"
+  for (const p of genParts(T)) { const w = whereIs(T, p.id); if (w.at === 'risen') return line(vary(T, 'risen', 2), `${PARTS[p.type].tag}: floor ${w.n}`); }
+  return dedication() || ident();
+}
+// Tower Fallen: one sign-off over the static, if a landing was ever powered
+export function fallenLine(T) {
+  if (!signalClear(T)) return null;
+  const id = vary(T, 'fallen', 2);
+  return said(T, { id, tag: '', text: LINES[id] });
+}
+
+// ---------------------------------------------------------------- the caption pager
+// Wrap a caption to maxW (px at 1x; `width` measures a string at 1x) and cut it
+// into pages of `per` lines. Each page's share of the recording by its length.
+export function captionPages(s, maxW, width, per = 2) {
+  const lines = [];
+  let cur = '';
+  for (const w of String(s).split(' ')) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (cur && width(t) > maxW) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  const pages = [];
+  for (let i = 0; i < lines.length; i += per) pages.push(lines.slice(i, i + per));
+  const total = lines.join(' ').length || 1;
+  return pages.map((p) => ({ lines: p, share: p.join(' ').length / total }));
+}
+// how long each page shows for a recording of `dur` seconds (at least 1.2 s a page)
+export const pageTimes = (pages, dur) => pages.map((p) => Math.max(1.2, p.share * dur));

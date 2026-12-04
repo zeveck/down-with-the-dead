@@ -118,11 +118,12 @@ export function weaponReach(fd) {
 
 // a free spot on the floor in this room: clear of features, doors (DOOR_CLEAR: an
 // open door's leaf never covers it, request 83), props, loot and other items
+// (avoid: more x's to keep clear of; the convoy's parts use it)
 const DOOR_CLEAR = 30;
-function spotIn(fd, room, rng, near = null) {
+export function spotIn(fd, room, rng, near = null, avoid = []) {
   const r = fd.rooms[room];
   if (!r) return null;
-  const taken = [...fd.items.map((q) => q.x), ...fd.loot.map((q) => q.x), ...fd.lockers.map((q) => q.x), ...fd.survivors.map((q) => q.x), ...(fd.traps || []).map((q) => q.x)];
+  const taken = [...fd.items.map((q) => q.x), ...fd.loot.map((q) => q.x), ...fd.lockers.map((q) => q.x), ...fd.survivors.map((q) => q.x), ...(fd.traps || []).map((q) => q.x), ...avoid];
   const bad = (x) => r.features.some((f) => Math.abs(f.x - x) < 26) || r.props.some((p) => p.solid && x > p.x0 - 8 && x < p.x1 + 8)
     || x < r.x0 + DOOR_CLEAR || x > r.x1 - DOOR_CLEAR || taken.some((t) => Math.abs(t - x) < 12) || (fd.drums || []).some((d) => Math.abs(d.x - x) < 14)
     || (r.grateXs || []).some((g) => Math.abs(g - x) < 12);
