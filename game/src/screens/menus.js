@@ -18,7 +18,7 @@ import { hintsOn, setHints } from '../settings.js';
 import { cosmetic as cr } from '../rng.js';
 import { respawnsActive } from '../respawn.js';
 import { titleCorner, drawTitleCorner } from './app.js';
-import { roofLine, fallenLine, carriedBy } from '../convoy.js';
+import { roofLine, fallenLine, carriedBy, commitReveal, boardLine } from '../convoy.js';
 import { say, drawOnAir, STRIP_W, STRIP_H } from '../onair.js';
 import { spanner, PART_COL } from '../convoyart.js';
 
@@ -288,11 +288,11 @@ export class RoofScreen {
     const app = this.app, l = roofLine(app.tower, app.slot);
     if (!l) return false;
     app.save();
-    if (l.board) {
-      app.open('convoy', { auto: true, onClose: () => { this.t = 0; this.lastPress = -1; } });
-      if (l.id) say(l);
-      return true;
-    }
+    const board = (b) => { app.open('convoy', { auto: true, onClose: () => { this.t = 0; this.lastPress = -1; } }); if (b.id) say(b); };
+    if (l.board) { board(l); return true; }
+    // her reveal was cut short in play: she says it again here; once it has played through she has
+    // introduced herself, and the board opens (if the Roof is still up)
+    if (l.reveal) { say(l, { onEnd: (ok) => { if (!ok || !commitReveal(app.tower, app.slot)) return; const b = boardLine(app.tower); app.save(); if (b && app.screen === this) board(b); } }); return false; }
     say(l);
     return false;
   }
@@ -837,7 +837,8 @@ export class EndScreen {
     if (this.won) {
       const ox = painting('street-dawn');
       // the survivors walk out of the doors into the dawn
-      T.alive().forEach((c, i) => {
+      // (with vehicles in the convoy the crew drove off in the last one: nobody walks out again)
+      if (!(T.stats.convoy && T.stats.convoy.vehicles > 0)) T.alive().forEach((c, i) => {
         const k = Math.min(1, Math.max(0, (this.t - i * 0.5) / 4));
         const x = ox + 300 + (i - 1) * 22 + k * 40 * (i % 2 ? 1 : -1);
         const y = 236 + k * 18;
@@ -867,11 +868,13 @@ export class EndScreen {
     const cv = this.won && T.stats.convoy;
     if (cv) { rows.push(['People out of the city', cv.people]); if (T.parts) rows.push(['Vehicles in the convoy', `${cv.vehicles} of ${cv.of}`]); }
     const px = this.won ? 14 : Math.round(view.W / 2 - 100);
-    drawPanel(px, 62, 200, 20 + rows.length * 13, 0.95);
-    rows.forEach(([a, b], i) => { text(a, px + 12, 72 + i * 13, PAL.grey); text(String(b), px + 188, 72 + i * 13, PAL.white, 'right'); });
+    // Tower Fallen on a phone: the panel a little higher and tighter, so her sign-off strip fits between it and the buttons
+    const tight = !this.won && touchUI(), py = tight ? 54 : 62, lh = tight ? 12 : 13;
+    drawPanel(px, py, 200, (tight ? 18 : 20) + rows.length * lh, 0.95);
+    rows.forEach(([a, b], i) => { text(a, px + 12, py + (tight ? 9 : 10) + i * lh, PAL.grey); text(String(b), px + 188, py + (tight ? 9 : 10) + i * lh, PAL.white, 'right'); });
     this.menu.draw();
-    // her sign-off: under the stats on a desktop; on a phone (the buttons sit there) over the stats while she speaks
-    if (!this.won) drawOnAir(null, touchUI() ? 62 : 162, this.t);
+    // her sign-off: under the stats, above the buttons
+    if (!this.won) drawOnAir(null, tight ? 148 : 162, this.t);
   }
 
 }

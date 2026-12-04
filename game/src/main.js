@@ -28,7 +28,7 @@ import { HERO_INFO } from './workshop.js';
 import { route as graphRoute, buildGraph, checkFloor } from './graph.js';
 import { emptyDelta } from './floor.js';
 import { winBonus, rules as respawnRules, respawnsActive } from './respawn.js';
-import { newSlotConvoy, slotConvoy, stow, recordWin, vehicleStatus, tally, whereIs, levelOf, genParts, genRadios, carriedBy, learn, PARTS, roofLine, fallenLine, playLine, noteArrival, LINES } from './convoy.js';
+import { newSlotConvoy, slotConvoy, stow, recordWin, vehicleStatus, tally, whereIs, levelOf, genParts, genRadios, carriedBy, learn, PARTS, roofLine, fallenLine, playLine, noteArrival, LINES, moved } from './convoy.js';
 
 async function loadData() {
   const j = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
@@ -91,6 +91,7 @@ const app = {
     else if (n !== 'play' && n !== 'pause' && n !== 'map') { audio.loop('horde-loop', false); audio.loop('vent-crawl', false); }
     else if (prev === 'title') audio.loop('horde-loop', false);
     if (n !== 'play') audio.loop('vent-crawl', false); // play turns it back on while crawling
+    if (n !== 'play') { audio.loop('convoy-radio-hum', false); if (this.play) this.play.humming = false; } // the reception radio's hum never plays under a menu
     // the Overload's charge whine never outlives the screen it charged on (play starts it again if still held)
     if (n !== 'play') this.play?.carry?.clear(); // presses waiting out a hit-stop don't survive a menu
     if (n !== 'play' && this.play?.whining) { this.play.whining = false; audio.loop('overload-charge', false); }
@@ -165,7 +166,7 @@ const app = {
     slot.rack = Array.isArray(data.rack) ? data.rack.filter((id) => ARSENAL[id]) : [];
     slot.rackNew = Array.isArray(data.rackNew) ? data.rackNew.filter((id) => ARSENAL[id]) : [];
     slotConvoy(slot); // a slot from before the getaway: nobody out yet
-    this.slot = slot; this.slotId = Number(id); this.tower = tower; this.play = null;
+    this.slot = slot; this.slotId = Number(id); this.tower = tower; this.play = null; this.mapFlash = null;
     this.bankSynced = tower ? (data.tower.bankSynced ?? tower.stats.banked) : 0;
     applyUnlocks(this.slot);
     return true;
@@ -210,7 +211,7 @@ const app = {
     seed = seed ?? (Number(new URLSearchParams(location.search).get('seed')) || ((Date.now() * 2654435761) >>> 0));
     const kit = this.slot.unlocks.kit;
     crewIds = crewIds || this.defaultCrew();
-    this.brokenTower = null;
+    this.brokenTower = null; this.mapFlash = null; // (a radio tip's flash belongs to the tower it was for)
     this.tower = new Tower({ seed, height, firstTower: first, crew: crewIds, ...this.data });
     // the Tower may predate the crew list: make sure the crew is what was picked
     const T = this.tower;
@@ -229,7 +230,7 @@ const app = {
     return ids;
   },
   toRoof() { this.play = null; this.setScreen(new RoofScreen(this)); },
-  toTitle() { this.play = null; this.setScreen(new TitleScreen(this)); this.screen.started = true; },
+  toTitle() { this.play = null; this.mapFlash = null; this.setScreen(new TitleScreen(this)); this.screen.started = true; },
   // a refused save asks first: quitting then loses what wasn't saved
   saveAndQuit() {
     if (this.save() || !this.slotId) { this.toTitle(); return; }
@@ -290,7 +291,7 @@ const app = {
   },
   // Kilowatt on the air (onair.js): her lines queue and never overlap; the screens draw the ON AIR strip
   air: onair.air,
-  dj(line) { return onair.say(line); },
+  dj(line, o) { return onair.say(line, o); },
   // never mid-death, mid-Overload scan or mid-outro: those beats play out to
   // Signal Lost / The Street (a pause there could save a survivor with 0 hearts)
   pause() { if (this.play && this.screen === this.play && !this.play.busy()) { window.gameReport?.snapshot?.(); this.setScreen(new PauseScreen(this)); } },
@@ -509,6 +510,7 @@ window.__game = {
     let ids = genParts(T).filter((q) => whereIs(T, q.id).at === 'spot').map((q) => q.id);
     if (Array.isArray(which)) ids = ids.filter((id) => which.includes(id)); else if (typeof which === 'number') ids = ids.slice(0, which);
     for (const id of ids) { (c.parts ||= []).push(id); learn(T, id, 3); }
+    moved(T);
     if (f) f.parts = f.parts.filter((q) => !ids.includes(q.id));
     return c.parts.slice();
   },
@@ -523,8 +525,10 @@ window.__game = {
   // the Roof as after an arrival: kind 'new' | 'alive' | 'death' (crewId for a death), stowed / ready lists
   roofArrival(a = { kind: 'alive' }) { need(); if (app.tower.out) app.tower.backOnRoof(); noteArrival(app.tower, a); app.toRoof(); return this.state().screen; },
   // bank parts straight down the hatch (ids, or how many; default all), power a landing, reveal
-  bankParts(which = null) { need(); const T = app.tower; let ids = genParts(T).map((q) => q.id).filter((id) => whereIs(T, id).at === 'spot'); if (Array.isArray(which)) ids = ids.filter((id) => which.includes(id)); else if (typeof which === 'number') ids = ids.slice(0, which); for (const id of ids) T.convoy.banked.push(id); return T.convoy.banked.slice(); },
+  bankParts(which = null) { need(); const T = app.tower; let ids = genParts(T).map((q) => q.id).filter((id) => whereIs(T, id).at === 'spot'); if (Array.isArray(which)) ids = ids.filter((id) => which.includes(id)); else if (typeof which === 'number') ids = ids.slice(0, which); for (const id of ids) T.convoy.banked.push(id); moved(T); return T.convoy.banked.slice(); },
   powerLanding(n = 5, reveal = true) { need(); const T = app.tower; if (!T.landingsPowered.includes(n)) T.landingsPowered.push(n); T.deepest = Math.max(T.deepest, n); if (reveal && T.parts) { T.convoy.revealed = true; app.slot.convoy.met = true; } return T.landingsPowered.slice(); },
+  // the next survivor dies on `floor` (in room `room`) carrying parts (ids; default the first still at its spot): a risen body with them
+  dieWithParts(floor = 6, room = 2, ids = null) { need(); const T = app.tower; if (app.play) { app.play.leaveFloor(); app.play = null; } if (!T.out) T.sendOut(T.nextUp().id); const c = T.crewById(T.out.crewId); ids = ids || genParts(T).filter((q) => whereIs(T, q.id).at === 'spot').slice(0, 1).map((q) => q.id); (c.parts ||= []).push(...ids); moved(T); const r = T.fd(floor).rooms[room]; T.reachFloor(floor); T.death({ floor, roomId: room, x: (r.x0 + r.x1) / 2, killer: 'Runner' }); const rz = T.floors[floor].risen.at(-1); return { floor, room: rz.roomId, x: rz.x, parts: rz.parts }; },
   openBoard(page = 0) { need(); if (app.screen?.name !== 'roof') app.toRoof(); app.open('convoy', { page }); return this.state().screen; },
   // the ending from here: stows nothing more, plays the convoy scene then the stats
   winNow() { need(); const T = app.tower; if (!T.out) T.sendOut(T.nextUp().id); app.win(); return this.state().screen; },

@@ -24,8 +24,8 @@ import { BOSSES } from '../mobs.js';
 import { bankRound } from '../respawn.js';
 import { radioIntel, intelText, drawFloorStrip } from './map.js';
 import { drawFloorConvoy, drawReadyPlate, spanner, PART_COL } from '../convoyart.js';
-import { playLine, carriedBy, SFX, VEHICLE_PAY, TUNE_S } from '../convoy.js';
-import { drawOnAir, onAir, STRIP_H, STRIP_W } from '../onair.js';
+import { playLine, commitReveal, carriedBy, SFX, VEHICLE_PAY, TUNE_S } from '../convoy.js';
+import { drawOnAir, onAir, STRIP_H, stripW } from '../onair.js';
 const CCTV_S = 4.5; // how long the cameras' feed stays up
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
@@ -163,12 +163,13 @@ export class PlayScreen {
     f.events.length = 0;
     this.ambience(dt);
     this.radioHum();
-    if (this.plate && (this.plate.t += dt) >= this.plate.life) this.plate = null;
+    // the READY plate never covers someone's speech bubble: it waits (or steps aside) until the bubble has gone
+    if (this.plate && !this.fx.bubbles.length && (this.plate.t += dt) >= this.plate.life) this.plate = null;
     // the siege's last five seconds beep
     const sl = f.siegeLeft?.();
     if (sl !== null && sl !== undefined && sl <= 5 && sl > 0) { const n = Math.ceil(sl); if (n !== this.lastBeep) { this.lastBeep = n; audio.sfx('turret-beep', { vary: false, rate: n <= 2 ? 1.5 : 1.2, vol: 1.1 }); } }
     this.fx.update(dt);
-    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner || onAir(); // (Kilowatt's ON AIR strip counts as a banner) // a quip or a banner goes first: the quieter toasts wait for it
+    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner; // a quip or a banner goes first: the quieter toasts wait for it (never for Kilowatt: they stack under her strip) // a quip or a banner goes first: the quieter toasts wait for it
     for (const t of this.toasts) if (!(talking && TOAST_WAITS.includes(t.kind))) t.life -= dt;
     if (this.cctv && (this.cctv.t += dt) > CCTV_S) this.cctv = null;
     { const m = this.miniRect, p = pointer.up; if (m && p && p.x >= m.x0 && p.x <= m.x1 && p.y >= m.y0 && p.y <= m.y1) { pointer.up = null; this.app.openMap(); return; } }
@@ -199,7 +200,7 @@ export class PlayScreen {
   convoyEvent(e) {
     const T = this.tower, slot = this.app.slot;
     if (e.t === 'partsStowed') { this.app.dj?.(playLine(T, slot, { t: 'stow', stowed: e.ids, ready: e.ready })); this.app.save?.(); }
-    else if (e.t === 'vehicleReady') { this.plate = { vehicle: e.vehicle, text: e.text, sub: `+${VEHICLE_PAY} supplies`, t: 0, life: 3 }; this.fx.shake?.(2); }
+    else if (e.t === 'vehicleReady') { this.plate = { vehicle: e.vehicle, text: e.text, sub: `+${VEHICLE_PAY} supplies`, t: 0, life: 3 }; this.fx.shake?.(2); } // (it steps aside for a speech bubble: update)
     else if (e.t === 'lastCall') this.app.dj?.(playLine(T, slot, { t: 'lastCall' }));
     else if (e.t === 'tuned') {
       this.app.dj?.(playLine(T, slot, { t: 'tune', res: e.res }));
@@ -419,7 +420,9 @@ export class PlayScreen {
         const banked = T.powerLanding(n);
         f.ctx.landingPowered = true;
         this.toast('Elevator connected to the roof', 'good');
-        this.app.dj?.(playLine(T, this.app.slot, { t: 'fuse' })); // the first fuse: Kilowatt's reveal
+        // the first fuse: Kilowatt's reveal. She has introduced herself only once it has played through
+        // (cut short by a death, a pause, the map or a ride up, she says it again on the next Roof)
+        this.app.dj?.(playLine(T, this.app.slot, { t: 'fuse' }), { onEnd: (ok) => { if (ok && commitReveal(T, this.app.slot)) this.app.save?.(); } });
         if (banked) this.toast(`${banked} supplies banked`, 'good');
         audio.sfx('elevator-ding'); audio.sfx('rescue-fanfare', { vol: 0.7 });
         this.app.save?.();
@@ -525,7 +528,7 @@ export class PlayScreen {
     if (this.bossCard) { const h = this.floor.hero, Z = this.zoom(), bz = this.floor.bossZ || h; drawBossCard(this.bossCard, view.W, Math.round((bz.x - this.cam.x) * Z), Math.round((this.floorY() + (bz.ceiling ? 40 : bz.y - 24)) * Z)); return; }
     this.drawHud();
     if (this.cctv) this.drawCctv();
-    if (this.plate && !this.outro) drawReadyPlate(this.plate, view.W / 2, onAir() ? 92 : 64, textWidth);
+    if (this.plate && this.plate.t > 0 && !this.fx.bubbles.length && !this.outro) drawReadyPlate(this.plate, view.W / 2, onAir() ? 92 : 64, textWidth);
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {
@@ -769,11 +772,11 @@ export class PlayScreen {
     // a boss fight: its health bar and the seal's countdown (top centre)
     drawBossBar(f.bossInfo?.(), this.app.touch, f.t);
     // toasts, stacked, under the top bar
-    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner || onAir(); // (Kilowatt's ON AIR strip counts as a banner)
+    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner; // a quip or a banner goes first: the quieter toasts wait for it (never for Kilowatt: they stack under her strip)
     // stacked under the top bar, stepping down past any world sign they'd cover
     const Z = this.zoom(), signs = signBoxes.map((b) => ({ x0: b.x0 * Z, x1: b.x1 * Z, y0: b.y0 * Z, y1: b.y1 * Z }));
     // Kilowatt on the air: her strip sits where the toasts start (they wait, or stack under it)
-    const aired = !this.dying && !this.outro && drawOnAir(this.app.touch ? null : Math.min(Math.round(view.W / 2 - STRIP_W / 2), view.W - 108 - STRIP_W), 36, f.t); // clear of the mini map
+    const aired = !this.dying && !this.outro && drawOnAir(this.app.touch ? null : Math.min(Math.round(view.W / 2 - stripW() / 2), view.W - 108 - stripW()), 36, f.t); // clear of the mini map
     let ty = aired ? 36 + STRIP_H + 3 : 36;
     this.toasts.filter((t) => !(talking && TOAST_WAITS.includes(t.kind))).forEach((t) => {
       const a = Math.min(1, t.life / 0.3);

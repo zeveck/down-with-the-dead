@@ -14,8 +14,8 @@ import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, 
 const LY = () => { const T = touchUI(), h = T ? TAP() : 0; return T ? { tabH: h, top: h + 2, rowH: h, deskY: 151, musicY: 152 + h + 2, padsY: 152 + h + 3, padH: h, metersTop: 152 + h + 3 } : { tabH: 14, top: 20, rowH: 16, deskY: 151, musicY: 172, padsY: 170, padH: 30, metersTop: 170 }; };
 import { A, im, item, tile, bg, ui as uiArt } from '../assets.js';
 import { drawFrame, anim, frameAt, portrait, handPoint, charDef } from '../sprites.js';
-import { drawVehicle } from './convoy.js';
-import { drawStrip, pagesOf, capScale, STRIP_W } from '../onair.js';
+import { drawVehicle, drawCivilian } from './convoy.js';
+import { drawStrip, pagesOf, capScale, stripW } from '../onair.js';
 import { pageTimes, fragmentText } from '../convoy.js';
 import { drawPart } from '../convoyart.js';
 import { audio } from '../audio.js';
@@ -738,7 +738,7 @@ function radioShow(pad) {
     const key = id.slice(3), stat = /^frag/.test(key) ? 2 : 0;
     const tag = TAG_SAMPLE[key] ?? TAG_SAMPLE[key.replace(/-\d+$/, '')] ?? '';
     const txt = stat ? fragmentText(key, 4 - stat) : pad.line || '';
-    const scale = capScale(), pages = pagesOf(txt, scale), times = pageTimes(pages, pad.dur);
+    const scale = capScale(), pages = pagesOf(txt, scale, key), times = pageTimes(pages, pad.dur);
     const dur = Math.max(pad.dur, times.reduce((a, b) => a + b, 0)) + 1.5;
     return {
       dur,
@@ -750,7 +750,7 @@ function radioShow(pad) {
         // the strip at 1x screen pixels, as in the game (the stage itself is drawn at 2x)
         const g = ctx2d(); g.save(); g.scale(1 / S2, 1 / S2);
         const room = (st.SW - 74) * S2;
-        drawStrip({ text: txt, tag, pages, times, t: Math.min(t, dur - 1.5), scale, static: stat }, Math.max(2, Math.round((room - STRIP_W) / 2)), LY().top + 2 - TOP, t);
+        drawStrip({ id: key, text: txt, tag, pages, times, t: Math.min(t, dur - 1.5), scale, static: stat, w: stripW() }, Math.max(2, Math.round((room - stripW()) / 2)), LY().top + 2 - TOP, t);
         g.restore();
       },
     };
@@ -783,7 +783,7 @@ function radioShow(pad) {
         rect(X - 1, y - 5, 3, 3, open && Math.floor(t * 8) % 2 === 0 ? '#7bd84a' : '#24402a');
         if (t < 0.4) drawPart('A1', X, y + 6 + t * 20);
       } else if (id === 'convoy-cheer') {
-        ['deuce~1', 'mags~2', 'whisper~1', 'kaboom~2', 'patch~1'].forEach((h, i) => drawFrame(h, 'idle', 0, st.cx - 36 + i * 18, FY - Math.round(Math.abs(Math.sin(t * 7 + i * 1.3)) * 5), i % 2 ? 1 : -1));
+        ['deuce~1', 'mags~3', 'whisper~1', 'kaboom~2', 'patch~1'].forEach((h, i) => drawCivilian(h, 'idle', 0, st.cx - 36 + i * 18, FY - Math.round(Math.abs(Math.sin(t * 7 + i * 1.3)) * 5), i % 2 ? 1 : -1));
       } else {
         const n = id === 'convoy-tally-hit' ? 22 : Math.min(22, Math.floor(t * 12));
         const big = id === 'convoy-tally-hit' && t < 0.25;

@@ -10,11 +10,11 @@
 import { text, rect, frame, PAL, view, ctx2d, textWidth, img } from '../render.js';
 import { input } from '../input.js';
 import { Board, pointer, drawPanel, tapH, touchUI, TAP, promptLine, PressGate } from '../ui.js';
-import { item, ui as uiArt, bg } from '../assets.js';
-import { drawFrame, anim, frameAt } from '../sprites.js';
+import { item, ui as uiArt, bg, im } from '../assets.js';
+import { drawFrame, anim, frameAt, charDef, sheetOf } from '../sprites.js';
 import { audio } from '../audio.js';
 import { backdrop } from './front.js';
-import { lookOf, lookCount } from '../newcomers.js';
+import { lookOf } from '../newcomers.js';
 import { HEIGHT_NAMES } from '../consts.js';
 import { cosmetic as cr } from '../rng.js';
 import { drawPart, spanner, PART_COL } from '../convoyart.js';
@@ -61,7 +61,7 @@ export function drawVehicle(artId, x, baseY, o = {}) {
       for (let pass = 0; ; pass++) { const open = ws.map((_, i) => i).filter((i) => room[i] > pass); if (left < open.length) { wi = open[left]; lap = pass; break; } left -= open.length; }
       const [wx, wy, ww, whh] = ws[wi];
       g.save(); g.beginPath(); g.rect(x + wx, top + wy, ww, whh); g.clip();
-      drawFrame(id, 'idle', 0, x + wx + 4 + lap * 6, top + wy + Math.min(whh, 9) + 17, 1);
+      drawCivilian(id, 'idle', 0, x + wx + 4 + lap * 6, top + wy + Math.min(whh, 9) + 17, 1);
       g.restore();
     });
   }
@@ -85,13 +85,17 @@ export class ConvoyBoardScreen {
     this.back = () => { back(); onClose?.(); };
     const T = app.tower;
     // focus starts on the first unfinished slot
-    const first = vehicleStatus(T).flatMap((v) => v.ids).find((id) => slotStatus(T, id).state !== 'banked');
+    const first = vehicleStatus(T).flatMap((v) => v.ids).find((id) => slotStatus(T, id, true).state !== 'banked');
     this.board.focus = first ? `slot:${first}` : 'page';
     // the board opening; static until a relay landing is powered
-    audio.sfx(signalClear(T) ? 'map-open' : 'radio-static', { vary: false, vol: 0.6, max: 1 });
+    audio.sfx(this.clear ? 'map-open' : 'radio-static', { vary: false, vol: 0.6, max: 1 });
   }
   get T() { return this.app.tower; }
-  get clear() { return signalClear(this.T); }
+  // the rows show once a landing is powered, or from the start on a slot that has met her
+  // (a later tower: the vehicles and the floor ranges are known; she is only out of range)
+  get met() { return !!slotConvoy(this.app.slot).met; }
+  get clear() { return signalClear(this.T) || this.met; }
+  get inRange() { return signalClear(this.T); }
   rows() { return vehicleStatus(this.T); }
   setPage(p) { this.page = p; this.board.focus = 'page'; audio.sfx('ui-move', { vary: false }); }
   layout() {
@@ -122,7 +126,7 @@ export class ConvoyBoardScreen {
     if (pointer.down) { const it = this.board.items.find((q) => q.part && pointer.down.x >= q.x && pointer.down.x <= q.x + q.w && pointer.down.y >= q.y && pointer.down.y <= q.y + q.h); if (it) this.board.focus = it.id; }
   }
   drawSlot(id, r, f) {
-    const T = this.T, st = slotStatus(T, id), p = partById(T, id);
+    const T = this.T, st = slotStatus(T, id, this.met), p = partById(T, id);
     const cx = Math.round(r.x + r.w / 2), cy = Math.round(r.y + r.h / 2);
     const col = { banked: PAL.green, carried: PAL.yellow, risen: '#c070ff', dropped: '#c070ff', known: PART_COL, empty: '#3a4258' }[st.state];
     rect(cx - 10, cy - 10, 20, 20, '#0e1220'); frame(cx - 10, cy - 10, 20, 20, col);
@@ -168,8 +172,8 @@ export class ConvoyBoardScreen {
       text(v.name.toUpperCase(), L.px + 156, y + 4, v.done ? PAL.green : PAL.white, 'left', PAL.ink, 1, L.touch);
       text(v.done ? `${v.seats} seats: READY` : `${v.seats} seats`, L.px + L.pw - 8, y + 4, v.done ? PAL.green : PAL.grey, 'right', PAL.ink, 1, L.touch);
       // one status line: the focused slot's, else the first part still missing
-      const id = v.ids.includes(focus) ? focus : v.ids.find((q) => slotStatus(T, q).state !== 'banked') || v.ids[0];
-      const st = slotStatus(T, id);
+      const id = v.ids.includes(focus) ? focus : v.ids.find((q) => slotStatus(T, q, this.met).state !== 'banked') || v.ids[0];
+      const st = slotStatus(T, id, this.met);
       const col = { banked: PAL.green, carried: PAL.yellow, risen: '#c070ff', dropped: '#c070ff', known: PART_COL, empty: PAL.grey }[st.state];
       const sy = y + ROW_H - 13;
       let s = `${st.name}: ${st.line}`;
@@ -200,6 +204,8 @@ export class ConvoyBoardScreen {
     this.drawHeader(L);
     if (this.page === 0) this.drawConvoy(L); else this.drawStats(L);
     this.board.draw();
+    // a later tower before its first landing: she is out of range (bottom left, beside the buttons)
+    if (this.page === 0 && this.clear && !this.inRange) { const y = L.by + Math.round((L.bh - 16) / 2); text("Kilowatt's out of range:", L.px + 4, y, PAL.cyan, 'left', PAL.ink, 1, L.touch); text('power a relay landing to hear her', L.px + 4, y + 9, PAL.cyan, 'left', PAL.ink, 1, L.touch); }
     drawOnAir(L.px, 218, this.t); // reveal-2, when the board opens by itself
   }
 }
@@ -207,7 +213,40 @@ export class ConvoyBoardScreen {
 // ---------------------------------------------------------------- the convoy scene
 const KERB = 238, LANE = 246, PARK = { amb: 88, van: 192, bus: 295 }, KVAN_X = 440, KW_X = 442, KW_Y = 252;
 const GAP = { amb: 0.25, van: 0.2, bus: 0.08 };
-const CIV_TYPES = ['deuce', 'mags', 'whisper', 'kaboom', 'patch'];
+// civilians: the newcomer recolours of the hero sprites, never one with green on it (a green hat or
+// jacket reads as a zombie at this size), and unarmed: the weapon-mask pixels are taken out
+const CIVS = ['deuce~1', 'mags~1', 'whisper~1', 'kaboom~1', 'patch~1', 'deuce~2', 'mags~3', 'whisper~2', 'kaboom~2', 'patch~2', 'deuce~3', 'mags~4', 'whisper~3', 'kaboom~3', 'patch~3', 'deuce~5', 'mags~5', 'whisper~5', 'patch~5'];
+const unarmed = new Map();
+function civSheet(id) {
+  if (unarmed.has(id)) return unarmed.get(id);
+  const def = charDef(id), src = sheetOf(id), mask = def?.maskSheet ? im(`sprites/${def.maskSheet}`) : null;
+  if (!src) return null;
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  if (mask && mask.width) {
+    try {
+      const mc = document.createElement('canvas'); mc.width = src.width; mc.height = src.height;
+      const mg = mc.getContext('2d'); mg.drawImage(mask, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height), m = mg.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 0; i < m.length; i += 4) if (m[i] > 0 && m[i + 3] > 0) d.data[i + 3] = 0;
+      g.putImageData(d, 0, 0);
+    } catch { /* drawn as they are */ }
+  }
+  unarmed.set(id, c);
+  return c;
+}
+// one unarmed frame, feet on (x, feetY)
+export function drawCivilian(id, animName, fi, x, feetY, face = 1, breathe = 0) {
+  const def = charDef(id), sheet = civSheet(id);
+  if (!def || !sheet) return false;
+  const an = def.animations[animName] || def.animations.idle;
+  const [fx, fy, fw, fh] = an.frames[Math.min(fi, an.frames.length - 1)], ax = an.anchorX ?? fw / 2;
+  const g = ctx2d();
+  g.save(); g.translate(Math.round(x), Math.round(feetY) - (def.feetRow + 1) + breathe); g.scale(face, 1);
+  g.drawImage(sheet, fx, fy, fw, fh, -ax, 0, fw, fh);
+  g.restore();
+  return true;
+}
 const WAVE = [0, 1, 2, 1, 2, 1, 0];
 export class ConvoySceneScreen {
   // res: convoy.recordWin's result ({ people, seats, crew, vehicles, of, ids, total, line }); then(): on to the stats
@@ -220,7 +259,7 @@ export class ConvoySceneScreen {
     // civilians: one per seat of the vehicles that run, waiting on the road by her van
     const n = this.vehicles.filter((v) => v.done).reduce((a, v) => a + v.seats, 0);
     this.civs = [];
-    for (let i = 0; i < n; i++) { const hero = CIV_TYPES[i % CIV_TYPES.length], look = 1 + ((i * 7 + 3) % Math.max(1, lookCount(hero))); this.civs.push({ id: `${hero}~${look}`, hero, x: 130 + ((i * 37) % 300), y: 252 + ((i * 5) % 11), face: i % 2 ? 1 : -1, to: null, in: false, ph: i * 0.37 }); }
+    for (let i = 0; i < n; i++) { const id = CIVS[(i * 7 + 3) % CIVS.length], hero = id.split('~')[0]; this.civs.push({ id, hero, civ: true, x: 130 + ((i * 37) % 300), y: 252 + ((i * 5) % 11), face: i % 2 ? 1 : -1, to: null, in: false, ph: i * 0.37 }); }
     // the crew who made it, out of the doors at the left
     this.crew = T.alive().map((c, i) => ({ id: lookOf(c), hero: c.hero, x: 20 + i * 3, y: 254 + ((i * 4) % 8), tx: 72 + i * 15, to: null, in: false, face: 1, ph: i * 0.5 }));
     this.kw = { x: KW_X, y: KW_Y, in: false, to: null };
@@ -304,7 +343,7 @@ export class ConvoySceneScreen {
     const g = ctx2d(), W = view.W, ox = Math.round((W - 600) / 2), t = this.t;
     const b = bg('street-convoy');
     if (b) img(b, ox, 0); else { rect(0, 0, W, 270, '#2a2438'); rect(0, 238, W, 32, '#1a1c26'); }
-    const person = (p, moving) => { if (p.in) return; if (moving) drawFrame(p.id, 'run', frameAt(anim(p.hero, 'run'), t * 0.9 + p.ph), ox + p.x, p.y, p.face); else drawFrame(p.id, 'idle', 0, ox + p.x, p.y, p.face, { breathe: Math.floor(t * 1.6 + p.ph) % 2 }); };
+    const person = (p, moving) => { if (p.in) return; if (p.civ) { if (moving) drawCivilian(p.id, 'run', frameAt(anim(p.hero, 'run'), t * 0.9 + p.ph), ox + p.x, p.y, p.face); else drawCivilian(p.id, 'idle', 0, ox + p.x, p.y, p.face); return; } if (moving) drawFrame(p.id, 'run', frameAt(anim(p.hero, 'run'), t * 0.9 + p.ph), ox + p.x, p.y, p.face); else drawFrame(p.id, 'idle', 0, ox + p.x, p.y, p.face, { breathe: Math.floor(t * 1.6 + p.ph) % 2 }); };
     // parked and leaving vehicles, left to right; the ones left at the kerb greyed, their missing part named
     const drawV = (v) => { const moving = v.pull != null && v.pull > 0.3; drawVehicle(v.art, ox + v.x, v.y, { grey: !v.done, roll: v.roll, lights: v.lights, siren: v.siren, heads: v.heads, bounce: v.lights && !moving && Math.floor(t * 9) % 2 ? 1 : 0 }); };
     for (const v of this.vehicles) if (!v.gone && v.pull == null) drawV(v);

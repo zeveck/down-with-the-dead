@@ -15,6 +15,7 @@ import { HERO_INFO, unlockedHeroes } from '../workshop.js';
 import { SECRET } from '../crew.js';
 import { slotLine } from '../main.js';
 import { pwa } from '../pwa.js';
+import { bestText } from '../convoy.js';
 
 const backPressed = () => input.pressed('back') || (input.pressed('pause') && !input.pressed('back'));
 // what an overlay draws behind itself: the frozen game (from pause) or title-art
@@ -165,7 +166,7 @@ export class TowerSelectScreen {
     const W = view.W, cx = W / 2, gap = Math.min(150, (W - 60) / 3);
     const out = TOWERS.map((T, i) => {
       const x = Math.round(cx + (i - 1) * gap);
-      return { id: `t-${T.k}`, label: `${T.name}: ${T.n} floors`, x: x - 40, y: BASE - T.h - 16, w: 80, h: T.h + 44, tower: T, act: () => this.app.startTower(T.k, this.crew), draw: (r, f, d) => this.drawTower(r, f, d) };
+      return { id: `t-${T.k}`, label: `${T.name}: ${T.n} floors`, x: x - 40, y: BASE - T.h - 16, w: 80, h: T.h + 44, tower: T, step: gap, act: () => this.app.startTower(T.k, this.crew), draw: (r, f, d) => this.drawTower(r, f, d) };
     });
     const n = this.crew.length, cw = 88; // room for "5 hearts" clear of the rivets
     // the way back's box sits bottom right; the crew centre in what's left when they'd reach it
@@ -207,6 +208,10 @@ export class TowerSelectScreen {
     const s = this.app.slot, best = prefs.records.deepest[T.k];
     const beat = s.towersBeaten[T.k];
     text(beat ? `Beaten ${beat}x` : best ? `Best: floor ${best}` : 'Not tried', x, base + 24, beat ? PAL.green : '#7a8098', 'center');
+    // the best convoy out of this height (the getaway)
+    const cb = s.convoy && s.convoy.best && s.convoy.best[T.k];
+    // (in full where the columns are 150 px apart, else without the last word, the same for all three)
+    if (cb) { const full = bestText(cb); text((r.step || 120) >= 150 ? full : full.replace(/ vehicles$/, ''), x, base + 33, '#9ae8ff', 'center'); }
     if (T.k === this.rec) {
       const by = top - 30 + Math.round(Math.sin(this.t * 4));
       const s2 = 'RECOMMENDED', bw = textWidth(s2) + 8;

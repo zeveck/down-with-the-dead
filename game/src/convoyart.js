@@ -95,6 +95,12 @@ export function drawFloorConvoy(f, cam, oy, t) {
     for (const r of [4 + k * 7, 8 + k * 7]) for (let a = -1.1; a <= 1.1; a += 0.2) { rect(tx + Math.round(Math.sin(a) * r), ty - Math.round(Math.cos(a) * r) + 1, 1, 1, PAL.cyan); }
     g.globalAlpha = 1;
   }
+  // a risen body carrying parts: a small spanner over it (as on the map), so the player can tell which body has them
+  for (const z of f.zombies || []) {
+    if (!z.risenOf || !(z.risenOf.parts || []).length || z.vent !== null || !vis(z.x) || !lit(z.x)) continue;
+    const X = sx(z.x), y = oy + Math.round(z.y - z.h) - 12 + Math.round(Math.sin(t * 4 + z.x) * 1.2);
+    rect(X - 4, y - 1, 9, 9, 'rgba(8,10,18,0.7)'); spanner(X - 2, y, 1, Math.floor(t * 3) % 3 === 0 ? PAL.white : PART_COL);
+  }
   // parts: a cool blue-white pillar of light, the part bobbing in it, a small spanner over it
   for (const p of f.parts) {
     if (!vis(p.x) || !lit(p.x)) continue;
