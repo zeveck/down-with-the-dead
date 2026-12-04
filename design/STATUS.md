@@ -115,6 +115,10 @@
 107. (typed, about who the voice is) I don't love Vera the cabbie as the voice. I feel more like the voice of the resistance. Hrm.
 108. (typed) Possibly, if you get more parts, she can save more people. YOU can get out on foot, sure, but you can save more people and make a bigger difference with more vehicles?
 109. (typed, approving #2 as discussed: a pirate radio DJ as the voice of the resistance, a convoy that grows with each vehicle fixed, people saved as the tally, on foot still a win; about $8-12 of a fresh $20) Proceed then publish.
+110. (typed) Mama Static isn't a great name. something cooler.
+111. (typed) Hrm. Kilowatt and Deadline. What would their lines be?
+112. (typed, about the reveal line) this is alittle too mechanical / AI and not game enoughy
+113. (typed, choosing the "caller on line one" reveal) I like 1. a lot We need all her lines to feel like they go with that. re-recording to get great lines is fine. We'll use Kilowatt.
 
 ## Settings
 

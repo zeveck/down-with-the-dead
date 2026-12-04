@@ -206,3 +206,26 @@ The newcomers' looks are recolours in code (newcomers.js LOOKS, sprites.js), no 
 
 Running total (flat rates): $51.95 + $0.62 = **$52.57**
 
+
+## The getaway: Kilowatt and the convoy (2026-12-04, issue #2)
+
+Its own $20 budget. Details per file: .gamegen/handoff/getaway-art.md and getaway-audio.md.
+
+| Asset | File | Tool | Tries | Est. cost |
+|---|---|---|---|---|
+| Convoy grey-box and scene mocks | design/mockups/mock-convoy-* | Pillow | — | $0 |
+| Kilowatt mock | design/mockups/mock-kilowatt.png | imagegen2 medium (anchor-deuce ref) | 1 | $0.08 |
+| Kilowatt sprite + 3-frame wave | sprites/kilowatt/ (32×32), sprites/kilowatt.png | character pipeline, anim8gen (3 frames), Pillow hand pass | 1 each | $0.24 |
+| Kilowatt portrait | ui/portraits/kilowatt.png (64×64), kilowatt-32.png | imagegen2 medium | 1 | $0.08 |
+| Broadcast van (vehicle anchor), ambulance, ice-cream van, bus | items/getaway/vehicle-*.png | imagegen2 medium, wheels cut in Pillow | 1 each | $0.32 |
+| Wheel (2 frames) | items/getaway/vehicle-wheel.png | Pillow | — | $0 |
+| Nine parts | items/getaway/part-*.png (≤16×16) | imagegen2 sheet, Arsenal item pipeline; keys, belt, wheel redrawn in Pillow | 1 | $0.08 |
+| Reception radio | items/getaway/radio.png (14×23) | imagegen2 design, Pillow sprite | 1 | $0.08 |
+| street-convoy backdrop | bg/street-convoy.png (600×270) | nanogen pro 2K 21:9 (street-dawn ref) | 1 | $0.13 |
+| Kilowatt's voice: 38 lines (dj-*) | audio/vo/dj-*.mp3 | audiogen voice, eleven_v4, Jasper Arnold (cibGBHebxgbzkwF6iySQ) | audition 6; first script ("Mama Static", 37 lines) 65; rewritten as Kilowatt 84 | $1.55 |
+| 14 effects (convoy-*) | audio/sfx/convoy-*.mp3 | audiogen sfx | 16 | $1.92 |
+| Ice-cream jingle, convoy outro tune | audio/music/convoy-jingle.mp3, music-convoy-outro.mp3 | audiogen music | 1 each | $0.17 |
+
+Four colours added for this change (magenta ×2, pink, army dark): design/mockups/palette-getaway.png.
+
+Getaway total (flat rates): images $1.01 + audio $3.58 = **$4.59 of $20**. Running total: $52.57 + $4.59 = **$57.16**
