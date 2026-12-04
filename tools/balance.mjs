@@ -5,7 +5,9 @@
 // x1.25 / x1.5, Room swept +3, Overload +5), variant drops (shoppers' +2 on
 // Tall and up), respawn re-walks after each death (refillPlan + respawn() and
 // half restock, the default toggles), the win bonus, and the Workshop's
-// prices; then buys greedily, cheapest first.
+// prices; then buys greedily, cheapest first. The getaway's convoy pay is in:
+// +25 for each vehicle finished (every part of it found and stowed), +3 for
+// a reception radio tuned in with nothing left to find.
 //
 // Kill fraction kf (0.4 / 0.55 / 0.7): the share of the zombies a player
 // kills (the rest are snuck past, and stay). Per height:
@@ -23,12 +25,19 @@ import { Rng, hash } from '../game/src/rng.js';
 import { variantOf, variantDrop } from '../game/src/mobs.js';
 import { refillPlan, respawn, restockList, restockAmount, PAY, chainMult, winBonus, floorExempt } from '../game/src/respawn.js';
 import { CATALOGUE, nextBuy, owned, buy, visible, blocker } from '../game/src/workshop.js';
+import { vehiclesFor, VEHICLE_PAY, RADIO_PAY } from '../game/src/convoy.js';
 
-const N = Number(process.argv[2] || 120);
+const N = Number(process.argv.slice(2).find((a) => /^\d+$/.test(a)) || 120);
 const DATA = loadData();
 const TAKE_CRATE = 0.85;      // crates on the way that get taken
 const CHAIN_P = 0.45;         // a room's kills that come close together (3+ make a chain)
 const OVERLOAD_P = 0.2;       // deaths that are an Overload that kills something
+// vehicle parts on a floor walked that are found and carried to a hatch (they sit off the route, in
+// a room of their own, unlike the crates on the way). The Short target is tight: at 0.6 the median
+// beaten Short lands a few supplies under the 7th purchase (690); at 0.7 it reaches it and the
+// "buys 5-6" target fails. --take=0.7 shows it.
+const TAKE_PART = Number((process.argv.find((a) => a.startsWith('--take=')) || '').slice(7)) || 0.6;
+const TUNE_P = 0.5;           // reception radios on a floor walked that get tuned in
 
 // pay for k kills in one room, maybe chained
 function roomPay(base, k, rng) {
@@ -42,9 +51,9 @@ function roomPay(base, k, rng) {
 // One run. Returns { total, parts } (supplies banked, rounded).
 function run(seed, H, kf, mode) {
   const first = mode === 'short';
-  const g = generateTower({ seed, height: H, ...DATA, firstTower: first, mobs: 1 });
+  const g = generateTower({ seed, height: H, ...DATA, firstTower: first, mobs: 1, parts: 1 });
   const rng = new Rng(hash(seed, 'balance', H, Math.round(kf * 100)));
-  const parts = { crates: 0, floors: 0, landings: 0, kills: 0, elites: 0, bosses: 0, drops: 0, respawned: 0, swept: 0, restock: 0, overload: 0, setpiece: 0, win: 0 };
+  const parts = { crates: 0, floors: 0, landings: 0, kills: 0, elites: 0, bosses: 0, drops: 0, respawned: 0, swept: 0, restock: 0, overload: 0, setpiece: 0, win: 0, convoy: 0 };
   const dead = {}, taken = {};
   let deepest = 0;
   const landings = [];
@@ -118,6 +127,15 @@ function run(seed, H, kf, mode) {
     }
   }
   if (mode !== 'sky') parts.win = winBonus(H);
+  // the convoy (its own stream, so the rolls above never shift): a part found on a
+  // floor walked is stowed at the next landing (or carried out of the doors on a win)
+  {
+    const crng = new Rng(hash(seed, 'balance', 'convoy', H, Math.round(kf * 100)));
+    const stowBy = (n) => (mode !== 'sky' ? true : landings.some((l) => l >= n && l <= lastFloor));
+    const got = new Set(g.parts.filter((p) => p.n <= lastFloor && stowBy(p.n) && crng.chance(TAKE_PART)).map((p) => p.type));
+    for (const v of vehiclesFor(H)) if (v.parts.every((t) => got.has(t))) parts.convoy += VEHICLE_PAY;
+    for (const q of g.radios) if (q.n <= lastFloor && crng.chance(TUNE_P) && g.parts.every((p) => got.has(p.type) && p.n < q.n)) parts.convoy += RADIO_PAY;
+  }
   const total = Math.round(Object.values(parts).reduce((a, b) => a + b, 0));
   return { total, parts };
 }
@@ -162,7 +180,7 @@ for (const kf of KF) {
 
 const total = CATALOGUE.reduce((a, c) => a + c.cost, 0);
 const line = (name, a) => `${name.padEnd(22)} median ${String(med(a)).padStart(5)}   10%-90% ${pct(a, 0.1)}-${pct(a, 0.9)}`;
-console.log(`balance.mjs: ${N} seeds a height and kill fraction; prices total ${total}; win bonus ${winBonus(25)}/${winBonus(50)}/${winBonus(100)}`);
+console.log(`balance.mjs: ${N} seeds a height and kill fraction; convoy pay +${VEHICLE_PAY} a vehicle, +${RADIO_PAY} a spent radio (parts found ${TAKE_PART}, radios tuned ${TUNE_P}); prices total ${total}; win bonus ${winBonus(25)}/${winBonus(50)}/${winBonus(100)}`);
 for (const kf of KF) {
   const o = out[kf];
   console.log(`\nkill fraction ${kf}`);

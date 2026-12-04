@@ -11,6 +11,9 @@
 // landing's fuse box on the way past; in a split room, play the recorded
 // traversal clip (design/solutions); climb to a grate by jumping straight up
 // from under it and pressing Use; take the stairs with Use.
+// Waypoint mode (the caller sets mem.waypoint = { x, what } and passes the route
+// to it instead of to the stairs): to a vehicle part's part of its room, then
+// the landing room, then the exit.
 (function (G) {
   const ROOM_H = 90;
   const regionAt = (room, x) => { for (const g of room.regions) if (x >= g.x0 && x < g.x1) return g.id; return x < room.x0 ? room.regions[0].id : room.regions[room.regions.length - 1].id; };
@@ -152,6 +155,12 @@
       if (f.weapon().melee && !f.found() && ad > 18 && level && h.state !== 'vent') keys.push(dir > 0 ? 'right' : 'left');
       keys.push('fire');
       return { keys: [...new Set(keys)], why: 'fire at ' + z.type };
+    }
+    // ---- waypoint mode (the getaway): in the waypoint's own part of the room, walk to it
+    // (a vehicle part is taken by walking over it; a landing room stows what's carried)
+    if (mem.waypoint && path && path.length === 1 && h.state === 'normal') {
+      if (Math.abs(mem.waypoint.x - h.x) <= 2) return { keys: [], why: 'at the waypoint' };
+      return { keys: moveKeys(f, h, mem.waypoint.x, null, mem), why: `to the waypoint (${mem.waypoint.what})` };
     }
     if (!path || path.length < 2) {
       // no route from here (in the air, mid-creak): keep still, or nudge

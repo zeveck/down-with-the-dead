@@ -2,16 +2,20 @@
 // in Node over the game's own Tower and Floor code: no god mode, deaths and
 // all. A dry run for tools/play-route.js (the browser run with real keys),
 // to see how many lives a tower takes and where the bot gets stuck.
-//   node tools/route-dry.mjs [seed=1234] [height=25] [--first] [--log]
+//   node tools/route-dry.mjs [seed=1234] [height=25] [--first] [--log] [--parts]
+// --parts: waypoint mode (the getaway): on each floor the bot goes to a vehicle
+// part lying there (or the risen body carrying one), then, carrying, into the
+// landing room (the hatch), then the exit. Exit code 1 unless a vehicle is finished.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, makeTower, ScriptInput, STEP, HEROES, Floor } from './lib/sim.mjs';
-import { route } from '../game/src/graph.js';
+import { route, regionAt } from '../game/src/graph.js';
+import { tally, vehicleStatus, carriedBy } from '../game/src/convoy.js';
 import './route-brain.js';
 
 const args = process.argv.slice(2);
 const nums = args.filter((a) => /^\d+$/.test(a)).map(Number);
-const seed = nums[0] ?? 1234, height = nums[1] ?? 25, first = args.includes('--first'), log = args.includes('--log');
+const seed = nums[0] ?? 1234, height = nums[1] ?? 25, first = args.includes('--first'), log = args.includes('--log'), partsMode = args.includes('--parts');
 const T = makeTower(seed, height, first);
 for (const c of T.crew) { c.maxHearts = HEROES[c.hero].hearts * 2; c.hearts = c.maxHearts; }
 const cache = new Map();
@@ -51,7 +55,18 @@ while (t < LIMIT) {
   else if ((decideT -= STEP) <= 0) {
     decideT = 2 * STEP;
     const h = f.hero;
-    const p = h.state === 'normal' || h.state === 'vent' ? route(f.fd, h.def.noVents ? 'u9' : 'std', f.roomAt(h.x), h.x) : null;
+    const kind = h.def.noVents ? 'u9' : 'std';
+    let p = h.state === 'normal' || h.state === 'vent' ? route(f.fd, kind, f.roomAt(h.x), h.x) : null;
+    // waypoint mode: a part on this floor (lying, or on a risen body), else the landing room while carrying
+    mem.waypoint = null;
+    if (partsMode && (h.state === 'normal' || h.state === 'vent')) {
+      const nodeOf = (x) => { const rm = f.fd.rooms[f.roomAt(x)]; return `r${rm.i}:${regionAt(rm, x)}`; };
+      const body = f.zombies.find((z) => z.risenOf && (z.risenOf.parts || []).length);
+      const lr = f.landingRoom;
+      const wp = f.parts[0] ? { x: f.parts[0].x, what: f.parts[0].type } : body ? { x: body.x, what: 'the body with parts' } : lr && carriedBy(f.crew).length ? { x: (lr.x0 + lr.x1) / 2, what: 'the hatch' } : null;
+      const wpath = wp && route(f.fd, kind, f.roomAt(h.x), h.x, nodeOf(wp.x));
+      if (wpath) { p = wpath; mem.waypoint = wp; }
+    }
     let path = p;
     if (h.state === 'vent' && p) path = [`v${h.ventIdx}`, ...p.slice(p.indexOf(`v${h.ventIdx}`) + 1)];
     const d = globalThis.__routeBrain(f, path, mem, clips);
@@ -71,6 +86,10 @@ while (t < LIMIT) {
   inp.set(keys);
   if (f.hitStop > 0) { f.hitStop -= STEP; continue; }
   f.update(inp, STEP);
+  if (partsMode) for (const e of f.events) {
+    if (e.t === 'partPickup') console.log(`floor ${f.n} life ${T.lifeNo}: picked up ${e.type} at ${(t / 60).toFixed(1)} min`);
+    if (e.t === 'partsStowed') console.log(`floor ${f.n} life ${T.lifeNo}: stowed ${e.ids.join(', ')}${e.ready.length ? `; ${e.ready.join(', ').toUpperCase()} READY (+25)` : ''} at ${(t / 60).toFixed(1)} min`);
+  }
   if (process.env.BOOM) for (const e of f.events) if (e.t === 'boom' && Math.abs(e.x - f.hero.x) < 70) console.log(`  BOOM f${f.n} hero ${Math.round(f.hero.x)} boom ${Math.round(e.x)} cause ${e.cause} chain ${e.chain} whys ${(mem.whys || []).slice(-6).join(' / ')} bullets ${f.bullets.map((b) => b.from).join(',')} turrets ${f.turrets.filter((t) => t.on).length}`);
   if (process.env.HURT) for (const e of f.events) if (e.t === 'hurt') { const h = f.hero; const zs = f.zombies.filter((z) => Math.abs(z.x - h.x) < 40).map((z) => z.type + (z.lunge > 0 ? '(lunge)' : '') + (z.asleep ? '(zzz)' : '') + JSON.stringify({ dx: Math.round(z.x - h.x), dy: Math.round(z.y - h.y), aw: z.aware, cb: f.clearBetween(h.x, z.x), st: +z.stun.toFixed(2), og: h.onGround, hy: Math.round(h.y), hvx: Math.round(h.vx), zvx: Math.round(z.vx), ch: z.charge ? +z.charge.t.toFixed(2) : null })); console.log(`  hurt f${f.n} x${Math.round(h.x)} hearts ${f.crew.hearts / 2} near [${zs}] why=${mem.lastWhy}`); }
   f.events.length = 0;
@@ -101,4 +120,6 @@ while (t < LIMIT) {
     if (T.kitMed) T.crewById(T.out.crewId).medkit = true;
   }
 }
-console.log(JSON.stringify({ seed, height, won, lives, banked: T.stats.banked, crew: T.crew.length, deepest: T.deepest, minutes: +(t / 60).toFixed(1), fails }));
+const cv = tally(T);
+console.log(JSON.stringify({ seed, height, won, lives, banked: T.stats.banked, crew: T.crew.length, deepest: T.deepest, minutes: +(t / 60).toFixed(1), fails, ...(partsMode ? { vehicles: `${cv.vehicles} of ${cv.of}`, finished: vehicleStatus(T).filter((v) => v.done).map((v) => v.id), people: cv.people } : {}) }));
+if (partsMode) { if (cv.vehicles < 1) { console.log('FAIL: no vehicle finished'); process.exit(1); } console.log(`PASS: the route bot's waypoint mode finished ${cv.vehicles} of ${cv.of} vehicles on seed ${seed}`); }

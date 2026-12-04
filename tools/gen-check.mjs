@@ -12,6 +12,7 @@ import { claimedEdges, traversalFile } from './lib/edges.mjs';
 import { ARSENAL, allowedAt, weaponReach, EARLY_FROM, EARLY_N } from '../game/src/arsenal.js';
 import { fingerprint, fullFingerprint, genSeed } from './lib/fingerprint.mjs';
 import { bossFloors, waysIn, HAZARD_CLEAR, BOSS_IDS } from '../game/src/mobs.js';
+import { TOWER_PARTS, TOWER_RADIOS, PARTS, stretches } from '../game/src/convoy.js';
 // the whole tower before the new zombies (tools/mobs-baseline.mjs at 529136c): Short towers and every mobs:0 rebuild must match it
 const mobsFile = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-mobs-fingerprints.json');
 const mobsBase = existsSync(mobsFile) ? JSON.parse(readFileSync(mobsFile, 'utf8')).towers : {};
@@ -73,7 +74,7 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
     // The first tower on a slot (teaching floors) is always Short; check it there.
     const firstTower = H === 25 && s % 2 === 0;
     let tw;
-    try { tw = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 }); }
+    try { tw = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1 }); }
     catch (e) { fail(`${hname} seed ${s}: ${e.message}`); continue; }
     r.towers++;
     r.maxFloorRerolls = Math.max(r.maxFloorRerolls, tw.stats.maxFloorRerolls);
@@ -365,6 +366,59 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         }
       }
     }
+    // ---- the getaway: vehicle parts and reception radios (tower level, their own stream):
+    // the counts and order per height, one part a stretch of the plain floors (and one
+    // radio a stretch of the radios' own split), every part in an ordinary room and
+    // reachable on foot by both movement kinds with no cracked wall, vault or locked door
+    // in the way (Skyscraper: the bus's last part may be in a hidden room instead), no
+    // radio in a part's room, the same on a rebuild, and no floor touched by any of it
+    {
+      const want = TOWER_PARTS[H], plain = [];
+      for (let f = 4; f <= H - 1; f++) { const fd = F[f]; if (!fd.landing && !fd.setPiece && !fd.boss && fd.kind !== 'street' && !fd.hand) plain.push(f); }
+      const ordinary = (rm) => !rm.door && !rm.safe && !rm.start && !rm.hidden;
+      const P2 = tw.parts || [], R2 = tw.radios || [];
+      if (P2.map((p) => p.type).join() !== want.join()) fail(`${hname} seed ${s}: parts ${P2.map((p) => p.type)} != ${want}`);
+      if (R2.length !== TOWER_RADIOS[H]) fail(`${hname} seed ${s}: ${R2.length} reception radios (want ${TOWER_RADIOS[H]})`);
+      const seats = [...new Set(P2.map((p) => p.vehicle))].reduce((a, v) => a + { amb: 6, van: 10, bus: 40 }[v], 0);
+      if (seats !== (H === 25 ? 16 : 56)) fail(`${hname} seed ${s}: ${seats} seats`);
+      const st = stretches(plain, want.length);
+      if (st.some((q, j) => q.length - st[st.length - 1].length > 1 || q.length < st[st.length - 1].length || (j && q[0] <= st[j - 1][st[j - 1].length - 1]))) fail(`${hname} seed ${s}: uneven stretches ${st.map((q) => q.length)}`);
+      P2.forEach((p, j) => {
+        const fd = F[p.n], rm = fd && fd.rooms[p.room], at = `${hname} seed ${s} floor ${p.n}: part ${p.type}`;
+        r.parts = (r.parts || 0) + 1;
+        if (p.id !== `part-${j}` || p.vehicle !== PARTS[p.type].vehicle) fail(`${at} id ${p.id} / vehicle ${p.vehicle}`);
+        if (!st[j] || !st[j].includes(p.n)) { fail(`${at} outside its stretch ${st[j] && [st[j][0], st[j][st[j].length - 1]]}`); return; }
+        if (!rm || p.x < rm.x0 + 12 || p.x > rm.x1 - 12) { fail(`${at} not inside room ${p.room}`); return; }
+        if (rm.props.some((q) => q.solid && p.x > q.x0 - 8 && p.x < q.x1 + 8)) fail(`${at} inside a solid prop`);
+        if (PARTS[p.type].pref.includes(rm.tpl)) r.partsPreferred = (r.partsPreferred || 0) + 1;
+        if (p.hidden) {
+          r.partsHidden = (r.partsHidden || 0) + 1;
+          if (H !== 100 || p.type !== 'B4' || !rm.hidden) fail(`${at} in a hidden room (only the Skyscraper's B4 may be)`);
+          if (!weaponReach(fd)(p.x)) fail(`${at} in a hidden room no kick reaches`);
+        } else {
+          if (!ordinary(rm)) fail(`${at} in a ${rm.tpl} (door ${rm.door}, safe ${rm.safe}, hidden ${rm.hidden})`);
+          for (const kind of ['std', 'u9']) if (!reachable(fd, p.x, kind)) fail(`${at} unreachable on foot (${kind})`);
+        }
+      });
+      const rst = stretches(plain, TOWER_RADIOS[H]);
+      R2.forEach((q, j) => {
+        const fd = F[q.n], rm = fd && fd.rooms[q.room], at = `${hname} seed ${s} floor ${q.n}: radio ${j}`;
+        r.radios = (r.radios || 0) + 1;
+        if (q.id !== `radio-${j}` || !rst[j] || !rst[j].includes(q.n)) { fail(`${at} outside its stretch`); return; }
+        if (!rm || !ordinary(rm) || q.x < rm.x0 + 12 || q.x > rm.x1 - 12) fail(`${at} not in an ordinary room`);
+        if (P2.some((p) => p.n === q.n && p.room === q.room)) fail(`${at} in a part's room`);
+        for (const kind of ['std', 'u9']) if (!reachable(fd, q.x, kind)) fail(`${at} unreachable (${kind})`);
+      });
+      if (s % 10 === 1) {
+        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1 });
+        if (JSON.stringify([again.parts, again.radios]) !== JSON.stringify([tw.parts, tw.radios])) fail(`${hname} seed ${s}: a rebuild placed different parts or radios`);
+        // a tower without the flag (a save from before the getaway): none, and every floor exactly the same
+        const none = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 });
+        if (none.parts.length || none.radios.length) fail(`${hname} seed ${s}: parts on a tower without the flag`);
+        if (fullFingerprint(none) !== fullFingerprint(tw)) fail(`${hname} seed ${s}: the parts pass changed a floor`);
+        r.partsRebuilt = (r.partsRebuilt || 0) + 1;
+      }
+    }
     const landings = F.filter((fd) => fd && fd.landing).length;
     if (landings !== H / 5 - 1) fail(`${hname} seed ${s}: ${landings} landings`);
   }
@@ -378,4 +432,5 @@ console.log(`Traversals: ${solCache.size} edge files used by towergen, ${missing
 for (const [k, where] of [...missing].slice(0, 30)) fail(`no recorded traversal ${k} (first used: ${where})`);
 if (problems.length) { console.log(`\nFAILED (${problems.length}${problems.length > 40 ? '+' : ''}):`); for (const p of problems) console.log('  ' + p); process.exit(1); }
 console.log('\nPASS (new zombies): every Short tower is exactly as before them and every mobs:0 rebuild of a Tall or Skyscraper tower too (fingerprinted seeds); a mobs:1 rebuild places the same zombies, elites, swarms and bosses (every 10th seed); bosses on their fixed floors per height (Tall: the Specimen and the Doorman; Skyscraper: all five, the Doorman on H-1) in a duct-free arena of ordinary doors (passable, like the siege) that never shares a landing, set piece, rescue, Nick or secret floor; drops rare in zones 1-3, rare or legendary from zone 4; new kinds and elites only where the rules allow (none on Short; one elite a room at most); no swarm grate, burning or toxic elite within 48 px of a way in.');
+console.log('\nPASS (the getaway): every tower has its parts in table order (Short A1 V1; Tall A1 V1 B1 V2 B2; Skyscraper all nine) and 2 / 3 / 5 reception radios, one a stretch of the plain floors (floors 4 to H-1 that are no landing, set piece, boss floor or the Street), each part in an ordinary room and reachable on foot by both movement kinds with no cracked wall, vault or locked door in the way (only the Skyscraper\'s diesel can may sit in a hidden room, a kick away), no radio in a part\'s room, a rebuild places the same (every 10th seed), a tower without the flag has none, and the pass changes no floor (both fingerprint baselines untouched).');
 console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; hidden rooms at a floor end behind a cracked wall, unreachable with it standing (except by vent), the floor passing with it broken; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries; every room edge towergen used has a recorded traversal in design/solutions/. Arsenal: at least 2 rares a tower, every weapon in a zone its tier allows (cork cannon zone 1 only, no Atrium legendary), every weapon spot reachable, a rebuild places the same weapons (every 10th seed), and every fingerprinted tower\'s non-weapon content is exactly as before the Arsenal.');

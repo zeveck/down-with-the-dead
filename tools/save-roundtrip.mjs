@@ -12,6 +12,7 @@ import { blackbox } from '../game/src/blackbox.js';
 import { variantOf } from '../game/src/mobs.js';
 import { rules } from '../game/src/respawn.js';
 import { fullFingerprint } from './lib/fingerprint.mjs';
+import * as CV from '../game/src/convoy.js';
 import { existsSync } from 'node:fs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'game', 'data');
@@ -293,6 +294,85 @@ for (const n of [6, 8, 11]) {
   check(JSON.stringify(Tn.serialise()) === s, 'a save with newcomers round-trips exactly');
   check(Tn.crew.map((c) => `${c.name}|${c.persona || ''}|${c.look || 0}`).join() === To.crew.map((c) => `${c.name}|${c.persona || ''}|${c.look || 0}`).join(), 'newcomers keep name, persona and look through a save');
   console.log(`PASS (newcomers): an old save's ${fx.tower.crew.filter((c) => / I+$/.test(c.name)).map((c) => c.name).join(' and ')} load as ${dups.map((c) => `${c.name} (look ${c.look})`).join(' and ')}; their risen body and the radio report follow; a new save round-trips name, persona and look.`);
+}
+// ---- the getaway: parts carried, on a risen body, dropped and banked, the knowledge
+// levels, a used radio and Kilowatt's flags all round-trip; a floor rebuilt from the
+// save has the same parts lying on it; a save without the `parts` flag loads with
+// no parts and no radios, rebuilds the tower from before the change, and wins on
+// foot with the crew counted
+{
+  const G = new Tower({ seed: 1 * 7919 + 50, height: 50, templates, handFloors, crew: ['deuce', 'mags', 'whisper', 'kaboom'] });
+  check(G.parts === 1 && G.gen.parts.length === 5 && G.gen.radios.length === 3, 'a new Tall tower has the parts flag, 5 parts and 3 radios');
+  const [p0, p1, p2, p3, p4] = G.gen.parts.map((p) => p.id);
+  const slot = { convoy: CV.newSlotConvoy() };
+  const g0 = G.crew[0]; G.sendOut(g0.id);
+  const live = (TT, n, cc) => { TT.reachFloor(n); const fd = TT.fd(n); return new Floor(fd, TT.delta(n), { seed: TT.seed, lifeNo: TT.lifeNo, crew: cc, heroDef: HEROES[cc.hero], map: TT.mapOf(n), entryX: fd.arrivalX, entryKind: 'stairs', god: true, tower: TT }); };
+  // banked: p0 goes down the hatch on floor 5 (walked into the landing room)
+  g0.parts.push(p0);
+  { const f = live(G, 5, g0); const lr = f.landingRoom; f.hero.x = (lr.x0 + lr.x1) / 2; f.update(none); f.captureDelta(); }
+  check(G.convoy.banked.includes(p0) && !g0.parts.length, 'p0 stowed at the landing');
+  G.powerLanding(5); CV.playLine(G, slot, { t: 'fuse' });
+  // risen-held: g0 dies carrying p1
+  g0.parts.push(p1);
+  G.death({ floor: 7, roomId: 2, x: G.fd(7).rooms[2].x0 + 40, killer: 'Runner' });
+  CV.roofLine(G, slot); // the board opens (boardShown)
+  // dropped: g1 dies by Overload carrying p2
+  const g1 = G.crew[1]; G.sendOut(g1.id); g1.parts.push(p2);
+  G.death({ floor: 8, roomId: 1, x: G.fd(8).rooms[1].x0 + 30, killer: 'Overload', overload: true });
+  // carried: g2 holds p3, has tuned a radio in (p4 pointed: level 2), and has had the last call
+  const g2 = G.crew[2]; G.sendOut(g2.id); g2.parts.push(p3);
+  const tip = CV.tuneIn(G, G.gen.radios[0].id, G.gen.radios[0].n);
+  CV.playLine(G, slot, { t: 'tune', res: tip });
+  CV.playLine(G, slot, { t: 'lastCall' });
+  G.reachFloor(9); G.out.floor = 9;
+  const where = (TT) => JSON.stringify(TT.gen.parts.map((p) => CV.whereIs(TT, p.id)));
+  const w0 = JSON.parse(where(G)).map((w) => w.at).join();
+  check(w0 === 'banked,risen,dropped,carried,spot', `one part in each place (${w0})`);
+  check(CV.levelOf(G, p1) === 3 && CV.levelOf(G, p2) === 3 && CV.levelOf(G, tip.part) >= 2, 'knowledge levels set by the deaths and the radio');
+  const cvs = G.convoy;
+  check(cvs.revealed && cvs.boardShown && cvs.lastCall && cvs.lastLine && cvs.radiosUsed.length === 1, `Kilowatt's flags are set (${JSON.stringify({ r: cvs.revealed, b: cvs.boardShown, l: cvs.lastCall, ll: cvs.lastLine })})`);
+  const v1 = JSON.stringify(G.serialise()), j1 = JSON.parse(v1);
+  check(j1.parts === 1 && j1.convoy && j1.convoy.banked.length === 1 && Object.keys(j1.convoy.known).length >= 3 && j1.crew.find((c) => c.id === g2.id).parts[0] === p3 && j1.floors[7].risen[0].parts[0] === p1 && j1.floors[8].items.some((q) => q.kind === 'part' && q.id === p2), 'the save holds the flag, the convoy, c.parts, risen.parts and the dropped item');
+  const G2 = Tower.restore(j1, templates, handFloors);
+  const v2 = JSON.stringify(G2.serialise());
+  { let i = 0; while (i < v1.length && v1[i] === v2[i]) i++; check(v1 === v2, `getaway save -> restore -> save differs at ${v1.slice(Math.max(0, i - 100), i + 60)} vs ${v2.slice(Math.max(0, i - 100), i + 60)}`); }
+  check(where(G2) === where(G) && JSON.stringify(G2.gen.parts) === JSON.stringify(G.gen.parts) && JSON.stringify(G2.gen.radios) === JSON.stringify(G.gen.radios), 'restored: the same parts in the same places');
+  for (const k of ['revealed', 'boardShown', 'lastCall', 'lastLine']) check(G2.convoy[k] === G.convoy[k], `convoy.${k} round-trips`);
+  check(JSON.stringify(G2.convoy.known) === JSON.stringify(G.convoy.known) && JSON.stringify(G2.convoy.radiosUsed) === JSON.stringify(G.convoy.radiosUsed), 'knowledge levels and used radios round-trip');
+  // the floors rebuilt from the save: the dropped part lies there, the body carries its part, the radio is spent
+  {
+    const c = G2.crewById(g2.id);
+    const f8 = live(G2, 8, c);
+    check(f8.parts.some((q) => q.id === p2 && q.dropped) && !f8.items.some((q) => q.kind === 'part'), 'restored: the dropped part lies on floor 8');
+    const f7 = live(G2, 7, c), z = f7.zombies.find((q) => q.risenOf);
+    check(z && z.risenOf.parts.includes(p1), 'restored: the risen body carries its part');
+    f7.killZombie(z, 'shot');
+    check(f7.parts.some((q) => q.id === p1 && q.dropped) && CV.whereIs(G2, p1).at === 'dropped', 'restored: killing it drops the part');
+    const fr = live(G2, G.gen.radios[0].n, c);
+    check(fr.radios[0].used, 'restored: the radio is spent');
+  }
+  // the slot's convoy survives the save
+  { const res = CV.recordWin(G, slot); const back = JSON.parse(JSON.stringify(slot)); check(back.convoy.saved === res.people && back.convoy.best.tall.people === res.people && back.convoy.met === true, 'the slot\'s convoy totals round-trip'); }
+  // a save from before the getaway: no flag, no convoy, no c.parts
+  const old = JSON.parse(v1);
+  delete old.parts; delete old.convoy;
+  for (const c of old.crew) delete c.parts;
+  for (const d of Object.values(old.floors)) { d.items = d.items.filter((q) => q.kind !== 'part'); for (const r of d.risen) delete r.parts; }
+  let Go = null;
+  try { Go = Tower.restore(old, templates, handFloors); } catch (e) { check(false, `a save from before the getaway throws: ${e.message}`); }
+  if (Go) {
+    check(Go.parts === 0 && !Go.gen.parts.length && !Go.gen.radios.length, 'a save without the parts flag: no parts, no radios');
+    check(fullFingerprint(Go.gen) === fullFingerprint(G.gen), 'its tower rebuilds floor for floor as before');
+    const c = Go.crewById(g2.id);
+    const f = live(Go, 9, c);
+    check(!f.parts.length && !f.radios.length && !f.hatch && f.exitLabel() === 'Revolving doors' && f.hudInfo().parts === 0, 'an old tower\'s floors: no parts, radios or hatch; the doors read as before');
+    check(CV.shortText(Go, c) === null && CV.playLine(Go, { convoy: CV.newSlotConvoy() }, { t: 'fuse' }) === null, 'an old tower: nothing short, no reveal');
+    const so = { convoy: CV.newSlotConvoy() }, res = CV.recordWin(Go, so);
+    check(res.people === Go.alive().length && res.vehicles === 0 && res.line === 'end-foot-first' && so.convoy.saved === Go.alive().length, `an old tower wins on foot with the crew counted (${JSON.stringify(res)})`);
+    const again = JSON.parse(JSON.stringify(Go.serialise()));
+    check(again.parts === 0 && !again.crew.some((q) => q.parts), 'an old save stays without parts when saved again');
+  }
+  console.log(`PASS (the getaway): parts banked, on a risen body, dropped, carried and at their spot (${w0}), knowledge levels, a used radio, revealed / boardShown / lastCall / lastLine round-trip; floors rebuilt from the save hold the same parts; a save without the parts flag loads with none, the same tower, and wins on foot with the crew counted.`);
 }
 // a second round trip after a restore (the reported bug: saving after a reload)
 const T3 = Tower.restore(s2, templates, handFloors);

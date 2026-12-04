@@ -139,8 +139,9 @@ export function checkFloor(fd) {
   return { ok: true };
 }
 
-// The route from a place to the exit, as a list of node ids (BFS).
-export function route(fd, kind, fromRoom, fromX) {
+// The route from a place to the exit, as a list of node ids (BFS); or to
+// another node (`goal`, e.g. "r3:a": the route bot's waypoints).
+export function route(fd, kind, fromRoom, fromX, goal = 'down') {
   const { edges } = buildGraph(fd, kind);
   const room = fd.rooms[fromRoom];
   const start = nodeId(room, regionAt(room, fromX));
@@ -148,12 +149,13 @@ export function route(fd, kind, fromRoom, fromX) {
   const q = [start];
   while (q.length) {
     const n = q.shift();
-    if (n === 'down') break;
-    for (const m of edges.get(n) || []) if (!prev.has(m)) { prev.set(m, n); q.push(m); }
+    if (n === goal) break;
+    // a waypoint is never reached by way of the stairs down
+    for (const m of edges.get(n) || []) if (!prev.has(m) && (goal === 'down' || m !== 'down')) { prev.set(m, n); q.push(m); }
   }
-  if (!prev.has('down')) return null;
+  if (!prev.has(goal)) return null;
   const path = [];
-  for (let n = 'down'; n !== null; n = prev.get(n)) path.unshift(n);
+  for (let n = goal; n !== null; n = prev.get(n)) path.unshift(n);
   return path;
 }
 
