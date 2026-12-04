@@ -75,17 +75,24 @@ export function drawFloorConvoy(f, cam, oy, t) {
     if (!vis(q.x) || !lit(q.x)) continue;
     const X = sx(q.x), y = oy + F;
     const art = item('getaway/radio');
-    if (art?.img) img(art.img, Math.round(X - (art.anchor ? art.anchor[0] : art.size[0] / 2)), Math.round(y - (art.anchor ? art.anchor[1] : art.size[1])));
-    else {
+    // where its light and its aerial tip are (the code-drawn light and wave arcs sit on them)
+    let lx = X - 5, ly = y - 19, tx = X + 6, ty = y - 27;
+    if (art?.img) {
+      const ax = art.anchor ? art.anchor[0] : art.size[0] / 2, ay = art.anchor ? art.anchor[1] : art.size[1];
+      img(art.img, Math.round(X - ax), Math.round(y - ay));
+      if (art.light) { lx = Math.round(X - ax) + art.light[0]; ly = Math.round(y - ay) + art.light[1]; }
+      if (art.aerialTip) { tx = Math.round(X - ax) + art.aerialTip[0]; ty = Math.round(y - ay) + art.aerialTip[1]; }
+    } else {
       rect(X - 7, y - 9, 14, 9, '#2a5a8a'); frame(X - 7, y - 9, 14, 9, '#16324e'); for (let i = -5; i <= 3; i += 4) rect(X + i, y - 7, 2, 5, '#16324e'); // the crate
       rect(X - 6, y - 17, 12, 8, '#b84a3a'); rect(X - 5, y - 16, 5, 6, '#3a2a2a'); rect(X + 1, y - 15, 4, 1, '#f4efe6'); rect(X + 2, y - 12, 2, 2, '#f4efe6'); // the radio
       for (let i = 0; i < 9; i++) rect(X + 4 + Math.floor(i / 3), y - 18 - i, 1, 1, '#b8c0d0'); // a long bent aerial
     }
-    if (q.used) { rect(X - 5, y - 19, 2, 2, '#24323a'); continue; }
-    if (Math.floor(t * 2 + q.x) % 2) { rect(X - 5, y - 19, 2, 2, PAL.cyan); g.globalAlpha = 0.3; rect(X - 6, y - 20, 4, 4, PAL.cyan); g.globalAlpha = 1; }
+    if (q.used) { rect(lx, ly, 1, 1, '#24323a'); continue; }
+    if (Math.floor(t * 2 + q.x) % 2) { rect(lx, ly, 1, 1, PAL.cyan); g.globalAlpha = 0.35; rect(lx - 1, ly - 1, 3, 3, PAL.cyan); g.globalAlpha = 1; } else rect(lx, ly, 1, 1, '#1e4a54');
+    // radio waves off the aerial's tip
     const k = (t * 0.9 + q.x * 0.01) % 1;
-    g.globalAlpha = 0.7 * (1 - k);
-    for (const r of [5 + k * 8, 9 + k * 8]) for (let a = -0.9; a <= 0.9; a += 0.22) rect(X + 7 + Math.round(Math.sin(a) * r * 0.2 + Math.cos(a) * r) - 4, y - 27 - Math.round(Math.sin(a) * r), 1, 1, PAL.cyan);
+    g.globalAlpha = 0.75 * (1 - k);
+    for (const r of [4 + k * 7, 8 + k * 7]) for (let a = -1.1; a <= 1.1; a += 0.2) { rect(tx + Math.round(Math.sin(a) * r), ty - Math.round(Math.cos(a) * r) + 1, 1, 1, PAL.cyan); }
     g.globalAlpha = 1;
   }
   // parts: a cool blue-white pillar of light, the part bobbing in it, a small spanner over it

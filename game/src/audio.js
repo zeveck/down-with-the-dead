@@ -45,11 +45,14 @@ export function preloadAudio(man) {
   man.sfx.forEach((e) => add(e, 'sfx'));
   man.vo.forEach((e) => add(e, 'vo'));
   // newcomers' lines load after the bar, with the zone music
-  const first = [...entries.values()].filter((e) => (e.kind !== 'music' || e.id === 'music-title') && e.hero !== 'newcomer');
+  // (so do Kilowatt's lines and the convoy's outro tune)
+  const first = [...entries.values()].filter((e) => (e.kind !== 'music' || e.id === 'music-title') && e.hero !== 'newcomer' && e.hero !== 'dj' && e.id !== 'music-convoy-outro');
   return first.flatMap((e) => e.files.map(fetchFile));
 }
 export function loadRestOfAudio() {
-  const rest = [...entries.values()].filter((e) => (e.kind === 'music' && e.id !== 'music-title') || e.hero === 'newcomer');
+  const late = (e) => (e.kind === 'music' && e.id !== 'music-title') || e.hero === 'newcomer' || e.id === 'music-convoy-outro';
+  // Kilowatt first (her fragment plays on the first Roof), then the zone music and the newcomers
+  const rest = [...[...entries.values()].filter((e) => e.hero === 'dj'), ...[...entries.values()].filter(late)];
   // one at a time so the first floor's track is ready first
   rest.reduce((p, e) => p.then(() => Promise.all(e.files.map(fetchFile))), Promise.resolve());
 }
@@ -67,7 +70,12 @@ function bufferOf(id, variant = null) {
 }
 
 // ---------------------------------------------------------------- music
-const music = { want: null, cur: null, src: null, gain: null, timer: null, duck: 1, loopN: 0 };
+const music = { want: null, cur: null, src: null, gain: null, timer: null, duck: 1, loopN: 0, dj: 1 };
+// Kilowatt on the air (the getaway): her one voice at a time, and a one-shot tune that can be cut
+const dj = { id: null, src: null, gain: null, noise: null, cut: 0 };
+let stingNow = null;
+let heroLines = 0; // crew voice lines playing now (Kilowatt waits for them)
+const musicLevel = () => prefs.music * music.duck * music.dj;
 const TAIL = { 'music-z5': 6.5, 'music-z3': 2.2 }; // fade early before a track's own fade-out
 function musicStart(id, fadeIn = 1.5) {
   const { e, buf } = bufferOf(id);
@@ -138,8 +146,11 @@ function playFile(id, o = {}) {
   let robot = null;
   if (o.robot) { robot = robotChain(bus); g.connect(robot.input); } else g.connect(bus);
   s.start(t, 0, o.dur);
+  if (o.sting) stingNow = { s, g };
   voices.set(id, n + 1);
-  s.onended = () => { voices.set(id, Math.max(0, (voices.get(id) || 1) - 1)); robot?.stop(ac.currentTime); };
+  const heroLine = e.kind === 'vo' && e.hero !== 'dj';
+  if (heroLine) heroLines++;
+  s.onended = () => { voices.set(id, Math.max(0, (voices.get(id) || 1) - 1)); if (heroLine) heroLines = Math.max(0, heroLines - 1); robot?.stop(ac.currentTime); };
   recent.push(id); if (recent.length > 40) recent.shift();
   recentPaths.push(path); if (recentPaths.length > 40) recentPaths.shift();
   return true;
@@ -206,7 +217,7 @@ export const audio = {
   get muted() { return prefs.muted; },
   get musicVol() { return prefs.music; },
   get sfxVol() { return prefs.sfx; },
-  setMusicVol(v) { prefs.music = Math.max(0, Math.min(1, v)); save(); if (musicBus) musicBus.gain.setTargetAtTime(prefs.music * music.duck, ac.currentTime, 0.05); },
+  setMusicVol(v) { prefs.music = Math.max(0, Math.min(1, v)); save(); if (musicBus) musicBus.gain.setTargetAtTime(musicLevel(), ac.currentTime, 0.05); },
   setSfxVol(v) { prefs.sfx = Math.max(0, Math.min(1, v)); save(); if (sfxBus) sfxBus.gain.setTargetAtTime(prefs.sfx, ac.currentTime, 0.05); },
   // music for a screen or zone ('music-title', 'music-z1'..'music-z5', or null for silence)
   music(id) {
@@ -216,8 +227,57 @@ export const audio = {
     if (!id) { clearTimeout(music.timer); musicStop(1.5); return; }
     musicStart(id, 1.5);
   },
-  duck(on) { music.duck = on ? 0.35 : 1; if (musicBus) musicBus.gain.setTargetAtTime(prefs.music * music.duck, ac.currentTime, 0.15); },
-  sting(id) { music.want = null; clearTimeout(music.timer); musicStop(0.6); if (ac) playFile(id); },
+  duck(on) { music.duck = on ? 0.35 : 1; if (musicBus) musicBus.gain.setTargetAtTime(musicLevel(), ac.currentTime, 0.15); },
+  sting(id) { music.want = null; clearTimeout(music.timer); musicStop(0.6); this.stingStop(0.4); if (ac) playFile(id, { sting: true }); },
+  // cut a one-shot tune still playing (the convoy's outro when its scene is skipped)
+  stingStop(fade = 0.4) { if (!stingNow || !ac) return; const t = ac.currentTime; try { stingNow.g.gain.setValueAtTime(stingNow.g.gain.value, t); stingNow.g.gain.linearRampToValueAtTime(0.0001, t + fade); stingNow.s.stop(t + fade + 0.05); } catch {} stingNow = null; },
+  // ---- Kilowatt on the air. One line at a time on the voice bus; the music ducks under her.
+  // o.static 0..4: a fragment through a band-pass with radio static over it (4 the heaviest).
+  // Returns true when her recording is playing (false: no file yet, or sound is off: the caption still shows).
+  dj(id, o = {}) {
+    this.djStop(0.05);
+    dj.cut = 0;
+    if (!ac || ac.state !== 'running') return false;
+    const { e, buf } = bufferOf(id);
+    if (!e || !buf) return false;
+    const t = ac.currentTime, L = Math.max(0, Math.min(4, o.static || 0));
+    const s = ac.createBufferSource(); s.buffer = buf;
+    const g = ac.createGain(); g.gain.value = e.volume * (o.vol ?? 1);
+    s.connect(g);
+    let noise = null;
+    if (L > 0) {
+      // the further from a signal, the narrower the band and the louder the hiss
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.5 + L * 0.9;
+      const vg = ac.createGain(); vg.gain.value = 1.5 - L * 0.12;
+      g.connect(bp); bp.connect(vg); vg.connect(voiceBus);
+      const ns = ac.createBufferSource(); ns.buffer = noiseBuf; ns.loop = true;
+      const nf = ac.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2600; nf.Q.value = 0.4;
+      const ng = ac.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.linearRampToValueAtTime(0.022 * L, t + 0.15);
+      // the hiss swells and drops like a drifting signal
+      const lfo = ac.createOscillator(); lfo.frequency.value = 0.7; const lg = ac.createGain(); lg.gain.value = 0.012 * L; lfo.connect(lg); lg.connect(ng.gain); lfo.start(t);
+      ns.connect(nf); nf.connect(ng); ng.connect(voiceBus); ns.start(t);
+      noise = { ns, ng, lfo };
+    } else g.connect(voiceBus);
+    s.start(t);
+    Object.assign(dj, { id, src: s, gain: g, noise });
+    s.onended = () => { if (dj.src === s) audio.djStop(0.2); };
+    music.dj = 0.5; if (musicBus) musicBus.gain.setTargetAtTime(musicLevel(), t, 0.12);
+    recent.push(id); if (recent.length > 40) recent.shift();
+    return true;
+  },
+  // she fades out in 0.2-0.3 s (someone is sent, a hero speaks, the screen changes)
+  djStop(fade = 0.25) {
+    if (!ac || !dj.src) { dj.src = null; dj.id = null; return; }
+    const t = ac.currentTime;
+    try { dj.gain.gain.cancelScheduledValues(t); dj.gain.gain.setValueAtTime(dj.gain.gain.value, t); dj.gain.gain.linearRampToValueAtTime(0.0001, t + fade); dj.src.onended = null; dj.src.stop(t + fade + 0.03); } catch {}
+    if (dj.noise) { const n = dj.noise; try { n.ng.gain.cancelScheduledValues(t); n.ng.gain.setValueAtTime(Math.max(0.0001, n.ng.gain.value), t); n.ng.gain.linearRampToValueAtTime(0.0001, t + fade); n.ns.stop(t + fade + 0.03); n.lfo.stop(t + fade + 0.03); } catch {} }
+    dj.src = null; dj.gain = null; dj.noise = null; dj.id = null;
+    music.dj = 1; if (musicBus) musicBus.gain.setTargetAtTime(musicLevel(), t, 0.25);
+  },
+  djPlaying: () => dj.id,
+  heroSpeaking: () => heroLines > 0,
+  // a hero's line cut hers short (the ON AIR strip goes with it): true once, then cleared
+  djWasCut() { const c = dj.cut; dj.cut = 0; return !!c; },
   // a looping effect, on or off (horde, elevator hum, vent crawl)
   // o.trim: loop only the sound (an mp3's encoder padding at either end is
   // silence, a click in a loop); o.from: loop from that many seconds in (a rev-up
@@ -244,6 +304,7 @@ export const audio = {
   voice(hero, kind) {
     const id = `${hero}-${kind}`;
     if (!entries.has(id)) return;
+    if (dj.src) { this.djStop(0.25); dj.cut = 1; } // Kilowatt always gives way to a hero's line
     this.sfx(id, { robot: hero === 'unit9', vary: false, max: 1 });
   },
   sfx(id, o = {}) {
@@ -321,7 +382,7 @@ export const audio = {
   list: () => [...entries.values()].map((e) => ({ id: e.id, kind: e.kind, variants: e.files.length, loaded: e.files.every((f) => buffers.has(f)), failed: e.files.some((f) => failed.has(f)), line: e.line, hero: e.hero })),
   state: () => ({
     context: ac ? ac.state : 'none', unlocked: !!ac && ac.state === 'running', muted: prefs.muted, musicMuted: prefs.muted, sfxMuted: prefs.muted,
-    musicVol: prefs.music, sfxVol: prefs.sfx, music: music.cur, musicWanted: music.want, ducked: music.duck < 1,
+    musicVol: prefs.music, sfxVol: prefs.sfx, music: music.cur, musicWanted: music.want, ducked: music.duck < 1, dj: dj.id, djDuck: music.dj < 1,
     files: entries.size, decoded: buffers.size, failed: [...failed], loops: [...loops.keys()], recent: recent.slice(-12), recentPaths: recentPaths.slice(-12), lastPlay, preview: preview.id, synth: failed.size > 0,
   }),
 };

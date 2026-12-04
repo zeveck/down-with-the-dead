@@ -25,6 +25,7 @@ import { bankRound } from '../respawn.js';
 import { radioIntel, intelText, drawFloorStrip } from './map.js';
 import { drawFloorConvoy, drawReadyPlate, spanner, PART_COL } from '../convoyart.js';
 import { playLine, carriedBy, SFX, VEHICLE_PAY, TUNE_S } from '../convoy.js';
+import { drawOnAir, onAir, STRIP_H, STRIP_W } from '../onair.js';
 const CCTV_S = 4.5; // how long the cameras' feed stays up
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
@@ -167,7 +168,7 @@ export class PlayScreen {
     const sl = f.siegeLeft?.();
     if (sl !== null && sl !== undefined && sl <= 5 && sl > 0) { const n = Math.ceil(sl); if (n !== this.lastBeep) { this.lastBeep = n; audio.sfx('turret-beep', { vary: false, rate: n <= 2 ? 1.5 : 1.2, vol: 1.1 }); } }
     this.fx.update(dt);
-    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner; // a quip or a banner goes first: the quieter toasts wait for it
+    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner || onAir(); // (Kilowatt's ON AIR strip counts as a banner) // a quip or a banner goes first: the quieter toasts wait for it
     for (const t of this.toasts) if (!(talking && TOAST_WAITS.includes(t.kind))) t.life -= dt;
     if (this.cctv && (this.cctv.t += dt) > CCTV_S) this.cctv = null;
     { const m = this.miniRect, p = pointer.up; if (m && p && p.x >= m.x0 && p.x <= m.x1 && p.y >= m.y0 && p.y <= m.y1) { pointer.up = null; this.app.openMap(); return; } }
@@ -524,7 +525,7 @@ export class PlayScreen {
     if (this.bossCard) { const h = this.floor.hero, Z = this.zoom(), bz = this.floor.bossZ || h; drawBossCard(this.bossCard, view.W, Math.round((bz.x - this.cam.x) * Z), Math.round((this.floorY() + (bz.ceiling ? 40 : bz.y - 24)) * Z)); return; }
     this.drawHud();
     if (this.cctv) this.drawCctv();
-    if (this.plate && !this.outro) drawReadyPlate(this.plate, view.W / 2, 64, textWidth);
+    if (this.plate && !this.outro) drawReadyPlate(this.plate, view.W / 2, onAir() ? 92 : 64, textWidth);
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {
@@ -768,10 +769,12 @@ export class PlayScreen {
     // a boss fight: its health bar and the seal's countdown (top centre)
     drawBossBar(f.bossInfo?.(), this.app.touch, f.t);
     // toasts, stacked, under the top bar
-    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner;
+    const talking = this.fx.bubbles.length > 0 || !!this.fx.banner || onAir(); // (Kilowatt's ON AIR strip counts as a banner)
     // stacked under the top bar, stepping down past any world sign they'd cover
     const Z = this.zoom(), signs = signBoxes.map((b) => ({ x0: b.x0 * Z, x1: b.x1 * Z, y0: b.y0 * Z, y1: b.y1 * Z }));
-    let ty = 36;
+    // Kilowatt on the air: her strip sits where the toasts start (they wait, or stack under it)
+    const aired = !this.dying && !this.outro && drawOnAir(this.app.touch ? null : Math.min(Math.round(view.W / 2 - STRIP_W / 2), view.W - 108 - STRIP_W), 36, f.t); // clear of the mini map
+    let ty = aired ? 36 + STRIP_H + 3 : 36;
     this.toasts.filter((t) => !(talking && TOAST_WAITS.includes(t.kind))).forEach((t) => {
       const a = Math.min(1, t.life / 0.3);
       const col = t.kind === 'bad' || t.kind === 'alarm' ? PAL.red : t.kind === 'good' ? PAL.green : t.kind === 'listen' ? PAL.cyan : t.kind === 'zone' ? PAL.yellow : PAL.white;

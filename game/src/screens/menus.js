@@ -18,6 +18,9 @@ import { hintsOn, setHints } from '../settings.js';
 import { cosmetic as cr } from '../rng.js';
 import { respawnsActive } from '../respawn.js';
 import { titleCorner, drawTitleCorner } from './app.js';
+import { roofLine, fallenLine, carriedBy } from '../convoy.js';
+import { say, drawOnAir, STRIP_W, STRIP_H } from '../onair.js';
+import { spanner, PART_COL } from '../convoyart.js';
 
 // Paintings are 600x270 with the important part in the centre 480.
 export function painting(id, dim = 0) {
@@ -240,7 +243,8 @@ export class RoofScreen {
       { id: 'workshop', label: 'Workshop', act: () => this.app.open('workshop'), hasBadge: affordable(this.app.slot) },
       { id: 'rack', label: 'Gun Rack', act: () => this.app.open('gunRack'), newBadge: (this.app.slot.rackNew || []).length > 0 },
       { id: 'map', label: 'Map', act: () => this.app.openMap() },
-      { id: 'stats', label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
+      // towers with the convoy: the Convoy board (Tower stats is its second page); older towers keep Tower stats
+      this.app.tower.parts ? { id: 'stats', label: 'Convoy', act: () => this.app.open('convoy') } : { id: 'stats', label: 'Tower stats', act: () => { this.stats = true; input.block(); } },
       { id: 'quit', label: 'Save and quit', act: () => this.app.saveAndQuit() },
     ];
     if (!touch) defs.forEach((d, i) => Object.assign(d, { x: W - 170, y: 133 + i * 17, w: 160, h: 16 }));
@@ -276,8 +280,25 @@ export class RoofScreen {
     this.app.save();
     audio.sfx('pickup-weapon', { vol: 0.7 });
   }
+  // Kilowatt, once per arrival on the Roof (never again on Continue: the arrival is
+  // spent and saved): at most one line, in the ON AIR strip under the monitor. The
+  // first Roof after her reveal opens the Convoy board by itself, once; closing it
+  // re-arms the Send lock. Her line never holds up Send.
+  goOnAir() {
+    const app = this.app, l = roofLine(app.tower, app.slot);
+    if (!l) return false;
+    app.save();
+    if (l.board) {
+      app.open('convoy', { auto: true, onClose: () => { this.t = 0; this.lastPress = -1; } });
+      if (l.id) say(l);
+      return true;
+    }
+    say(l);
+    return false;
+  }
   update(dt) {
     this.t += dt;
+    if (!this.aired) { this.aired = true; if (this.goOnAir()) return; }
     if (this.stats) { if (['confirm', 'back', 'pause', 'jump', 'kick'].some((a) => input.pressed(a)) || pointer.up) { this.stats = false; input.block(); pointer.up = null; } return; }
     if (!this.ready.length) return;
     this.choice = Math.min(this.choice, this.ready.length - 1);
@@ -439,6 +460,8 @@ export class RoofScreen {
     // "New!" on the Gun Rack when a weapon was found this life (until the rack is opened)
     const gr = items.find((i) => i.id === 'rack');
     if (gr?.newBadge) { const s2 = 'NEW!', bw = textWidth(s2) + 4, on = Math.floor(this.t * 3) % 2; rect(gr.x + gr.w - bw + 2, gr.y - 4, bw, 9, PAL.ink); rect(gr.x + gr.w - bw + 3, gr.y - 3, bw - 2, 7, on ? PAL.green : PAL.yellow); text(s2, gr.x + gr.w - bw + 4, gr.y - 2, PAL.ink, 'left', null); }
+    // Kilowatt's line: never inside the CRT, in the strip under it
+    drawOnAir(12, 121, this.t);
     if (this.stats) this.drawStats();
     const sup = `${this.app.wallet()} supplies banked`;
     rect(view.W - textWidth(sup) - 18, 4, textWidth(sup) + 12, 12, 'rgba(10,13,22,0.8)');
@@ -514,6 +537,9 @@ function carried(c, x, y) {
   if (c.heavy && c.heavy.ammo > 0) icons.push(item(`weapons/${HELD_ICON[c.heavy.type] || c.heavy.type}`));
   for (const k of c.keys || []) icons.push(item(k === 'keycard' ? 'common/keycard' : 'common/vault-key'));
   for (const it of icons) { if (!it?.img?.width) continue; x -= it.img.width; img(it.img, x, Math.round(y - it.img.height / 2)); x -= 4; }
+  // vehicle parts in hand: the HUD's spanner and count
+  const np = carriedBy(c).length;
+  if (np) { const s2 = `×${np}`; x -= textWidth(s2); text(s2, x, y - 2, PART_COL); x -= 7; spanner(x, y - 3, 1, PART_COL); x -= 4; }
   return x;
 }
 // The Roof's loadout card for whoever is picked: name and role, hearts, the
@@ -800,7 +826,12 @@ export class EndScreen {
     this.app = app; this.name = won ? 'street' : 'fallen'; this.won = won; this.t = 0;
     this.menu = new Menu([{ label: 'New tower', act: () => app.towerSelect() }, { label: 'Title', act: () => app.toTitle() }], won ? { x: () => view.W - 90, y: 140, w: 140, h: 16, armAfter: 1, touch: { cols: 1, w: 140, y: 140 } } : { x: () => view.W / 2, y: 214, w: 140, h: 16, armAfter: 1, touch: { cols: 2, w: 110, y: 200 } });
   }
-  update(dt) { this.t += dt; this.menu.update(dt); }
+  update(dt) {
+    this.t += dt;
+    // Tower Fallen: one sign-off from Kilowatt over the static, if a landing was ever powered
+    if (!this.won && !this.aired) { this.aired = true; say(fallenLine(this.app.tower)); }
+    this.menu.update(dt);
+  }
   draw() {
     const T = this.app.tower;
     if (this.won) {
@@ -839,6 +870,8 @@ export class EndScreen {
     drawPanel(px, 62, 200, 20 + rows.length * 13, 0.95);
     rows.forEach(([a, b], i) => { text(a, px + 12, 72 + i * 13, PAL.grey); text(String(b), px + 188, 72 + i * 13, PAL.white, 'right'); });
     this.menu.draw();
+    // her sign-off: under the stats on a desktop; on a phone (the buttons sit there) over the stats while she speaks
+    if (!this.won) drawOnAir(null, touchUI() ? 62 : 162, this.t);
   }
 
 }

@@ -6,7 +6,7 @@
 //   partPickup { id, type, x }           a part taken
 //   partDrop { ids, x }                  parts dropped by a risen body
 //   partsStowed { ids, ready, x }        down the hatch (ready: vehicles finished)
-//   vehicleReady { vehicle, x }          one per finished vehicle (+25 supplies)
+//   vehicleReady { vehicle, x }          one per finished vehicle (+VEHICLE_PAY supplies)
 //   lastCall {}                          into the last landing's room
 //   tuneStart / tuneCancel { x }         the Tune in ring
 //   tuned { res, x }                     the ring completed (convoy.tuneIn's result)

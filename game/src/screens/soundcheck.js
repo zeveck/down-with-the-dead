@@ -14,6 +14,10 @@ import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, 
 const LY = () => { const T = touchUI(), h = T ? TAP() : 0; return T ? { tabH: h, top: h + 2, rowH: h, deskY: 151, musicY: 152 + h + 2, padsY: 152 + h + 3, padH: h, metersTop: 152 + h + 3 } : { tabH: 14, top: 20, rowH: 16, deskY: 151, musicY: 172, padsY: 170, padH: 30, metersTop: 170 }; };
 import { A, im, item, tile, bg, ui as uiArt } from '../assets.js';
 import { drawFrame, anim, frameAt, portrait, handPoint, charDef } from '../sprites.js';
+import { drawVehicle } from './convoy.js';
+import { drawStrip, pagesOf, capScale, STRIP_W } from '../onair.js';
+import { pageTimes, fragmentText } from '../convoy.js';
+import { drawPart } from '../convoyart.js';
 import { audio } from '../audio.js';
 import { Fx } from '../fx.js';
 import { cosmetic as cr } from '../rng.js';
@@ -29,7 +33,11 @@ import { mobFx } from '../mobsfx.js';
 import { mobOverlay } from '../mobsart.js';
 
 // ------------------------------------------------------------ the pads
-export const TABS = ['Music', 'Guns', 'Arsenal', 'Booms', 'Zombies', 'Crew', 'Newcomers', 'Doors & Gear', 'UI'];
+export const TABS = ['Music', 'Guns', 'Arsenal', 'Booms', 'Zombies', 'Crew', 'Newcomers', 'Doors & Gear', 'UI', 'Radio'];
+// the Radio tab (the getaway): Kilowatt's lines, the convoy's sounds and its two tunes
+const isRadio = (e) => e.hero === 'dj' || /^convoy-/.test(e.id) || e.id === 'music-convoy-outro';
+const DJ_ORDER = ['frag', 'reveal', 'opener', 'stow', 'ready', 'tip', 'found', 'last', 'risen', 'ded', 'ident', 'fallen', 'end'];
+const RADIO_LABEL = { 'convoy-radio-tune': 'Tune in', 'convoy-part-pickup': 'Part pickup', 'convoy-hatch': 'Parcel hatch', 'convoy-radio-hum': 'Radio hum', 'convoy-engine-amb': 'Ambulance starts', 'convoy-engine-van': 'Ice-cream van starts', 'convoy-engine-bus': 'Bus starts', 'convoy-siren-whoop': 'Siren whoop', 'convoy-bus-horn': 'Bus air horn', 'convoy-van-toot': "Kilowatt's van toots", 'convoy-pull-away': 'Convoy pulls away', 'convoy-cheer': 'Crowd cheer', 'convoy-tally-tick': 'Tally tick', 'convoy-tally-hit': 'Tally hit', 'convoy-jingle': 'Ice-cream jingle', 'music-convoy-outro': 'Radio Free Downtown' };
 const GUN = { // sound -> [hero, weapon look]
   'pistol-dual': ['deuce', 'pistols'], 'hand-cannon': ['deuce', 'cannon', 'alt'], shotgun: ['mags', 'shotgun'], 'double-barrel': ['mags', 'double', 'alt'],
   'silenced-shot': ['whisper', 'silenced'], 'smg-silenced': ['whisper', 'smg', 'alt'], 'grenade-launch': ['kaboom', 'grenade'], 'cluster-pop': ['kaboom', 'cluster', 'alt'],
@@ -92,6 +100,7 @@ const ICON = {
   'ui-move': 'speaker', 'ui-select': 'speaker', 'map-open': 'radio', toast: 'speech', 'radio-static': 'radio', 'rescue-fanfare': 'music', 'workshop-buy': 'coins', 'hero-sting': 'music', 'chain-sting': 'speaker', 'turret-shot': 'gun', 'turret-beep': 'alarm', 'zombie-hit': 'gun', 'heal-chime': 'medkit',
 };
 function tabOf(e) {
+  if (isRadio(e)) return 'Radio';
   if (e.kind === 'music' || e.kind === 'sting') return 'Music';
   if (e.kind === 'vo') return e.hero === 'newcomer' ? 'Newcomers' : 'Crew';
   if (GUN[e.id]) return 'Guns';
@@ -124,17 +133,19 @@ export function pads() {
     const tab = tabOf(e);
     let label = AR_LABEL[e.id] || (tab === 'Arsenal' ? ARSENAL[arsenalWeaponOf(e.id)]?.short : null) || LABEL[e.id] || NAMES[e.id]?.[0] || e.id.replace(/-/g, ' ');
     let hero = null, sprite = null;
-    if (e.kind === 'vo' && e.hero === 'newcomer') { const pid = e.id.split('-')[1], kind = e.id.split('-').pop(); hero = newcomerSprite(pid); label = `${PERSONAS[pid]?.name || pid}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload' }[kind] || kind}`; }
+    if (tab === 'Radio') { if (e.kind === 'vo') { const m = /^dj-([a-z]+)-?(.*)$/.exec(e.id); label = `${m[1]}${m[2] ? ' ' + m[2] : ''}`; label = label.charAt(0).toUpperCase() + label.slice(1); } else label = RADIO_LABEL[e.id] || label; }
+    else if (e.kind === 'vo' && e.hero === 'newcomer') { const pid = e.id.split('-')[1], kind = e.id.split('-').pop(); hero = newcomerSprite(pid); label = `${PERSONAS[pid]?.name || pid}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload' }[kind] || kind}`; }
     else if (e.kind === 'vo') { hero = e.hero; const kind = e.id.split('-').pop(); label = `${HERO_INFO[hero]?.name.replace('Countess ', '') || hero}: ${{ setout: 'set out', rescued: 'rescued', overload: 'overload', yelp: 'glass!', clear: 'takedown' }[kind] || kind}`; }
     else if (GUN[e.id]) hero = GUN[e.id][0];
     else if (CREW_SFX[e.id]) hero = CREW_SFX[e.id];
     else if (ZOMBIE_SPRITE[e.id]) sprite = ZOMBIE_SPRITE[e.id];
     else if (MOB_SPRITE[e.id]) sprite = MOB_SPRITE[e.id];
     if (tab === 'Arsenal') hero = arHero(arsenalWeaponOf(e.id));
-    return { id: e.id, tab, label, hero, sprite, weapon: tab === 'Arsenal' ? arsenalWeaponOf(e.id) : null, icon: tab === 'Arsenal' ? 'gun' : ICON[e.id] || (tab === 'Music' ? 'music' : tab === 'Crew' || tab === 'Newcomers' ? 'speech' : 'speaker'), variants: ent.files.length, files: ent.files, line: ent.line || null, kind: e.kind, dur: ent.dur || 1 };
+    return { id: e.id, tab, label, hero, sprite, weapon: tab === 'Arsenal' ? arsenalWeaponOf(e.id) : null, icon: tab === 'Arsenal' ? 'gun' : ICON[e.id] || (tab === 'Music' || e.kind === 'sting' ? 'music' : tab === 'Crew' || tab === 'Newcomers' || e.kind === 'vo' ? 'speech' : tab === 'Radio' ? 'radio' : 'speaker'), variants: ent.files.length, files: ent.files, line: ent.line || null, kind: e.kind, dur: ent.dur || 1 };
   });
   const arOrder = (p) => (p.tab === 'Arsenal' ? RACK_ORDER.indexOf(p.weapon) * 2 + (/^arsenal-(minigun-spin|chainsaw-loop|boombox-blare|pickup|empty)|empty-click/.test(p.id) ? 1 : 0) + (/pickup|empty/.test(p.id) ? 100 : 0) : 0);
-  PADS.sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab) || arOrder(a) - arOrder(b) || (a.tab === 'Crew' ? (a.kind === 'vo' ? 0 : 1) - (b.kind === 'vo' ? 0 : 1) : 0) || (a.kind === 'vo' && b.kind === 'vo' ? voOrder(a) - voOrder(b) : 0) || order(a.id) - order(b.id) || a.id.localeCompare(b.id));
+  const radioOrder = (p) => (p.tab !== 'Radio' ? 0 : p.kind === 'vo' ? DJ_ORDER.indexOf(p.id.split('-')[1]) * 10 + (parseInt(p.id.split('-')[2], 10) || { amb: 1, van: 2, bus: 3, foot: 1, some: 3, full: 4, last: 9 }[p.id.split('-')[2]] || 0) + (/foot-first/.test(p.id) ? 1 : 0) : 500 + Object.keys(RADIO_LABEL).indexOf(p.id));
+  PADS.sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab) || radioOrder(a) - radioOrder(b) || arOrder(a) - arOrder(b) || (a.tab === 'Crew' ? (a.kind === 'vo' ? 0 : 1) - (b.kind === 'vo' ? 0 : 1) : 0) || (a.kind === 'vo' && b.kind === 'vo' ? voOrder(a) - voOrder(b) : 0) || order(a.id) - order(b.id) || a.id.localeCompare(b.id));
   return PADS;
 }
 
@@ -716,6 +727,72 @@ function arsenalShow(pad) {
 }
 function musicShow(pad) { return { dur: 9999, music: true, draw() {} }; }
 
+// The Radio tab's shows: Kilowatt on stage waving with the ON AIR strip showing
+// the caption (as it pages in the game); the convoy's sounds with the thing
+// that makes them (a vehicle starting or rolling off, the radio, a part, the tally).
+const TAG_SAMPLE = { stow: 'Belt stowed', 'ready-amb': 'Ambulance ready: +6', 'ready-van': 'Van ready: +10', 'ready-bus': 'Bus ready: +40', tip: 'Storage, floor 14', found: 'All found', last: 'Bus: 1 part short', risen: 'Belt: floor 9', 'ded-last': 'Last one: Mags', ded: 'For Deuce' };
+const VEH_OF = { 'convoy-engine-amb': 'getaway/vehicle-ambulance', 'convoy-siren-whoop': 'getaway/vehicle-ambulance', 'convoy-engine-van': 'getaway/vehicle-icecream', 'convoy-jingle': 'getaway/vehicle-icecream', 'convoy-engine-bus': 'getaway/vehicle-bus', 'convoy-bus-horn': 'getaway/vehicle-bus', 'convoy-van-toot': 'getaway/vehicle-van', 'convoy-pull-away': 'getaway/vehicle-van' };
+function radioShow(pad) {
+  const id = pad.id;
+  if (pad.kind === 'vo') {
+    const key = id.slice(3), stat = /^frag/.test(key) ? 2 : 0;
+    const tag = TAG_SAMPLE[key] ?? TAG_SAMPLE[key.replace(/-\d+$/, '')] ?? '';
+    const txt = stat ? fragmentText(key, 4 - stat) : pad.line || '';
+    const scale = capScale(), pages = pagesOf(txt, scale), times = pageTimes(pages, pad.dur);
+    const dur = Math.max(pad.dur, times.reduce((a, b) => a + b, 0)) + 1.5;
+    return {
+      dur,
+      draw(st, t) {
+        const WAVE = [0, 1, 2, 1, 2, 1, 0], k = t % 2.6, fi = k < WAVE.length / 6 ? WAVE[Math.floor(k * 6)] : -1;
+        if (fi >= 0) drawFrame('kilowatt', 'wave', fi, st.cx, FY, 1); else drawFrame('kilowatt', 'idle', 0, st.cx, FY, 1, { breathe: Math.floor(t * 1.6) % 2 });
+      },
+      drawTop(st, t) {
+        // the strip at 1x screen pixels, as in the game (the stage itself is drawn at 2x)
+        const g = ctx2d(); g.save(); g.scale(1 / S2, 1 / S2);
+        const room = (st.SW - 74) * S2;
+        drawStrip({ text: txt, tag, pages, times, t: Math.min(t, dur - 1.5), scale, static: stat }, Math.max(2, Math.round((room - STRIP_W) / 2)), LY().top + 2 - TOP, t);
+        g.restore();
+      },
+    };
+  }
+  const veh = VEH_OF[id];
+  return {
+    dur: Math.max(1.6, Math.min(8, pad.dur + 0.6)),
+    draw(st, t) {
+      const g = ctx2d();
+      if (veh) {
+        const a = item(veh), w = a?.size?.[0] || 90, roll = id === 'convoy-pull-away' ? Math.max(0, t - 0.3) : 0;
+        const x = Math.round(st.cx - w / 2) + Math.round(roll * roll * 60);
+        drawVehicle(veh, x, FY + (roll ? 3 : 0), { lights: true, roll: roll * roll * 60, siren: id === 'convoy-siren-whoop' ? t : null, bounce: !roll && Math.floor(t * 9) % 2 ? 1 : 0 });
+        if (/engine|pull/.test(id) && Math.floor(t * 10) % 2 && a?.exhaust) rect(x + a.exhaust[0] - 3 - (t * 20) % 8, FY - a.size[1] + a.exhaust[1] - (t * 10) % 5, 3, 3, 'rgba(200,204,216,0.6)');
+        if (id === 'convoy-jingle') for (let i = 0; i < 3; i++) text('*', x + 30 + i * 14, FY - 70 - ((t * 14 + i * 9) % 18), '#ff8ab0', 'left', null);
+      } else if (id === 'convoy-radio-tune' || id === 'convoy-radio-hum') {
+        propAt('getaway/radio', st.cx, FY);
+        const k = (t * 1.2) % 1; g.globalAlpha = 0.8 * (1 - k);
+        for (const r of [4 + k * 8, 9 + k * 8]) for (let a = -1.1; a <= 1.1; a += 0.2) rect(st.cx + 2 + Math.round(Math.sin(a) * r), FY - 23 - Math.round(Math.cos(a) * r), 1, 1, PAL.cyan);
+        g.globalAlpha = 1;
+        if (id === 'convoy-radio-tune') { heroAt('deuce', st.cx - 16, t, { face: 1 }); ring(st.cx, FY - 36, 5, PAL.cyan, Math.min(1, t / 1), 1); }
+      } else if (id === 'convoy-part-pickup') {
+        const k = Math.min(1, t / 0.5);
+        heroAt('mags', st.cx - 26 + k * 22, t, { anim: k < 1 ? 'run' : 'idle', face: 1 });
+        if (k < 1) drawPart('V1', st.cx, FY - 2 - Math.round(Math.sin(t * 6) * 2)); else text('Fan belt', st.cx, FY - 40 - Math.min(8, (t - 0.5) * 16), PAL.green, 'center', PAL.ink);
+      } else if (id === 'convoy-hatch') {
+        const open = t > 0.15, X = st.cx, y = FY - 34;
+        rect(X - 7, y - 1, 14, 16, '#1b2238'); rect(X - 6, y, 12, 14, '#5a6070'); frame(X - 6, y, 12, 14, '#8a8f9c');
+        if (open) { rect(X - 5, y + 1, 10, 9, '#05070c'); rect(X - 5, y + 10, 10, 3, '#b8c0d0'); } else rect(X - 5, y + 1, 10, 12, '#6e7686');
+        rect(X - 1, y - 5, 3, 3, open && Math.floor(t * 8) % 2 === 0 ? '#7bd84a' : '#24402a');
+        if (t < 0.4) drawPart('A1', X, y + 6 + t * 20);
+      } else if (id === 'convoy-cheer') {
+        ['deuce~1', 'mags~2', 'whisper~1', 'kaboom~2', 'patch~1'].forEach((h, i) => drawFrame(h, 'idle', 0, st.cx - 36 + i * 18, FY - Math.round(Math.abs(Math.sin(t * 7 + i * 1.3)) * 5), i % 2 ? 1 : -1));
+      } else {
+        const n = id === 'convoy-tally-hit' ? 22 : Math.min(22, Math.floor(t * 12));
+        const big = id === 'convoy-tally-hit' && t < 0.25;
+        text('PEOPLE OUT OF', st.cx, 16, PAL.white, 'center', PAL.ink); text(`THE CITY: ${n}`, st.cx, 26 - (big ? 2 : 0), id === 'convoy-tally-hit' ? PAL.yellow : PAL.white, 'center', id === 'convoy-tally-hit' ? PAL.red : PAL.ink, big ? 2 : 1);
+      }
+    },
+  };
+}
+
 function showFor(pad) {
   if (pad.tab === 'Music') return musicShow(pad);
   if (pad.tab === 'Guns') return gunShow(pad);
@@ -724,6 +801,7 @@ function showFor(pad) {
   if (pad.tab === 'Zombies') return MOB_SFX.includes(pad.id) ? mobShow(pad) : zombieShow(pad);
   if (pad.tab === 'Crew' || pad.tab === 'Newcomers') return crewShow(pad);
   if (pad.tab === 'UI') return uiShow(pad);
+  if (pad.tab === 'Radio') return radioShow(pad);
   return gearShow(pad);
 }
 

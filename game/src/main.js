@@ -14,6 +14,8 @@ import { SoundCheckScreen, soundCheckHook } from './screens/soundcheck.js';
 import { ControlsScreen } from './screens/controls.js';
 import { GunRackScreen } from './screens/rack.js';
 import { AppScreen, toastInput, drawToast } from './screens/app.js';
+import { ConvoyBoardScreen, ConvoySceneScreen } from './screens/convoy.js';
+import * as onair from './onair.js';
 import './pwa.js';
 import { ARSENAL, ARSENAL_IDS } from './arsenal.js';
 import { pointer, beginFrame, buttonsShown } from './ui.js';
@@ -26,7 +28,7 @@ import { HERO_INFO } from './workshop.js';
 import { route as graphRoute, buildGraph, checkFloor } from './graph.js';
 import { emptyDelta } from './floor.js';
 import { winBonus, rules as respawnRules, respawnsActive } from './respawn.js';
-import { newSlotConvoy, slotConvoy, stow, recordWin, vehicleStatus, tally, whereIs, levelOf, genParts, genRadios, carriedBy, learn, voiceId, PARTS } from './convoy.js';
+import { newSlotConvoy, slotConvoy, stow, recordWin, vehicleStatus, tally, whereIs, levelOf, genParts, genRadios, carriedBy, learn, PARTS, roofLine, fallenLine, playLine, noteArrival, LINES } from './convoy.js';
 
 async function loadData() {
   const j = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
@@ -73,6 +75,8 @@ const app = {
   get touch() { return input.touchSeen; },
   setScreen(s) {
     const prev = this.screen?.name;
+    // Kilowatt fades out when the screen changes (a screen that speaks says its line after it is up)
+    if (prev && this.screen !== s) onair.hush(0.25);
     this.screen = s; input.block(); pointer.down = pointer.up = null;
     // music per screen (play sets its zone's track on each floor)
     const n = s.name;
@@ -81,6 +85,7 @@ const app = {
     if (n === 'signalLost') audio.music(null);
     if (n === 'fallen') audio.sting('sting-fallen');
     if (n === 'street') audio.sting('sting-win');
+    if (n === 'convoyScene') audio.sting('music-convoy-outro'); // the "Radio Free Downtown" outro, once
     if (n === 'play' && prev !== 'pause' && prev !== 'map' && this.play?.floor) audio.music(`music-z${this.play.floor.fd.zone + 1}`);
     if (n === 'title') audio.loop('horde-loop', true, 0.45);
     else if (n !== 'play' && n !== 'pause' && n !== 'map') { audio.loop('horde-loop', false); audio.loop('vent-crawl', false); }
@@ -280,27 +285,12 @@ const app = {
     noteWin(T.height, T.stats.timeMs);
     this.play = null;
     this.save();
-    this.setScreen(new EndScreen(this, true));
+    // the convoy scene, then the stats (the slot is saved already: skipping or closing loses nothing)
+    this.setScreen(new ConvoySceneScreen(this, T.stats.convoy, () => this.setScreen(new EndScreen(this, true))));
   },
-  // Kilowatt on the air: her lines queue and never overlap. The voice plays when
-  // its file is in the audio manifest ('dj-<line>'); the ON AIR caption strip
-  // (next milestone) reads this.air.cur = { id, tag, text, t, dur }.
-  air: { cur: null, queue: [], log: [] },
-  dj(line) {
-    if (!line || !line.id) return null;
-    this.air.queue.push({ ...line });
-    this.air.log.push({ id: line.id, tag: line.tag || '' }); if (this.air.log.length > 30) this.air.log.shift();
-    return line;
-  },
-  djTick(dt) {
-    const a = this.air;
-    if (a.cur && (a.cur.t += dt) >= a.cur.dur + 0.4) a.cur = null;
-    if (!a.cur && a.queue.length) {
-      const l = a.queue.shift(), vid = voiceId(l.id);
-      a.cur = { ...l, t: 0, dur: audio.entry(vid)?.dur || Math.max(2, l.text.length * 0.06) };
-      if (audio.has(vid)) audio.sfx(vid, { vary: false, max: 1 });
-    }
-  },
+  // Kilowatt on the air (onair.js): her lines queue and never overlap; the screens draw the ON AIR strip
+  air: onair.air,
+  dj(line) { return onair.say(line); },
   // never mid-death, mid-Overload scan or mid-outro: those beats play out to
   // Signal Lost / The Street (a pause there could save a survivor with 0 hearts)
   pause() { if (this.play && this.screen === this.play && !this.play.busy()) { window.gameReport?.snapshot?.(); this.setScreen(new PauseScreen(this)); } },
@@ -317,7 +307,7 @@ const app = {
   open(kind, opts = {}) {
     const back = this.screen;
     const ret = () => this.setScreen(back);
-    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen, controls: ControlsScreen, gunRack: GunRackScreen, app: AppScreen }[kind];
+    const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen, controls: ControlsScreen, gunRack: GunRackScreen, app: AppScreen, convoy: ConvoyBoardScreen }[kind];
     this.setScreen(new S(this, { back: ret, under: back, ...opts }));
   },
 };
@@ -410,7 +400,7 @@ function setFavicon() {
 function tick() {
   input.update(STEP);
   toastInput(app); // "Update ready: Restart" on calm screens
-  if (app.screen === app.play) app.djTick(STEP);
+  onair.tick(STEP); // Kilowatt's line on the air, on any screen
   app.screen.update(STEP);
   if (app.play && app.screen === app.play && app.tower) app.tower.stats.timeMs += STEP * 1000;
   pointer.down = null; pointer.up = null; pointer.wheel = 0;
@@ -510,7 +500,7 @@ window.__game = {
   // ---- the getaway (tests, screenshots): where every part is and what the box knows of it
   parts() { need(); const T = app.tower; return genParts(T).map((q) => ({ ...q, name: PARTS[q.type].name, level: levelOf(T, q.id), ...whereIs(T, q.id), spot: { n: q.n, room: q.room, x: q.x } })); },
   radios() { need(); const T = app.tower; return genRadios(T).map((q) => ({ ...q, used: T.convoy.radiosUsed.includes(q.id) })); },
-  convoy() { need(); const T = app.tower; return { flag: T.parts, state: JSON.parse(JSON.stringify(T.convoy)), slot: JSON.parse(JSON.stringify(app.slot.convoy)), vehicles: vehicleStatus(T).map((v) => ({ id: v.id, have: v.have, need: v.need, done: v.done })), tally: tally(T), air: { cur: app.air.cur && app.air.cur.id, queue: app.air.queue.map((l) => l.id), log: app.air.log.slice() }, won: T.stats.convoy || null }; },
+  convoy() { need(); const T = app.tower; return { onAir: app.air.cur ? { id: app.air.cur.id, tag: app.air.cur.tag, voiced: app.air.cur.voiced, static: app.air.cur.static || 0, pages: app.air.cur.pages.length, t: +app.air.cur.t.toFixed(2), dur: app.air.cur.dur } : null, flag: T.parts, state: JSON.parse(JSON.stringify(T.convoy)), slot: JSON.parse(JSON.stringify(app.slot.convoy)), vehicles: vehicleStatus(T).map((v) => ({ id: v.id, have: v.have, need: v.need, done: v.done })), tally: tally(T), air: { cur: app.air.cur && app.air.cur.id, queue: app.air.queue.map((l) => l.id), log: app.air.log.slice() }, won: T.stats.convoy || null }; },
   // put parts still at their spots into the hands of the survivor out: ids, or how many (default all)
   giveParts(which = null) {
     need(); const T = app.tower, f = app.play?.floor;
@@ -526,6 +516,23 @@ window.__game = {
   gotoPart(which = 0, dx = -40) { need(); const T = app.tower; const q = typeof which === 'number' ? genParts(T)[which] : genParts(T).find((o) => o.id === which); if (!q) return null; const w = whereIs(T, q.id); if (w.n == null) return null; this.goto(w.n, w.room); this.place(w.x + dx, w.room); return this.state(); },
   gotoRadio(i = 0, dx = -30) { need(); const q = genRadios(app.tower)[i]; if (!q) return null; this.goto(q.n, q.room); this.place(q.x + dx, q.room); return this.state(); },
   gotoLanding(n = 5, dx = 40) { need(); const fd = app.tower.fd(n), lr = fd.rooms.find((r) => r.tpl === 'landing'); if (!lr) return null; const side = lr.i > 0 ? lr.i - 1 : lr.i + 1; this.goto(n, side); this.place(side < lr.i ? lr.x0 - dx : lr.x1 + dx, side); return this.state(); },
+  // ---- milestone B scenes (tests, screenshots)
+  // put Kilowatt on the air with any line id (static 0-4 for a fragment), or hush her
+  say(id, tag = '', stat = 0) { return LINES[id] ? app.dj({ id, tag, text: LINES[id], static: stat }) : null; },
+  hush() { onair.hush(0); return true; },
+  // the Roof as after an arrival: kind 'new' | 'alive' | 'death' (crewId for a death), stowed / ready lists
+  roofArrival(a = { kind: 'alive' }) { need(); if (app.tower.out) app.tower.backOnRoof(); noteArrival(app.tower, a); app.toRoof(); return this.state().screen; },
+  // bank parts straight down the hatch (ids, or how many; default all), power a landing, reveal
+  bankParts(which = null) { need(); const T = app.tower; let ids = genParts(T).map((q) => q.id).filter((id) => whereIs(T, id).at === 'spot'); if (Array.isArray(which)) ids = ids.filter((id) => which.includes(id)); else if (typeof which === 'number') ids = ids.slice(0, which); for (const id of ids) T.convoy.banked.push(id); return T.convoy.banked.slice(); },
+  powerLanding(n = 5, reveal = true) { need(); const T = app.tower; if (!T.landingsPowered.includes(n)) T.landingsPowered.push(n); T.deepest = Math.max(T.deepest, n); if (reveal && T.parts) { T.convoy.revealed = true; app.slot.convoy.met = true; } return T.landingsPowered.slice(); },
+  openBoard(page = 0) { need(); if (app.screen?.name !== 'roof') app.toRoof(); app.open('convoy', { page }); return this.state().screen; },
+  // the ending from here: stows nothing more, plays the convoy scene then the stats
+  winNow() { need(); const T = app.tower; if (!T.out) T.sendOut(T.nextUp().id); app.win(); return this.state().screen; },
+  // the whole crew down: Tower Fallen
+  fallNow() { need(); const T = app.tower; for (const c of T.crew) { c.status = 'dead'; c.hearts = 0; } T.fallen = true; T.out = null; app.afterSignalLost({ name: 'Debug', floor: 1, newRooms: [] }); return this.state().screen; },
+  // a tower as saved before the getaway (no parts flag) from the current one
+  oldTower() { need(); const s = JSON.parse(JSON.stringify(app.tower.serialise())); delete s.parts; delete s.convoy; for (const c of s.crew) delete c.parts; app.tower = Tower.restore(s, app.data.templates, app.data.handFloors); app.play = null; app.toRoof(); return app.tower.parts; },
+  scene() { const s = app.screen; return s?.name === 'convoyScene' ? { t: +s.t.toFixed(2), step: s.step, count: s.count, rolled: s.rolled, canSkip: s.canSkip(), final: !!s.final, gate: !!s.gate?.armed, vehicles: s.vehicles.map((v) => ({ id: v.id, done: v.done, gone: v.gone, heads: v.heads.length })), crewIn: s.crew.filter((c) => c.in).length } : null; },
   // stand the hero at x (kept inside room ri's walls), lights on
   place(x, ri = null) { const f = app.play?.floor; if (!f) return null; const r = f.fd.rooms[ri ?? f.roomAt(x)]; f.hero.x = Math.max(r.x0 + 10, Math.min(r.x1 - 10, x)); f.hero.vx = 0; f.hero.lastRoom = -1; app.play.cam.x = f.hero.x - app.play.viewW() / 2; return f.hero.x; },
 

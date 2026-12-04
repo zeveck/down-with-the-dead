@@ -17,9 +17,9 @@ import { blackbox } from './blackbox.js';
 
 // ---------------------------------------------------------------- tables
 export const VEHICLES = {
-  amb: { id: 'amb', name: 'Ambulance', lower: 'ambulance', short: 'AMB', tag: 'Ambulance', seats: 6, line: 'ready-amb', sfx: 'convoy-engine-amb', colour: '#f4efe6' },
-  van: { id: 'van', name: 'Ice-cream van', lower: 'ice-cream van', short: 'VAN', tag: 'Van', seats: 10, line: 'ready-van', sfx: 'convoy-engine-van', colour: '#ff8ab0' },
-  bus: { id: 'bus', name: 'City bus', lower: 'bus', short: 'BUS', tag: 'Bus', seats: 40, line: 'ready-bus', sfx: 'convoy-engine-bus', colour: '#3ac0b0' },
+  amb: { id: 'amb', name: 'Ambulance', lower: 'ambulance', short: 'AMB', tag: 'Ambulance', seats: 6, line: 'ready-amb', sfx: 'convoy-engine-amb', colour: '#f4efe6', art: 'getaway/vehicle-ambulance', own: 'convoy-siren-whoop' },
+  van: { id: 'van', name: 'Ice-cream van', lower: 'ice-cream van', short: 'VAN', tag: 'Van', seats: 10, line: 'ready-van', sfx: 'convoy-engine-van', colour: '#ff8ab0', art: 'getaway/vehicle-icecream', own: 'convoy-jingle' },
+  bus: { id: 'bus', name: 'City bus', lower: 'bus', short: 'BUS', tag: 'Bus', seats: 40, line: 'ready-bus', sfx: 'convoy-engine-bus', colour: '#3ac0b0', art: 'getaway/vehicle-bus', own: 'convoy-bus-horn' },
 };
 export const VEHICLE_IDS = ['amb', 'van', 'bus'];
 const DESK = ['security-desk', 'security-office', 'office', 'corner-office', 'lab-office'];
@@ -40,7 +40,9 @@ export const PARTS = {
 // a tower's parts, top stretch to bottom stretch, and its reception spots
 export const TOWER_PARTS = { 25: ['A1', 'V1'], 50: ['A1', 'V1', 'B1', 'V2', 'B2'], 100: ['A1', 'V1', 'B1', 'A2', 'V2', 'B2', 'V3', 'B3', 'B4'] };
 export const TOWER_RADIOS = { 25: 2, 50: 3, 100: 5 };
-export const VEHICLE_PAY = 25, RADIO_PAY = 3;
+// +15 a finished vehicle: the largest of 25 / 20 / 15 / 10 for which tools/balance.mjs holds its
+// price targets even when every part is found (--take=1.0)
+export const VEHICLE_PAY = 15, RADIO_PAY = 3;
 export const PICK_R = 10;      // px: walking this close to a part takes it
 export const TUNE_S = 1;       // s: the Tune in ring
 export const HEIGHT_KEY = { 25: 'short', 50: 'tall', 100: 'sky' };
@@ -292,6 +294,36 @@ export const roomTag = (tpl) => ROOM_TAG[tpl] || cap(String(tpl).replace(/^set-/
 export const roomName = (T, n, ri) => { const r = T.fd(n)?.rooms[ri]; return r ? roomTag(r.tpl) : 'Room'; };
 // the last call's tag: "Bus: 1 part short" (the ambulance's drops a word to fit)
 export const shortTag = (v, n) => (v === 'amb' ? `Ambulance: ${n} short` : `${VEHICLES[v].tag}: ${n} ${n === 1 ? 'part' : 'parts'} short`);
+
+// ---------------------------------------------------------------- the Convoy board's words
+// the floors a part's stretch covers: "Spare wheel: floors 34-44"
+export function stretchOf(T, id) {
+  const ps = genParts(T), j = ps.findIndex((p) => p.id === id);
+  if (j < 0) return null;
+  const st = stretches(plainFloors(T.height, T.gen.floors), partsFor(T.height).length)[j];
+  return st && st.length ? [st[0], st[st.length - 1]] : null;
+}
+// One slot of the board: its state and its status line.
+//   state: 'banked' | 'carried' | 'risen' | 'dropped' | 'known' (level 1-3) | 'empty'
+export function slotStatus(T, id) {
+  const p = partById(T, id), def = PARTS[p.type], w = whereIs(T, id), lv = levelOf(T, id);
+  const room = () => `${roomName(T, w.n, w.room).toLowerCase()}${/room$/i.test(roomName(T, w.n, w.room)) ? '' : ' room'}`;
+  if (w.at === 'banked') return { state: 'banked', name: def.name, line: 'with Kilowatt' };
+  if (w.at === 'carried') return { state: 'carried', name: def.name, line: `carried by ${w.name}` };
+  if (w.at === 'risen') return { state: 'risen', name: def.name, line: `on ${w.name}'s body, floor ${w.n}` };
+  if (w.at === 'dropped') return { state: 'dropped', name: def.name, line: `on the floor, floor ${w.n}` };
+  if (lv >= 3) return { state: 'known', name: def.name, line: `${room()}, floor ${w.n}, on the map` };
+  if (lv === 2) return { state: 'known', name: def.name, line: `${room()}, floor ${w.n}` };
+  if (lv === 1) return { state: 'known', name: def.name, line: `floor ${w.n}` };
+  const st = stretchOf(T, id);
+  return { state: 'empty', name: def.name, line: signalClear(T) && st ? `floors ${st[0]}-${st[1]}` : 'no signal yet' };
+}
+// the first part a vehicle still needs ("needs: spare wheel" over a vehicle left at the kerb)
+export function needsText(T, v) {
+  const banked = new Set(cv(T).banked);
+  const p = genParts(T).find((q) => q.vehicle === v && !banked.has(q.id));
+  return p ? `needs: ${PARTS[p.type].name.toLowerCase()}` : '';
+}
 
 // ---------------------------------------------------------------- reception spots
 // Tune in at a spot (its ring is done). A pointer to the nearest part that is
