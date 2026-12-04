@@ -308,19 +308,19 @@ for (const n of [6, 8, 11]) {
   const g0 = G.crew[0]; G.sendOut(g0.id);
   const live = (TT, n, cc) => { TT.reachFloor(n); const fd = TT.fd(n); return new Floor(fd, TT.delta(n), { seed: TT.seed, lifeNo: TT.lifeNo, crew: cc, heroDef: HEROES[cc.hero], map: TT.mapOf(n), entryX: fd.arrivalX, entryKind: 'stairs', god: true, tower: TT }); };
   // banked: p0 goes down the hatch on floor 5 (walked into the landing room)
-  g0.parts.push(p0);
+  g0.parts.push(p0); CV.moved(G);
   { const f = live(G, 5, g0); const lr = f.landingRoom; f.hero.x = (lr.x0 + lr.x1) / 2; f.update(none); f.captureDelta(); }
   check(G.convoy.banked.includes(p0) && !g0.parts.length, 'p0 stowed at the landing');
-  G.powerLanding(5); CV.playLine(G, slot, { t: 'fuse' });
+  G.powerLanding(5); CV.playLine(G, slot, { t: 'fuse' }); CV.commitReveal(G, slot);
   // risen-held: g0 dies carrying p1
-  g0.parts.push(p1);
+  g0.parts.push(p1); CV.moved(G);
   G.death({ floor: 7, roomId: 2, x: G.fd(7).rooms[2].x0 + 40, killer: 'Runner' });
   CV.roofLine(G, slot); // the board opens (boardShown)
   // dropped: g1 dies by Overload carrying p2
-  const g1 = G.crew[1]; G.sendOut(g1.id); g1.parts.push(p2);
+  const g1 = G.crew[1]; G.sendOut(g1.id); g1.parts.push(p2); CV.moved(G);
   G.death({ floor: 8, roomId: 1, x: G.fd(8).rooms[1].x0 + 30, killer: 'Overload', overload: true });
   // carried: g2 holds p3, has tuned a radio in (p4 pointed: level 2), and has had the last call
-  const g2 = G.crew[2]; G.sendOut(g2.id); g2.parts.push(p3);
+  const g2 = G.crew[2]; G.sendOut(g2.id); g2.parts.push(p3); CV.moved(G);
   const tip = CV.tuneIn(G, G.gen.radios[0].id, G.gen.radios[0].n);
   CV.playLine(G, slot, { t: 'tune', res: tip });
   CV.playLine(G, slot, { t: 'lastCall' });

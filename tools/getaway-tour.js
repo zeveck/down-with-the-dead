@@ -66,7 +66,9 @@ async (page) => {
   await page.keyboard.down(side > 0 ? 'd' : 'a'); await wait(700); await page.keyboard.up(side > 0 ? 'd' : 'a'); await wait(350);
   await shot('play-stow-hatch-plate', `(${JSON.stringify(await G(() => ({ toasts: window.__game.state().toasts, plate: window.__game.state().plate, sup: window.__game.state().supplies.carried })))})`);
   await G(() => { const g = window.__game, f = window.__app.play.floor; const fz = f.features.find((q) => q.t === 'fuse'); g.place(fz.x); g.step(3); }); await wait(200);
-  await page.keyboard.press('w'); await wait(4200); // (she waits for the rescued survivor's line)
+  await page.keyboard.press('w'); await wait(700);
+  await shot('play-fuse-toasts', `(${JSON.stringify(await G(() => window.__game.state().toasts))})`); // the fuse's toasts show at once, under her strip when she is on
+  await wait(3500); // (she waits for the rescued survivor's line)
   await shot('play-reveal-at-fuse');
   await wait(5200);
   await shot('play-reveal-page3');
@@ -79,6 +81,27 @@ async (page) => {
   await shot('play-tuned-tip');
   await G(() => { const g = window.__game; g.hush(); g.gotoPart(1, -36); window.__app.play.floor.zombies.length = 0; g.step(30); }); await wait(600);
   await shot('play-part-art');
+
+  // a risen body carrying a part: the spanner over it
+  await G(() => { const g = window.__game; g.hush(); g.newTower({ seed: 555, height: 25 }); g.god(true); const d = g.dieWithParts(7, 2); g.goto(7, d.room); const f = window.__app.play.floor; f.zombies = f.zombies.filter((z) => z.risenOf); for (const z of f.zombies) { z.asleep = true; z.aware = false; } g.reveal(7); g.place(d.x - 44, d.room); g.step(20); }); await wait(700);
+  await shot('play-risen-spanner');
+  // the Street doors with the convoy short: a hold, its prompt naming what's short
+  await G(() => { const g = window.__game; g.hush(); g.goto(25); const f = window.__app.play.floor; f.zombies.length = 0; f.horde = null; const ex = f.features.find((q) => q.t === 'exit'); g.place(ex.x); g.step(5); }); await wait(500);
+  await shot('play-street-doors-hold', `(${JSON.stringify(await G(() => ({ use: window.__game.state().hero.use, hold: !!window.__app.play.floor.hero.useTarget?.hold, touch: document.querySelector('#btn-use, .btn-use, [data-act=use]')?.textContent || null })))})`);
+
+  // ---- her reveal cut short in play: on the next Roof she says it again, and when it has played through the board opens
+  await G(() => { const g = window.__game; g.hush(); window.__app.slot.convoy.met = false; g.newTower({ seed: 555, height: 25 }); }); await wait(400);
+  await G(() => { const g = window.__game; g.hush(); g.powerLanding(5, false); g.roofArrival({ kind: 'alive' }); }); await wait(1600);
+  await shot('roof-reveal-again', `(${JSON.stringify(await G(() => ({ revealed: window.__app.tower.convoy.revealed, met: window.__app.slot.convoy.met })))})`);
+  await wait(15200);
+  await shot('roof-reveal-then-board', `(${JSON.stringify(await G(() => ({ revealed: window.__app.tower.convoy.revealed, met: window.__app.slot.convoy.met, boardShown: window.__app.tower.convoy.boardShown })))})`);
+  // a slot that has met her, a new tower, no landing yet: the rows and the floor ranges, "out of range"
+  await G(() => { const g = window.__game; g.hush(); g.newTower({ seed: 556, height: 25 }); }); await wait(400);
+  await G(() => { const g = window.__game; g.hush(); g.openBoard(0); }); await wait(600);
+  await shot('board-later-tower', `(met ${await G(() => window.__app.slot.convoy.met)})`);
+  // Tower Select with a best convoy under a height
+  await G(() => { const a = window.__app; window.__game.hush(); a.slot.towersBeaten.short = 2; a.slot.convoy.best.short = { people: 8, vehicles: 1, of: 2 }; a.slot.towersBeaten.tall = 1; a.slot.convoy.best.tall = { people: 59, vehicles: 3, of: 3 }; a.slot.firstGameDone = true; a.towerSelect(); }); await wait(700);
+  await shot('tower-select-best');
 
   // ---- the convoy scene: on foot, partial, full (Short), full (Tall, the bus), and a tower from before the getaway
   const scene = async (name, setup, shots) => {

@@ -14,7 +14,8 @@
 import { makeTower, liveFloor, sandbox, ScriptInput, STEP, HEROES, Floor, Tower, loadData } from './lib/sim.mjs';
 import { FLOOR_W, ROOM_H } from '../game/src/consts.js';
 import { weaponReach } from '../game/src/arsenal.js';
-import { ducts } from '../game/src/graph.js';
+import { ducts, reachedFromEntries } from '../game/src/graph.js';
+import { riseSpot } from '../game/src/floor.js';
 import { blackbox } from '../game/src/blackbox.js';
 import { textWidth } from '../game/src/render.js';
 import * as CV from '../game/src/convoy.js';
@@ -90,7 +91,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   ev = walkTo(f, (lr.x0 + lr.x1) / 2);
   check(!c2.parts.length && T.convoy.banked.includes(A1.id), 'entering the landing room stows the part (fuse not flipped)');
   check(ev.some((e) => e.t === 'partsStowed' && e.ids.includes(A1.id) && e.ready.includes('amb')), 'partsStowed event names the ambulance');
-  check(ev.some((e) => e.t === 'toast' && e.text === 'Ignition keys sent down to Kilowatt'), `stow toast (${ev.filter((e) => e.t === 'toast').map((e) => e.text)})`);
+  check(ev.some((e) => e.t === 'toast' && e.text === 'Ignition keys sent down the hatch'), `stow toast (no name before she has introduced herself) (${ev.filter((e) => e.t === 'toast').map((e) => e.text)})`);
   check(ev.some((e) => e.t === 'vehicleReady' && e.vehicle === 'amb' && e.text === 'AMBULANCE READY: +6 SEATS'), 'the vehicle-ready plate');
   check(ev.some((e) => e.t === 'sfx' && e.id === CV.SFX.hatch) && ev.some((e) => e.t === 'sfx' && e.id === 'convoy-engine-amb') && ev.some((e) => e.t === 'sfx' && e.id === 'pickup-supplies'), 'hatch, engine start and supplies sounds');
   check(T.out.supplies === s0 + CV.VEHICLE_PAY, `a finished vehicle pays +${CV.VEHICLE_PAY} into out.supplies (${T.out.supplies - s0})`);
@@ -99,7 +100,12 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   // the first fuse: the reveal (the slot's first time), then the opener on later towers
   T.powerLanding(L);
   const rv = CV.playLine(T, slot, { t: 'fuse' });
-  check(rv && rv.id === 'reveal-1' && T.convoy.revealed && slot.convoy.met && T.convoy.lastLine === 'reveal-1', 'the first fuse: reveal-1, revealed and met set');
+  check(rv && rv.id === 'reveal-1' && rv.reveal && !T.convoy.revealed && !slot.convoy.met, 'the first fuse: reveal-1; she has not introduced herself until it has played through');
+  // cut short (a death, a pause, the map, a ride up): she says it again on the next Roof, before the board
+  { const a0 = T.convoy.arrival; CV.noteArrival(T, { kind: 'alive' }); const again = CV.roofLine(T, slot); check(again && again.id === 'reveal-1' && again.reveal && !again.board && !T.convoy.boardShown && !T.convoy.revealed, `cut short: reveal-1 again on the Roof (${JSON.stringify(again && { id: again.id, reveal: again.reveal })})`); T.convoy.arrival = a0; }
+  check(CV.stowText(T, [V1.id]) === 'Fan belt sent down the hatch', 'still no name on the hatch');
+  check(CV.commitReveal(T, slot) && T.convoy.revealed && slot.convoy.met && T.convoy.firstMeet && !CV.commitReveal(T, slot), 'played through: revealed and met are set, once');
+  check(CV.stowText(T, [V1.id]) === 'Fan belt sent down to Kilowatt' && CV.stowText(T, [A1.id, V1.id]) === '2 parts sent down to Kilowatt', 'after the reveal the toast names her');
   check(CV.playLine(T, slot, { t: 'fuse' }) === null, 'the reveal plays once');
   check(CV.vehicleStatus(T).find((v) => v.id === 'amb').done && CV.tally(T).people === 6 + T.alive().length, `tally: 6 seats + crew alive (${JSON.stringify(CV.tally(T))})`);
   leave(T, f);
@@ -122,6 +128,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   check(tuned && tuned.res.kind === 'tip' && tuned.res.part === V1.id && tuned.res.n === V1.n, `the ring completes: a pointer to the fan belt (${JSON.stringify(tuned && tuned.res)})`);
   check(T.convoy.radiosUsed.includes(R0.id) && CV.levelOf(T, V1.id) >= 2 && f.radios[0].used, 'the spot is spent; the part is at least level 2');
   check(T.partsOnMap(V1.n).some((p) => p.id === V1.id), 'the map places the pointed part in its room');
+  check(tuned.res.text === `fan belt, ${CV.roomName(T, V1.n, V1.room).toLowerCase()}, floor ${V1.n}` && !/:/.test(tuned.res.text), `the tip toast's words: one colon in all ("Radio tip: ${tuned.res.text}, on the map")`);
   const tl = CV.playLine(T, slot, { t: 'tune', res: tuned.res });
   check(tl && /^tip-[12]$/.test(tl.id) && tl.tag === `${CV.roomName(T, V1.n, V1.room)}, floor ${V1.n}`, `tip line and tag (${JSON.stringify(tl)})`);
   check(!f.useTargets().some((t) => t.k === 'tune'), 'a used radio offers nothing');
@@ -165,7 +172,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   check(CV.recordWin(makeTower(557, 25, false, ['deuce']), slot).line === 'end-foot', 'a later win on foot: end-foot');
   // a partial win on a Tall tower
   const T3 = makeTower(1 * 7919 + 50, 50, false, ['deuce', 'mags', 'whisper']);
-  T3.convoy.banked.push(T3.gen.parts[0].id);
+  T3.convoy.banked.push(T3.gen.parts[0].id); CV.moved(T3);
   const r3 = CV.recordWin(T3, slot);
   check(r3.people === 6 + 3 && r3.vehicles === 1 && r3.of === 3 && r3.line === 'end-some' && slot.convoy.best.tall.of === 3, `partial: ${JSON.stringify(r3)}`);
   // a tower from before the getaway: no parts, no radios, wins on foot with the crew counted
@@ -249,7 +256,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
 // ------------------------------------------------------------------ 2. Kilowatt's lines: every priority
 {
   const mk = (seed = 600) => { const T = makeTower(seed, 25, false, ['deuce', 'mags', 'whisper']); return T; };
-  const reveal = (T, slot) => { T.powerLanding(5); CV.playLine(T, slot, { t: 'fuse' }); CV.noteArrival(T, { kind: 'alive' }); return CV.roofLine(T, slot); };
+  const reveal = (T, slot) => { T.powerLanding(5); CV.playLine(T, slot, { t: 'fuse' }); CV.commitReveal(T, slot); CV.noteArrival(T, { kind: 'alive' }); return CV.roofLine(T, slot); };
   // before the first landing: fragments, clearer with each new deepest floor
   let T = mk(), slot = newSlot();
   let l = CV.roofLine(T, slot);
@@ -265,14 +272,15 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   l = reveal(T, slot);
   check(l.id === 'reveal-2' && l.board, 'the board opens with reveal-2 the slot\'s first time');
   const Tb = mk(601); const lb = reveal(Tb, slot);
-  check(Tb.convoy.lastLine === 'opener' && lb && lb.board && lb.id === null && Tb.convoy.boardShown, `a later tower: the opener, the board without reveal-2 (${JSON.stringify(lb)})`);
+  { const To2 = mk(609); To2.powerLanding(5); const o = CV.playLine(To2, slot, { t: 'fuse' }); check(o && o.id === 'opener' && o.reveal, `a later tower's reveal is the opener (${o && o.id})`); }
+  check(lb && lb.board && lb.id === null && Tb.convoy.boardShown, `a later tower: the opener, the board without reveal-2 (${JSON.stringify(lb)})`);
   // 1. a vehicle finished by this arrival beats 2. parts stowed
   CV.noteArrival(T, { kind: 'alive', stowed: ['part-0'], ready: ['amb'] }); l = CV.roofLine(T, slot);
   check(l.id === 'ready-amb' && l.tag === 'Ambulance ready: +6', `1. ready (${JSON.stringify(l)})`);
   CV.noteArrival(T, { kind: 'alive', stowed: ['part-1'] }); l = CV.roofLine(T, slot);
   check(/^stow-/.test(l.id) && l.tag === 'Belt stowed', `2. stowed (${JSON.stringify(l)})`);
   // 3. parts on a risen body beat a dedication
-  const c = T.crew[0]; T.sendOut(c.id); c.parts = [T.gen.parts[0].id];
+  const c = T.crew[0]; T.sendOut(c.id); c.parts = [T.gen.parts[0].id]; CV.moved(T);
   T.death({ floor: 6, roomId: 1, x: T.fd(6).rooms[1].x0 + 40, killer: 'Runner' });
   l = CV.roofLine(T, slot);
   check(/^risen-/.test(l.id) && l.tag === 'Keys: floor 6', `3. risen (${JSON.stringify(l)})`);
@@ -335,16 +343,65 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
     CV.learn(Tb, a1.id, 1); check(CV.slotStatus(Tb, a1.id).line === `floor ${a1.n}` && CV.slotStatus(Tb, a1.id).state === 'known', 'level 1: its floor');
     CV.learn(Tb, a1.id, 2); check(/ room, floor \d+$/.test(CV.slotStatus(Tb, a1.id).line), `level 2: its room (${CV.slotStatus(Tb, a1.id).line})`);
     CV.learn(Tb, a1.id, 3); check(/, on the map$/.test(CV.slotStatus(Tb, a1.id).line), 'level 3: on the map');
-    const c = Tb.crew[0]; Tb.sendOut(c.id); c.parts = [a1.id];
+    const c = Tb.crew[0]; Tb.sendOut(c.id); c.parts = [a1.id]; CV.moved(Tb); // (a test's own change of hands: tell the place map)
     check(CV.slotStatus(Tb, a1.id).line === 'carried by Deuce', 'carried by Deuce');
     Tb.death({ floor: 9, roomId: 1, x: Tb.fd(9).rooms[1].x0 + 30, killer: 'Runner' });
     check(CV.slotStatus(Tb, a1.id).line === "on Deuce's body, floor 9", `on the body (${CV.slotStatus(Tb, a1.id).line})`);
-    Tb.floors[9].risen[0].parts = []; Tb.floors[9].items.push({ kind: 'part', id: a1.id, roomId: 1, x: 100 });
+    Tb.floors[9].risen[0].parts = []; Tb.floors[9].items.push({ kind: 'part', id: a1.id, roomId: 1, x: 100 }); CV.moved(Tb);
     check(CV.slotStatus(Tb, a1.id).line === 'on the floor, floor 9', 'on the floor');
     check(CV.needsText(Tb, 'amb') === 'needs: ignition keys' && CV.needsText(Tb, 'van') === 'needs: fan belt', `what a kerbed vehicle needs (${CV.needsText(Tb, 'amb')})`);
-    Tb.floors[9].items = []; Tb.convoy.banked.push(a1.id);
+    Tb.floors[9].items = []; Tb.convoy.banked.push(a1.id); CV.moved(Tb);
     check(CV.slotStatus(Tb, a1.id).state === 'banked' && CV.slotStatus(Tb, a1.id).line === 'with Kilowatt' && CV.needsText(Tb, 'amb') === '', 'banked: with Kilowatt');
+    // a slot that has met her: a new tower's board shows the floor ranges from the start
+    { const Tn = makeTower(558, 25, false, ['deuce']); const p0 = Tn.gen.parts[0], sr = CV.stretchOf(Tn, p0.id); check(CV.slotStatus(Tn, p0.id).line === 'no signal yet' && CV.slotStatus(Tn, p0.id, true).line === `floors ${sr[0]}-${sr[1]}`, 'a slot that has met her sees the stretches before a landing is powered'); }
+    // the Street doors: a hold while any vehicle is a part short (its prompt names it), a tap with nothing short or on an old tower
+    {
+      const Ts = makeTower(559, 25, false, ['deuce', 'mags']); Ts.sendOut(Ts.crew[0].id);
+      const at = (TT) => { const f = stand(TT, 25, TT.fd(25).arrivalX); const ex = f.features.find((q) => q.t === 'exit'); f.hero.x = ex.x; step(f, [], 3); return f; };
+      let f = at(Ts), t = f.useTargets().find((q) => q.k === 'exit');
+      check(t && t.hold && t.upward && t.label === 'Revolving doors — 2 vehicles short', `short: a hold (${t && t.label})`);
+      step(f, ['use'], 1); check(!f.request, 'a tap of Use does not open the doors');
+      let ev2 = []; for (let i = 0; i < 12; i++) ev2.push(...step(f, ['up'], 1)); check(!f.request, 'held 0.2 s: not yet');
+      step(f, ['up'], 10); check(f.request && f.request.t === 'win', 'held 0.3 s: out of the doors');
+      Ts.convoy.banked.push(Ts.gen.parts[0].id); CV.moved(Ts); Ts.crew[0].parts = [Ts.gen.parts[1].id]; CV.moved(Ts);
+      f = at(Ts); t = f.useTargets().find((q) => q.k === 'exit');
+      check(t && !t.hold && t.label === 'Revolving doors', 'nothing short (the last part in hand): a tap, as before');
+      step(f, ['use'], 1); check(f.request && f.request.t === 'win', 'a tap goes out');
+    }
     check(CV.VEHICLE_PAY === 15 && CV.RADIO_PAY === 3, `convoy pay: +${CV.VEHICLE_PAY} a vehicle, +${CV.RADIO_PAY} a spent radio`);
+  }
+  // the place map: built once, the same answers as a fresh scan after every change of hands
+  {
+    const Tm = makeTower(555, 25, false, ['deuce', 'mags', 'whisper']);
+    const [a1] = Tm.gen.parts;
+    CV.whereIs(Tm, a1.id);
+    const m0 = Tm._where;
+    for (let i = 0; i < 50; i++) { CV.whereIs(Tm, a1.id); Tm.partsOnMap(a1.n); Tm.partsHinted(a1.n); }
+    check(Tm._where === m0 && m0 instanceof Map, 'whereIs / partsOnMap / partsHinted read one place map (no rescan)');
+    const c = Tm.crew[0]; Tm.sendOut(c.id);
+    const f = stand(Tm, a1.n, a1.x - 30); walkTo(f, a1.x);
+    check(Tm._where !== m0 && CV.whereIs(Tm, a1.id).at === 'carried', 'a pickup throws the map away');
+    const m1 = Tm._where; leave(Tm, f);
+    Tm.death({ floor: a1.n, roomId: a1.room, x: a1.x, killer: 'Runner' });
+    check(Tm._where !== m1 && CV.whereIs(Tm, a1.id).at === 'risen', 'so does a death');
+    const rz = Tm.floors[a1.n].risen[0]; rz.x += 7;
+    check(CV.whereIs(Tm, a1.id).x === rz.x, 'a body that walks is read where it is now');
+  }
+  // a body never rises behind a special door or in a hidden room (the vault beside a hallway: the bug hunter's case)
+  {
+    for (const [seed, H, n, room, x] of [[15, 50, 34, 7, 1198], [16, 25, 4, 7, 1250]]) {
+      const Tv = makeTower(seed, H, false, ['deuce', 'mags', 'whisper']);
+      const c = Tv.crew[0]; Tv.sendOut(c.id); c.parts.push(Tv.gen.parts[0].id); CV.moved(Tv);
+      Tv.death({ floor: n, roomId: room, x, killer: 'Runner' });
+      const w = CV.whereIs(Tv, Tv.gen.parts[0].id), rr = Tv.fd(n).rooms[w.room];
+      check(w.at === 'risen' && !rr.door && !rr.hidden, `seed ${seed} floor ${n}: the body rises in a ${rr.tpl} (door ${rr.door}, hidden ${rr.hidden})`);
+    }
+    let bad = 0, n2 = 0;
+    for (const H of [25, 50]) for (let seed = 1; seed <= 12; seed++) {
+      const Tf = makeTower(seed, H, false, ['deuce']);
+      for (let f = 1; f <= H; f++) { const fd = Tf.fd(f); for (const r of fd.rooms) for (let x = r.x0 + 6; x < r.x1 - 6; x += 16) { if (!reachedFromEntries(fd, 'std', r.i, x)) continue; n2++; const sp = riseSpot(fd, r.i, x), rr = fd.rooms[sp.roomId]; if (sp.roomId !== r.i && (rr.door || rr.hidden || !reachedFromEntries(fd, 'std', sp.roomId, sp.x))) bad++; } }
+    }
+    check(bad === 0, `riseSpot: ${bad} of ${n2} deaths hand the body to a room nobody can walk into`);
   }
   console.log('2. lines: fragments (static 4 to 0), reveal-1 / opener, the board once with reveal-2, then ready > stowed > risen > dedication (first loss of a named hero, last one standing) > ident (one visit in three); in play ready, stow, tip, found, last call; variants rotate; old towers: idents and dedications only.');
 }
@@ -362,6 +419,20 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
     if (/^reveal-/.test(id)) check(pages.length <= 6, `${id}: ${pages.length} pages (a reveal may run to 6)`);
     else { check(s.length <= 80, `${id}: ${s.length} characters (at most 80)`); check(lines <= 4, `${id}: ${lines} lines at phone size (at most 4)`); if (s.length > longest[1]) longest = [id, s.length, w1(s), lines]; }
     check(Math.abs(pages.reduce((a, p) => a + p.share, 0) - 1) < 0.2 && CV.pageTimes(pages, 4).every((t) => t >= 1.2), `${id}: page timing`);
+  }
+  // pages break at sentence or phrase ends where the cap allows: never more pages than the cap, the words
+  // unchanged, every wrapped line within its width; a wide phone (a 292 px column: 146 px a line) too
+  { let mid = 0, midPlain = 0, n = 0;
+    for (const [W2, sc] of [[118, 2], [146, 2], [236, 1]]) for (const [id, s] of Object.entries(CV.LINES)) {
+      const pg = CV.captionPages(s, W2, w1, 2, CV.pageCap(id, sc)), plain = CV.captionPages(s, W2, w1, 2, 0);
+      check(pg.length <= CV.pageCap(id, sc), `${id} at ${W2} px: ${pg.length} pages (cap ${CV.pageCap(id, sc)})`);
+      check(pg.map((p) => p.lines.join(' ')).join(' ') === s, `${id} at ${W2} px: the caption is the line, word for word`);
+      for (const p of pg) { check(p.lines.length <= 2, `${id}: a page of ${p.lines.length} lines`); for (const ln of p.lines) check(w1(ln) <= W2, `${id} at ${W2}: line ${w1(ln)} px`); }
+      const ends = (q) => q.slice(0, -1).filter((p) => !/[.!?,:;]$/.test(p.lines.join(' '))).length;
+      mid += ends(pg); midPlain += ends(plain); n += pg.length - 1;
+    }
+    check(mid < midPlain, `fewer pages end mid-phrase than the plain cut (${mid} against ${midPlain} of ${n} page breaks)`);
+    warns.push(`page breaks mid-phrase: ${mid} of ${n} (the plain cut: ${midPlain}); the rest have no phrase end the cap allows`);
   }
   // a desktop's strip: the same column at 1x (236 px): every line in two lines, the reveals in three pages at most
   for (const [id, s] of Object.entries(CV.LINES)) { const pg = CV.captionPages(s, 236, w1); check(/^reveal-/.test(id) ? pg.length <= 3 : pg.length === 1, `${id}: ${pg.length} pages at desktop size`); }
@@ -384,7 +455,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   const over = [];
   for (const t of roomTags) { const w = w1(t); if (w > worstRoom[1]) worstRoom = [t, w]; if (w > W) over.push(`${t} (${w})`); }
   check(over.length === 0, `room tags over ${W} px: ${over.join('; ')}`);
-  for (const w of warns) console.log(`   WARN ${w}`);
+  for (const w of warns) console.log(`   note: ${w}`);
   console.log(`3. captions: 38 lines; longest "${longest[0]}" ${longest[1]} characters, ${longest[2]} px, ${longest[3]} lines; ${tags.length} tags (${names.size} names), widest "${worst[0]}" ${worst[1]} px; ${roomTags.length} room tags, widest "${worstRoom[0]}" ${worstRoom[1]} px (cap ${W}).`);
 }
 
@@ -424,12 +495,13 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
       walkTo(f, w.x, 120);
       // (in a landing room it goes straight down the hatch)
       for (const id of T.convoy.banked.filter((q) => !banked0.includes(q))) (c.parts ||= []).push(id);
-      T.convoy.banked = banked0;
+      T.convoy.banked = banked0; CV.moved(T);
       check((c.parts || []).includes(p.id), `${what}: a std hero walking to ${w.x} (from ${from}) on floor ${w.n} did not take ${p.id} (hero at ${f.hero.x.toFixed(1)})`);
       // put it back where it lay, for the next check
       // put back what the pass took (every part lying there), for the next check
       for (const id of c.parts || []) T.delta(w.n).items.push({ kind: 'part', id, roomId: w.room, x: w.x });
       c.parts = [];
+      CV.moved(T);
       T.out = out0; T.lifeNo = life0;
     }
   };
@@ -448,7 +520,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
       if (kind === 'unit9') c.hero = 'unit9';
       T.sendOut(c.id);
       // the carrier holds every part of the tower, a key and a found weapon
-      c.parts = T.gen.parts.map((p) => p.id); c.keys = ['vaultKey', 'keycard']; c.heavy = { type: 'fire-axe', ammo: 5 }; c.hand = 'found';
+      c.parts = T.gen.parts.map((p) => p.id); CV.moved(T); c.keys = ['vaultKey', 'keycard']; c.heavy = { type: 'fire-axe', ammo: 5 }; c.hand = 'found';
       let n, fd, roomId, x;
       if (kind === 'arena') { fd = T.gen.floors.find((q) => q && q.boss); n = fd.n; const ar = fd.rooms[fd.boss.room]; roomId = ar.i; x = ar.x0 + 20 + ((s * 37) % Math.max(1, ar.w - 40)); }
       else if (kind === 'vent') {
