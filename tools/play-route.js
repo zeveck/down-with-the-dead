@@ -159,11 +159,13 @@ async (page) => {
           // window.__routeRideUp: on a powered landing, with nothing carried and the Convoy board
           // not yet shown after the reveal, ride the elevator up (hold Use at it) to see the Roof
           // open the board by itself; the next Send rides back down to this landing
+          // (the reveal only counts once heard through: wait for it in the landing room first)
+          if (window.__routeRideUp && cv && !cv.revealed && app.air && app.air.cur && app.air.cur.reveal !== false && /^(reveal|opener)/.test(app.air.cur.id) && f.ctx.landingPowered && f.landingRoom && h.state === 'normal' && h.onGround && f.roomAt(h.x) === f.landingRoom.i && !/^(fire|shove|kick|jump|wait|make room|back|run|boss|flip|close in)/.test(out.why)) return { keys: [], why: 'listen to the reveal', snap };
           if (window.__routeRideUp && cv && cv.revealed && !cv.boardShown && f.ctx.landingPowered && f.landingRoom && h.state === 'normal' && h.onGround && !(f.crew.parts || []).length && f.roomAt(h.x) === f.landingRoom.i && !/^(fire|shove|kick|jump|wait|make room|back|run|boss|flip|close in)/.test(out.why)) {
             const el = f.landingRoom.features.find((q) => q.t === 'elevator');
             if (el) {
               if (!R.rideLogged) { R.rideLogged = true; window.__runLog.push(`floor ${f.n} life ${li}: riding the elevator up to the Roof (hold Use) at ${((Date.now() - R.started) / 60000).toFixed(1)} min`); }
-              return { keys: Math.abs(el.x - h.x) > 4 ? [el.x > h.x ? 'right' : 'left'] : ['use'], why: 'ride up to the Roof' };
+              return { keys: Math.abs(el.x - h.x) > 4 ? [el.x > h.x ? 'right' : 'left'] : ['use'], why: 'ride up to the Roof', snap };
             }
           }
           window.__route.why = out.why;
