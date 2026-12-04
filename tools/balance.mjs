@@ -6,7 +6,7 @@
 // Tall and up), respawn re-walks after each death (refillPlan + respawn() and
 // half restock, the default toggles), the win bonus, and the Workshop's
 // prices; then buys greedily, cheapest first. The getaway's convoy pay is in:
-// +25 for each vehicle finished (every part of it found and stowed), +3 for
+// +15 for each vehicle finished (every part of it found and stowed), +3 for
 // a reception radio tuned in with nothing left to find.
 //
 // Kill fraction kf (0.4 / 0.55 / 0.7): the share of the zombies a player
@@ -33,9 +33,8 @@ const TAKE_CRATE = 0.85;      // crates on the way that get taken
 const CHAIN_P = 0.45;         // a room's kills that come close together (3+ make a chain)
 const OVERLOAD_P = 0.2;       // deaths that are an Overload that kills something
 // vehicle parts on a floor walked that are found and carried to a hatch (they sit off the route, in
-// a room of their own, unlike the crates on the way). The Short target is tight: at 0.6 the median
-// beaten Short lands a few supplies under the 7th purchase (690); at 0.7 it reaches it and the
-// "buys 5-6" target fails. --take=0.7 shows it.
+// a room of their own, unlike the crates on the way). The vehicle bonus (convoy.js VEHICLE_PAY, 15)
+// is the largest of 25 / 20 / 15 / 10 that holds the targets at --take=1.0 (every part found) too.
 const TAKE_PART = Number((process.argv.find((a) => a.startsWith('--take=')) || '').slice(7)) || 0.6;
 const TUNE_P = 0.5;           // reception radios on a floor walked that get tuned in
 

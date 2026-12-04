@@ -88,7 +88,7 @@ while (t < LIMIT) {
   f.update(inp, STEP);
   if (partsMode) for (const e of f.events) {
     if (e.t === 'partPickup') console.log(`floor ${f.n} life ${T.lifeNo}: picked up ${e.type} at ${(t / 60).toFixed(1)} min`);
-    if (e.t === 'partsStowed') console.log(`floor ${f.n} life ${T.lifeNo}: stowed ${e.ids.join(', ')}${e.ready.length ? `; ${e.ready.join(', ').toUpperCase()} READY (+25)` : ''} at ${(t / 60).toFixed(1)} min`);
+    if (e.t === 'partsStowed') console.log(`floor ${f.n} life ${T.lifeNo}: stowed ${e.ids.join(', ')}${e.ready.length ? `; ${e.ready.join(', ').toUpperCase()} READY` : ''} at ${(t / 60).toFixed(1)} min`);
   }
   if (process.env.BOOM) for (const e of f.events) if (e.t === 'boom' && Math.abs(e.x - f.hero.x) < 70) console.log(`  BOOM f${f.n} hero ${Math.round(f.hero.x)} boom ${Math.round(e.x)} cause ${e.cause} chain ${e.chain} whys ${(mem.whys || []).slice(-6).join(' / ')} bullets ${f.bullets.map((b) => b.from).join(',')} turrets ${f.turrets.filter((t) => t.on).length}`);
   if (process.env.HURT) for (const e of f.events) if (e.t === 'hurt') { const h = f.hero; const zs = f.zombies.filter((z) => Math.abs(z.x - h.x) < 40).map((z) => z.type + (z.lunge > 0 ? '(lunge)' : '') + (z.asleep ? '(zzz)' : '') + JSON.stringify({ dx: Math.round(z.x - h.x), dy: Math.round(z.y - h.y), aw: z.aware, cb: f.clearBetween(h.x, z.x), st: +z.stun.toFixed(2), og: h.onGround, hy: Math.round(h.y), hvx: Math.round(h.vx), zvx: Math.round(z.vx), ch: z.charge ? +z.charge.t.toFixed(2) : null })); console.log(`  hurt f${f.n} x${Math.round(h.x)} hearts ${f.crew.hearts / 2} near [${zs}] why=${mem.lastWhy}`); }

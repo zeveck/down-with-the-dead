@@ -465,7 +465,7 @@ The elevator still jumps you to the deepest powered landing (never more than 4 f
 | Skyscraper (100) | all three | A1, V1, B1, A2, V2, B2, V3, B3, B4 | 56 | 5 |
 
 - **People out of the city** (one tower) = seats of every finished vehicle + crew alive at the end. On foot it is the crew alone. Taller towers rescue more: more seats, and more rescued crew alive at the end. The slot keeps the running total and a best per height, shown as "22 people · 2 of 2 vehicles".
-- **A finished vehicle** (its last part banked) pays **+25 supplies** into `out.supplies` (banked the normal way: death or landing), with its engine-start sting and a plate: "AMBULANCE READY: +6 SEATS".
+- **A finished vehicle** (its last part banked) pays **+15 supplies** into `out.supplies` (banked the normal way: death or landing), with its engine-start sting and a plate: "AMBULANCE READY: +6 SEATS".
 
 #### Placement (never stranded, never changes an existing tower)
 
@@ -546,7 +546,7 @@ A **transistor radio on a milk crate with a long bent aerial** (about 14×22), w
 - Left: her 32×32 portrait, a blinking red dot and "ON AIR".
 - Right: a text column **236 px wide**. Caption text is 2× on phones and 1× on desktop, **never more than 2 lines on screen**; a longer caption shows in pages of 2 lines, each page timed by its share of the recording (at least 1.2 s).
 - Under the caption, one **tag** row in cyan for the specifics (hero, part, floor, room). The recording never says them.
-- **Cap, from the font (fontdata.js advances: 3–8 px, about 5.4 px a character on these lines):** at phone size a line holds 118 px of 1× text, about 21 characters. Every line except the two reveals is **at most 80 characters and at most 4 wrapped lines at 2× (two pages)**; the lines below were measured with the real advances (longest: 77 characters, 407 px, 4 lines). The reveals may run to 5 pages. A tag is **at most 118 px at 1× (about 20 characters)** and is built from the short names in the vehicle table ("Keys: floor 100", "Van ready: +10", "For Vesper"). `parts-check` measures every line and every tag combination with `textWidth`.
+- **Cap, from the font (fontdata.js advances: 3–8 px, about 5.4 px a character on these lines):** at phone size a line holds 118 px of 1× text, about 21 characters. Every line except the two reveals is **at most 80 characters and at most 4 wrapped lines at 2× (two pages)**; the lines below were measured with the real advances (longest: 80 characters, 433 px, 4 lines). The reveals may run to 6 pages (`reveal-1` is 6). A tag is **at most 118 px at 1× (about 20 characters)** and is built from the short names in the vehicle table ("Keys: floor 100", "Van ready: +10", "For Vesper"); the ambulance's last-call tag drops a word to fit ("Ambulance: 2 short"), and a room is named by a short tag ("Kitchen", "Corridor", "Hidden room": `roomTag` in convoy.js). `parts-check` measures every line and every tag combination with `textWidth`.
 - **The subtitle is the recording, word for word.**
 
 **Her voice** is on the voice bus (`voiceBus`, audio.js:137). It never delays Send, and it fades out in 0.2–0.3 s when anyone is sent, when a hero speaks or when the screen changes. In play her lines queue and never overlap. `lastLine` is saved with the tower, so Continue shows nothing and replays nothing.
@@ -664,7 +664,7 @@ One ElevenLabs **library voice not already in the game** (the 24 voices in audio
 | sfx ×14 | radio tuning sweep; part pickup jingle; parcel hatch clunk + bell; radio hum (`--loop`); ambulance engine start; van engine start; bus engine start; siren whoop; bus air horn; van horn toot (Kilowatt's van); convoy pull-away; small crowd cheer; tally tick; tally hit |
 | music ×2 | **Ice-cream jingle**: a 6–8 s original music-box tune (no named tune). **"Radio Free Downtown" outro**: one 20–30 s original instrumental, played in the convoy scene |
 
-Engine starts are separate files from the siren whoop, air horn and jingle. **Reused** from audio/manifest.json: `radio-static` (fragments' bed, the static board, Tower Fallen), `map-open` (the map flash after a tip, the board opening), `pickup-supplies` (the +25 and +3), `arsenal-empty-drop` (a part dropping from a body or a wreck), `fuse-flip` (unchanged).
+Engine starts are separate files from the siren whoop, air horn and jingle. **Reused** from audio/manifest.json: `radio-static` (fragments' bed, the static board, Tower Fallen), `map-open` (the map flash after a tip, the board opening), `pickup-supplies` (the +15 and +3), `arsenal-empty-drop` (a part dropping from a body or a wreck), `fuse-flip` (unchanged).
 
 **Sound Check** gains a tenth tab, **Radio**: every Kilowatt line (her portrait on stage, the ON AIR strip showing the caption) and every new sound and tune. The show extras (a vehicle rolling across the stage for its sounds, the hatch flap, the radio prop) are the first thing cut.
 
@@ -687,7 +687,7 @@ All with the style line, quantised to palette.png, hard alpha. **No lettering, n
 - **Drop soak** (in parts-check or its own script): kill a part carrier normally, by Overload, as UNIT-9, in a vent, in a boss arena and at both outer walls, over many seeds; afterwards every unbanked part must be collectable by a std hero, and keys and weapons must obey the same snap.
 - **save-roundtrip:** carried, risen-held, dropped and banked parts, knowledge levels, used spots, `revealed`, `boardShown`, `lastCall` and `lastLine` round-trip; a save without the `parts` flag loads, has no parts or Convoy button, and wins on foot with the crew counted.
 - **Route bot:** a waypoint mode (to the part's region, then the landing room, then the exit), used on one Short seed that must finish at least one vehicle.
-- **balance.mjs:** the convoy pay (+25 a vehicle, +3 a spent spot) is added and the price targets must still hold.
+- **balance.mjs:** the convoy pay (+15 a vehicle, +3 a spent spot) is added and the price targets must still hold, both at the default 60% of parts found and with every part found (`--take=1.0`). +15 is the largest of 25 / 20 / 15 / 10 that does.
 - **Playwright:** the convoy scene (full, partial, on foot) and both board pages at 667×375 and at desktop size; the Roof with the ON AIR strip at 667×375; the Radio tab.
 - **Offline:** nothing to add by hand. sw.js's FILES list is filled by the Pages workflow from the game folder (sw.js:2, 13); the offline check covers the new files.
 
