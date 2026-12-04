@@ -4,7 +4,7 @@
 
 **[Play Down With the Dead](https://downwiththedead.synapticnoise.com/)**
 
-The dead chased your crew up a skyscraper, and the only way out is down. Send out one campy action hero at a time, ease or kick open doors into dark rooms full of zombies, turrets and loot, and fight down through a tower that's built fresh every run. Every hero wears a black box: when they die, everything they saw lights up on the map, so the next one goes in knowing which door hides the bloater and which vent skips the turret hall. Dying isn't failing. It's how you scout.
+The dead chased your crew up a skyscraper, and the only way out is down. Send out one campy action hero at a time, ease or kick open doors into dark rooms full of zombies, turrets and loot, and fight down through a tower that's built fresh every run. Every hero wears a black box: when they die, everything they saw lights up on the map, so the next one goes in knowing which door hides the bloater and which vent skips the turret hall. Dying isn't failing. It's how you scout. And someone is waiting at the street: Kilowatt, a pirate-radio DJ putting together a convoy out of town. Find the parts her vehicles need on the way down and you take more of the city with you.
 
 [Play it in your browser](https://downwiththedead.synapticnoise.com/): no install, and it works on desktop (keyboard or a controller) and on phones. To run your own copy, see [Playing locally](#playing-locally).
 
@@ -57,6 +57,28 @@ Three toggles in **Settings** (and on **Tower Select**, under "The way back") de
 | ![Kill pay in a chain](design/screenshots/killpay-chain-1280x720.png) | ![The toggles on Tower Select](design/screenshots/towerselect-toggles-panel-1280x720.png) |
 | +1, +1, +1¼, +1½: a kill chain pays more. | Respawns, Restock and Keep deepest, also in Settings. |
 
+## The getaway
+
+There's a reason to reach the street now. **Kilowatt**, the DJ of the pirate station "Radio Free Downtown" and the voice of what's left of the city, is parked at the tower's front doors with a kerb full of people and a car park full of vehicles that almost run. On the Roof her broadcast is broken static at first, a little clearer with each new floor you reach; flip the fuse box at your first relay landing and she comes through, ON AIR, and the tower is the caller on line one.
+
+- **Vehicle parts** are hidden through the tower: ignition keys, a fan belt, a battery, a spare wheel... Each stands in a pillar of blue-white light with a spanner over it. Walk over one to take it; no button.
+- **Stow them** at any relay landing: step into the landing's room and everything you're carrying goes down the elevator's parcel hatch to Kilowatt, safe for the rest of the tower. Riding up to the Roof or walking out of the street doors stows them too.
+- **Die carrying parts** and they stay on your risen body (a spanner floats over it, and marks it on the map). The next survivor has to go and ask for them back.
+- **Each vehicle finished carries more people out:** the ambulance seats 6, the ice-cream van 10 and the city bus 40. A Low-rise has the ambulance and the van to fix (one part each); a High-rise and a Skyscraper have all three, and need more parts. A finished vehicle also pays +15 supplies.
+- **Reception radios** (a transistor radio on a milk crate) sit here and there: stand by one and press Use to **Tune in**, and a caller tips you off to the room and floor of the nearest part. Your black-box sensors and the Overload's scan find parts too, and put them on the map.
+- **The Convoy board**, a button on the Roof, shows each vehicle, the parts it has and where the rest are: a range of floors, a floor, a room, "carried by Mags", "on Deuce's body, floor 9".
+
+Walking out on foot is still a win, and no harder than before; the street doors just make you hold Use while the convoy is short, and say what's missing. Then the convoy scene: everyone climbs aboard, the vehicles you fixed roll out one by one, and the tally counts up the **People out of the city** (the seats of every finished vehicle plus your crew still alive). The game keeps that total across towers, and each height's best convoy shows on Tower Select.
+
+| | |
+|---|---|
+| ![Kilowatt on the air in a relay landing](media/screenshots/kilowatt-on-air.png) | ![The Convoy board](media/screenshots/convoy-board.png) |
+| Flip the first fuse box and Kilowatt takes your call. | The Convoy board: what's fixed, and where the other parts are. |
+| ![A part stowed at a relay landing: the ice-cream van is ready](media/screenshots/part-stowed.png) | ![The convoy scene at the street](media/screenshots/convoy.png) |
+| A fan belt down the hatch, and the ice-cream van is ready. | The street: all aboard, and the tally counts everyone out. |
+
+Towers begun before the getaway was added have no parts to find; Kilowatt's own van still takes the crew out at the end.
+
 ## The crew
 
 Eight heroes, each with their own gun, special move and one-liners: Deuce (dual pistols), Mags (shotgun), Whisper (silenced pistol), Kaboom (grenade launcher), Patch (nail gun), and Nick "Bare Knuckles" Kowalczyk, a barefoot off-duty cop trapped somewhere in the top floors of every tower. Two more are secrets: search the tower the right way to find them. Rescue someone who isn't one of them and you get a newcomer: a new face and voice who fights like one of your heroes.
@@ -77,7 +99,7 @@ Every tower hides **found weapons**: 26 of them, from a fire axe and an office s
 | ![The freeze ray](design/screenshots/arsenal-freeze-ray-1280x720.png) | ![The Gun Rack](design/screenshots/gun-rack-1280x720.png) |
 | The freeze ray: frozen zombies shatter on the next hit. | The Gun Rack: what you've found, and silhouettes of the rest. |
 
-There's also a **Sound Check**, in Settings: a radio shack where you can play every sound in the game, music, guns, explosions, zombies and the crew's voices, with pictures to go with them.
+There's also a **Sound Check**, in Settings: a radio shack where you can play every sound in the game, music, guns, explosions, zombies and the crew's voices, with pictures to go with them. Its **Radio** tab has every one of Kilowatt's lines, the convoy's engines, siren, horn and jingle, and her sign-off tune.
 
 ![The Sound Check](media/screenshots/sound-check.png)
 
@@ -88,7 +110,7 @@ Two keyboard layouts are on at once, so either hand can move: **WASD** with J K 
 | | WASD layout | Arrows layout | Phone | Controller (PlayStation / Xbox) |
 |---|---|---|---|---|
 | **Move** | A / D | ← / → | Left thumb stick | Left stick or d-pad |
-| **Use** (open a door quietly, stairs down, vents, switches, pick up, rescue; hold 0.3 s for a way back up: stairs up, the Roof, the elevator) | W | ↑ | Use (left end of the button row; it says what it'll do: Open, Takedown, Stairs down; hold it for a way up) | R1 / RB |
+| **Use** (open a door quietly, stairs down, vents, switches, pick up, rescue, tune in a radio; hold 0.3 s for a way back up: stairs up, the Roof, the elevator) | W | ↑ | Use (left end of the button row; it says what it'll do: Open, Takedown, Stairs down; hold it for a way up) | R1 / RB |
 | **Crouch** (shoot low; at a closed door, listen) | S | ↓ | Stick down (stand still at a door to see all three door choices) | Down |
 | **Jump** | Space | Z | Jump | ✕ / A |
 | **Fire** (hold for auto) | J | X | Fire | □ / X, or R2 / RT |
@@ -107,7 +129,8 @@ E (Use) and Space (Jump) work in both layouts. **Takedown:** walk up to a sleepi
 - **Install:** where the browser can install it as an app (Chrome, Edge, Android), a small **Install** button sits at the top left of the title screen, and **Settings, App, Install app** does the same: both open the browser's own install dialog. On iPhone and iPad, Settings, App says how (tap Share, then Add to Home Screen), and the title shows that once until you tap it away. Installed, it plays full screen, even offline.
 - **Updates:** a new version downloads in the background and waits, so a game in progress never changes under you. When it's in, **Update ready: Restart** shows on the title, the Roof, Settings and the pause menu (never during play): tap it, or press Special, to save and restart into it. **Settings, App, Check for updates** checks now and shows the version's date; the game also checks at launch and when you come back to it (at most every 30 minutes).
 - Each hero has a few hearts. When they're gone, the next survivor sets out from the Roof (or rides the elevator down to the deepest relay landing you've powered). Rescue trapped survivors to grow the crew; lose the whole crew and the tower falls.
-- The game saves by itself, in three save slots: every new floor, every death and every Workshop purchase.
+- Vehicle parts for Kilowatt's convoy: walk over one to take it, and walk into any relay landing's room to stow what you carry at the elevator hatch. Reach the street and you've beaten the tower, on foot or with a convoy; every vehicle you finished takes more people out with you (see [The getaway](#the-getaway)).
+- The game saves by itself, in three save slots: every new floor, every death, every Workshop purchase and every part stowed.
 
 Found a bug? Pause and pick "Report a bug", or press Ctrl+Shift+F (you'll need a GitHub account).
 
@@ -173,6 +196,35 @@ And to finish:
 
 > Then --publish --no-confirm
 
+Later, to fix the two open GitHub issues:
+
+> /gamegen:gamegen --fix all
+
+- [#3](https://github.com/zeveck/down-with-the-dead/issues/3): Newcomer's hero card shows their hero type's job, not their own
+- [#2](https://github.com/zeveck/down-with-the-dead/issues/2): A reason to reach the street: a voice on the radio and a getaway to fix
+
+The first was a fix: a newcomer's hero card and crew card now show their own job. The second became the getaway. About who the voice on the radio should be (the first idea was a cabbie):
+
+> I don't love Vera the cabbie as the voice. I feel more like the voice of the resistance. Hrm.
+
+> Possibly, if you get more parts, she can save more people. YOU can get out on foot, sure, but you can save more people and make a bigger difference with more vehicles?
+
+That made her a pirate-radio DJ, and the vehicles a convoy that grows with each one fixed, with people saved as the score and walking out on foot still a win. Approving it, with a fresh $20 budget:
+
+> Proceed then publish.
+
+On her name (first Mama Static) and her lines:
+
+> Mama Static isn't a great name. something cooler.
+
+> Hrm. Kilowatt and Deadline. What would their lines be?
+
+> this is alittle too mechanical / AI and not game enoughy
+
+> I like 1. a lot We need all her lines to feel like they go with that. re-recording to get great lines is fine. We'll use Kilowatt.
+
+("1." was the reveal where the tower is the caller on line one; every line of hers was rewritten and recorded again to go with it.)
+
 ### What gamegen did
 
 gamegen wrote a brief and a full design, then had review agents (a player, a builder, and an art and sound director) pick it apart over two rounds: 29 findings, then 22, all worked into the design before anything was built. It made picture mockups of every character and each zone, shared the plan as a page, then made the art, animation, music and sound with these plugins, built the game in five milestones, play-tested it, and ran two final review rounds and a fresh-eyes polish pass on every screen at desktop and two phone sizes.
@@ -198,6 +250,21 @@ gamegen wrote a brief and a full design, then had review agents (a player, a bui
 
 ![The eight hero portraits](media/making-of/portraits.png)
 
+### The getaway
+
+The getaway had its own design round first: three reviewers (a player, an art and sound director and a builder) went over the plan and made 23 findings, all worked in before anything was built. That round is why the reveal happens down in the landing instead of waiting for a death, why the first broadcast on the Roof has words you can make out, and why the street doors tell you what the convoy is short of. A grey-box mock of the convoy scene settled the sizes before any vehicle was drawn.
+
+<img src="design/mockups/mock-kilowatt.png" alt="Mockup of Kilowatt" width="160" align="right">
+
+- [imagegen2](https://github.com/zeveck/imagegen2): Kilowatt's mock and portrait, her broadcast van (made first, as the model for the others), the ambulance, the ice-cream van and the bus, the nine parts and the reception radio.
+- [nanogen](https://github.com/zeveck/nanogen): the street at dawn, side on, for the convoy scene.
+- [anim8gen](https://github.com/zeveck/anim8gen): Kilowatt's three-frame wave with the microphone.
+- [audiogen](https://github.com/zeveck/audiogen) (ElevenLabs): Kilowatt's 38 lines in a voice of her own (picked from six auditions; the first script, as Mama Static, was recorded and then rewritten and recorded again as Kilowatt), 14 sound effects (the hatch, the radio, engines, a siren, a horn, the tally), the ice-cream jingle and the convoy's outro tune.
+
+The wheels, the parcel hatch, the spanners, the ON AIR strip and the people in the scene are drawn by the game. The whole change cost about $4.59 of its $20 budget: $1.01 of pictures and $3.58 of sound.
+
+Once built it was reviewed twice more: a playtester and a bug hunter (17 fixes), then a polish reviewer (13 more).
+
 **The music is still to be decided by ear.** The planned set (an 80s action-movie backbone that climbs from a lonely synth theme on the Roof to full-throttle guitars and synths at the street) is in the game, but the direction was always meant to be picked by listening once the game was playable: this mix, an all-in 80s action score, or a horror-first sound. The tracks will be remade to suit.
 
 ### The proof it can be finished
@@ -210,6 +277,8 @@ A procedural tower is only fair if no floor can trap you, so gamegen proved it:
 - `tools/mob-soak.mjs` spawns every zombie kind with every elite it can wear and checks its rules, then has every one of the 8 heroes beat every boss with god mode off inside the 90-second seal (with a found weapon, and with their own gun only), dies in an arena to check the next life, and saves and quits mid-fight. `tools/gen-check.mjs` also proves Short towers and old saves come out exactly as before the new zombies, and `tools/play-route.js` beat the Specimen and the Doorman by real key presses.
 - `tools/arsenal-soak.mjs` fires all 26 found weapons at a shambler (until each runs dry and drops), a brute (never moved; only the One-Liner kills one outright), a fuel drum, a closed door and inside the siege room, and checks each makes the noise the design says.
 - `tools/respawn-check.mjs` regenerates every refill a tower could ever get (5,000 Short, 500 Tall and 250 Skyscraper seeds, every floor, lives 1 to 5) and checks each respawned zombie stands at least 64 px from every way in, never in a safe room, arena or trap room, never more than the room first held, and the same every time; then it plays out the rules (the deepest floor kept, the last death's floor spared, one refill a life, Respawns off, the gentle first tower). `tools/balance.mjs` simulates whole runs with kill pay at three kill rates and checks the Workshop's prices: a beaten Short tower buys 5 or 6 things, everything takes a beaten Tall tower and 2 or 3 Skyscraper tries.
+- `tools/parts-check.mjs` plays the getaway's rules through the game's own code (more than 11,000 checks): pick a part up, die with it, kill the risen body, take it back, stow it, finish a vehicle, tune in, win with the right tally; every line Kilowatt can say on the Roof and in play; every caption and tag measured against the strip on phones and desktop; and a soak that kills a part carrier every way there is (an Overload, as UNIT-9, in a vent, in a boss arena, against both outer walls) over many seeds and checks every part can still be collected. `tools/gen-check.mjs` proves every part can be reached on foot by every hero with no locked door, vault or cracked wall in the way (only a Skyscraper's last bus part may sit in a hidden room), and that towers from before the getaway come out exactly as they did. `tools/balance.mjs` checks the Workshop's prices still hold with the convoy's pay.
+- With the getaway in, all the room crossings were replayed again, and `tools/play-route.js` played a whole 25-floor tower by real key presses once more, this time collecting parts: three lives, both vehicles finished, 19 people out of the city (`design/solutions/route-run-getaway-seed555-WON.txt`). `tools/getaway-tour.js` set up every getaway screen (the Roof on air, both pages of the Convoy board, stowing, the reveal, tuning in, the map, the convoy scene on foot, part-full and full, Tower Fallen, the Radio tab) at desktop and two phone sizes, 59 screenshots a size, each scanned for clipped or overlapping text.
 - `tools/screen-tour.js` opened every screen at desktop and two phone sizes, screenshotted each and scanned it for clipped or overlapping text.
 
 ## Replaying the tests
@@ -222,8 +291,10 @@ Every room crossing has a recorded solution in `design/solutions/`. To check the
     node tools/mob-soak.mjs
     node tools/respawn-check.mjs
     node tools/balance.mjs
+    node tools/parts-check.mjs
+    node tools/route-dry.mjs 555 25 --parts
 
-To replay the room crossings in the browser, serve the project root, open `/game/` with playwright-cli, and run `tools/replay-traversals.js` (the steps are at the top of the file). `tools/play-route.js` plays a whole tower the same way.
+To replay the room crossings in the browser, serve the project root, open `/game/` with playwright-cli, and run `tools/replay-traversals.js` (the steps are at the top of the file). `tools/play-route.js` plays a whole tower the same way, and `tools/getaway-tour.js` walks through the getaway's screens. (`route-dry.mjs` is the route bot playing a whole tower without a browser; with `--parts` it goes after the vehicle parts and fails unless it finishes a vehicle.)
 
 ## Playing locally
 
