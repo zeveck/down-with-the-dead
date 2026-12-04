@@ -8,7 +8,7 @@ import { input, MOVES } from '../input.js';
 import { promptLine, pointer, keycap } from '../ui.js';
 import { hintsOn, setHints } from '../settings.js';
 import { HEROES } from '../crew.js';
-import { defOf } from '../newcomers.js';
+import { defOf, jobOf } from '../newcomers.js';
 import { HERO_INFO } from '../workshop.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
 import { signBoxes, drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
@@ -211,7 +211,8 @@ export class PlayScreen {
   // moves), any button skips after a beat, and the set-out line follows it.
   startIntro(line) {
     const T = this.tower, crew = T.crewById(T.out.crewId), def = this.floor.hero.def;
-    const bio = (def.bio || '').split('.')[0];
+    // a newcomer's own job, not the job of the hero type they fight like (issue #3)
+    const bio = jobOf(crew) ?? (def.bio || '').split('.')[0];
     this.intro = { t: 0, life: 1.6, line, name: (crew.name || def.name).toUpperCase(), bio, take: T.lifeNo || 1, def,
       weapon: this.floor.weapon()?.name || '', seed: Math.random() * 1000 };
     input.setUse(null); input.setKickDoor(false);
@@ -287,7 +288,7 @@ export class PlayScreen {
         // the tagline stays on the slab: drop trailing clauses until it fits
         let bio = it.bio; const room = wSlab - 136 - 6;
         while (textWidth(bio) > room && bio.includes(',')) bio = bio.slice(0, bio.lastIndexOf(','));
-        text(bio, nx, y0 + 26, PAL.yellow, 'left', PAL.ink, 1);
+        if (bio) text(bio, nx, y0 + 26, PAL.yellow, 'left', PAL.ink, 1);
         text(`${it.weapon}  +  ${def.special.toUpperCase()}`, nx, y0 + 38, PAL.white, 'left', PAL.ink, 1);
         const td = HERO_INFO[def.id]?.takedown;
         if (td) text(`Signature takedown: ${td}`, nx, y0 + 48, '#9ae8ff', 'left', PAL.ink, 1);

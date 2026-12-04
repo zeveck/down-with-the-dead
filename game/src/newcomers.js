@@ -239,6 +239,13 @@ export function linesOf(c) { return c && c.persona && PERSONAS[c.persona] ? PERS
 // The voice file prefix: 'mags' -> mags-setout.mp3; a newcomer -> newcomer-rosa-setout.mp3.
 export function voiceOf(c) { return c && c.persona ? `newcomer-${c.persona}` : c.hero; }
 export function isNewcomer(c) { return !!(c && c.persona); }
+// A newcomer's own job ("Switchboard operator"). On a reserve name the persona only lends
+// its voice, so there's no job to show: ''. Not a newcomer: null (use the hero type's bio).
+export function jobOf(c) {
+  const P = c && c.persona && PERSONAS[c.persona];
+  if (!P) return null;
+  return c.name === P.name ? P.bio : '';
+}
 // The hero definition a floor plays with: the type's kit, a newcomer's own name, lines, voice and look.
 const defs = new Map();
 export function defOf(c) {

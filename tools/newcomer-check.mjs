@@ -88,5 +88,13 @@ function rescueAll(seed, height, crewTypes, found = {}) {
   const T = new Tower({ seed: 99, height: 25, templates, handFloors, crew: ['mags', 'mags', 'deuce'] });
   check(T.crew[0].name === 'Mags' && T.crew[1].persona && T.crew[1].hero === 'mags', `a second Mags in the starting crew is a newcomer (${T.crew.map((c) => c.name)})`);
 }
+// 5. the job shown on the hero card and crew card is the newcomer's own (issue #3)
+{
+  const { jobOf, PERSONAS } = await import('../game/src/newcomers.js');
+  check(jobOf({ hero: 'mags', name: 'Mags' }) === null, 'the hero themselves: no job of their own (the type\'s bio shows)');
+  check(jobOf({ hero: 'mags', name: 'Dot', persona: 'dot', look: 1 }) === 'Switchboard operator', 'Dot (Mags-type) is a Switchboard operator');
+  check(jobOf({ hero: 'mags', name: 'Bev', persona: 'dot', look: 2 }) === '', 'a reserve name on Dot\'s voice shows no job');
+  for (const p of Object.keys(PERSONAS)) check(jobOf({ hero: 'deuce', name: PERSONAS[p].name, persona: p }) === PERSONAS[p].bio, `${p}: own job`);
+}
 if (fails) { console.log(`FAILED (${fails})`); process.exit(1); }
 console.log('PASS: rescues of a type already in the crew (or a hero not met as a person) are named newcomers with their own look and voice, the type\'s whole kit; a hero unlocked and not yet in this tower joins as themselves; names never repeat in a tower; deterministic.');

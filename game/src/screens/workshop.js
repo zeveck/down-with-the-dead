@@ -9,7 +9,7 @@ import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
 import { painting } from './menus.js';
 import { CATALOGUE, TABS, HERO_INFO, owned, visible, blocker, buy, nextBuy } from '../workshop.js';
-import { lookOf, linesOf, PERSONAS } from '../newcomers.js';
+import { lookOf, linesOf, jobOf, PERSONAS } from '../newcomers.js';
 import { applyUnlocks, setDeadMans, kitHearts } from '../hooks.js';
 import { HEROES, WEAPONS } from '../crew.js';
 import { cosmetic as cr } from '../rng.js';
@@ -199,7 +199,8 @@ export class CrewCardScreen {
     }
     line('Special', `${info.special}: ${info.specialText}`);
     text('Signature takedown:', tx, y, PAL.grey); text(info.takedown, tx + textWidth('Signature takedown:') + 4, y, '#9ae8ff'); y += 12;
-    line('Bio', P ? `${P.bio}.` : info.bio);
+    const job = jobOf(c); // '' on a reserve name: the persona only lends its voice
+    if (job !== '') line('Bio', job ? `${job}.` : info.bio);
     const say = linesOf(c)?.out;
     // the set-out line only where it fits above the weapon row
     if (say && y + 9 + wrap(`"${say}"`, 196).length * 8 <= 137) line('Setting out', `"${say}"`, PAL.cyan);
