@@ -13,7 +13,7 @@
 import { ROOM_H } from './consts.js';
 import { partsOnFloor, genRadios, carriedBy, stow, pickupText, stowText, readyText, tuneIn, learn, dropSpot, moved, shortText, lastLanding, PARTS, VEHICLES, PICK_R, TUNE_S, SFX } from './convoy.js';
 
-const HATCH_DX = 22;   // the parcel hatch: this far from the lift door's middle
+const HATCH_DX = 22;   // the parcel hatch: this far from the elevator door's middle
 const TUNE_R = 14;     // reach of a radio's Use prompt
 export const convoyMethods = {
   initConvoy() {
@@ -21,7 +21,7 @@ export const convoyMethods = {
     this.parts = T ? partsOnFloor(T, this.n) : [];
     const used = new Set(T && T.convoy ? T.convoy.radiosUsed : []);
     this.radios = T ? genRadios(T).filter((q) => q.n === this.n).map((q) => ({ ...q, used: used.has(q.id) })) : [];
-    // the hatch beside the lift door (drawn in every landing room of a tower with the convoy)
+    // the hatch beside the elevator door (drawn in every landing room of a tower with the convoy)
     const lr = this.landingRoom, el = lr && lr.features.find((q) => q.t === 'elevator');
     this.hatch = T && T.parts && el ? { x: Math.max(lr.x0 + 10, Math.min(lr.x1 - 10, el.x + (el.x + HATCH_DX < lr.x1 - 12 ? HATCH_DX : -HATCH_DX))), t: 0 } : null;
     this.wasInLanding = false;

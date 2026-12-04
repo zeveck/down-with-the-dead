@@ -16,6 +16,7 @@ import { SECRET } from '../crew.js';
 import { slotLine } from '../main.js';
 import { pwa } from '../pwa.js';
 import { bestText } from '../convoy.js';
+import { drawPart, spanner, PART_COL } from '../convoyart.js';
 
 const backPressed = () => input.pressed('back') || (input.pressed('pause') && !input.pressed('back'));
 // what an overlay draws behind itself: the frozen game (from pause) or title-art
@@ -210,13 +211,19 @@ export class TowerSelectScreen {
     text(beat ? `Beaten ${beat}x` : best ? `Best: floor ${best}` : 'Not tried', x, base + 24, beat ? PAL.green : '#7a8098', 'center');
     // the best convoy out of this height (the getaway)
     const cb = s.convoy && s.convoy.best && s.convoy.best[T.k];
-    // (in full where the columns are 150 px apart, else without the last word, the same for all three)
-    if (cb) { const full = bestText(cb); text((r.step || 120) >= 150 ? full : full.replace(/ vehicles$/, ''), x, base + 33, '#9ae8ff', 'center'); }
+    // ("8 people · 1 of 2": short enough that two neighbours never touch)
+    if (cb) text(bestText(cb).replace(/ vehicles$/, ''), x, base + 33, '#9ae8ff', 'center');
     if (T.k === this.rec) {
-      const by = top - 30 + Math.round(Math.sin(this.t * 4));
-      const s2 = 'RECOMMENDED', bw = textWidth(s2) + 8;
-      rect(x - bw / 2, by, bw, 11, PAL.green); text(s2, x, by + 3, PAL.ink, 'center', null);
-      rect(x - 1, by + 11, 3, 2, PAL.green);
+      const s2 = 'RECOMMENDED', bw = textWidth(s2) + 8, bob = Math.round(Math.sin(this.t * 4));
+      if (top - 30 >= 36) { // over the tower
+        const by = top - 30 + bob;
+        rect(x - bw / 2, by, bw, 11, PAL.green); text(s2, x, by + 3, PAL.ink, 'center', null);
+        rect(x - 1, by + 11, 3, 2, PAL.green);
+      } else { // a tall one: beside it, clear of the line of text under the heading
+        const left = x + w / 2 + 8 + bw > view.W - 4, bx = left ? x - w / 2 - 8 - bw : x + w / 2 + 8, by = top + 6 + bob;
+        rect(bx, by, bw, 11, PAL.green); text(s2, bx + bw / 2, by + 3, PAL.ink, 'center', null);
+        rect(left ? bx + bw : bx - 2, by + 4, 2, 3, PAL.green);
+      }
     }
   }
   // a second pick of the same type is a newcomer who fights like them (named when the tower starts)
@@ -391,8 +398,8 @@ export class HowToScreen {
       ['EASE IT OPEN', touch ? 'Use: quiet, a peek' : '{use}: quiet, a peek'],
       ['KICK IT IN', touch ? 'Kick: stuns. Loud!' : '{kick}: stuns. Loud!'],
       ['TAKEDOWN', touch ? 'Use on a sleeper' : '{use} a sleeper'],
-      ['BLACK BOX', 'Deaths map rooms'],
-      ['RELAY LANDINGS', 'Flip the fuse box'],
+      ['BLACK BOX', ['Deaths map rooms', 'Radios give tips']],             // (two set lines: each fits the narrowest vignette)
+      ['RELAY LANDINGS', ['Flip the fuse box', 'Stow parts here']],
     ][i];
     if (i === 0) { // crouched by a door, a ring filling, muffled groans
       if (door) img(door, dx - 11, fy - 36);
@@ -430,6 +437,8 @@ export class HowToScreen {
         for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) rect(sx0 + 2 + c * 8, sy0 + 3 + r * 6, 7, 4, (r * 4 + c) <= Math.floor(t * 3) % 16 ? '#4a9a5a' : '#12301a');
         rect(sx0 + 2 + 3 * 8 + 2, sy0 + 3 + 1, 3, 2, PAL.white);
       }
+      // a reception radio: tune in for a tip
+      { const rd = item('getaway/radio'); if (rd?.img) { const rx = x + w - 20; img(rd.img, rx - 7, fy - 23); const k = (t * 1.1) % 1; g.globalAlpha = 0.8 * (1 - k); for (const r of [4 + k * 6, 8 + k * 6]) for (let a = -1.1; a <= 1.1; a += 0.25) rect(rx + 2 + Math.round(Math.sin(a) * r), fy - 23 - Math.round(Math.cos(a) * r), 1, 1, PAL.cyan); g.globalAlpha = 1; } }
     } else if (i === 5) { // fuse box flips, elevator
       const on = Math.floor(t / 1.2) % 2;
       const fb = item(on ? 'common/fuse-box-on' : 'common/fuse-box');
@@ -437,15 +446,18 @@ export class HowToScreen {
       const ed = tile(0, 'elevator-door');
       if (ed?.img) img(ed.img, dx + 4, fy - ed.img.height);
       if (on) text('POWER!', dx - 24, y + 9, PAL.green, 'center');
+      // the parcel hatch beside the elevator, a vehicle part on its way in
+      { const hx = dx + 34, hy = fy - 30; rect(hx - 6, hy, 12, 14, '#5a6070'); frame(hx - 6, hy, 12, 14, '#8a8f9c'); rect(hx - 5, hy + 1, 10, 9, '#05070c'); spanner(hx - 2, hy + 17, 1, PART_COL); const k = (t % 1.6) / 1.6; if (k < 0.7) drawPart('V1', hx - 22 + k * 30, fy - 8 - Math.sin(k / 0.7 * Math.PI) * 14); }
       drawHeroPose('deuce', on ? 'victory' : 'idle', dx - 12, fy, 1, t);
     }
     g.restore();
-    text(cap[0], x + w / 2, fy + 6, PAL.yellow, 'center', PAL.ink);
+    text(cap[0], x + w / 2, fy + (Array.isArray(cap[1]) ? 5 : 6), PAL.yellow, 'center', PAL.ink);
     // the description, wrapped by measured width (key caps included)
-    const lines = []; let cur = '';
-    for (const wd of cap[1].split(' ')) { const t2 = cur ? `${cur} ${wd}` : wd; if (cur && promptLine(t2, 0, 0, PAL.white, 'left', true) > w - 6) { lines.push(cur); cur = wd; } else cur = t2; }
+    const lines = Array.isArray(cap[1]) ? cap[1].slice() : []; let cur = '';
+    if (!Array.isArray(cap[1])) for (const wd of cap[1].split(' ')) { const t2 = cur ? `${cur} ${wd}` : wd; if (cur && promptLine(t2, 0, 0, PAL.white, 'left', true) > w - 6) { lines.push(cur); cur = wd; } else cur = t2; }
     if (cur) lines.push(cur);
-    lines.slice(0, 2).forEach((l, k) => promptLine(l, x + w / 2, fy + 15 + k * 10, PAL.white, 'center'));
+    const set = Array.isArray(cap[1]); // (two set lines sit tighter, clear of the panel's edge)
+    lines.slice(0, 2).forEach((l, k) => promptLine(l, x + w / 2, fy + (set ? 13 : 15) + k * (set ? 8 : 10), PAL.white, 'center'));
   }
   controls() {
     const fam = input.family();

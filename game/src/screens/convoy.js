@@ -76,7 +76,8 @@ export function drawVehicle(artId, x, baseY, o = {}) {
 }
 
 // ---------------------------------------------------------------- the Convoy board
-const ROW_H = 58;
+// a row is as tall as its vehicle needs (the ice-cream van's cone is never clipped): 174 px for three
+const ROW_H = 58, ROW_OF = { amb: 52, van: 70, bus: 52 };
 export class ConvoyBoardScreen {
   // opts.auto: opened by itself on the first Roof after the reveal; opts.page: 0 convoy, 1 stats
   constructor(app, { back, under, auto = false, page = 0, onClose = null }) {
@@ -96,7 +97,7 @@ export class ConvoyBoardScreen {
   get met() { return !!slotConvoy(this.app.slot).met; }
   get clear() { return signalClear(this.T) || this.met; }
   get inRange() { return signalClear(this.T); }
-  rows() { return vehicleStatus(this.T); }
+  rows() { let y = this.layout().top; return vehicleStatus(this.T).map((v) => { const h = ROW_OF[v.id] || ROW_H, r = { ...v, y, h }; y += h; return r; }); }
   setPage(p) { this.page = p; this.board.focus = 'page'; audio.sfx('ui-move', { vary: false }); }
   layout() {
     const W = view.W, touch = touchUI(), bh = tapH(16);
@@ -106,11 +107,11 @@ export class ConvoyBoardScreen {
   items() {
     const L = this.layout(), out = [];
     if (this.page === 0 && this.clear) {
-      this.rows().forEach((v, r) => {
-        const y = L.top + r * ROW_H;
+      this.rows().forEach((v) => {
+        const y = v.y;
         v.ids.forEach((id, k) => {
           const sw = L.touch ? Math.max(30, TAP()) : 22;
-          out.push({ id: `slot:${id}`, label: PARTS[partById(this.T, id).type].tag, part: id, x: L.px + 156 + k * (sw + 2), y: y + (L.touch ? 12 : 15), w: sw, h: L.touch ? Math.min(TAP(), 32) : 22, silent: true, act: () => {}, draw: (rr, f) => this.drawSlot(id, rr, f) });
+          out.push({ id: `slot:${id}`, label: PARTS[partById(this.T, id).type].tag, part: id, x: L.px + 156 + k * (sw + 2), y: y + (L.touch ? 12 : 15) + Math.round((v.h - 52) / 2), w: sw, h: L.touch ? Math.min(TAP(), 32) : 22, silent: true, act: () => {}, draw: (rr, f) => this.drawSlot(id, rr, f) });
         });
       });
     }
@@ -139,7 +140,10 @@ export class ConvoyBoardScreen {
   }
   drawHeader(L) {
     const pi = uiArt('kilowatt-32'), sc = slotConvoy(this.app.slot);
-    rect(L.px, 4, 36, 36, '#1b2238'); if (pi?.img) img(pi.img, L.px + 2, 6); frame(L.px + 1, 5, 34, 34, '#f0389c');
+    rect(L.px, 4, 36, 36, '#1b2238');
+    // a slot that has never met her: static in the frame, not her face
+    if (!this.met && !signalClear(this.T)) { for (let i = 0; i < 70; i++) rect(L.px + 2 + cr.int(0, 29), 6 + cr.int(0, 31), cr.int(1, 3), 1, cr.chance(0.5) ? 'rgba(200,210,230,0.55)' : 'rgba(20,26,46,0.7)'); frame(L.px + 1, 5, 34, 34, '#5a4a6a'); }
+    else { if (pi?.img) img(pi.img, L.px + 2, 6); frame(L.px + 1, 5, 34, 34, '#f0389c'); }
     text(this.page === 0 ? 'CONVOY' : 'TOWER STATS', L.px + 44, 8, PAL.orange, 'left', PAL.ink, 2);
     text(`People out of the city: ${sc.saved}`, L.px + 44, 28, PAL.green, 'left', PAL.ink, 1, L.touch);
     if (!L.touch) promptLine('{tabL}{tabR} page', L.px + L.pw - 4, 28, PAL.grey, 'right');
@@ -160,13 +164,13 @@ export class ConvoyBoardScreen {
       return;
     }
     const focus = (this.board.focus || '').startsWith('slot:') ? this.board.focus.slice(5) : null;
-    this.rows().forEach((v, r) => {
-      const y = L.top + r * ROW_H;
-      rect(L.px, y, L.pw, ROW_H - 2, v.done ? 'rgba(22,34,30,0.92)' : 'rgba(12,15,26,0.92)'); frame(L.px, y, L.pw, ROW_H - 2, v.done ? PAL.green : '#2a3250');
+    this.rows().forEach((v) => {
+      const y = v.y, RH = v.h;
+      rect(L.px, y, L.pw, RH - 2, v.done ? 'rgba(22,34,30,0.92)' : 'rgba(12,15,26,0.92)'); frame(L.px, y, L.pw, RH - 2, v.done ? PAL.green : '#2a3250');
       // the vehicle at 1x, greyed and unlit until it runs
-      g.save(); g.beginPath(); g.rect(L.px + 2, y + 1, 150, ROW_H - 4); g.clip();
+      g.save(); g.beginPath(); g.rect(L.px + 2, y + 1, 150, RH - 4); g.clip();
       const a = item(v.art);
-      if (a?.img) drawVehicle(v.art, L.px + 6 + Math.round((140 - a.size[0]) / 2), y + ROW_H - 5, { grey: !v.done, lights: v.done });
+      if (a?.img) drawVehicle(v.art, L.px + 6 + Math.round((140 - a.size[0]) / 2), y + RH - 5, { grey: !v.done, lights: v.done });
       else { rect(L.px + 20, y + 20, 100, 28, v.done ? v.colour : '#3a4258'); }
       g.restore();
       text(v.name.toUpperCase(), L.px + 156, y + 4, v.done ? PAL.green : PAL.white, 'left', PAL.ink, 1, L.touch);
@@ -175,7 +179,7 @@ export class ConvoyBoardScreen {
       const id = v.ids.includes(focus) ? focus : v.ids.find((q) => slotStatus(T, q, this.met).state !== 'banked') || v.ids[0];
       const st = slotStatus(T, id, this.met);
       const col = { banked: PAL.green, carried: PAL.yellow, risen: '#c070ff', dropped: '#c070ff', known: PART_COL, empty: PAL.grey }[st.state];
-      const sy = y + ROW_H - 13;
+      const sy = y + RH - 13;
       let s = `${st.name}: ${st.line}`;
       while (textWidth(s, 1, L.touch) > L.pw - 164 && s.includes(',')) s = s.slice(0, s.lastIndexOf(','));
       text(s, L.px + 156, sy, v.ids.includes(focus) ? col : '#8a8f9c', 'left', PAL.ink, 1, L.touch);
@@ -193,7 +197,7 @@ export class ConvoyBoardScreen {
     let y = y0 + 10;
     const line = (a, b, col = PAL.white) => { text(a, x2 + 10, y, PAL.grey, 'left', PAL.ink, 1, L.touch); if (b != null) text(b, x2 + wide - 10, y, col, 'right', PAL.ink, 1, L.touch); y += lh; };
     line('This tower, so far', `${t.people} people`, PAL.green);
-    line('Vehicles running', `${t.vehicles} of ${t.of}`, t.vehicles ? PAL.green : PAL.white);
+    line('Vehicles in the convoy', `${t.vehicles} of ${t.of}`, t.vehicles ? PAL.green : PAL.white);
     line('All towers', `${sc.saved} people`, PAL.green);
     y += 4; text('BEST', x2 + 10, y, PAL.orange, 'left', PAL.ink, 1, L.touch); y += lh;
     for (const [k, H] of [['short', 25], ['tall', 50], ['sky', 100]]) { text(`${HEIGHT_NAMES[H] || H}:`, x2 + 10, y, PAL.grey, 'left', PAL.ink, 1, L.touch); text(bestText(sc.best[k]), x2 + wide - 10, y, sc.best[k] ? PAL.white : '#5a6070', 'right', PAL.ink, 1, L.touch); y += lh; }
@@ -203,7 +207,7 @@ export class ConvoyBoardScreen {
     const L = this.layout();
     this.drawHeader(L);
     if (this.page === 0) this.drawConvoy(L); else this.drawStats(L);
-    this.board.draw();
+    this.board.draw(this.board.items.length ? this.board.items : this.items()); // (complete on its first frame)
     // a later tower before its first landing: she is out of range (bottom left, beside the buttons)
     if (this.page === 0 && this.clear && !this.inRange) { const y = L.by + Math.round((L.bh - 16) / 2); text("Kilowatt's out of range:", L.px + 4, y, PAL.cyan, 'left', PAL.ink, 1, L.touch); text('power a relay landing to hear her', L.px + 4, y + 9, PAL.cyan, 'left', PAL.ink, 1, L.touch); }
     drawOnAir(L.px, 218, this.t); // reveal-2, when the board opens by itself

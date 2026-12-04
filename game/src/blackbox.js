@@ -125,11 +125,14 @@ export function drawMapParts(T, n, x, y, w, h, opts = {}) {
   const k = w / FLOOR_W, small = !!opts.small, s = small ? 1 : opts.s || 1;
   for (const p of list) {
     const r = fd.rooms[p.room];
-    const px = p.level >= 3 || !r ? x + p.x * k : x + ((r.x0 + r.x1) / 2) * k;
+    // level 2 (its room, not its spot): at the room's left edge, clear of whatever else the room shows
+    const px = p.level >= 3 || !r ? x + p.x * k : x + r.x0 * k + 3 * s + 1;
     if (p.level < 3 && r) { const on = !(opts.flash && opts.flash.has(`${n}:${r.i}`)) || Math.floor((opts.t || 0) * 4) % 2; if (on) frame(x + r.x0 * k, y, r.w * k, h, COL.part); }
-    if (small) { rect(px - 1, y + 1, 3, 3, COL.part); continue; }
-    if (p.at === 'risen') { icon('part', px + 4 * s, y + h - 1 - 5 * s, s, COL.part); continue; }
-    icon('part', px, y + h - 1, s, COL.part);
+    if (small) { rect(px - 2, y, 5, 5, PAL.ink); rect(px - 1, y + 1, 3, 3, COL.part); continue; }
+    // a dark outline, so the spanner reads on any room (the yellow of a flashing room, the "you" bar)
+    const mark = (ix, iy) => { for (const [dx, dy] of [[-s, 0], [s, 0], [0, -s], [0, s]]) icon('part', ix + dx, iy + dy, s, PAL.ink); icon('part', ix, iy, s, COL.part); };
+    if (p.at === 'risen') { mark(px + 4 * s, y + h - 1 - 5 * s); continue; }
+    mark(px, y + h - 1);
     if (p.level < 3) text('?', px + 3 * s, y + h - 1 - 6 * s, COL.part, 'left', PAL.ink, s, false);
   }
 }

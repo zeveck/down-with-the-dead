@@ -1,6 +1,6 @@
 // convoyart.js: how the getaway looks on a floor, the HUD and the map: vehicle
 // parts on their cool blue-white pillar of light with a spanner mark, the
-// reception radio on its milk crate, the parcel hatch beside the lift, the
+// reception radio on its milk crate, the parcel hatch beside the elevator, the
 // vehicle-ready plate, the spanner icon.
 //
 // Art hooks (the sprites arrive after this milestone): a part draws the env
@@ -58,7 +58,7 @@ export function drawFloorConvoy(f, cam, oy, t) {
   const lit = (x) => { const r = f.rooms[f.roomAt(x)]; return !!r && r.fade > 0.02; };
   const vis = (x) => { const X = x - cam.x; return X > -40 && X < W + 40; };
   const g = ctx2d();
-  // the parcel hatch: a small steel hatch beside the lift door; its flap opens and its light blinks when parts go down
+  // the parcel hatch: a small steel hatch beside the elevator door; its flap opens and its light blinks when parts go down
   const hh = f.hatch;
   if (hh && vis(hh.x) && lit(hh.x)) {
     const X = sx(hh.x), y = oy + F - 34, open = hh.t > 0;
@@ -98,7 +98,9 @@ export function drawFloorConvoy(f, cam, oy, t) {
   // a risen body carrying parts: a small spanner over it (as on the map), so the player can tell which body has them
   for (const z of f.zombies || []) {
     if (!z.risenOf || !(z.risenOf.parts || []).length || z.vent !== null || !vis(z.x) || !lit(z.x)) continue;
-    const X = sx(z.x), y = oy + Math.round(z.y - z.h) - 12 + Math.round(Math.sin(t * 4 + z.x) * 1.2);
+    // (higher when the hero is close: the Use prompt's box sits over their head there)
+    const close = Math.abs(z.x - f.hero.x) < 90;
+    const X = sx(z.x), y = oy + Math.round(z.y - z.h) - (close ? 40 : 12) + Math.round(Math.sin(t * 4 + z.x) * 1.2);
     rect(X - 4, y - 1, 9, 9, 'rgba(8,10,18,0.7)'); spanner(X - 2, y, 1, Math.floor(t * 3) % 3 === 0 ? PAL.white : PART_COL);
   }
   // parts: a cool blue-white pillar of light, the part bobbing in it, a small spanner over it

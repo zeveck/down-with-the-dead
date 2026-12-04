@@ -309,6 +309,23 @@ const ROOM_TAG = {
   'vampire-vault': 'Vault', 'atrium-upper': 'Atrium', 'atrium-lower': 'Atrium', 'hidden-stash': 'Hidden room', 'hidden-armory': 'Hidden room', 'hidden-vent-stash': 'Hidden room',
 };
 export const roomTag = (tpl) => ROOM_TAG[tpl] || cap(String(tpl).replace(/^set-/, '').replace(/-/g, ' '));
+// A room in a sentence, for the board's status line and the radio tip's toast alike:
+// "the server room", "an office", "the elevator bank".
+const ROOM_PHRASE = {
+  office: 'an office', storage: 'the storage room', breakroom: 'the break room', hallway: 'a hallway', conference: 'the conference room', restroom: 'the restroom',
+  'exec-suite': 'the executive suite', lounge: 'the lounge', gallery: 'the gallery', cubicles: 'the cubicles', copyroom: 'the copy room', 'server-row': 'the server room',
+  lab: 'the lab', 'lab-corridor': 'the lab corridor', 'hotel-corridor': 'the hotel corridor', 'mall-shop': 'a shop', 'hotel-room': 'a hotel room', 'lobby-hall': 'the lobby hall',
+  'security-desk': 'the security desk', landing: 'the relay landing', 'set-party': 'the ballroom', 'corner-office': 'the corner office', 'penthouse-kitchen': 'the kitchen',
+  'glass-walkway': 'the glass walkway', 'wine-cellar': 'the wine cellar', 'open-plan': 'the open-plan office', mailroom: 'the mail room', 'secure-corridor': 'the secure corridor',
+  'security-office': 'the security office', 'server-lasers': 'the server room', 'records-room': 'the records room', 'turret-hall': 'the turret hall', 'uv-lab': 'the UV lab',
+  'chem-store': 'the chemical store', 'decon-hall': 'the decon hall', 'lab-office': 'the lab office', 'armory-lab': 'the armory', 'hotel-suite': 'a hotel suite',
+  'fountain-court': 'the fountain court', 'vending-nook': 'the vending nook', 'luggage-room': 'the luggage room', 'restroom-crawlers': 'the restroom', 'security-hq': 'security HQ',
+  'elevator-bank': 'the elevator bank', 'lobby-cafe': 'the lobby cafe', 'loading-dock': 'the loading dock', 'trap-room': 'a locked room', 'robot-lab': 'the robot lab',
+  'vampire-vault': 'the vault', 'atrium-upper': 'the atrium', 'atrium-lower': 'the atrium', 'set-siege': 'the copy room', 'set-breach': 'the tank room', 'set-atrium': 'the atrium',
+  'hidden-stash': 'a hidden room', 'hidden-armory': 'a hidden room', 'hidden-vent-stash': 'a hidden room', 'boss-arena': 'the arena',
+};
+export const roomPhrase = (tpl) => ROOM_PHRASE[tpl] || `the ${String(tpl).replace(/^set-/, '').replace(/-/g, ' ')}`;
+export const roomIn = (T, n, ri) => { const r = T.fd(n)?.rooms[ri]; return r ? roomPhrase(r.tpl) : 'a room'; };
 export const roomName = (T, n, ri) => { const r = T.fd(n)?.rooms[ri]; return r ? roomTag(r.tpl) : 'Room'; };
 // the last call's tag: "Bus: 1 part short" (the ambulance's drops a word to fit)
 export const shortTag = (v, n) => (v === 'amb' ? `Ambulance: ${n} short` : `${VEHICLES[v].tag}: ${n} ${n === 1 ? 'part' : 'parts'} short`);
@@ -325,11 +342,11 @@ export function stretchOf(T, id) {
 //   state: 'banked' | 'carried' | 'risen' | 'dropped' | 'known' (level 1-3) | 'empty'
 export function slotStatus(T, id, met = false) {
   const p = partById(T, id), def = PARTS[p.type], w = whereIs(T, id), lv = levelOf(T, id);
-  const room = () => `${roomName(T, w.n, w.room).toLowerCase()}${/room$/i.test(roomName(T, w.n, w.room)) ? '' : ' room'}`;
+  const room = () => roomIn(T, w.n, w.room);
   if (w.at === 'banked') return { state: 'banked', name: def.name, line: 'with Kilowatt' };
   if (w.at === 'carried') return { state: 'carried', name: def.name, line: `carried by ${w.name}` };
   if (w.at === 'risen') return { state: 'risen', name: def.name, line: `on ${w.name}'s body, floor ${w.n}` };
-  if (w.at === 'dropped') return { state: 'dropped', name: def.name, line: `on the floor, floor ${w.n}` };
+  if (w.at === 'dropped') return { state: 'dropped', name: def.name, line: `dropped on floor ${w.n}` };
   if (lv >= 3) return { state: 'known', name: def.name, line: `${room()}, floor ${w.n}, on the map` };
   if (lv === 2) return { state: 'known', name: def.name, line: `${room()}, floor ${w.n}` };
   if (lv === 1) return { state: 'known', name: def.name, line: `floor ${w.n}` };
@@ -365,8 +382,8 @@ export function tuneIn(T, radioId, n) {
     return { kind: 'found', pay: RADIO_PAY, line: c.revealed ? vary(T, 'found', 2) : null, tag: 'All found' };
   }
   learn(T, best.p.id, 2);
-  // the toast: "Radio tip: fan belt, storage, floor 18, on the map"
-  return { kind: 'tip', part: best.p.id, n: best.w.n, room: best.w.room, at: best.w.at, line: c.revealed ? vary(T, 'tip', 2) : null, tag: `${roomName(T, best.w.n, best.w.room)}, floor ${best.w.n}`, text: `${PARTS[best.p.type].name.toLowerCase()}, ${roomName(T, best.w.n, best.w.room).toLowerCase()}, floor ${best.w.n}` };
+  // the toast: "Radio tip: fan belt, the storage room, floor 18, on the map"
+  return { kind: 'tip', part: best.p.id, n: best.w.n, room: best.w.room, at: best.w.at, line: c.revealed ? vary(T, 'tip', 2) : null, tag: `${roomName(T, best.w.n, best.w.room)}, floor ${best.w.n}`, text: `${PARTS[best.p.type].name.toLowerCase()}, ${roomIn(T, best.w.n, best.w.room)}, floor ${best.w.n}` };
 }
 
 // ---------------------------------------------------------------- Kilowatt on the air
@@ -375,7 +392,7 @@ export const LINES = {
   "frag-1": "Radio Free Downtown. Anybody up in that tower? Party's on the street. Come DOWN.",
   "frag-2": "To the tall one on Ninth: I see your lights, sugar. Pick up. Pick up the phone.",
   "reveal-1": "Well, well. Line one's lit up. Tower, you're on the air with Kilowatt, Radio Free Downtown. I've got a kerb full of people and a car park full of junk that almost runs. You bring me the parts, I'll bring the party. Don't keep a lady waiting.",
-  "reveal-2": "Downtown, we've got a live one! Tower, sugar: anything you find, drop it down the lift hatch. Any landing. Kilowatt's got hands waiting.",
+  "reveal-2": "Downtown, we've got a live one! Tower, sugar: anything you find, drop it down the elevator hatch. Any landing. Kilowatt's got hands waiting.",
   opener: "New tower, same show. You know the request line, sugar: parts down, people out.",
   "stow-1": "Ooh, the hatch just rang. Downtown, the tower's playing our song.",
   "stow-2": "Special delivery! Somebody upstairs loves you, city.",
@@ -560,14 +577,12 @@ export function captionPages(s, maxW, width, per = 2, maxPages = null) {
   // as it falls: every page full
   const all = wrapWords(words), plain = [];
   for (let i = 0; i < all.length; i += per) plain.push(all.slice(i, i + per));
-  // by the phrase: of every way to cut the words into at most `cap` pages (never more than the cap,
-  // or than the plain cut when that is already over it), the one whose pages end best: at a
-  // sentence end, else at a phrase end (, : ;), and never a stub of a page; so no page ends
-  // mid-phrase ("I'VE GOT A") where the cap allows
+  // by the phrase: of every way to cut the words into at most `cap` pages, the one whose pages end
+  // best. Punctuation comes first: a page ends at a sentence end, else at a phrase end (, : ;), and
+  // may run short to do it; a page ends mid-phrase only when one phrase is longer than a page.
   const cap = Math.max(maxPages ?? plain.length, plain.length), N = words.length;
   const fits = (i, j) => wrapWords(words.slice(i, j)); // lines of words i..j-1
-  const full = (all[0] || '').length || 1;
-  const endCost = (j) => (j === N ? 0 : /[.!?]$/.test(words[j - 1]) ? 0 : /[,:;]$/.test(words[j - 1]) ? 1 : 4);
+  const endCost = (j) => (j === N ? 0 : /[.!?]$/.test(words[j - 1]) ? 0 : /[,:;]$/.test(words[j - 1]) ? 1.5 : 100);
   // best[k][i]: the least cost of cutting words i.. into exactly k pages
   const INF = 1e9, best = [], next = [];
   for (let k = 0; k <= cap; k++) { best.push(new Array(N + 1).fill(INF)); next.push(new Array(N + 1).fill(-1)); }
@@ -577,9 +592,8 @@ export function captionPages(s, maxW, width, per = 2, maxPages = null) {
       const l = fits(i, j);
       if (l.length > per) break;
       if (best[k - 1][j] >= INF) continue;
-      const len = l.join(' ').length;
-      // (a little for the room left on a page, so equal cuts fall the plain way: full pages first)
-      const c = endCost(j) + (len < full * 0.6 && j < N ? 3 : 0) + (j < N ? Math.max(0, 1 - len / (full * per)) * 0.5 : 0) + best[k - 1][j];
+      // (a little for each page, and for a one-word page, so equal cuts take the fewer, fuller pages)
+      const c = endCost(j) + 1 + (j - i === 1 && N > 1 ? 2 : 0) + best[k - 1][j];
       if (c < best[k][i]) { best[k][i] = c; next[k][i] = j; }
     }
   }
@@ -590,7 +604,12 @@ export function captionPages(s, maxW, width, per = 2, maxPages = null) {
   for (let i = 0, k = bk; i < N; k--) { const j = next[k][i]; phrased.push(fits(i, j)); i = j; }
   return share(phrased);
 }
-// the caps (GAME_DESIGN.md): at phone size two pages a line and six a reveal; at desktop size one and three
-export const pageCap = (id, scale) => (/^reveal-/.test(id) ? (scale > 1 ? 6 : 3) : scale > 1 ? 2 : 1);
+// Lines whose strip carries a tag row (the specifics): those keep two caption lines a page on a phone;
+// the rest have the room for three.
+export const tagged = (id) => /^(stow|ready|tip|found|last|risen|ded)/.test(id);
+export const pageLines = (id, scale) => (scale > 1 && !tagged(id) ? 3 : 2);
+// the caps (GAME_DESIGN.md): pages a line may take. Phones: three (short pages that end on punctuation),
+// seven for a reveal; a desktop: two, and three for a reveal.
+export const pageCap = (id, scale) => (/^reveal-/.test(id) ? (scale > 1 ? 7 : 3) : scale > 1 ? 3 : 2);
 // how long each page shows for a recording of `dur` seconds (at least 1.2 s a page)
 export const pageTimes = (pages, dur) => pages.map((p) => Math.max(1.2, p.share * dur));

@@ -873,6 +873,8 @@ export class EndScreen {
     drawPanel(px, py, 200, (tight ? 18 : 20) + rows.length * lh, 0.95);
     rows.forEach(([a, b], i) => { text(a, px + 12, py + (tight ? 9 : 10) + i * lh, PAL.grey); text(String(b), px + 188, py + (tight ? 9 : 10) + i * lh, PAL.white, 'right'); });
     this.menu.draw();
+    // out of the convoy scene the same way it came in: a short dawn-light fade
+    if (this.won && this.t < 0.6) rect(0, 0, view.W, 270, `rgba(255,236,200,${(1 - this.t / 0.6).toFixed(3)})`);
     // her sign-off: under the stats, above the buttons
     if (!this.won) drawOnAir(null, tight ? 148 : 162, this.t);
   }

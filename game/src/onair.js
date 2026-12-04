@@ -10,7 +10,7 @@ import { rect, frame, text, textWidth, img, PAL, view, ctx2d } from './render.js
 import { ui as uiArt } from './assets.js';
 import { touchUI } from './ui.js';
 import { audio } from './audio.js';
-import { captionPages, pageTimes, pageCap, voiceId } from './convoy.js';
+import { captionPages, pageTimes, pageCap, pageLines, voiceId } from './convoy.js';
 
 export const STRIP_W = 284, STRIP_H = 50, COL_W = 236, LINGER = 2;
 // a phone 800+ CSS px wide has the room: its strip is wider (a 292 px column), so fewer captions break mid-phrase
@@ -19,6 +19,7 @@ export const wide = () => touchUI() && (view.W * (view.scale || 1)) / (view.dpr 
 export const stripW = () => (wide() ? WIDE_W : STRIP_W);
 export const colW = () => stripW() - 48;
 export const air = { cur: null, queue: [], log: [] };
+const FADE = 0.15;
 
 // line: { id, tag, text, static? } from convoy.js's pickers (null: nothing to say)
 // o.onEnd(ok): called once when the line is over: ok = it played through; false = it was cut
@@ -37,8 +38,10 @@ export function hush(fade = 0.25) {
   audio.djStop(fade);
 }
 export const onAir = () => !!air.cur;
+// on the air, or about to be (a line waiting its turn): what sits under the strip takes its place at once
+export const airing = () => !!air.cur || air.queue.length > 0;
 // the caption's pages for a line at this device's text size
-export function pagesOf(s, scale = capScale(), id = '') { return captionPages(s, colW() / scale, (q) => textWidth(q), 2, pageCap(id, scale)); }
+export function pagesOf(s, scale = capScale(), id = '') { return captionPages(s, colW() / scale, (q) => textWidth(q), pageLines(id, scale), pageCap(id, scale)); }
 export const capScale = () => (touchUI() ? 2 : 1);
 
 export function tick(dt) {
@@ -69,9 +72,10 @@ function pageAt(c) {
 }
 
 // The strip, its top-left at (x, y). line: air.cur, or any { text, tag, pages, times, t, scale, static }.
-export function drawStrip(line, x, y, t = 0) {
+export function drawStrip(line, x, y, t = 0, alpha = 1) {
   if (!line) return;
   const g = ctx2d();
+  g.save(); g.globalAlpha = Math.max(0, Math.min(1, alpha));
   x = Math.round(x); y = Math.round(y);
   const SW = line.w || stripW();
   rect(x, y, SW, STRIP_H, 'rgba(8,10,18,0.94)');
@@ -89,7 +93,7 @@ export function drawStrip(line, x, y, t = 0) {
   const L = line.static || 0;
   const s = line.scale || capScale(), pages = line.pages || pagesOf(line.text, s, line.id || '');
   const pg = pages[Math.min(pages.length - 1, line.times ? pageAt(line) : 0)] || { lines: [] };
-  const cx = x + 44, lh = s > 1 ? 13 : 9, top = y + (s > 1 ? 5 : 8);
+  const cx = x + 44, lh = s > 1 ? 13 : 9, top = y + (s > 1 ? (pg.lines.length > 2 ? 4 : 5) : 8);
   pg.lines.forEach((ln, i) => text(ln, cx, top + i * lh, PAL.white, 'left', PAL.ink, s, false));
   if (pages.length > 1) for (let i = 0; i < pages.length; i++) rect(x + SW - 6 - (pages.length - i) * 4, y + STRIP_H - 6, 2, 2, pages[i] === pg ? PAL.white : '#5a4a6a');
   if (line.tag) text(line.tag, cx, y + STRIP_H - 12, PAL.cyan, 'left', PAL.ink);
@@ -98,10 +102,13 @@ export function drawStrip(line, x, y, t = 0) {
     for (let i = 0; i < 26 * L; i++) { const k = Math.sin(i * 91.7 + Math.floor(t * 24) * 13.1) * 43758.5; const a = k - Math.floor(k), b = (k * 7.3) - Math.floor(k * 7.3); rect(x + 2 + a * (SW - 6), y + 2 + b * (STRIP_H - 5), 1 + ((i * 7) % 3), 1, i % 2 ? 'rgba(200,210,230,0.45)' : 'rgba(10,13,22,0.6)'); }
     g.restore();
   }
+  g.restore();
 }
 // The strip for whatever is on the air now (nothing drawn in silence). Centred on view.W when x is null.
 export function drawOnAir(x, y, t = 0) {
   if (!air.cur) return false;
-  drawStrip(air.cur, x ?? Math.round(view.W / 2 - air.cur.w / 2), y, t + air.cur.t);
+  // it fades in and out (0.15 s), never pops
+  const c = air.cur, a = Math.min(1, (c.t + 1 / 60) / FADE, (c.dur + LINGER - c.t) / FADE);
+  drawStrip(c, x ?? Math.round(view.W / 2 - c.w / 2), y, t + c.t, a);
   return true;
 }

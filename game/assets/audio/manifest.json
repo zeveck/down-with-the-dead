@@ -2232,12 +2232,12 @@
   {
    "id": "dj-reveal-2",
    "hero": "dj",
-   "line": "Downtown, we've got a live one! Tower, sugar: anything you find, drop it down the lift hatch. Any landing. Kilowatt's got hands waiting.",
+   "line": "Downtown, we've got a live one! Tower, sugar: anything you find, drop it down the elevator hatch. Any landing. Kilowatt's got hands waiting.",
    "voice": "Jasper Arnold - Warm, Brassy & Real",
    "loop": false,
    "volume": 0.9,
    "file": "assets/audio/vo/dj-reveal-2.mp3",
-   "duration": 9.165
+   "duration": 9.423
   },
   {
    "id": "dj-opener",

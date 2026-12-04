@@ -761,11 +761,14 @@ function radioShow(pad) {
     draw(st, t) {
       const g = ctx2d();
       if (veh) {
+        // vehicles at the booth's own pixel scale (1x screen pixels: the stage's people are drawn at 2x), on the stage floor
         const a = item(veh), w = a?.size?.[0] || 90, roll = id === 'convoy-pull-away' ? Math.max(0, t - 0.3) : 0;
-        const x = Math.round(st.cx - w / 2) + Math.round(roll * roll * 60);
-        drawVehicle(veh, x, FY + (roll ? 3 : 0), { lights: true, roll: roll * roll * 60, siren: id === 'convoy-siren-whoop' ? t : null, bounce: !roll && Math.floor(t * 9) % 2 ? 1 : 0 });
-        if (/engine|pull/.test(id) && Math.floor(t * 10) % 2 && a?.exhaust) rect(x + a.exhaust[0] - 3 - (t * 20) % 8, FY - a.size[1] + a.exhaust[1] - (t * 10) % 5, 3, 3, 'rgba(200,204,216,0.6)');
-        if (id === 'convoy-jingle') for (let i = 0; i < 3; i++) text('*', x + 30 + i * 14, FY - 70 - ((t * 14 + i * 9) % 18), '#ff8ab0', 'left', null);
+        g.save(); g.translate(st.cx, FY); g.scale(1 / S2, 1 / S2);
+        const x = Math.round(-w / 2) + Math.round(roll * roll * 120);
+        drawVehicle(veh, x, roll ? 4 : 0, { lights: true, roll: roll * roll * 120, siren: id === 'convoy-siren-whoop' ? t : null, bounce: !roll && Math.floor(t * 9) % 2 ? 1 : 0 });
+        if (/engine|pull/.test(id) && Math.floor(t * 10) % 2 && a?.exhaust) rect(x + a.exhaust[0] - 3 - (t * 20) % 8, -a.size[1] + a.exhaust[1] - (t * 10) % 5, 3, 3, 'rgba(200,204,216,0.6)');
+        if (id === 'convoy-jingle') for (let i = 0; i < 3; i++) text('*', x + 30 + i * 14, -74 - ((t * 14 + i * 9) % 18), '#ff8ab0', 'left', null);
+        g.restore();
       } else if (id === 'convoy-radio-tune' || id === 'convoy-radio-hum') {
         propAt('getaway/radio', st.cx, FY);
         const k = (t * 1.2) % 1; g.globalAlpha = 0.8 * (1 - k);
@@ -785,9 +788,10 @@ function radioShow(pad) {
       } else if (id === 'convoy-cheer') {
         ['deuce~1', 'mags~3', 'whisper~1', 'kaboom~2', 'patch~1'].forEach((h, i) => drawCivilian(h, 'idle', 0, st.cx - 36 + i * 18, FY - Math.round(Math.abs(Math.sin(t * 7 + i * 1.3)) * 5), i % 2 ? 1 : -1));
       } else {
-        const n = id === 'convoy-tally-hit' ? 22 : Math.min(22, Math.floor(t * 12));
-        const big = id === 'convoy-tally-hit' && t < 0.25;
-        text('PEOPLE OUT OF', st.cx, 16, PAL.white, 'center', PAL.ink); text(`THE CITY: ${n}`, st.cx, 26 - (big ? 2 : 0), id === 'convoy-tally-hit' ? PAL.yellow : PAL.white, 'center', id === 'convoy-tally-hit' ? PAL.red : PAL.ink, big ? 2 : 1);
+        // the tally as the convoy scene shows it: one line; white while it ticks, gold when it lands
+        const hit = id === 'convoy-tally-hit', n = hit ? 22 : Math.min(22, Math.floor(t * 12));
+        // (the stage's own scale, centred in the room left of the radio, so it never runs under it)
+        text(`PEOPLE OUT OF THE CITY: ${n}`, Math.round((st.SW - 74) / 2), hit && t < 0.2 ? 14 : 16, hit ? PAL.yellow : PAL.white, 'center', hit ? PAL.red : PAL.ink, 1, false);
       }
     },
   };

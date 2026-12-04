@@ -25,7 +25,7 @@ import { bankRound } from '../respawn.js';
 import { radioIntel, intelText, drawFloorStrip } from './map.js';
 import { drawFloorConvoy, drawReadyPlate, spanner, PART_COL } from '../convoyart.js';
 import { playLine, commitReveal, carriedBy, SFX, VEHICLE_PAY, TUNE_S } from '../convoy.js';
-import { drawOnAir, onAir, STRIP_H, stripW } from '../onair.js';
+import { drawOnAir, airing, STRIP_H, stripW } from '../onair.js';
 const CCTV_S = 4.5; // how long the cameras' feed stays up
 // the door-choices prompt expands only after this long standing still with
 // no input (shorter, and it showed at nearly every door you passed)
@@ -75,7 +75,7 @@ export class PlayScreen {
     audio.stopLoops('arsenal-');
     if (first || (n > 1 && zoneOf(n - 1, T.height) !== z && entryKind !== 'up')) this.toast(`${ZONES[z].name}`, 'zone');
     if (fd.landing) this.toast(T.landingsPowered.includes(n) ? 'Relay landing (powered)' : 'Relay landing: flip the fuse box', 'info');
-    if (fd.landing && carriedBy(crew).length) this.toast('Parts on you: stow them at the lift', 'good', 4); // the getaway's nudge
+    if (fd.landing && carriedBy(crew).length) this.toast('Parts on you: stow them at the elevator hatch', 'good', 4); // the getaway's nudge
     audio.loop(SFX.hum, false);
     if (fd.setPiece === 'party') this.toast('Penthouse Party', 'zone');
     if (fd.setPiece === 'street') this.toast('The Street Doors', 'zone');
@@ -528,7 +528,7 @@ export class PlayScreen {
     if (this.bossCard) { const h = this.floor.hero, Z = this.zoom(), bz = this.floor.bossZ || h; drawBossCard(this.bossCard, view.W, Math.round((bz.x - this.cam.x) * Z), Math.round((this.floorY() + (bz.ceiling ? 40 : bz.y - 24)) * Z)); return; }
     this.drawHud();
     if (this.cctv) this.drawCctv();
-    if (this.plate && this.plate.t > 0 && !this.fx.bubbles.length && !this.outro) drawReadyPlate(this.plate, view.W / 2, onAir() ? 92 : 64, textWidth);
+    if (this.plate && this.plate.t > 0 && !this.fx.bubbles.length && !this.outro) drawReadyPlate(this.plate, view.W / 2, this.plate.y ?? 64, textWidth);
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {
@@ -776,8 +776,12 @@ export class PlayScreen {
     // stacked under the top bar, stepping down past any world sign they'd cover
     const Z = this.zoom(), signs = signBoxes.map((b) => ({ x0: b.x0 * Z, x1: b.x1 * Z, y0: b.y0 * Z, y1: b.y1 * Z }));
     // Kilowatt on the air: her strip sits where the toasts start (they wait, or stack under it)
-    const aired = !this.dying && !this.outro && drawOnAir(this.app.touch ? null : Math.min(Math.round(view.W / 2 - stripW() / 2), view.W - 108 - stripW()), 36, f.t); // clear of the mini map
-    let ty = aired ? 36 + STRIP_H + 3 : 36;
+    // (they take that place from the first frame she is due, so nothing jumps when the strip fades in)
+    const under = !this.dying && !this.outro && airing();
+    if (under) drawOnAir(this.app.touch ? null : Math.min(Math.round(view.W / 2 - stripW() / 2), view.W - 108 - stripW()), 36, f.t); // clear of the mini map
+    let ty = under ? 36 + STRIP_H + 3 : 36;
+    // the READY plate sits below the whole toast stack, at the y it first took (it never hides a toast, and never moves)
+    if (this.plate && this.plate.y == null) this.plate.y = Math.max(64, ty + this.toasts.length * 14 + 3);
     this.toasts.filter((t) => !(talking && TOAST_WAITS.includes(t.kind))).forEach((t) => {
       const a = Math.min(1, t.life / 0.3);
       const col = t.kind === 'bad' || t.kind === 'alarm' ? PAL.red : t.kind === 'good' ? PAL.green : t.kind === 'listen' ? PAL.cyan : t.kind === 'zone' ? PAL.yellow : PAL.white;
