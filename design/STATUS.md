@@ -112,6 +112,9 @@
 106. (typed) /gamegen:gamegen --fix all
    - #3: Newcomer's hero card shows their hero type's job, not their own (https://github.com/zeveck/down-with-the-dead/issues/3)
    - #2: A reason to reach the street: a voice on the radio and a getaway to fix (https://github.com/zeveck/down-with-the-dead/issues/2)
+107. (typed, about who the voice is) I don't love Vera the cabbie as the voice. I feel more like the voice of the resistance. Hrm.
+108. (typed) Possibly, if you get more parts, she can save more people. YOU can get out on foot, sure, but you can save more people and make a bigger difference with more vehicles?
+109. (typed, approving #2 as discussed: a pirate radio DJ as the voice of the resistance, a convoy that grows with each vehicle fixed, people saved as the tally, on foot still a win; about $8-12 of a fresh $20) Proceed then publish.
 
 ## Settings
 

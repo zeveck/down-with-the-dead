@@ -13,6 +13,7 @@ The dead chased you up a skyscraper, and the only way out is down. Send your cre
 - Scope: large. Judged from the request: a procedural tower of up to 100 floors, roguelike runs, a crew of eight distinct heroes (two secret), and permanent between-run unlocks. A 25-floor tower is about 25 to 40 minutes; a 100-floor tower is a multi-session haul.
 - Kinds: action, platformer, roguelike (shooter)
 - Budget: $70 for generated art and audio ($10 added for the Sound Check, request 12; $10 for a second fun and polish pass, request 14). Up to $20 of it may go on design mockups; what the mockups don't spend returns to the asset pool.
+- Budget for the getaway change (issue #2: Mama Static and the convoy): **$20**, forecast about $6–8 (the table at the end of "The getaway").
 - Tools available: imagegen2 and anim8gen (OpenAI), nanogen (Gemini), audiogen (ElevenLabs, Creator plan), Pillow, playwright-cli for play-testing
 - Controller: yes (PS5 and others). Save slots: 3. "Report a bug" button: on.
 - Credit: game idea by Derek Z, with contributions from Dennis C, Sera G and Rich C
@@ -443,16 +444,283 @@ The elevator still jumps you to the deepest powered landing (never more than 4 f
 - **Prices (balance.mjs, final):** the table above failed the sim: with kill pay a beaten Short brings about 650 (crates ~160, new floors 120, landings 80, kills ~190, the rest from set pieces, sweeps and the win), which bought 8 things, and everything fell after a Short, a Tall and one Skyscraper try. Raised in the table's spirit (cheap useful things first, the big ones at about 450): **alternates Deuce/Mags/Whisper 90, Kaboom/Patch 160, Nick 220, UNIT-9/Vesper 300; crew Kaboom 120, Patch 200; sensors Mk II 80, III 240, IV 380, V 450; Overload Bigger Bang 120, Deep Pulse 280, Dead Man's Switch 450; kit Medkit 100, Extra heart 340, Fourth survivor 450 (4,620 in all).** Win bonus 50 / 120 / 250. The Workshop names the cheapest next thing ("Next: Sensor Mk II, 80 (12 more)").
 - **balance.mjs model** (120 seeds a height and kill fraction, real towers with mobs): crates on the way taken 85% of the time; kills at the kill fraction, 45% of a room's kills chained when 3+; elites 3, bosses 25 plus their crate; shoppers' +2 drops on Tall+; siege waves and the Street horde at the kill fraction; Short = a slot's first tower, beaten, 2-4 deaths (gentle respawns); Tall beaten, 4-8 deaths; a Skyscraper try ends between floors 25 and 70 with 3 crew plus a rescue every 20 floors; each death re-walks from the deepest powered landing with refillPlan + respawn() (the respawned killed at the kill fraction, half pay, Room swept when all), half restock, an Overload +5 on 20% of deaths.
 
+### The getaway: Mama Static and the convoy (issue #2, requests 106–109)
+
+*Revised after design review round 1 (REVIEW_LOG.md, "Getaway change (issue #2), round 1"). Budget for this change: $20; forecast about $6–8 (table at the end).*
+
+**Why.** The premise had a goal (the street) but no reason. Now someone is down there: **Mama Static**, a pirate-radio DJ broadcasting "Radio Free Downtown" from a battered broadcast van at the tower's front doors, the voice of whoever is left in the city. She is putting together a **convoy** out of town. Vehicles in the tower's car park almost run; the parts they need are scattered through the building. **Every vehicle the crew gets running joins the convoy and carries more people out.** Walking out on foot is still a win, exactly as hard as today; the vehicles are how you make a bigger difference. She is an original character (look and voice under Art and Voice below). Never a cop, never "outside the building talking a cop through it" (that is the film Nick nods to): **she talks to the whole city, and the tower is one caller.** Her lines are addressed to her listeners ("Downtown, the tower just sent us a part. Hold on."), and her idents greet other holdouts.
+
+#### Vehicles, parts, towers
+
+| Vehicle | Seats | Parts, in order (tag name) |
+|---|---|---|
+| Ambulance | 6 | A1 ignition keys (Keys); A2 siren fuse (Fuse) |
+| Ice-cream van | 10 | V1 fan belt (Belt); V2 fuel can (Fuel); V3 jingle tape (Tape) |
+| City bus | 40 | B1 battery (Battery); B2 spark plugs (Plugs); B3 spare wheel (Wheel); B4 diesel can (Diesel) |
+
+| Tower | Vehicles | Parts, top stretch to bottom stretch | Seats | Reception spots |
+|---|---|---|---|---|
+| Low-rise (25) | **always** ambulance + ice-cream van (no seed luck) | A1, V1 | 16 | 2 |
+| High-rise (50) | all three | A1, V1, B1, V2, B2 | 56 | 3 |
+| Skyscraper (100) | all three | A1, V1, B1, A2, V2, B2, V3, B3, B4 | 56 | 5 |
+
+- **People out of the city** (one tower) = seats of every finished vehicle + crew alive at the end. On foot it is the crew alone. Taller towers rescue more: more seats, and more rescued crew alive at the end. The slot keeps the running total and a best per height, shown as "22 people · 2 of 2 vehicles".
+- **A finished vehicle** (its last part banked) pays **+25 supplies** into `out.supplies` (banked the normal way: death or landing), with its engine-start sting and a plate: "AMBULANCE READY: +6 SEATS".
+
+#### Placement (never stranded, never changes an existing tower)
+
+- **When:** a last pass on its own stream `hash(seed,'parts',…)`, after rooms, the Arsenal and the zombies. Its output lives at tower level (`tw.parts`, `tw.radios`), not in any floor's data, so both fingerprint baselines are untouched.
+- **Flag:** a new tower carries `parts: 1`, passed through serialise/restore exactly like `mobs` and `drops` (tower.js:14–19, 270, 278). **A tower saved before this change has no flag:** no parts, no reception spots, no Convoy button (the Roof keeps "Tower stats"), no fragments or reveal; once a landing is powered Mama says only idents and dedications; the ending still plays the convoy scene with her van and the crew, the closing line is the one without the tease (`end-foot-first`), and the crew alive still count toward People out of the city.
+- **Plain floors:** floors 4 to H−1 that are not a relay landing, a set-piece floor, a boss floor or the Street.
+- **Parts:** the plain floors, top to bottom, are cut into as many contiguous stretches as the tower has parts (sizes differ by at most one, the upper stretches taking the extra). Stretch *j* holds the *j*-th part of the table's order. Inside its stretch a part tries floors in seeded order and prefers a sensible room template, else any ordinary room:
+
+  | Part | Preferred templates |
+  |---|---|
+  | Keys, Fuse | security-desk, security-office, office, corner-office, lab-office |
+  | Belt, Plugs, Wheel, Battery | storage, server-row, mailroom, mall-shop, loading-dock, luggage-room |
+  | Fuel, Diesel | storage, breakroom, wine-cellar, chem-store, loading-dock |
+  | Tape | lounge, mall-shop, hotel-suite, exec-suite |
+
+- **"Ordinary room"** is the Arsenal cache filter, word for word: `!r.door && !r.safe && !r.start && !r.hidden` (arsenal.js:213).
+- **Spot:** the Arsenal's `spotIn` (arsenal.js:122). It must be reachable on foot **for both movement kinds (std and UNIT-9) with no cracked wall, vault or locked door in the way**. Skyscraper only: **B4** (the bus's last part) may instead sit in a hidden room (std reach with the cracked wall open, like hidden-room weapons); no other part ever does, so a hidden room never decides the ambulance or the van.
+- **Reception spots** get **their own** even split of the same plain floors (2 / 3 / 5 stretches, independent of the parts' stretches): one spot per stretch, in an ordinary room that holds no part, placed with `spotIn`. Never needed for anything.
+- `gen-check` proves, for every seed and height: the counts and order above, one part per stretch, every part reachable as stated, no spot in a part's room, determinism, and that both fingerprints are unchanged.
+
+#### Data (write it this way)
+
+| Where | Field |
+|---|---|
+| Generated, tower level | `tw.parts = [{ id:'part-<k>', type, vehicle, n, room, x, hidden }]`, `tw.radios = [{ id, n, room, x }]` |
+| Crew entry | `c.parts: [id]` (carried; any number) |
+| Risen body | `risen.parts: [id]` |
+| Dropped on a floor | a `d.items` entry `{ kind:'part', id, roomId, x }` |
+| Tower (serialised) | `T.convoy = { banked:[id], known:{id:level}, radiosUsed:[id], boardShown, revealed, lastCall, lastLine }` |
+| Tower flag | `parts: 1` |
+| Slot | `convoy: { saved, best:{ short, tall, sky }, vehicles:[ids ever finished], met, mourned:[hero] }`; each best is `{ people, vehicles, of }` |
+
+A part is always in exactly one place: its generated spot, a `c.parts`, a `risen.parts`, a `d.items` entry, or `banked`. The game **saves on stowing**. `met` (she has introduced herself on this slot) and `mourned` (heroes already given a dedication) are the two fields added to the reviewed schema; `lastCall` likewise on the tower.
+
+#### Parts in play
+
+- **Seeing one.** Drawn last in the room on a cool blue-white pillar of light (weapons are warm) with a small spanner mark over it; art up to 16×16, colour-coded by vehicle (Art below).
+- **Picking up: walk over it.** No press. Within 10 px at floor level in the normal state, the hero takes it: the pickup jingle and a toast, "Fan belt: for the ice-cream van (1 of 2)". One pass takes every part lying there.
+- **Carrying.** On the HUD's supplies line (under "Floor n / H", play.js:714) a spanner and "×2" sit to the left of the supplies count (left of the chain "x3" when that shows), only while carrying; the backing box widens. There is no chip row. The Roof loadout card's carried row shows the same spanner and count.
+- **Dying with parts.** They stay on the risen body (`risen.parts`); kill it and they drop with its other gear. UNIT-9's wreck and an Overload drop them at once.
+- **One rule for every death drop (keys, weapons, parts; replaces the bare `z.x` / `z.x + 8` of floor.js:1475–1476):** the drop goes to the nearest floor-level x in the death room's own region (the part of the room the body was in), at least 12 px inside its walls and clear of solid props. Stacking is allowed. A death in a vent drops at the nearest grate first, then the same snap. Parts never respawn and never vanish.
+- **Banking.** Entering a relay landing's **room** (`inLanding`, floor.js:556), powered or not, stows every carried part in the lift's parcel hatch: a clunk and bell, the hatch flap and light (Art), a toast "Fan belt sent down to Mama Static", and a save. Arriving on a landing *floor* while carrying shows the nudge toast "Parts on you: stow them at the lift". Riding up to the Roof and walking out of the Street doors bank carried parts too. A banked part is safe for the rest of the tower.
+- **The Street doors never ask.** Their prompt names what's short, with no confirm dialog: "Revolving doors: bus 1 part short", or "Revolving doors: 2 vehicles short"; with nothing short it reads as today. The touch Use button still says "Exit".
+- **Last call.** The first time a survivor enters the last relay landing's room (floor 20 / 45 / 95) with any vehicle unfinished, after stowing resolves, Mama gives a last-call line (tag "Bus: 1 part short"). Once a tower (`lastCall`).
+
+#### What the box knows about each part
+
+One saved level per part, `T.convoy.known[id]`: **0** unknown, **1** floor known, **2** room known, **3** seen (exact spot). A level only goes up. The map, the Convoy board and the reception pointer all read this level and nothing else.
+
+| Source | Sets |
+|---|---|
+| Its room is seen (opened, peeked, lit in view), at any sensor mark | 3 |
+| Mk II: entering the room next door (the through-wall peek, blackbox.js:51) | 3 |
+| Mk III: stepping onto its floor | 3, parts not in hidden rooms |
+| Mk IV: the same | 3, hidden rooms too |
+| Mk V: the first step into a zone | 1 for every part in that zone |
+| Overload scan | 3 for every part on the floor, hidden too; Deep Pulse also the floors above and below |
+| Security cameras | 3 for parts in the rooms they mark seen |
+| Tune in at a reception spot | 2 for the part it points to |
+| A part moved by a death (on a body, dropped) | always 3 at its new place: the black box saw it |
+| Blueprints; buying a sensor later | nothing (blueprints show no parts; a new sensor doesn't back-fill) |
+
+**On the map:** level 1, a spanner by the floor number; level 2, a spanner in the room's outline with "?"; level 3, the spanner at its spot. A risen body carrying parts shows the spanner beside its icon. The map key gains one row, "Vehicle part". **The Map screen in play and on the Roof** gets a compact convoy strip along its top edge (towers with the flag, once revealed): each vehicle's short name and one pip per part (empty, known, carried, on a body or the floor, banked), e.g. "AMB ■  VAN ■□  BUS □□".
+
+#### Reception spots
+
+A **transistor radio on a milk crate with a long bent aerial** (about 14×22), with a code-drawn blinking cyan light and radio-wave arcs, and a quiet positional hum (loudest beside it, silent past 96 px or outside the room).
+
+- **Tune in uses Use.** A tap starts a 1 s ring in the existing Use-hold ring style (play.js:526), cyan; moving away or being hit cancels it; the spot is spent only when the ring completes. "Tune in" is added to the touch Use button's verbs (play.js:785) and to the key prompts.
+- **What she gives.** A pointer to the nearest part that is neither banked nor carried, **in either direction**, by floor distance (ties go to the lower floor), including parts lying dropped or held by a risen body. Its level becomes at least 2, the map flashes, and the caption's tag names it ("Storage, floor 14"). The recorded line is generic (`tip-1`, `tip-2`).
+- **Nothing left to find:** an "all found" line (`found-1`, `found-2`; not a dedication) and **+3 supplies** into `out.supplies`.
+- Each spot works once (`radiosUsed`). There are no radio parts to collect.
+
+#### Mama on the air
+
+**The ON AIR strip.** Her line is never a third CRT line. While she speaks, and for about 2 s after, a caption strip is drawn **outside the CRT**: on the Roof at x 12, y 121, 284×50 (the gap under the monitor, free at 480 wide and on desktop); in play, centred where banners go, and it counts as a banner (toasts wait; play never pauses). The same component on every device:
+
+- Left: her 32×32 portrait, a blinking red dot and "ON AIR".
+- Right: a text column **236 px wide**. Caption text is 2× on phones and 1× on desktop, **never more than 2 lines on screen**; a longer caption shows in pages of 2 lines, each page timed by its share of the recording (at least 1.2 s).
+- Under the caption, one **tag** row in cyan for the specifics (hero, part, floor, room). The recording never says them.
+- **Cap, from the font (fontdata.js advances: 3–8 px, about 5.4 px a character on these lines):** at phone size a line holds 118 px of 1× text, about 21 characters. Every line except the two reveals is **at most 80 characters and at most 4 wrapped lines at 2× (two pages)**; the lines below were measured with the real advances (longest: 77 characters, 407 px, 4 lines). The reveals may run to 5 pages. A tag is **at most 118 px at 1× (about 20 characters)** and is built from the short names in the vehicle table ("Keys: floor 100", "Van ready: +10", "For Vesper"). `parts-check` measures every line and every tag combination with `textWidth`.
+- **The subtitle is the recording, word for word.**
+
+**Her voice** is on the voice bus (`voiceBus`, audio.js:137). It never delays Send, and it fades out in 0.2–0.3 s when anyone is sent, when a hero speaks or when the screen changes. In play her lines queue and never overlap. `lastLine` is saved with the tower, so Continue shows nothing and replays nothing.
+
+**Signal.** Each tower's signal is static until its first relay landing is powered.
+
+| When | What plays |
+|---|---|
+| The very first Roof of a flagged tower, before the first Send | `frag-1`, with its key words legible: "…Radio Free Downtown… wheels at street level… if anyone's up there, come DOWN…" |
+| Each later Roof visit before the first landing | `frag-2` and `frag-1` in turn. Static level L = min(4, deepest floor reached): each new deepest floor clears a step. The same recordings play with less band-pass and static (heaviest at 0, light at 4), and the caption shows the key words plus L/4 of the other words, the rest as "…". |
+| Convoy board before the first landing | static, and "Someone's down there. Power a relay landing to hear her." (Tower stats is still its second page.) |
+| **The first fuse flips** (in the landing, in play) | **The reveal**: `reveal-1` with its caption, on the slot's first time (`met` unset); `opener` on later towers. Sets `revealed` and `met`. Parts stowed **before** the reveal get only the clunk and the toast. |
+| The next Roof visit after the reveal | The Convoy board opens once, by itself (`boardShown`), with `reveal-2` on the slot's first time. On a slot's first death it comes **after** the first-death map. Closing it re-arms the Send lock (0.6 s up, 0.3 s quiet). No other Mama line that visit. |
+
+**In play, after the reveal** (each event is voiced once, where it happens): a vehicle finished → its `ready-*` line; otherwise parts stowed → a `stow-*` line (one per landing visit, tag "Belt stowed" or "3 parts stowed"); a reception spot → `tip-*` or `found-*`; the last call.
+
+**On the Roof, after the reveal: at most one line per visit, the first that applies, otherwise silence.**
+
+1. A vehicle finished by this arrival (the ride up banked its last part): `ready-*`.
+2. Parts stowed by this arrival: `stow-*`.
+3. Parts on a risen body: `risen-*` (tag "Belt: floor 9").
+4. A dedication, only for (a) the first loss on this slot of each of the eight named heroes (`mourned`; `ded-1..3`, tag "For Deuce") and (b) the death that leaves one crew member standing (`ded-last`, tag "Last one: Mags").
+5. An ident, only when the last two Roof visits had no Mama line (about one visit in three).
+
+Variants rotate and never repeat back to back. On **Tower Fallen**, if a landing was ever powered, one sign-off (`fallen-*`) over the static.
+
+#### The Convoy board
+
+On towers with the flag the Roof button **Convoy replaces "Tower stats"** (the button count doesn't change; the button list is in Screens). The board has two pages, switched with left/right or a "Stats ›" / "‹ Convoy" button, closed with Back.
+
+- **Page 1, Convoy.** Header: her portrait, "CONVOY", "People out of the city: N" (all towers on this slot). Then **one row per vehicle** (2 or 3 rows, each about 58 px tall on phones): the vehicle sprite at 1× on the left (greyed and unlit until finished), then its name and seats, its part slots as 16×16 icons, and one status line for the focused slot (focus starts on the first unfinished slot; tap or move to change). A slot shows the part's art once known or held, and a code silhouette while empty.
+
+  | Slot state | Status line |
+  |---|---|
+  | Empty, level 0 (signal clear) | its stretch: "Spare wheel: floors 34–44" |
+  | Level 1 / 2 / 3 | "floor 38" / "storage room, floor 38" / the same, "on the map" |
+  | Carried | "carried by Mags" |
+  | On a body / dropped | "on Deuce's body, floor 9" / "on the floor, floor 9" |
+  | Banked | a tick, "with Mama Static" |
+
+- **Page 2, Tower stats** (what the old button showed) plus this tower's People out so far and the best per height: "Low-rise: 22 people · 2 of 2 vehicles". The same totals are on the win stats.
+- Desktop uses the same rows in a centred panel. Playwright shots of both pages at 667×375 are part of the proof.
+
+#### The ending
+
+Order: **Street Doors outro (as today) → the convoy scene → the existing stats screen**, which gains "People out of the city". The slot's `convoy` is written when the tower is won, before the scene and before the won tower is cleared, so skipping or closing loses nothing.
+
+**The convoy scene** is staged on a new side-on backdrop, **street-convoy** (not street-dawn, which is a head-on view with no kerb): the tower's doors at the left, a dawn sky, the street painted empty. No stats panel; the tally sits in a top band (y 0–40). People are drawn at 1×. Starting numbers, settled in the grey-box mock and then frozen in the manifest:
+
+| Thing | Where |
+|---|---|
+| Kerb line / wheel baseline of parked vehicles | y 238 |
+| Pull-out lane (a vehicle that leaves drops 8 px, then drives off right) | wheel baseline y 246 |
+| Civilians and crew, drawn in front of the vehicles | feet y 252–262 |
+| Parked, left to right, 6 px apart | ambulance, ice-cream van, bus, then Mama's van at the right edge of the centre 480 |
+| Mama | standing by her van's rear door, raised-mic wave |
+
+1. Fade in. Mama waves; the outro tune starts; the tally reads "PEOPLE OUT OF THE CITY: 0". Small civilians (the newcomer recolour code on the hero sprites, no new art) wait by her van.
+2. **Each finished vehicle in turn:** engine start and headlights on; one civilian per seat walks to it and climbs in (0.25 s apart for the ambulance, 0.2 s for the van, 0.08 s for the bus); heads fill its windows (window rects in its manifest entry; the windows are painted empty); the tally ticks once per person. Then its own sound (siren whoop and light flash, the jingle, the air horn), exhaust puffs, it pulls out and rolls off right. The crew board the last finished vehicle and tick the tally too.
+3. **Unfinished vehicles** stay at the kerb, greyed, each with its missing part named over it ("needs: spare wheel").
+4. **On foot** (nothing finished, or a tower without the flag, where no vehicles are drawn at all): the crew walk to Mama's van and climb in.
+5. Her van toots and leaves last. The tally lands with a hit and a small cheer: "**PEOPLE OUT OF THE CITY: 22**", then "All towers: 131", and her closing line: `end-full` (every vehicle of that height), `end-some`, `end-foot`, or `end-foot-first` (the slot's first win on foot, and every tower without the flag).
+
+**Skip:** a fresh press goes to the stats only after the first vehicle has rolled off (after 2 s when on foot). The scene never pauses (like the outro).
+
+#### Voice: Mama Static (37 lines)
+
+One ElevenLabs **library voice not already in the game** (the 24 voices in audio/manifest.json and ASSETS.md are taken): a woman in her fifties, low, warm, dry, unhurried late-night radio. Original lines, each about 4 s or less except the reveals. Fragments are recorded clean; the static and band-pass are code.
+
+| Id | Line (the subtitle, word for word) |
+|---|---|
+| frag-1 | Radio Free Downtown. Wheels at street level. If anyone's up there, come DOWN. |
+| frag-2 | Calling the tall one on Ninth. We see your lights. Get me a signal, tower. |
+| reveal-1 | There you are, tower. Mama Static, Radio Free Downtown. I'm parked at your front door, building a convoy out of this city. Your car park has rides that almost run. Find their parts. Every seat is a life. |
+| reveal-2 | Downtown, we have a tower on the line. Tower: parts go in the lift hatch, any landing. I'll do the rest. |
+| opener | New tower, same deal, Downtown. Parts down the hatch, people out the door. |
+| stow-1 | Downtown, the tower just sent us a part. Hold on. |
+| stow-2 | Hatch just rang. Somebody upstairs is working for you, city. |
+| stow-3 | That's one less thing between you and the road, Downtown. |
+| stow-4 | Parcel from the tower. Mechanics on Grand Street, you're up. |
+| stow-5 | Another one down the hatch. Keep your shoes by the door, folks. |
+| ready-amb | That siren is ours, Downtown. Six seats. Wounded first. |
+| ready-van | Hear that jingle, Downtown? Ten seats. Kids ride up front. |
+| ready-bus | The bus is running. Forty seats. Line up at the kerb, Downtown. |
+| ded-1 | This one's for a friend of the station. Dead air. Then we keep going. |
+| ded-2 | Downtown, light a candle if you've got one. The tower lost somebody. |
+| ded-3 | Next record goes out to one who went down swinging. We heard you. |
+| ded-last | One left up there. The whole city's listening, sugar. No pressure. |
+| risen-1 | Tower, your parts are walking around up there. Go get them back. |
+| risen-2 | Listeners, don't panic. The delivery's just late. And on its feet. |
+| ident-1 | Radio Free Downtown. Still here. Fifth Street roof: so are we. |
+| ident-2 | You're listening to Mama Static. Laundromat on Grand, keep that door shut. |
+| ident-3 | Radio Free Downtown. All night, no ads. The sponsors got eaten. |
+| ident-4 | To the bowling alley crew: hold your lane. Wheels are coming. |
+| ident-5 | This is Mama Static. If you can hear me, you're not alone. That's the news. |
+| ident-6 | Request line's open, Downtown. So far everybody wants a ride. |
+| tip-1 | Got a tip for the tower from a listener. Check your map. |
+| tip-2 | Tower, a little bird with binoculars says: look here. |
+| found-1 | Nothing left to find, tower. Just bring yourselves down. |
+| found-2 | That's the lot. The rest is stairs. We'll keep the engines warm. |
+| last-1 | Last call, tower. After this landing it's the street, and we're short. |
+| last-2 | Last stop before the lobby. What's still up there stays up there. |
+| fallen-1 | The tower's gone quiet, Downtown. We wait. Somebody always climbs. |
+| fallen-2 | Dead air for the ones upstairs. Then we try the next building. |
+| end-foot | You made it. That's enough. Next time, bring wheels. |
+| end-foot-first | You walked out of there. Look at that, Downtown. Enough for one night. |
+| end-some | Engines on. Not everybody, not yet. But look who's rolling. |
+| end-full | Radio Free Downtown is leaving the building. |
+
+#### Sounds and music
+
+| New (audiogen) | What |
+|---|---|
+| sfx ×14 | radio tuning sweep; part pickup jingle; parcel hatch clunk + bell; radio hum (`--loop`); ambulance engine start; van engine start; bus engine start; siren whoop; bus air horn; van horn toot (Mama's van); convoy pull-away; small crowd cheer; tally tick; tally hit |
+| music ×2 | **Ice-cream jingle**: a 6–8 s original music-box tune (no named tune). **"Radio Free Downtown" outro**: one 20–30 s original instrumental, played in the convoy scene |
+
+Engine starts are separate files from the siren whoop, air horn and jingle. **Reused** from audio/manifest.json: `radio-static` (fragments' bed, the static board, Tower Fallen), `map-open` (the map flash after a tip, the board opening), `pickup-supplies` (the +25 and +3), `arsenal-empty-drop` (a part dropping from a body or a wreck), `fuse-flip` (unchanged).
+
+**Sound Check** gains a tenth tab, **Radio**: every Mama line (her portrait on stage, the ON AIR strip showing the caption) and every new sound and tune. The show extras (a vehicle rolling across the stage for its sounds, the hatch flap, the radio prop) are the first thing cut.
+
+#### Art
+
+All with the style line, quantised to palette.png, hard alpha. **No lettering, numbers, logos or emblems in any generated image** (a station name, cross or cone decal is drawn in code if at all).
+
+- **Order.** (1) A **$0 Pillow grey-box mock** of the convoy scene at 480 and 600 wide (boxes for the vehicles, real hero sprites for scale); sizes, the single wheel diameter and the y lines are settled there, **before any vehicle is generated**. (2) Mama's 1024 mock. (3) The street-convoy backdrop. (4) The broadcast van. (5) The other vehicles. (6) Parts sheet, radio prop, portrait, gesture.
+- **Mama Static.** A woman in her fifties: big headphones round her neck, aviator shades pushed up into a **silver-streaked afro**, an army-surplus jacket **clearly darker than the zombie-skin ramp**, covered in "plain abstract colour patches, no text, no logos". Signature colour **hot magenta** (headphones and patches). 1024 mock first (anchor-deuce as reference) → lineup check at 1× beside the heroes and a shambler → the 32 px sprite through the character pipeline → the 64×64 portrait from the mock plus the upscaled sprite (and a 32×32 cut of it for the strip). Regenerate if she reads as a real person. A **3-frame wave / raised-mic gesture** (anim8gen from her mock); her idle is a code bob.
+- **Vehicles.** The **broadcast van is made first and is the vehicle anchor**; the other three take it as first reference. One downscale factor and **one wheel diameter** for all four. Side view, facing right. Starting sizes: van about 96×52, ambulance 96×48, ice-cream van 88×52, bus 150×52 (the four and their gaps must fit the centre 480). Colour blocks: **ambulance** white with an orange stripe and a light bar; **ice-cream van** pink and cream with a giant cone on the roof; **bus** teal with a dented roof; **her van** olive and rust with a mast aerial and a dish. Bodies have their wheels cut out in Pillow; one shared **2-frame wheel sprite** turns in code. Wheel centres and window rects go in the manifest. Greyed vehicles are the same sprites desaturated in code. Code effects: headlights, exhaust puffs, the siren light flash, a 1 px body bounce.
+- **Parts.** One imagegen2 sheet of all nine through the Arsenal item pipeline (ASSETS.md, "Arsenal"), each up to 16×16, **colour-coded by vehicle** (ambulance white/red, van pink/cream, bus teal). No red cans: a **green fuel can**, a **yellow diesel can**. Keys on a big coloured fob; the belt with a light highlight; plugs as a boxed set. The same files serve the pickup, the board slots, the toast and Sound Check. Checked at 1× beside the vault key and the fuel drum.
+- **Reception spot.** The transistor radio on its milk crate, about 14×22; the light and arcs are code.
+- **Parcel hatch.** Code-drawn: a small steel hatch beside the lift door in the landing room, with a flap that opens and a light that blinks when parts are stowed.
+- **Code-drawn:** the map spanner, the HUD spanner, the board frame and silhouettes, the convoy strip, the ON AIR strip, the tally, all text.
+
+#### Tests
+
+- **`game/src/convoy.js`**, DOM-free: the tally, stowing, knowledge levels, the line picker and the caption pager. `tools/parts-check.mjs` drives it: pick up, die, kill the risen, pick up again, stow, finish a vehicle, win with the right tally; every Roof-line priority; every line and tag within the caption caps.
+- **gen-check:** as under Placement.
+- **Drop soak** (in parts-check or its own script): kill a part carrier normally, by Overload, as UNIT-9, in a vent, in a boss arena and at both outer walls, over many seeds; afterwards every unbanked part must be collectable by a std hero, and keys and weapons must obey the same snap.
+- **save-roundtrip:** carried, risen-held, dropped and banked parts, knowledge levels, used spots, `revealed`, `boardShown`, `lastCall` and `lastLine` round-trip; a save without the `parts` flag loads, has no parts or Convoy button, and wins on foot with the crew counted.
+- **Route bot:** a waypoint mode (to the part's region, then the landing room, then the exit), used on one Short seed that must finish at least one vehicle.
+- **balance.mjs:** the convoy pay (+25 a vehicle, +3 a spent spot) is added and the price targets must still hold.
+- **Playwright:** the convoy scene (full, partial, on foot) and both board pages at 667×375 and at desktop size; the Roof with the ON AIR strip at 667×375; the Radio tab.
+- **Offline:** nothing to add by hand. sw.js's FILES list is filled by the Pages workflow from the game folder (sw.js:2, 13); the offline check covers the new files.
+
+#### One tower, start to finish
+
+Life 1: broken words on the Roof, clearer with each new floor. Parts seen go on the map (more with better sensors). First fuse: she introduces herself in the landing; back on the Roof the Convoy board opens. A radio on a crate: a pointer. Parts walked over, carried down, lost on a risen body, won back, stowed at a lift. The last landing: last call. The street: the people you got out, climbing aboard.
+
+#### Cost of this change ($20 budget; forecast about $6–8)
+
+| Item | Forecast |
+|---|---|
+| Grey-box mock (Pillow) | $0 |
+| Mama: mock (2 tries), sprite cleanup, portrait (2 tries), 3-frame gesture | $0.70 |
+| street-convoy backdrop (nanogen pro, 2 tries) | $0.27 |
+| Vehicles: van anchor (2 tries), three more with one retry, wheel sprite | $0.56 |
+| Parts sheet (2 tries), radio prop | $0.24 |
+| Sound Check Radio extras | $0.16 |
+| Music: outro tune and jingle, with a retry each | $0.50 |
+| Sound effects: 14 at $0.12, 1 in 4 retried | $2.16 |
+| Voice: 37 lines with takes (about 60 generations) | $0.60 |
+| **Subtotal** | **about $5.20**; with overruns, **$6–8** |
+
+**Cut order for this change:** first the Sound Check show extras (the Radio tab keeps plain pads), then Mama's gesture animation (the code bob stays). **Never cut:** the vehicles, her portrait, her voice.
+
 ## Win, lose and progress
 
-- **A life ends** when a survivor runs out of hearts. Their black box sends the map, their carried supplies are banked, and their body rises as a zombie there, carrying their keys and found weapon. A body that falls in a vent rises in the room under the nearest grate; a key or weapon dropped in a vent pops out at the nearest grate. UNIT-9 doesn't rise: its wreck sparks and drops its keys and heavy weapon as pickups.
+- **A life ends** when a survivor runs out of hearts. Their black box sends the map, their carried supplies are banked, and their body rises as a zombie there, carrying their keys and found weapon. A body that falls in a vent rises in the room under the nearest grate; a key or weapon dropped in a vent pops out at the nearest grate. UNIT-9 doesn't rise: its wreck sparks and drops its keys and heavy weapon as pickups. Every death drop (keys, weapons, vehicle parts) lands by one rule: the nearest floor-level spot in the death room's own region, at least 12 px inside its walls and clear of solid props (see "The getaway: Parts in play"). Vehicle parts stay on the risen body like keys.
 - **From death to the next door** (about 7 s, 3 presses if you're quick): Signal Lost, which never moves on by itself: once the static settles (about 1.2 s) a pulsing "Press any key" / "Press any button" / "Tap to continue" (by device) shows and a fresh press made after it appears goes on (buttons held or mashed from the death don't count) → the Roof, with the deepest powered landing already picked and one line on the monitor: "Deuce's black box: 7 rooms, 2 traps, Bloater marked on floor 4" (after an Overload: "Deuce blew the box on floor 4."), the new rooms flashing on the small map → **the player picks who goes** (the focus starts on the crew strip with the next in line highlighted; a press on a survivor, or **Send <Name>**, sends them; presses count only once the Roof has been up 0.6 s and nothing has been pressed for 0.3 s, so a held or mashed button, or the press that skipped Signal Lost, never sends anyone) → the run to the stairwell door (about 3 s: a turn from the radio crate, a run back across the roof at 2×, the door swings open, in through the doorway, the door shuts) or the elevator ride (a 0.3 s beat, then 1.5 s of floors ticking); either skips on a fresh press after 0.5 s → the hero card → the floor. Their weapon (crew card) and the Workshop are a button away. The same pick happens every time the Roof appears: on a new game, after a death, and after riding or climbing back up.
 - **The first death on a slot** opens the full map instead, with "Everything Deuce saw is on the map now. The next one goes in knowing."; it waits for a press too (the same prompt shows after 1 s, and only a fresh press counts). Then the Roof.
 - **A relay landing** (every 5 floors): a safe room with a dead elevator and a fuse box. Flip the fuse box: the elevator connects to the roof and carried supplies are banked. The survivor carries on or **rides back up** (not a death, not a new life: they keep hearts, keys, heavy weapon and charges). Every new life can ride down to any powered landing.
 - **Overload** (a choice, never an accident): hold B / L1 for 1.5 s (or pick it in the pause menu and hold), with the box whining louder and a countdown ring; letting go cancels. The survivor hits the black box's **Overload** switch and shouts their Overload line: it fires one last full-power scan pulse (a ring sweeping out across the whole floor), then the box blows: a blast that kills or wrecks everything within 64 px (doors in it fly off, drums in it chain-explode), and those dead zombies stay dead for the next survivor. That final pulse records the whole current floor's layout and every enemy on it, whatever the sensor level. It costs the survivor as any death does (supplies bank, keys and found weapon drop as pickups at the spot, or at the nearest grate if in a vent; nothing rises, there's nothing left to). Uses: go out swinging when a horde corners you, clear a room the next survivor needs, scout a floor at the price of a life, or end a hopeless life fast. Not allowed in relay landings or on the roof. It also guarantees that a survivor can always end a life on purpose; it's a backstop, not a substitute for the generator's no-sealed-pockets proof.
 - **Save and quit** (pause menu) saves everything and goes to the title. On resume, the survivor who was out continues from the arrival stairs of the floor they were on, with that floor as it was saved (woken and moved zombies included).
 - **The run is lost** when the last crew member dies: "Tower Fallen" with deepest floor reached, zombies killed, rescues, supplies banked and time. Then Tower Select for a new tower.
-- **The run is won** when a survivor bursts through the street doors: "The Street" with the tower's stats, the surviving crew walking out into the dawn, and a big supplies bonus (50 Short, 120 Tall, 250 Skyscraper).
+- **The run is won** when a survivor bursts through the street doors: "The Street" with the tower's stats, the surviving crew walking out into the dawn, and a big supplies bonus (50 Short, 120 Tall, 250 Skyscraper). Between the Street Doors outro and the stats comes the **convoy scene** (see "The getaway: The ending"), and the stats gain "People out of the city".
 - **Supplies** come from crates, a reward for each new floor reached (5), each landing powered (20), and kills (see "The way back": kill pay). They buy, at the **Roof Workshop** (20 purchases in all, priced so a player who beats a Short tower can buy 5 or 6, and buying everything takes about a beaten Tall tower plus 2-3 Skyscraper tries; prices in "The way back", as built):
   - **Weapons (8):** each hero's alternate weapon. UNIT-9's and Vesper's appear once those heroes are found.
   - **Crew types (2):** Kaboom, Patch.
@@ -473,21 +741,23 @@ Every screen has a background from existing art; none is a blank fill.
 - **Load:** over title-art dimmed: the 3 slots with summaries, Delete (asks first). New Game with all three full asks which to replace ("Replace Skyscraper, floor 63?"). An unreadable slot says "This save can't be read", with Delete.
 - **How to play:** one card drawn in code from the game's sprites (doors and listening, kick, takedown, black box, relay landings, the controls for the device in use). In the pause menu; not forced before play.
 - **Tower Select:** Short, Tall, Skyscraper as three silhouettes of different heights drawn in code over bg-skyline; "Recommended" on the shortest one not yet beaten. Skipped on a slot's first game.
-- **The Roof** (every new game, between lives, after riding back up): roof-hub, with the living crew drawn from their sprites round the radio monitor, whose screen shows the death summary line (on phones drawn at 2x, with fewer floor strips under it; saved with the tower, so Continue shows the same report; a save from before that says "Radio check. The crew is standing by."). The living crew stand at 2× on the roof floor round the radio crate (the picked survivor in front with an arrow over them, up to four more a step back; a crew too big for the strip to stop short of the crate shows only the picked one beside it, and 7+ ready on a 480-wide screen shows none). **Loadout card** for whoever is picked (it follows the highlight): name and role, hearts, the current weapon (signature or alternate, with its icon: the alternate's own icon, or the hero's hands holding the signature at 2×), its Power / Rate / Range bars and trait (the crew card's), special and its cooldown, signature takedown, anything carried (keys, a heavy weapon), and the set-out line in quotes; on a desktop it sits right of the monitor above the buttons, on phones a slim one (name, hearts, weapon, special, takedown) sits under the buttons. **"Who goes down?"**: the crew strip of portrait cards (name, hearts; the lost greyed out) sits front and centre left of the buttons and has the focus, the next in line highlighted with an arrow. Arrows / stick move along it (moving picks); a press on the picked card sends them. Mouse and touch: a tap picks a card (the next in line is preselected, but a first tap on it only picks it too), the picked card pulses "again" in green, and a second tap on it sends (cards and buttons are at least 44 CSS px on phones). The buttons: **Send <Name>**, the landing picker (deepest preselected), Crew card, Workshop (a badge when something's affordable), Map, Tower stats, Save and quit; up (or right off the strip's end) reaches them, left or down goes back to the crew. Nobody is sent until the Roof has been up 0.6 s with 0.3 s of quiet.
+- **The Roof** (every new game, between lives, after riding back up): roof-hub, with the living crew drawn from their sprites round the radio monitor, whose screen shows the death summary line (on phones drawn at 2x, with fewer floor strips under it; saved with the tower, so Continue shows the same report; a save from before that says "Radio check. The crew is standing by."). The living crew stand at 2× on the roof floor round the radio crate (the picked survivor in front with an arrow over them, up to four more a step back; a crew too big for the strip to stop short of the crate shows only the picked one beside it, and 7+ ready on a 480-wide screen shows none). **Loadout card** for whoever is picked (it follows the highlight): name and role, hearts, the current weapon (signature or alternate, with its icon: the alternate's own icon, or the hero's hands holding the signature at 2×), its Power / Rate / Range bars and trait (the crew card's), special and its cooldown, signature takedown, anything carried (keys, a heavy weapon), and the set-out line in quotes; on a desktop it sits right of the monitor above the buttons, on phones a slim one (name, hearts, weapon, special, takedown) sits under the buttons. **"Who goes down?"**: the crew strip of portrait cards (name, hearts; the lost greyed out) sits front and centre left of the buttons and has the focus, the next in line highlighted with an arrow. Arrows / stick move along it (moving picks); a press on the picked card sends them. Mouse and touch: a tap picks a card (the next in line is preselected, but a first tap on it only picks it too), the picked card pulses "again" in green, and a second tap on it sends (cards and buttons are at least 44 CSS px on phones). The buttons, in order (menus.js:237–244): **Send <Name>**, Start (the landing picker, deepest preselected), Crew card, Workshop (a badge when something's affordable), Gun Rack (a badge when a new weapon was racked), Map, **Convoy** (on towers with the `parts` flag; it replaces Tower stats there, and Tower stats is the Convoy board's second page; towers saved before the getaway change keep **Tower stats**), Save and quit: eight either way. Mama Static's line shows in the **ON AIR strip** under the monitor (x 12, y 121, 284×50), never inside the CRT; up (or right off the strip's end) reaches them, left or down goes back to the crew. Nobody is sent until the Roof has been up 0.6 s with 0.3 s of quiet.
 - **Crew card:** opens from the crew strip: portrait, name, hearts, weapon (signature or alternate), special, bio, Dead Man's Switch on/off once bought.
 - **Workshop:** roof-hub dimmed, with the workbench prop in front; a grid of unlocks by tab (Weapons, Crew, Sensors, Overload, Kit), each with icon, cost and what it does.
 - **Elevator ride:** the car interior built from the zone-1 elevator door tiles, over the shaft tiles scrolling past, floor numbers ticking (1.5 s, skippable).
 - **Pickups pop:** in a lit room an unopened supply crate has a 1-px warm-yellow rim that gently pulses and an occasional four-point sparkle; medkits and snacks get the same, fainter (white / green rims) and bob a pixel; keys and weapons keep their own looks (weapons their tier outlines). Taking supplies pops a big yellow "+N supplies" with a burst of sparks and a bright chime over the pickup sound.
-- **Gameplay HUD:** top-left hearts, hero portrait, special cooldown, heavy-weapon ammo when held; top-right "Floor 63 / 100", supplies carried, pause and map buttons. The Use prompt with its label and hold ring; the listen ring at a door; the route arrow on cleared floors; the siege timer during the Alarm Siege. Toasts ("Black box signal: strong", "Alarm!", "Too big to fit", "Groans: 3, 1 awake").
-- **Tower map:** the whole tower as a stack of floors, scrollable (keys, stick, wheel, drag), 10 floors at once (6 on touch, where every icon and label is drawn at 2x); known rooms with pixel icons drawn in code: each enemy kind its own shape (shambler, runner, screamer, bloater, brute, crawler, risen crew), red awake / blue asleep / faded when only sensed through a wall, spread apart so a crowded room still counts; drums, supplies, food and medkits, keys, heavy weapons, survivors, turrets (dim when off), UV lamps, lasers, vents, stairs up/down, elevators, shafts, relay landings; listen counts on doors, unknown floors dark, death crosses with labels (the newest death on a floor always has its label; an older one whose label would overlap it goes without, its cross stays), cleared floors marked "Clear"; your marker is drawn under the crosses, with small ends above and below the strip when you stand on one. A short legend sits at the bottom; Use (or the Map key button on touch) opens the full map key with every icon.
+- **Gameplay HUD:** top-left hearts, hero portrait, special cooldown, heavy-weapon ammo when held; top-right "Floor 63 / 100", supplies carried (with a spanner and "×2" to its left while vehicle parts are carried), pause and map buttons. The Use prompt with its label and hold ring; the listen ring at a door; the route arrow on cleared floors; the siege timer during the Alarm Siege. Toasts ("Black box signal: strong", "Alarm!", "Too big to fit", "Groans: 3, 1 awake").
+- **Tower map:** the whole tower as a stack of floors, scrollable (keys, stick, wheel, drag), 10 floors at once (6 on touch, where every icon and label is drawn at 2x); known rooms with pixel icons drawn in code: each enemy kind its own shape (shambler, runner, screamer, bloater, brute, crawler, risen crew), red awake / blue asleep / faded when only sensed through a wall, spread apart so a crowded room still counts; drums, supplies, food and medkits, keys, heavy weapons, survivors, turrets (dim when off), UV lamps, lasers, vents, stairs up/down, elevators, shafts, relay landings, vehicle parts (a spanner, by what the box knows: by the floor number, in the room, or at its spot) and a compact convoy strip along the top; listen counts on doors, unknown floors dark, death crosses with labels (the newest death on a floor always has its label; an older one whose label would overlap it goes without, its cross stays), cleared floors marked "Clear"; your marker is drawn under the crosses, with small ends above and below the strip when you stand on one. A short legend sits at the bottom; Use (or the Map key button on touch) opens the full map key with every icon.
 - **Signal Lost:** the frozen last frame under static inside the radio-monitor frame, the killer named; after about 1.2 s the press-to-continue prompt, then the Roof on a fresh press.
 - **Pause:** over the frozen game, dimmed: Resume, Map, How to play, Settings, Report a bug, Overload (hold to confirm), Save and quit. A death's last beat, the Overload's scan and blast, and the Street Doors outro never pause (nor do focus loss, turning the phone or unplugging a pad then): they play out to Signal Lost or The Street, so a save can't keep a survivor with 0 hearts.
 - **Settings:** over title-art dimmed (or the frozen game when opened from pause): music volume, effects volume, mute, vibration, screen shake on/off, Report a bug, Credits.
 - **Settings > App** (install and updates; `src/pwa.js`, `screens/app.js`): **Install app** (only while the browser has offered an install and the game isn't already running as an app: `display-mode` standalone / fullscreen / minimal-ui, or `navigator.standalone`) opens the browser's real install dialog; on iPhone/iPad Safari, where there's no such dialog, two lines with a share icon drawn in code: "Install: tap Share / then Add to Home Screen"; elsewhere nothing. **Check for updates**: "Checking...", then "You're up to date", "Can't check: you're offline", or the button becomes **Update ready: Restart**. A version line: "Version: 28 Nov 2026 (abc1234)" from the service worker's stamp, "Dev build" when unstamped. The Settings row reads "App: update ready" with a badge while an update waits. A sub-screen because Settings has no room left on phones.
 - **Install on the title (removed on request, 2026-11-28: Install lives in Settings > App, which also shows the iPhone/iPad Share hint; the title keeps only the Update toast):** it was a small Install button at the top left (clear of the logo; 44 px tall on phones), only when the browser offers one; keys and pads reach it with up from the menu's top row (down returns). On iPhone/iPad Safari not running as an app, the same Share hint as a plate there instead, once, until tapped away (`dwtd-ios-hint`). `beforeinstallprompt` is caught by index.html's first script (its default banner held back) so it's never missed; `prompt()` runs only from a tap, click or key (a controller press isn't a user gesture to the browser, so then it asks for a tap or a key); after the choice the offer is used up; `appinstalled` hides the buttons and shows "Installed!".
 - **Updates:** sw.js no longer skips waiting on install: a new version caches itself in the background and waits. The page (pwa.js) watches `updatefound` / `waiting` and shows **Update ready: Restart** as a toast only on calm screens (title top left, Roof left of the crew under the radio, pause top centre, Settings below or beside the panel when there's room), never in play, the map, rides or cards. A tap on it, or Special ({special} shows on its key cap), saves, posts `SKIP_WAITING`, and reloads once on `controllerchange` (one reload per 10 s at most, and a 4 s fallback). The first visit's worker still takes the page over without a reload. Checks: at launch, when the game becomes visible again (at most every 30 min, `dwtd-update-checked`), and from Settings > App. The Pages workflow stamps `VERSION` (the commit) and `BUILT` (build time) into sw.js; the page asks the controlling worker for them by message.
-- **Tower Fallen:** roof-hub darkened, the radio monitor showing static, with the stats.
-- **The Street** (win): street-dawn, with the surviving crew drawn from sprites walking out, and the stats.
+- **Tower Fallen:** roof-hub darkened, the radio monitor showing static, with the stats; if a landing was ever powered, one Mama Static sign-off in the ON AIR strip.
+- **Convoy scene** (win, after the Street Doors outro): the side-on street-convoy backdrop, Mama Static and her van, the finished vehicles loading and rolling out, the tally in a top band; no stats panel (see "The getaway: The ending").
+- **Convoy board** (the Roof's Convoy button): two pages, the convoy and Tower stats (see "The getaway: The Convoy board").
+- **The Street** (win, after the convoy scene): street-dawn, with the surviving crew drawn from sprites walking out, and the stats, with "People out of the city" added.
 - **Sound Check** (request 12): the "Radio Shack", a fun soundboard of every sound in the game, reached from Settings (and so from the pause menu). See "Sound Check" below.
 - **Credits:** over title-art dimmed: made by gamegen with Claude, game idea by Derek Z, with contributions from Dennis C, Sera G and Rich C, the font and its license.
 
@@ -514,7 +784,7 @@ Every screen has a background from existing art; none is a blank fill.
 
 The person asked for easy access to a sound check that plays every sound in the game in a fun way, with matching graphics where sensible. It's a screen of its own, styled as the crew's radio shack on the roof (sound-booth background, the radio monitor as the centrepiece, a boombox, VU meters and a mixing desk drawn in code):
 
-- **Tabs** (like radio channels): Music, Guns, Booms, Zombies, Crew (voice lines), Doors & Gear, UI. Every file in the audio manifest appears exactly once; the count shows on each tab ("Guns 22").
+- **Tabs** (like radio channels): Music, Guns, Arsenal, Booms, Zombies, Crew (voice lines), Newcomers, Doors & Gear, UI (the nine in soundcheck.js:32), plus **Radio** (Mama Static's lines and the getaway's sounds and tunes). Every file in the audio manifest appears exactly once; the count shows on each tab ("Guns 22").
 - **Pads:** each sound is a chunky pad with an icon or the sprite it belongs to. Press it (tap, click, Enter or ✕) and it plays with its own little show on the stage above the desk:
   - **Guns:** the hero who owns the gun steps onto the stage and fires it (their shoot frames, muzzle flash, casings), at a paper target zombie that reacts.
   - **Booms:** a fuel drum (or grenade, rocket, Overload box) on the stage goes off with the real explosion effect, cosmetic stream and all, so every press looks a little different; the Overload pad plays the scan ring too.
@@ -634,6 +904,7 @@ Two other directions are on the table:
   - Pickups (3): supplies, medkit/snack, weapon pickup.
   - UI and story (9): Overload whine, scan pulse, rescue fanfare, Workshop purchase, UI move, UI select, map open, toast, radio static ("signal lost").
 - **Voice:** the 25 lines in "Voice lines" above.
+- **The getaway (issue #2):** 14 new effects (radio tuning sweep, part pickup jingle, parcel hatch clunk + bell, radio hum loop, three engine starts, siren whoop, bus air horn, van horn toot, convoy pull-away, small crowd cheer, tally tick, tally hit), two short original tunes (a 6–8 s music-box ice-cream jingle, no named tune; a 20–30 s instrumental "Radio Free Downtown" outro for the convoy scene) and Mama Static's 37 lines in one library voice not already used. `radio-static`, `map-open`, `pickup-supplies`, `arsenal-empty-drop` and `fuse-flip` are reused. Her voice is on the voice bus and always gives way to a hero's line. Full lists: "The getaway: Sounds and music" and "Voice: Mama Static".
 
 ## Asset list
 
@@ -671,6 +942,21 @@ Prices used below (real logs): imagegen2 medium 1024² with a reference ≈ $0.0
 | sting-{win,fallen} | Short stings | audiogen music | — | 5–8 s | — | — | should |
 | sfx-* | 83 effects (Audio direction) | audiogen sfx | — | 0.3–2 s mp3 (horde loop 8 s) | — | — | must (signature weapons, hits, doors, explosions, hurt, deaths, zombies, UI), should (the rest) |
 | vo-* | 25 lines (Voice lines) | audiogen voice | — | 1–3 s | — | — | should (Nick's lines: must) |
+| mock-convoy-greybox | Grey-box mock of the convoy scene at 480 and 600 wide; settles vehicle sizes, the wheel diameter and the y lines before any vehicle is made | code (Pillow) | hero sprites, street-dawn | 480×270 and 600×270 PNG | no | — | must |
+| mock-mama | Mama Static, sprite-style mock, idle, side view (becomes her base sprite) | imagegen2 medium, style line | anchor-deuce | 1024² → 32×32 | yes | — | must |
+| mama-static | Her standing sprite and gesture | character pipeline; anim8gen (imagegen2) for the gesture | raw 1024 mock first, anchor-deuce second | 32×32 | yes | **anim8gen:** wave / raised mic 3f. **Code:** idle bob | must (gesture: should, cut second) |
+| portrait-mama | Portrait for the ON AIR strip, the Convoy board and Sound Check; a 32×32 cut made in Pillow | imagegen2 medium | mock-mama, cleaned sprite upscaled | 1024² → 64×64 (+ 32×32) | yes | — | must (never cut) |
+| street-convoy | Side-on street-level backdrop: tower doors at the left, kerb line at y 238, dawn sky, painted empty, no lettering | nanogen pro 2K 21:9 | street-dawn, mock-zone5 | 600×270 | no | — | must |
+| vehicle-van | Mama's broadcast van (olive and rust, mast aerial, dish), body with wheels cut out; **the vehicle anchor, made first** | imagegen2 medium, Pillow cut | anchor-deuce, mock-convoy-greybox | → about 96×52 | yes | code: bounce, headlights, exhaust | must (never cut) |
+| vehicle-{ambulance,icecream,bus} | White with orange stripe and light bar; pink and cream with a giant roof cone; teal with a dented roof. Bodies with wheels cut out; wheel centres and window rects in the manifest; no lettering or emblems | imagegen2 medium, Pillow cut | vehicle-van first, anchor-deuce | → about 96×48, 88×52, 150×52 (one downscale factor) | yes | code: bounce, headlights, exhaust, siren flash, greyed when unfinished | must (never cut) |
+| vehicle-wheel | One wheel for all four vehicles | imagegen2 (on the van's sheet) or Pillow | vehicle-van | one diameter, set in the grey-box mock | yes | 2 frames, turned in code | must |
+| parts-sheet | The nine vehicle parts, colour-coded by vehicle (green fuel can, yellow diesel can, keys on a big fob, boxed plugs) | imagegen2 medium sheet (1), the Arsenal item pipeline | anchor-deuce, the vault key and fuel drum sprites | 1536×1024 → up to 16×16 each | yes | code: light pillar, spanner mark | must |
+| prop-radio | Reception spot: a transistor radio on a milk crate with a long bent aerial | imagegen2 medium | anchor-deuce, props-common | → about 14×22 | yes | code: blinking cyan light, wave arcs | must |
+| soundcheck-radio | Show extras for the Radio tab (pad icons for sounds with no sprite) | imagegen2 medium sheet (1) | the Sound Check pad icons | sheet → 16–24 px | yes | — | nice (cut first) |
+| ui-code (getaway) | Parcel hatch with flap and light, map and HUD spanners, board frame and slot silhouettes, convoy strip, ON AIR strip, tally, civilians (newcomer recolours) | code | palette.png | 2–32 px | — | particles | must |
+| music-{outro-convoy,jingle-icecream} | "Radio Free Downtown" outro, instrumental; an original music-box ice-cream jingle | audiogen music | — | 20–30 s; 6–8 s mp3 | — | — | must |
+| sfx-convoy-* | 14 effects ("The getaway: Sounds and music") | audiogen sfx | — | 0.3–3 s mp3 (radio hum: a loop) | — | — | must (engine starts, vehicle sounds, pickup, hatch), should (the rest) |
+| vo-mama-* | Mama Static's 37 lines | audiogen voice, one library voice not already used | — | 2–4 s (reveals up to about 12 s) | — | — | must (never cut) |
 
 **Named props per zone:**
 - Zone 1 (2 sheets): ballroom bar, champagne tower, grand piano, party sofa, wine rack, executive desk, bookshelf, potted palm, coat rack, snack table.
@@ -780,6 +1066,8 @@ In order, drop first (savings from the prices above):
 
 Items 5 to 10 together save about $7.80.
 
+**The getaway change (issue #2) has its own cut order,** taken before anything above: (1) the Sound Check Radio tab's show extras (plain pads stay): about $0.16; (2) Mama Static's gesture animation (the code bob stays): about $0.30. Never cut from it: the vehicles, her portrait, her voice.
+
 Never cut: the door (listen, quiet open, kick and takedown, with the kick animation), the black box map, relay landings, the three tower heights, alternate weapons, Overload and its upgrades, the robot, the vampire, Nick, controller support, save slots, Report a bug.
 
 ## Effort and cost estimate
@@ -800,6 +1088,7 @@ A forecast, not a promise; only the $50 budget is a limit.
   - Sound effects: 83 at $0.12 with 1 in 5 retried: about $11.95.
   - Voice: 25 lines with takes: about $0.45.
   - **Total: about $39 of $50**, leaving about $11 for retries, overruns and what the build turns out to need.
+- **The getaway change (issue #2), added later:** its own $20 budget, forecast about $6–8 (subtotal about $5.20 before overruns; itemised at the end of "The getaway"). Spending so far and the running total are in ASSETS.md.
 
 ## Definition of done
 
@@ -826,3 +1115,6 @@ A forecast, not a promise; only the $50 budget is a limit.
 - [ ] Music and sound play (after the first tap or key), loops crossfade without a click, and mute works.
 - [ ] Progress is saved and restored mid-tower.
 - [ ] Installs as an app and works offline.
+- [ ] The getaway: gen-check's part and reception-spot assertions pass at every height with both fingerprints unchanged; `parts-check.mjs` and the drop soak pass (every unbanked part collectable after every kind of death); the route bot finishes at least one vehicle on its Short seed; balance.mjs holds with the convoy pay.
+- [ ] The getaway in play: parts are taken by walking over them, stowed on entering a landing room, shown on the HUD, map, board and loadout card from the saved knowledge level; Tune in works with Use on every device; the reveal plays at the first fuse and the board opens once on the next Roof; Mama's line never delays Send, never shows in the CRT, and never replays on Continue; every line and tag fits the ON AIR strip at 667×375.
+- [ ] The getaway's ending: the convoy scene plays full, partial and on foot with the right tally and closing line, can't be skipped before the first vehicle rolls, and "People out of the city" and the bests are saved; a tower saved before the change has no parts or Convoy button and still wins on foot with the crew counted.
