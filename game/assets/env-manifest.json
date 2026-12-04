@@ -2156,6 +2156,382 @@
     32
    ],
    "use": "Middle Manager boss: desk fortress drawn in front of him (he stands behind it); blow it up / flank it"
+  },
+  "getaway/part-keys": {
+   "file": "items/getaway/part-keys.png",
+   "size": [
+    16,
+    13
+   ],
+   "mount": "floor",
+   "anchor": [
+    8,
+    13
+   ],
+   "vehicle": "ambulance"
+  },
+  "getaway/part-fuse": {
+   "file": "items/getaway/part-fuse.png",
+   "size": [
+    16,
+    7
+   ],
+   "mount": "floor",
+   "anchor": [
+    8,
+    7
+   ],
+   "vehicle": "ambulance"
+  },
+  "getaway/part-belt": {
+   "file": "items/getaway/part-belt.png",
+   "size": [
+    16,
+    11
+   ],
+   "mount": "floor",
+   "anchor": [
+    8,
+    11
+   ],
+   "vehicle": "icecream"
+  },
+  "getaway/part-fuel": {
+   "file": "items/getaway/part-fuel.png",
+   "size": [
+    14,
+    15
+   ],
+   "mount": "floor",
+   "anchor": [
+    7,
+    15
+   ],
+   "vehicle": "icecream"
+  },
+  "getaway/part-tape": {
+   "file": "items/getaway/part-tape.png",
+   "size": [
+    16,
+    11
+   ],
+   "mount": "floor",
+   "anchor": [
+    8,
+    11
+   ],
+   "vehicle": "icecream"
+  },
+  "getaway/part-battery": {
+   "file": "items/getaway/part-battery.png",
+   "size": [
+    16,
+    14
+   ],
+   "mount": "floor",
+   "anchor": [
+    8,
+    14
+   ],
+   "vehicle": "bus"
+  },
+  "getaway/part-plugs": {
+   "file": "items/getaway/part-plugs.png",
+   "size": [
+    16,
+    11
+   ],
+   "mount": "floor",
+   "anchor": [
+    8,
+    11
+   ],
+   "vehicle": "bus"
+  },
+  "getaway/part-wheel": {
+   "file": "items/getaway/part-wheel.png",
+   "size": [
+    16,
+    16
+   ],
+   "mount": "floor",
+   "anchor": [
+    8,
+    16
+   ],
+   "vehicle": "bus"
+  },
+  "getaway/part-diesel": {
+   "file": "items/getaway/part-diesel.png",
+   "size": [
+    13,
+    16
+   ],
+   "mount": "floor",
+   "anchor": [
+    6,
+    16
+   ],
+   "vehicle": "bus"
+  },
+  "getaway/radio": {
+   "file": "items/getaway/radio.png",
+   "size": [
+    14,
+    23
+   ],
+   "mount": "floor",
+   "anchor": [
+    7,
+    23
+   ],
+   "light": [
+    10,
+    8
+   ],
+   "aerialTip": [
+    9,
+    0
+   ]
+  },
+  "getaway/vehicle-wheel": {
+   "file": "items/getaway/vehicle-wheel.png",
+   "size": [
+    32,
+    16
+   ],
+   "frameSize": [
+    16,
+    16
+   ],
+   "frames": [
+    [
+     0,
+     0,
+     16,
+     16
+    ],
+    [
+     16,
+     0,
+     16,
+     16
+    ]
+   ],
+   "diameter": 16
+  },
+  "getaway/vehicle-van": {
+   "file": "items/getaway/vehicle-van.png",
+   "size": [
+    100,
+    68
+   ],
+   "wheels": [
+    [
+     23,
+     60
+    ],
+    [
+     79,
+     60
+    ]
+   ],
+   "windows": [
+    [
+     50,
+     34,
+     9,
+     5
+    ],
+    [
+     68,
+     34,
+     13,
+     5
+    ]
+   ],
+   "headlight": [
+    95,
+    49
+   ],
+   "exhaust": [
+    1,
+    62
+   ],
+   "boardX": 4
+  },
+  "getaway/vehicle-ambulance": {
+   "file": "items/getaway/vehicle-ambulance.png",
+   "size": [
+    98,
+    48
+   ],
+   "wheels": [
+    [
+     23,
+     40
+    ],
+    [
+     77,
+     40
+    ]
+   ],
+   "windows": [
+    [
+     23,
+     13,
+     10,
+     6
+    ],
+    [
+     47,
+     13,
+     10,
+     6
+    ],
+    [
+     66,
+     11,
+     11,
+     8
+    ]
+   ],
+   "headlight": [
+    93,
+    28
+   ],
+   "exhaust": [
+    1,
+    42
+   ],
+   "boardX": 40,
+   "siren": [
+    [
+     64,
+     1,
+     6,
+     4
+    ],
+    [
+     72,
+     1,
+     4,
+     4
+    ]
+   ],
+   "seats": 6
+  },
+  "getaway/vehicle-icecream": {
+   "file": "items/getaway/vehicle-icecream.png",
+   "size": [
+    97,
+    66
+   ],
+   "wheels": [
+    [
+     23,
+     58
+    ],
+    [
+     77,
+     58
+    ]
+   ],
+   "windows": [
+    [
+     21,
+     37,
+     36,
+     6
+    ],
+    [
+     67,
+     30,
+     11,
+     9
+    ]
+   ],
+   "headlight": [
+    94,
+    48
+   ],
+   "exhaust": [
+    1,
+    60
+   ],
+   "boardX": 60,
+   "seats": 10
+  },
+  "getaway/vehicle-bus": {
+   "file": "items/getaway/vehicle-bus.png",
+   "size": [
+    139,
+    50
+   ],
+   "wheels": [
+    [
+     28,
+     42
+    ],
+    [
+     119,
+     42
+    ]
+   ],
+   "windows": [
+    [
+     9,
+     12,
+     10,
+     9
+    ],
+    [
+     21,
+     12,
+     12,
+     9
+    ],
+    [
+     37,
+     12,
+     10,
+     9
+    ],
+    [
+     51,
+     12,
+     10,
+     9
+    ],
+    [
+     65,
+     12,
+     10,
+     9
+    ],
+    [
+     79,
+     12,
+     11,
+     9
+    ],
+    [
+     116,
+     12,
+     12,
+     9
+    ]
+   ],
+   "headlight": [
+    135,
+    31
+   ],
+   "exhaust": [
+    1,
+    44
+   ],
+   "boardX": 104,
+   "seats": 40
   }
  },
  "bg": {
@@ -2218,6 +2594,28 @@
    "tiling": "none",
    "use": "Sound Check radio shack interior (empty, no text): foam walls, gear racks left (x 0-150) and right (x 420-600), window onto the night skyline with the mast at about x 195-400, y 30-135; open stage floor in the middle (about x 150-450, y 120-235, lamp-lit oval at y 195-235); lower third (y 180-270) is plain wood floor for the mixing desk UI",
    "safeArea": "centre 480 px"
+  },
+  "street-convoy": {
+   "file": "bg/street-convoy.png",
+   "size": [
+    600,
+    270
+   ],
+   "tiling": "none",
+   "use": "convoy scene: side-on street at dawn, tower doors at the left, painted empty; vehicles, Kilowatt, crew and civilians drawn on top in code",
+   "safeArea": "centre 480 px",
+   "kerbY": 238,
+   "laneY": 246,
+   "feetY": [
+    252,
+    262
+   ],
+   "doors": [
+    60,
+    176,
+    68,
+    50
+   ]
   }
  },
  "ui": {
@@ -2575,6 +2973,14 @@
     ],
     "use": "Sound Check pad icon: speech bubble (voice)"
    }
+  },
+  "kilowatt-32": {
+   "file": "ui/portraits/kilowatt-32.png",
+   "size": [
+    32,
+    32
+   ],
+   "use": "Kilowatt's face for the ON AIR strip and the Convoy board"
   }
  }
 }

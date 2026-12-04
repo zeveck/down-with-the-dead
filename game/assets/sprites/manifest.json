@@ -6449,6 +6449,58 @@
     }
    },
    "boss": true
+  },
+  "kilowatt": {
+   "sheet": "kilowatt.png",
+   "frameSize": [
+    32,
+    32
+   ],
+   "feetRow": 29,
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "frames": [
+      [
+       0,
+       0,
+       32,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": true,
+     "anchorX": 16
+    },
+    "wave": {
+     "frames": [
+      [
+       0,
+       32,
+       32,
+       32
+      ],
+      [
+       32,
+       32,
+       32,
+       32
+      ],
+      [
+       64,
+       32,
+       32,
+       32
+      ]
+     ],
+     "fps": 6,
+     "loop": false,
+     "anchorX": 16,
+     "note": "lift, mic-up, wave; played 0,1,2,1,2,1,0"
+    }
+   },
+   "portrait": "ui/portraits/kilowatt.png",
+   "note": "Kilowatt (the DJ). No weapon mask. Portraits: ui/portraits/kilowatt.png (64) and kilowatt-32.png."
   }
  },
  "elite": {

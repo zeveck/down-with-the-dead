@@ -2198,6 +2198,386 @@
    "volume": 0.9,
    "file": "assets/audio/vo/newcomer-gina-overload.mp3",
    "duration": 1.78
+  },
+  {
+   "id": "dj-frag-1",
+   "hero": "dj",
+   "line": "Radio Free Downtown. Anybody up in that tower? Party's on the street. Come DOWN.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-frag-1.mp3",
+   "duration": 5.881
+  },
+  {
+   "id": "dj-frag-2",
+   "hero": "dj",
+   "line": "To the tall one on Ninth: I see your lights, sugar. Pick up. Pick up the phone.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-frag-2.mp3",
+   "duration": 5.175
+  },
+  {
+   "id": "dj-reveal-1",
+   "hero": "dj",
+   "line": "Well, well. Line one's lit up. Tower, you're on the air with Kilowatt, Radio Free Downtown. I've got a kerb full of people and a car park full of junk that almost runs. You bring me the parts, I'll bring the party. Don't keep a lady waiting.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-reveal-1.mp3",
+   "duration": 14.793
+  },
+  {
+   "id": "dj-reveal-2",
+   "hero": "dj",
+   "line": "Downtown, we've got a live one! Tower, sugar: anything you find, drop it down the lift hatch. Any landing. Kilowatt's got hands waiting.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-reveal-2.mp3",
+   "duration": 9.165
+  },
+  {
+   "id": "dj-opener",
+   "hero": "dj",
+   "line": "New tower, same show. You know the request line, sugar: parts down, people out.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-opener.mp3",
+   "duration": 5.065
+  },
+  {
+   "id": "dj-stow-1",
+   "hero": "dj",
+   "line": "Ooh, the hatch just rang. Downtown, the tower's playing our song.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-stow-1.mp3",
+   "duration": 4.364
+  },
+  {
+   "id": "dj-stow-2",
+   "hero": "dj",
+   "line": "Special delivery! Somebody upstairs loves you, city.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-stow-2.mp3",
+   "duration": 3.821
+  },
+  {
+   "id": "dj-stow-3",
+   "hero": "dj",
+   "line": "That's a part in my hand and a grin on my face. Keep 'em coming, tower.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-stow-3.mp3",
+   "duration": 4.416
+  },
+  {
+   "id": "dj-stow-4",
+   "hero": "dj",
+   "line": "Grease monkeys on Grand Street, wake up. The tower sent you a present.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-stow-4.mp3",
+   "duration": 4.35
+  },
+  {
+   "id": "dj-stow-5",
+   "hero": "dj",
+   "line": "Another one down the chute. Tower, you're my favourite caller tonight.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-stow-5.mp3",
+   "duration": 4.36
+  },
+  {
+   "id": "dj-ready-amb",
+   "hero": "dj",
+   "line": "Hear that siren, Downtown? That one's OURS. Six seats. Wounded ride first.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ready-amb.mp3",
+   "duration": 5.36
+  },
+  {
+   "id": "dj-ready-van",
+   "hero": "dj",
+   "line": "Is that a jingle? It is! Ten seats and sprinkles. Kids up front, Downtown.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ready-van.mp3",
+   "duration": 5.122
+  },
+  {
+   "id": "dj-ready-bus",
+   "hero": "dj",
+   "line": "Oh, she's a big girl and she is RUNNING. Forty seats! Line up, Downtown!",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ready-bus.mp3",
+   "duration": 5.506
+  },
+  {
+   "id": "dj-ded-1",
+   "hero": "dj",
+   "line": "This one goes out to a friend of the show. Dead air. Then we play on.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ded-1.mp3",
+   "duration": 5.127
+  },
+  {
+   "id": "dj-ded-2",
+   "hero": "dj",
+   "line": "Lighters up, Downtown. The tower lost a good one tonight.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ded-2.mp3",
+   "duration": 3.808
+  },
+  {
+   "id": "dj-ded-3",
+   "hero": "dj",
+   "line": "Went down swinging, that one. Next record's yours, sugar. We heard you.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ded-3.mp3",
+   "duration": 4.788
+  },
+  {
+   "id": "dj-ded-last",
+   "hero": "dj",
+   "line": "One left up there. Whole city's got its ear to the radio, sugar. No pressure.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ded-last.mp3",
+   "duration": 4.929
+  },
+  {
+   "id": "dj-risen-1",
+   "hero": "dj",
+   "line": "Tower, your parts just got up and walked off. Go ask for 'em back. Firmly.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-risen-1.mp3",
+   "duration": 4.895
+  },
+  {
+   "id": "dj-risen-2",
+   "hero": "dj",
+   "line": "Don't panic, listeners. The delivery's just running late. And hungry.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-risen-2.mp3",
+   "duration": 4.425
+  },
+  {
+   "id": "dj-ident-1",
+   "hero": "dj",
+   "line": "Radio Free Downtown. Still on the air. Fifth Street roof: so are you. Wave!",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ident-1.mp3",
+   "duration": 5.438
+  },
+  {
+   "id": "dj-ident-2",
+   "hero": "dj",
+   "line": "You're listening to Kilowatt. Laundromat on Grand: keep that door shut, babies.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ident-2.mp3",
+   "duration": 4.739
+  },
+  {
+   "id": "dj-ident-3",
+   "hero": "dj",
+   "line": "Radio Free Downtown. All night, no ads. The sponsors got eaten.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ident-3.mp3",
+   "duration": 4.866
+  },
+  {
+   "id": "dj-ident-4",
+   "hero": "dj",
+   "line": "Shout-out to the bowling alley crew: hold your lane. Wheels are coming.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ident-4.mp3",
+   "duration": 4.388
+  },
+  {
+   "id": "dj-ident-5",
+   "hero": "dj",
+   "line": "This is Kilowatt. If you can hear me, you're not alone. And that's the news.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ident-5.mp3",
+   "duration": 4.906
+  },
+  {
+   "id": "dj-ident-6",
+   "hero": "dj",
+   "line": "Request line's open, Downtown. So far everybody wants the same song: a ride.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ident-6.mp3",
+   "duration": 5.148
+  },
+  {
+   "id": "dj-ident-7",
+   "hero": "dj",
+   "line": "Kilowatt here. Lights are out, Downtown. I'm not.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-ident-7.mp3",
+   "duration": 3.923
+  },
+  {
+   "id": "dj-tip-1",
+   "hero": "dj",
+   "line": "Caller on line two's got a hot tip for the tower. Check your map, sugar.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-tip-1.mp3",
+   "duration": 4.401
+  },
+  {
+   "id": "dj-tip-2",
+   "hero": "dj",
+   "line": "A little bird with binoculars says: look right about... there.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-tip-2.mp3",
+   "duration": 4.607
+  },
+  {
+   "id": "dj-found-1",
+   "hero": "dj",
+   "line": "That's every last piece, tower. Nothing left to bring me but yourselves.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-found-1.mp3",
+   "duration": 4.735
+  },
+  {
+   "id": "dj-found-2",
+   "hero": "dj",
+   "line": "You cleaned the place out! Now it's just stairs. I'll keep the engines warm.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-found-2.mp3",
+   "duration": 4.556
+  },
+  {
+   "id": "dj-last-1",
+   "hero": "dj",
+   "line": "Last call, tower! After this it's the street, and my convoy's still short.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-last-1.mp3",
+   "duration": 4.717
+  },
+  {
+   "id": "dj-last-2",
+   "hero": "dj",
+   "line": "Last landing before the lobby. Anything you leave up there stays for good.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-last-2.mp3",
+   "duration": 4.357
+  },
+  {
+   "id": "dj-fallen-1",
+   "hero": "dj",
+   "line": "The tower's gone quiet, Downtown. Leave the light on. Somebody always climbs.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-fallen-1.mp3",
+   "duration": 5.102
+  },
+  {
+   "id": "dj-fallen-2",
+   "hero": "dj",
+   "line": "Dead air for the ones upstairs. Okay. Next building. Who's on line one?",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-fallen-2.mp3",
+   "duration": 4.763
+  },
+  {
+   "id": "dj-end-foot",
+   "hero": "dj",
+   "line": "You walked out! That's a win, sugar. Next time, bring me some wheels.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-end-foot.mp3",
+   "duration": 4.677
+  },
+  {
+   "id": "dj-end-foot-first",
+   "hero": "dj",
+   "line": "Downtown, look who just walked out the front door. That'll do for one night.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-end-foot-first.mp3",
+   "duration": 4.677
+  },
+  {
+   "id": "dj-end-some",
+   "hero": "dj",
+   "line": "Engines on! It ain't everybody, not yet. But look who's rolling, Downtown.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-end-some.mp3",
+   "duration": 5.279
+  },
+  {
+   "id": "dj-end-full",
+   "hero": "dj",
+   "line": "Every seat full! Radio Free Downtown is leaving the building. Kilowatt, out.",
+   "voice": "Jasper Arnold - Warm, Brassy & Real",
+   "loop": false,
+   "volume": 0.9,
+   "file": "assets/audio/vo/dj-end-full.mp3",
+   "duration": 5.287
   }
  ],
  "missing": []
