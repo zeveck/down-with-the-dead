@@ -47,9 +47,9 @@ async (page) => {
   await shot('roof-dedication');
 
   // ---- the Convoy board: static, by itself after the reveal (reveal-2), both pages, a Tall tower's three rows
-  await G(() => { window.__game.newTower({ seed: 555, height: 25 }); }); await wait(600);
+  await G(() => { window.__app.slot.convoy.met = false; window.__game.newTower({ seed: 555, height: 25 }); }); await wait(600);
   await G(() => { window.__game.hush(); window.__game.openBoard(0); }); await wait(700);
-  await shot('board-static');
+  await shot('board-static'); // a slot that has never met her: static, her portrait frame too
   await G(() => { const g = window.__game, T = window.__app.tower; window.__app.slot.convoy.met = false; g.powerLanding(5, false); T.convoy.revealed = true; T.convoy.firstMeet = true; window.__app.slot.convoy.met = true; g.roofArrival({ kind: 'alive' }); }); await wait(1800);
   await shot('board-auto-reveal2');
   await G(() => { window.__game.hush(); window.__game.newTower({ seed: 7919 + 50, height: 50 }); }); await wait(500);
@@ -82,9 +82,27 @@ async (page) => {
   await G(() => { const g = window.__game; g.hush(); g.gotoPart(1, -36); window.__app.play.floor.zombies.length = 0; g.step(30); }); await wait(600);
   await shot('play-part-art');
 
+  // a second part stowed after the reveal: her ready line, the toasts under her strip, the plate under them (nothing hidden, nothing jumps)
+  await G(() => { const g = window.__game, T = window.__app.tower; g.hush(); T.convoy.revealed = true; window.__app.slot.convoy.met = true; g.gotoLanding(10, 30); const f = window.__app.play.floor; for (const d of f.doors) if (d.kind === 'door') { d.state = 'open'; d.panel.off = true; d.swing = 1; } f.zombies.length = 0; g.giveParts(['part-1']); g.step(10); }); await wait(300);
+  { const side2 = await G(() => { const f = window.__app.play.floor, lr = f.landingRoom; return f.hero.x < lr.x0 ? 1 : -1; });
+    await page.keyboard.down(side2 > 0 ? 'd' : 'a'); await wait(450); await page.keyboard.up(side2 > 0 ? 'd' : 'a'); await wait(120);
+    await shot('play-stow-revealed-first', `(${JSON.stringify(await G(() => ({ toasts: window.__game.state().toasts, plateY: window.__app.play.plate?.y })))})`);
+    await wait(900);
+    await shot('play-stow-revealed', `(${JSON.stringify(await G(() => ({ toasts: window.__game.state().toasts, plateY: window.__app.play.plate?.y })))})`); }
+  // the map: a level-3 spanner in the room the hero stands in, and a level-2 "spanner ?" in a room already seen and busy
+  await G(() => { const g = window.__game; g.hush(); window.__app.mapFlash = null; g.newTower({ seed: 555, height: 25 }); g.god(true); g.gotoPart(0, -20); const f = window.__app.play.floor; g.reveal(f.n); f.zombies.forEach((z) => { z.asleep = true; z.aware = false; }); g.step(10); }); await wait(300);
+  await page.keyboard.press('Tab'); await wait(700);
+  await shot('map-part-you-room');
+  await page.keyboard.press('Tab'); await wait(300);
+  await G(() => { const g = window.__game, T = window.__app.tower; const p = T.gen.parts[1]; g.reveal(p.n); T.convoy.known[p.id] = 2; g.goto(p.n, p.room === 0 ? 1 : 0); g.step(5); }); await wait(300);
+  await page.keyboard.press('Tab'); await wait(700);
+  await shot('map-part-level2-seen-room');
+  await page.keyboard.press('Tab'); await wait(300);
   // a risen body carrying a part: the spanner over it
   await G(() => { const g = window.__game; g.hush(); g.newTower({ seed: 555, height: 25 }); g.god(true); const d = g.dieWithParts(7, 2); g.goto(7, d.room); const f = window.__app.play.floor; f.zombies = f.zombies.filter((z) => z.risenOf); for (const z of f.zombies) { z.asleep = true; z.aware = false; } g.reveal(7); g.place(d.x - 44, d.room); g.step(20); }); await wait(700);
   await shot('play-risen-spanner');
+  await G(() => { const g = window.__game, f = window.__app.play.floor; const z = f.zombies.find((q) => q.risenOf); const it = f.fd.rooms[f.roomAt(z.x)]; g.place(z.x - 18, it.i); g.step(10); }); await wait(300);
+  await shot('play-risen-spanner-close', `(use ${await G(() => window.__game.state().hero.use)})`);
   // the Street doors with the convoy short: a hold, its prompt naming what's short
   await G(() => { const g = window.__game; g.hush(); g.goto(25); const f = window.__app.play.floor; f.zombies.length = 0; f.horde = null; const ex = f.features.find((q) => q.t === 'exit'); g.place(ex.x); g.step(5); }); await wait(500);
   await shot('play-street-doors-hold', `(${JSON.stringify(await G(() => ({ use: window.__game.state().hero.use, hold: !!window.__app.play.floor.hero.useTarget?.hold, touch: document.querySelector('#btn-use, .btn-use, [data-act=use]')?.textContent || null })))})`);
@@ -127,12 +145,16 @@ async (page) => {
   await G(() => { const g = window.__game; g.newTower({ seed: 555, height: 25 }); g.hush(); g.powerLanding(5); g.fallNow(); }); await wait(1700);
   await shot('fallen-signoff');
 
+  // ---- How to play (the fuse box, the hatch, the radios)
+  await G(() => { window.__game.hush(); window.__app.toTitle(); }); await wait(500);
+  await G(() => { window.__app.open('howto'); }); await wait(900);
+  await shot('howto');
   // ---- Sound Check: the Radio tab
   await G(() => { window.__game.hush(); window.__app.toTitle(); }); await wait(500);
   await G(() => { window.__app.open('soundCheck'); }); await wait(700);
   await G(() => { window.soundCheck.tab('Radio'); }); await wait(400);
   await shot('radio-tab', `(tabs ${JSON.stringify(await G(() => window.soundCheck.tabs()))})`);
-  for (const [id, ms, name] of [['dj-reveal-1', 2500, 'radio-reveal'], ['dj-frag-1', 1500, 'radio-fragment'], ['dj-stow-2', 1200, 'radio-stow'], ['convoy-engine-bus', 900, 'radio-bus'], ['convoy-siren-whoop', 600, 'radio-siren'], ['convoy-pull-away', 1200, 'radio-pullaway'], ['convoy-tally-hit', 500, 'radio-tally'], ['convoy-radio-tune', 700, 'radio-tune']]) {
+  for (const [id, ms, name] of [['dj-reveal-1', 2500, 'radio-reveal'], ['dj-frag-1', 1500, 'radio-fragment'], ['dj-stow-2', 1200, 'radio-stow'], ['convoy-engine-bus', 900, 'radio-bus'], ['convoy-siren-whoop', 600, 'radio-siren'], ['convoy-pull-away', 1200, 'radio-pullaway'], ['convoy-tally-tick', 900, 'radio-tally-tick'], ['convoy-tally-hit', 500, 'radio-tally'], ['convoy-radio-tune', 700, 'radio-tune']]) {
     await G((i) => { window.soundCheck.press(i); }, id); await wait(ms); await shot(name);
   }
   out.push(`console errors: ${errors.length}${errors.length ? ' ' + JSON.stringify(errors.slice(0, 5)) : ''}`);

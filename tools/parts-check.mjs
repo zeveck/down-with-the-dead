@@ -128,7 +128,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   check(tuned && tuned.res.kind === 'tip' && tuned.res.part === V1.id && tuned.res.n === V1.n, `the ring completes: a pointer to the fan belt (${JSON.stringify(tuned && tuned.res)})`);
   check(T.convoy.radiosUsed.includes(R0.id) && CV.levelOf(T, V1.id) >= 2 && f.radios[0].used, 'the spot is spent; the part is at least level 2');
   check(T.partsOnMap(V1.n).some((p) => p.id === V1.id), 'the map places the pointed part in its room');
-  check(tuned.res.text === `fan belt, ${CV.roomName(T, V1.n, V1.room).toLowerCase()}, floor ${V1.n}` && !/:/.test(tuned.res.text), `the tip toast's words: one colon in all ("Radio tip: ${tuned.res.text}, on the map")`);
+  check(tuned.res.text === `fan belt, ${CV.roomIn(T, V1.n, V1.room)}, floor ${V1.n}` && !/:/.test(tuned.res.text), `the tip toast's words: one colon in all ("Radio tip: ${tuned.res.text}, on the map")`);
   const tl = CV.playLine(T, slot, { t: 'tune', res: tuned.res });
   check(tl && /^tip-[12]$/.test(tl.id) && tl.tag === `${CV.roomName(T, V1.n, V1.room)}, floor ${V1.n}`, `tip line and tag (${JSON.stringify(tl)})`);
   check(!f.useTargets().some((t) => t.k === 'tune'), 'a used radio offers nothing');
@@ -341,14 +341,14 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
     Tb.powerLanding(5);
     check(CV.slotStatus(Tb, a1.id).line === `floors ${st[0]}-${st[1]}`, `level 0, signal clear: its stretch (${CV.slotStatus(Tb, a1.id).line})`);
     CV.learn(Tb, a1.id, 1); check(CV.slotStatus(Tb, a1.id).line === `floor ${a1.n}` && CV.slotStatus(Tb, a1.id).state === 'known', 'level 1: its floor');
-    CV.learn(Tb, a1.id, 2); check(/ room, floor \d+$/.test(CV.slotStatus(Tb, a1.id).line), `level 2: its room (${CV.slotStatus(Tb, a1.id).line})`);
+    CV.learn(Tb, a1.id, 2); check(CV.slotStatus(Tb, a1.id).line === `${CV.roomIn(Tb, a1.n, a1.room)}, floor ${a1.n}` && /^(an?|the|security) /.test(CV.slotStatus(Tb, a1.id).line), `level 2: its room, the same phrase the tip toast uses (${CV.slotStatus(Tb, a1.id).line})`);
     CV.learn(Tb, a1.id, 3); check(/, on the map$/.test(CV.slotStatus(Tb, a1.id).line), 'level 3: on the map');
     const c = Tb.crew[0]; Tb.sendOut(c.id); c.parts = [a1.id]; CV.moved(Tb); // (a test's own change of hands: tell the place map)
     check(CV.slotStatus(Tb, a1.id).line === 'carried by Deuce', 'carried by Deuce');
     Tb.death({ floor: 9, roomId: 1, x: Tb.fd(9).rooms[1].x0 + 30, killer: 'Runner' });
     check(CV.slotStatus(Tb, a1.id).line === "on Deuce's body, floor 9", `on the body (${CV.slotStatus(Tb, a1.id).line})`);
     Tb.floors[9].risen[0].parts = []; Tb.floors[9].items.push({ kind: 'part', id: a1.id, roomId: 1, x: 100 }); CV.moved(Tb);
-    check(CV.slotStatus(Tb, a1.id).line === 'on the floor, floor 9', 'on the floor');
+    check(CV.slotStatus(Tb, a1.id).line === 'dropped on floor 9', 'dropped on floor 9');
     check(CV.needsText(Tb, 'amb') === 'needs: ignition keys' && CV.needsText(Tb, 'van') === 'needs: fan belt', `what a kerbed vehicle needs (${CV.needsText(Tb, 'amb')})`);
     Tb.floors[9].items = []; Tb.convoy.banked.push(a1.id); CV.moved(Tb);
     check(CV.slotStatus(Tb, a1.id).state === 'banked' && CV.slotStatus(Tb, a1.id).line === 'with Kilowatt' && CV.needsText(Tb, 'amb') === '', 'banked: with Kilowatt');
@@ -420,22 +420,30 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
     else { check(s.length <= 80, `${id}: ${s.length} characters (at most 80)`); check(lines <= 4, `${id}: ${lines} lines at phone size (at most 4)`); if (s.length > longest[1]) longest = [id, s.length, w1(s), lines]; }
     check(Math.abs(pages.reduce((a, p) => a + p.share, 0) - 1) < 0.2 && CV.pageTimes(pages, 4).every((t) => t >= 1.2), `${id}: page timing`);
   }
-  // pages break at sentence or phrase ends where the cap allows: never more pages than the cap, the words
-  // unchanged, every wrapped line within its width; a wide phone (a 292 px column: 146 px a line) too
-  { let mid = 0, midPlain = 0, n = 0;
-    for (const [W2, sc] of [[118, 2], [146, 2], [236, 1]]) for (const [id, s] of Object.entries(CV.LINES)) {
-      const pg = CV.captionPages(s, W2, w1, 2, CV.pageCap(id, sc)), plain = CV.captionPages(s, W2, w1, 2, 0);
-      check(pg.length <= CV.pageCap(id, sc), `${id} at ${W2} px: ${pg.length} pages (cap ${CV.pageCap(id, sc)})`);
-      check(pg.map((p) => p.lines.join(' ')).join(' ') === s, `${id} at ${W2} px: the caption is the line, word for word`);
-      for (const p of pg) { check(p.lines.length <= 2, `${id}: a page of ${p.lines.length} lines`); for (const ln of p.lines) check(w1(ln) <= W2, `${id} at ${W2}: line ${w1(ln)} px`); }
-      const ends = (q) => q.slice(0, -1).filter((p) => !/[.!?,:;]$/.test(p.lines.join(' '))).length;
-      mid += ends(pg); midPlain += ends(plain); n += pg.length - 1;
+  // paging: punctuation first (a page may run short), three lines a page on a phone when the strip has no
+  // tag row, two with one; never more pages than the cap (phones 3, a reveal 7; desktop 2, a reveal 3); the
+  // words unchanged; a page ends mid-phrase only where one phrase is longer than a page
+  { const stats = {};
+    for (const [W2, sc] of [[118, 2], [146, 2], [236, 1]]) {
+      let mid = 0, n = 0, most = 0, mostR = 0;
+      for (const [id, s] of Object.entries(CV.LINES)) {
+        const per = CV.pageLines(id, sc), pg = CV.captionPages(s, W2, w1, per, CV.pageCap(id, sc));
+        check(pg.length <= CV.pageCap(id, sc), `${id} at ${W2} px: ${pg.length} pages (cap ${CV.pageCap(id, sc)})`);
+        check(pg.map((p) => p.lines.join(' ')).join(' ') === s, `${id} at ${W2} px: the caption is the line, word for word`);
+        for (const p of pg) { check(p.lines.length <= per, `${id}: a page of ${p.lines.length} lines (${per} fit)`); for (const ln of p.lines) check(w1(ln) <= W2, `${id} at ${W2}: line ${w1(ln)} px`); }
+        check(CV.pageTimes(pg, 4).every((t) => t >= 1.2), `${id}: page timing`);
+        for (const p of pg.slice(0, -1)) if (!/[.!?,:;]$/.test(p.lines.join(' '))) mid++;
+        n += pg.length - 1; if (/^reveal-/.test(id)) mostR = Math.max(mostR, pg.length); else most = Math.max(most, pg.length);
+      }
+      stats[W2] = { mid, n, most, mostR };
     }
-    check(mid < midPlain, `fewer pages end mid-phrase than the plain cut (${mid} against ${midPlain} of ${n} page breaks)`);
-    warns.push(`page breaks mid-phrase: ${mid} of ${n} (the plain cut: ${midPlain}); the rest have no phrase end the cap allows`);
+    check(stats[118].mid <= 3 && stats[146].mid === 0 && stats[236].mid === 0, `page breaks mid-phrase: ${stats[118].mid} at 118 px (a phrase longer than a tagged page), ${stats[146].mid} at 146, ${stats[236].mid} at 236`);
+    check(CV.pageLines('ident-1', 2) === 3 && CV.pageLines('stow-1', 2) === 2 && CV.pageLines('ident-1', 1) === 2, 'three caption lines a page on a phone without a tag row, two with one, two on a desktop');
+    for (const [tpl] of [['server-row'], ['office'], ['elevator-bank'], ['lab-corridor']]) check(/^(an?|the) /.test(CV.roomPhrase(tpl)) && !/ room room|corridor room|bank room/.test(CV.roomPhrase(tpl)), `a room in a sentence: ${CV.roomPhrase(tpl)}`);
+    warns.push(`pages: at 118 px at most ${stats[118].most} (a reveal ${stats[118].mostR}), ${stats[118].mid} of ${stats[118].n} breaks mid-phrase; at 146 px ${stats[146].most} (${stats[146].mostR}), ${stats[146].mid} mid-phrase; at 236 px ${stats[236].most} (${stats[236].mostR})`);
   }
   // a desktop's strip: the same column at 1x (236 px): every line in two lines, the reveals in three pages at most
-  for (const [id, s] of Object.entries(CV.LINES)) { const pg = CV.captionPages(s, 236, w1); check(/^reveal-/.test(id) ? pg.length <= 3 : pg.length === 1, `${id}: ${pg.length} pages at desktop size`); }
+  for (const [id, s] of Object.entries(CV.LINES)) { const pg = CV.captionPages(s, 236, w1); check(/^reveal-/.test(id) ? pg.length <= 3 : pg.length <= 2, `${id}: ${pg.length} pages at desktop size`); }
   for (let L = 0; L <= 4; L++) for (const id of ['frag-1', 'frag-2']) check(CV.captionPages(CV.fragmentText(id, L), W, w1).length <= 2, `${id} at static ${L}: two pages at most`);
   // every tag combination: at most 118 px at 1x
   const tags = [];

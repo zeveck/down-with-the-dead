@@ -507,7 +507,7 @@ A part is always in exactly one place: its generated spot, a `c.parts`, a `risen
 - **Carrying.** On the HUD's supplies line (under "Floor n / H", play.js:714) a spanner and "×2" sit to the left of the supplies count (left of the chain "x3" when that shows), only while carrying; the backing box widens. There is no chip row. The Roof loadout card's carried row shows the same spanner and count.
 - **Dying with parts.** They stay on the risen body (`risen.parts`); kill it and they drop with its other gear. UNIT-9's wreck and an Overload drop them at once.
 - **One rule for every death drop (keys, weapons, parts; replaces the bare `z.x` / `z.x + 8` of floor.js:1475–1476):** the drop goes to the nearest floor-level x in the death room's own region (the part of the room the body was in), at least 12 px inside its walls and clear of solid props. Stacking is allowed. A death in a vent drops at the nearest grate first, then the same snap. Parts never respawn and never vanish.
-- **Banking.** Entering a relay landing's **room** (`inLanding`, floor.js:556), powered or not, stows every carried part in the lift's parcel hatch: a clunk and bell, the hatch flap and light (Art), a toast "Fan belt sent down to Kilowatt" (before she has introduced herself on this tower: "Fan belt sent down the hatch"), and a save. Arriving on a landing *floor* while carrying shows the nudge toast "Parts on you: stow them at the lift". Riding up to the Roof and walking out of the Street doors bank carried parts too. A banked part is safe for the rest of the tower.
+- **Banking.** Entering a relay landing's **room** (`inLanding`, floor.js:556), powered or not, stows every carried part in the elevator's parcel hatch: a clunk and bell, the hatch flap and light (Art), a toast "Fan belt sent down to Kilowatt" (before she has introduced herself on this tower: "Fan belt sent down the hatch"), and a save. Arriving on a landing *floor* while carrying shows the nudge toast "Parts on you: stow them at the elevator hatch". Riding up to the Roof and walking out of the Street doors bank carried parts too. A banked part is safe for the rest of the tower.
 - **The Street doors never ask, but they take a hold while the convoy is short.** With any vehicle a part short, the doors are a **hold** (the same 0.3 s hold as "Ride up"), and the prompt names what's short: "hold [Use] Revolving doors — bus 1 part short", or "… — 2 vehicles short"; the touch Use button says "Hold: Exit". With nothing short (parts in hand count: walking out stows them), and on a tower from before the getaway, it is a tap and reads as today ("Revolving doors", touch "Exit"). No confirm dialog either way.
 - **Last call.** The first time a survivor enters the last relay landing's room (floor 20 / 45 / 95) with any vehicle unfinished, after stowing resolves, Kilowatt gives a last-call line (tag "Bus: 1 part short"). Once a tower (`lastCall`).
 
@@ -535,7 +535,7 @@ One saved level per part, `T.convoy.known[id]`: **0** unknown, **1** floor known
 A **transistor radio on a milk crate with a long bent aerial** (about 14×22), with a code-drawn blinking cyan light and radio-wave arcs, and a quiet positional hum (loudest beside it, silent past 96 px or outside the room).
 
 - **Tune in uses Use.** A tap starts a 1 s ring in the existing Use-hold ring style (play.js:526), cyan; moving away or being hit cancels it; the spot is spent only when the ring completes. "Tune in" is added to the touch Use button's verbs (play.js:785) and to the key prompts.
-- **What she gives.** A pointer to the nearest part that is neither banked nor carried, **in either direction**, by floor distance (ties go to the lower floor), including parts lying dropped or held by a risen body. Its level becomes at least 2, the map flashes, a toast says it ("Radio tip: fan belt, storage, floor 14, on the map"), and the caption's tag names it ("Storage, floor 14"). The recorded line is generic (`tip-1`, `tip-2`).
+- **What she gives.** A pointer to the nearest part that is neither banked nor carried, **in either direction**, by floor distance (ties go to the lower floor), including parts lying dropped or held by a risen body. Its level becomes at least 2, the map flashes, a toast says it ("Radio tip: fan belt, the storage room, floor 14, on the map"), and the caption's tag names it ("Storage, floor 14"). The recorded line is generic (`tip-1`, `tip-2`).
 - **Nothing left to find:** an "all found" line (`found-1`, `found-2`; not a dedication) and **+3 supplies** into `out.supplies`.
 - Each spot works once (`radiosUsed`). There are no radio parts to collect.
 
@@ -544,9 +544,9 @@ A **transistor radio on a milk crate with a long bent aerial** (about 14×22), w
 **The ON AIR strip.** Her line is never a third CRT line. While she speaks, and for about 2 s after, a caption strip is drawn **outside the CRT**: on the Roof at x 12, y 121, 284×50 (the gap under the monitor, free at 480 wide and on desktop); in play, centred where banners go, and it counts as a banner (toasts wait; play never pauses). The same component on every device:
 
 - Left: her 32×32 portrait, a blinking red dot and "ON AIR".
-- Right: a text column **236 px wide**. Caption text is 2× on phones and 1× on desktop, **never more than 2 lines on screen**; a longer caption shows in pages of 2 lines, each page timed by its share of the recording (at least 1.2 s). Pages break at a sentence or phrase end wherever the page cap allows. On a phone 800+ CSS px wide the strip is 340 px (a 292 px column), so fewer pages end mid-phrase.
+- Right: a text column **236 px wide**. Caption text is 2× on phones and 1× on desktop. A caption shows in **pages**: on a phone three lines a page when the strip has no tag row and two when it has; on a desktop two. **Pages break at punctuation first** (a sentence end, else a comma, colon or semicolon) and a page may run short to do it; a page ends mid-phrase only when one phrase is longer than a page. Each page is timed by its share of the recording (at least 1.2 s). On a phone 800+ CSS px wide the strip is 340 px (a 292 px column). The strip fades in and out (0.15 s); toasts take their place under it from the first frame.
 - Under the caption, one **tag** row in cyan for the specifics (hero, part, floor, room). The recording never says them.
-- **Cap, from the font (fontdata.js advances: 3–8 px, about 5.4 px a character on these lines):** at phone size a line holds 118 px of 1× text, about 21 characters. Every line except the two reveals is **at most 80 characters and at most 4 wrapped lines at 2× (two pages)**; the lines below were measured with the real advances (longest: 80 characters, 433 px, 4 lines). The reveals may run to 6 pages (`reveal-1` is 6). A tag is **at most 118 px at 1× (about 20 characters)** and is built from the short names in the vehicle table ("Keys: floor 100", "Van ready: +10", "For Vesper"); the ambulance's last-call tag drops a word to fit ("Ambulance: 2 short"), and a room is named by a short tag ("Kitchen", "Corridor", "Hidden room": `roomTag` in convoy.js). `parts-check` measures every line and every tag combination with `textWidth`.
+- **Cap, from the font (fontdata.js advances: 3–8 px, about 5.4 px a character on these lines):** at phone size a line holds 118 px of 1× text, about 21 characters. Every line except the two reveals is **at most 80 characters and at most three pages** on a phone (two on a desktop); a reveal at most seven pages on a phone (three on a desktop). Measured with the real advances: at 118 px no line takes more than 3 pages (`reveal-1` 5), and 3 page breaks fall mid-phrase (a phrase longer than a two-line tagged page: `reveal-1`, `stow-3`, `tip-1`); at 146 px (the wide strip) and on a desktop none do. A tag is **at most 118 px at 1× (about 20 characters)** and is built from the short names in the vehicle table ("Keys: floor 100", "Van ready: +10", "For Vesper"); the ambulance's last-call tag drops a word to fit ("Ambulance: 2 short"), and a room is named by a short tag ("Kitchen", "Corridor", "Hidden room": `roomTag` in convoy.js). In a sentence (the board's status line, the radio tip's toast) a room is a phrase: "the server room", "an office", "the elevator bank" (`roomPhrase`). `parts-check` measures every line and every tag combination with `textWidth`.
 - **The subtitle is the recording, word for word.**
 
 **Her voice** is on the voice bus (`voiceBus`, audio.js:137). It never delays Send, and it fades out in 0.2–0.3 s when anyone is sent, when a hero speaks or when the screen changes. In play her lines queue and never overlap. `lastLine` is saved with the tower, so Continue shows nothing and replays nothing.
@@ -557,7 +557,7 @@ A **transistor radio on a milk crate with a long bent aerial** (about 14×22), w
 |---|---|
 | The very first Roof of a flagged tower, before the first Send | `frag-1`, with its key words legible: "…Radio Free Downtown… wheels at street level… if anyone's up there, come DOWN…" |
 | Each later Roof visit before the first landing | `frag-2` and `frag-1` in turn. Static level L = min(4, deepest floor reached): each new deepest floor clears a step. The same recordings play with less band-pass and static (heaviest at 0, light at 4), and the caption shows the key words plus L/4 of the other words, the rest as "…". |
-| Convoy board before the first landing | On a slot that has never met her: static, and "Someone's down there. Power a relay landing to hear her." On a slot that has (`met`): the vehicle rows, greyed, with each part's floor range, and the line "Kilowatt's out of range: power a relay landing to hear her". (Tower stats is still its second page.) |
+| Convoy board before the first landing | On a slot that has never met her: static (her portrait frame too), and "Someone's down there. Power a relay landing to hear her." On a slot that has (`met`): the vehicle rows, greyed, with each part's floor range, and the line "Kilowatt's out of range: power a relay landing to hear her". (Tower stats is still its second page.) |
 | **The first fuse flips** (in the landing, in play) | **The reveal**: `reveal-1` with its caption, on the slot's first time (`met` unset); `opener` on later towers. `revealed` and `met` are set **only when the line has played through**. Cut short (a death, a pause, the map, a ride up), she says it again on the next Roof, before the board opens; once it has played through, never again. Parts stowed **before** the reveal get only the clunk and the toast. |
 | The next Roof visit after the reveal | The Convoy board opens once, by itself (`boardShown`), with `reveal-2` on the slot's first time. On a slot's first death it comes **after** the first-death map. Closing it re-arms the Send lock (0.6 s up, 0.3 s quiet). No other Kilowatt line that visit. |
 
@@ -582,12 +582,12 @@ On towers with the flag the Roof button **Convoy replaces "Tower stats"** (the b
   | Slot state | Status line |
   |---|---|
   | Empty, level 0 (signal clear) | its stretch: "Spare wheel: floors 34–44" |
-  | Level 1 / 2 / 3 | "floor 38" / "storage room, floor 38" / the same, "on the map" |
+  | Level 1 / 2 / 3 | "floor 38" / "the storage room, floor 38" / the same, "on the map" |
   | Carried | "carried by Mags" |
-  | On a body / dropped | "on Deuce's body, floor 9" / "on the floor, floor 9" |
+  | On a body / dropped | "on Deuce's body, floor 9" / "dropped on floor 9" |
   | Banked | a tick, "with Kilowatt" |
 
-- **Page 2, Tower stats** (what the old button showed) plus this tower's People out so far and the best per height: "Low-rise: 22 people · 2 of 2 vehicles". The same totals are on the win stats.
+- **Page 2, Tower stats** (what the old button showed) plus this tower's People out so far, "Vehicles in the convoy N of M" (the same words as the win stats) and the best per height: "Low-rise: 22 people · 2 of 2 vehicles". The same totals are on the win stats.
 - Desktop uses the same rows in a centred panel. Playwright shots of both pages at 667×375 are part of the proof.
 
 #### The ending
@@ -621,7 +621,7 @@ One ElevenLabs **library voice not already in the game** (the 24 voices in audio
 | frag-1 | Radio Free Downtown. Anybody up in that tower? Party's on the street. Come DOWN. |
 | frag-2 | To the tall one on Ninth: I see your lights, sugar. Pick up. Pick up the phone. |
 | reveal-1 | Well, well. Line one's lit up. Tower, you're on the air with Kilowatt, Radio Free Downtown. I've got a kerb full of people and a car park full of junk that almost runs. You bring me the parts, I'll bring the party. Don't keep a lady waiting. |
-| reveal-2 | Downtown, we've got a live one! Tower, sugar: anything you find, drop it down the lift hatch. Any landing. Kilowatt's got hands waiting. |
+| reveal-2 | Downtown, we've got a live one! Tower, sugar: anything you find, drop it down the elevator hatch. Any landing. Kilowatt's got hands waiting. |
 | opener | New tower, same show. You know the request line, sugar: parts down, people out. |
 | stow-1 | Ooh, the hatch just rang. Downtown, the tower's playing our song. |
 | stow-2 | Special delivery! Somebody upstairs loves you, city. |
@@ -677,7 +677,7 @@ All with the style line, quantised to palette.png, hard alpha. **No lettering, n
 - **Vehicles.** The **broadcast van is made first and is the vehicle anchor**; the other three take it as first reference. One downscale factor and **one wheel diameter** for all four. Side view, facing right. Starting sizes: van about 96×52, ambulance 96×48, ice-cream van 88×52, bus 150×52 (the four and their gaps must fit the centre 480). Colour blocks: **ambulance** white with an orange stripe and a light bar; **ice-cream van** pink and cream with a giant cone on the roof; **bus** teal with a dented roof; **her van** olive and rust with a mast aerial and a dish. Bodies have their wheels cut out in Pillow; one shared **2-frame wheel sprite** turns in code. Wheel centres and window rects go in the manifest. Greyed vehicles are the same sprites desaturated in code. Code effects: headlights, exhaust puffs, the siren light flash, a 1 px body bounce.
 - **Parts.** One imagegen2 sheet of all nine through the Arsenal item pipeline (ASSETS.md, "Arsenal"), each up to 16×16, **colour-coded by vehicle** (ambulance white/red, van pink/cream, bus teal). No red cans: a **green fuel can**, a **yellow diesel can**. Keys on a big coloured fob; the belt with a light highlight; plugs as a boxed set. The same files serve the pickup, the board slots, the toast and Sound Check. Checked at 1× beside the vault key and the fuel drum.
 - **Reception spot.** The transistor radio on its milk crate, about 14×22; the light and arcs are code.
-- **Parcel hatch.** Code-drawn: a small steel hatch beside the lift door in the landing room, with a flap that opens and a light that blinks when parts are stowed.
+- **Parcel hatch.** Code-drawn: a small steel hatch beside the elevator door in the landing room, with a flap that opens and a light that blinks when parts are stowed.
 - **Code-drawn:** the map spanner, the HUD spanner, the board frame and silhouettes, the convoy strip, the ON AIR strip, the tally, all text.
 
 #### Tests
@@ -691,9 +691,11 @@ All with the style line, quantised to palette.png, hard alpha. **No lettering, n
 - **Playwright:** the convoy scene (full, partial, on foot) and both board pages at 667×375 and at desktop size; the Roof with the ON AIR strip at 667×375; the Radio tab.
 - **Offline:** nothing to add by hand. sw.js's FILES list is filled by the Pages workflow from the game folder (sw.js:2, 13); the offline check covers the new files.
 
+**How to play** teaches it in two of its vignettes: Relay landings ("Flip the fuse box / Stow parts here", a part going into the hatch) and Black box ("Deaths map rooms / Radios give tips", a reception radio beside the monitor); two set lines each, so they fit the narrowest vignette.
+
 #### One tower, start to finish
 
-Life 1: broken words on the Roof, clearer with each new floor. Parts seen go on the map (more with better sensors). First fuse: she introduces herself in the landing; back on the Roof the Convoy board opens. A radio on a crate: a pointer. Parts walked over, carried down, lost on a risen body, won back, stowed at a lift. The last landing: last call. The street: the people you got out, climbing aboard.
+Life 1: broken words on the Roof, clearer with each new floor. Parts seen go on the map (more with better sensors). First fuse: she introduces herself in the landing; back on the Roof the Convoy board opens. A radio on a crate: a pointer. Parts walked over, carried down, lost on a risen body, won back, stowed at an elevator hatch. The last landing: last call. The street: the people you got out, climbing aboard.
 
 #### Cost of this change ($20 budget; forecast about $6–8)
 
