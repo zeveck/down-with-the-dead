@@ -12,7 +12,7 @@ import { stepBody, aabb, overlap } from './physics.js';
 import { Rng, hash } from './rng.js';
 import { WEAPONS, HEROES, HEAVY, progress, weaponIdOf, maxHeartsOf, SECRET as SECRET_IDS } from './crew.js';
 import { blackbox, onSeen, onVisit, ensure, revealAll, revealPlans } from './blackbox.js';
-import { reachesExit, ducts, ceilOf } from './graph.js';
+import { reachesExit, ducts, ceilOf, reachedFromEntries } from './graph.js';
 import { ARSENAL } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
@@ -908,7 +908,8 @@ export class Floor {
       if (dist > 14) continue;
       if (f.t === 'stairsUp') out.push({ k: 'up', f, label: f.roof ? 'Roof' : 'Stairs up', d: dist, upward: true, hold: true });
       if (f.t === 'stairsDown') out.push({ k: 'down', f, label: 'Stairs down', d: dist });
-      if (f.t === 'exit') out.push({ k: 'exit', f, label: this.exitLabel(), d: dist });
+      // the Street doors: a tap; with a vehicle still a part short, a hold (as a ride up), its prompt naming what's short
+      if (f.t === 'exit') { const short = this.exitShort(); out.push(short ? { k: 'exit', f, label: `Revolving doors — ${short}`, d: dist, upward: true, hold: true } : { k: 'exit', f, label: 'Revolving doors', d: dist }); }
       if (f.t === 'shaft' && f.drop) out.push({ k: 'shaft', f, label: c.hearts <= 2 ? 'Drop (fatal)' : 'Drop', d: dist });
       if (f.t === 'fuse' && !this.ctx.landingPowered) out.push({ k: 'fuse', f, label: 'Flip fuse', d: dist }); // once on, nothing to do
       if (f.t === 'elevator' && this.ctx.landingPowered) out.push({ k: 'ride', f, label: 'Ride up', d: dist, upward: true, hold: true });
@@ -1484,8 +1485,9 @@ export class Floor {
       z.risenOf.dead = true;
       // a risen survivor drops their keys, found weapon and vehicle parts, by the one rule for death drops
       const r = z.risenOf;
+      const hadParts = (r.parts || []).length;
       this.dropGear(z, r);
-      if ((r.keys || []).length || r.heavy || (r.parts || []).length) this.toast(`${r.name || 'Their'} gear dropped`, 'good');
+      if ((r.keys || []).length || r.heavy || hadParts) this.toast(`${r.name || 'Their'} gear dropped`, 'good');
       r.keys = []; r.heavy = null; if (r.parts) r.parts = [];
     } else if (z.driftOf) z.driftOf.dead = true;
     else if (z.rsOf) this.rsDead(z);
@@ -2170,7 +2172,10 @@ export function riseSpot(fd, roomId, x, extra = []) {
   };
   const own = inRoom(roomId, x);
   if (own && own.ok) return own;
-  const nb = [roomId - 1, roomId + 1].map((ri) => inRoom(ri, x)).filter((b) => b && b.ok).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+  // never into a neighbour behind a special door (the vault, a trap room), a hidden room or a part of
+  // a room nobody can walk into: the next survivor could not get to the body; the own room's clearest spot is kept instead
+  const open = (ri) => { const r = fd.rooms[ri]; return !!r && !r.door && !r.hidden; };
+  const nb = [roomId - 1, roomId + 1].filter(open).map((ri) => inRoom(ri, x)).filter((b) => b && b.ok && reachedFromEntries(fd, 'std', b.roomId, b.x)).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
   return nb || own || { x: Math.round(x), roomId };
 }
 

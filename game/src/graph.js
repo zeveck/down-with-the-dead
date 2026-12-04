@@ -169,3 +169,14 @@ export function reachesExit(fd, kind, roomI, x) {
   const room = fd.rooms[roomI];
   return c[kind].has(nodeId(room, regionAt(room, x)));
 }
+
+// Can a place be walked to from the floor's ways in (as the floor stands: no
+// key used, no cracked wall broken)? Cached per floor data and kind.
+const fromCache = new WeakMap();
+export function reachedFromEntries(fd, kind, roomI, x) {
+  let c = fromCache.get(fd);
+  if (!c) { c = {}; fromCache.set(fd, c); }
+  if (!c[kind]) { const { edges, entries } = buildGraph(fd, kind); c[kind] = reach(edges, [...entries].filter((n) => edges.has(n))); }
+  const room = fd.rooms[roomI];
+  return !!room && c[kind].has(nodeId(room, regionAt(room, x)));
+}

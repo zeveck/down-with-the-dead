@@ -224,6 +224,8 @@
       const ft = f.features.find((q) => (q.t === 'stairsDown' || q.t === 'exit') && f.roomAt(q.x) === cur.room);
       if (!ft) return { keys: [], why: 'no stairs?' };
       if (Math.abs(ft.x - h.x) > 4) return { keys: moveKeys(f, h, ft.x, laser, mem), why: 'to the stairs' };
+      // the Street doors with a vehicle still a part short: a hold (Up held 0.3 s), not a tap
+      if (ft.t === 'exit' && h.useTarget && h.useTarget.k === 'exit' && h.useTarget.hold) return { keys: ['up'], why: 'hold the Street doors' };
       return { keys: tap(mem, 'use'), why: 'take the stairs' };
     }
     if (nxt.vent !== undefined) {

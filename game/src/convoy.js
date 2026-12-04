@@ -179,16 +179,31 @@ export const carriedBy = (c) => (c && c.parts) || [];
 
 // Where a part is now. Always exactly one place: banked, carried by a crew
 // member, on a risen body, dropped on a floor, or still at its generated spot.
+// The places are kept in a map per tower (id -> place), built by one scan of
+// the crew and the floors and thrown away by moved() whenever a part changes
+// hands: a pickup, a drop, a stow, a death, a restore. Nothing scans per frame.
+export function moved(T) { if (T) T._where = null; }
+function places(T) {
+  if (T._where) return T._where;
+  const m = new Map(), banked = new Set(cv(T).banked);
+  for (const c of T.crew) for (const id of carriedBy(c)) m.set(id, { at: 'carried', c });
+  for (const [n, d] of Object.entries(T.floors)) {
+    for (const r of d.risen || []) if (!r.dead) for (const id of r.parts || []) m.set(id, { at: 'risen', n: +n, r });
+    for (const q of d.items || []) if (q.kind === 'part') m.set(q.id, { at: 'dropped', n: +n, q });
+  }
+  for (const id of banked) m.set(id, { at: 'banked' });
+  T._where = m;
+  return m;
+}
 export function whereIs(T, id) {
   const p = partById(T, id);
   if (!p) return null;
-  if (cv(T).banked.includes(id)) return { at: 'banked' };
-  for (const c of T.crew) if (carriedBy(c).includes(id)) return { at: 'carried', crewId: c.id, name: c.name };
-  for (const [n, d] of Object.entries(T.floors)) {
-    for (const r of d.risen || []) if (!r.dead && (r.parts || []).includes(id)) return { at: 'risen', n: +n, room: r.roomId, x: r.x, crewId: r.crewId, name: r.name };
-    for (const q of d.items || []) if (q.kind === 'part' && q.id === id) return { at: 'dropped', n: +n, room: q.roomId, x: q.x };
-  }
-  return { at: 'spot', n: p.n, room: p.room, x: p.x };
+  const w = places(T).get(id);
+  if (!w) return { at: 'spot', n: p.n, room: p.room, x: p.x };
+  if (w.at === 'banked') return { at: 'banked' };
+  if (w.at === 'carried') return { at: 'carried', crewId: w.c.id, name: w.c.name };
+  if (w.at === 'risen') return { at: 'risen', n: w.n, room: w.r.roomId, x: w.r.x, crewId: w.r.crewId, name: w.r.name }; // (the body walks: read where it is now)
+  return { at: 'dropped', n: w.n, room: w.q.roomId, x: w.q.x };
 }
 // the parts lying on floor n (at their spot or dropped), for the live floor
 export function partsOnFloor(T, n) {
@@ -237,6 +252,7 @@ export function stow(T, c) {
   const before = new Set(vehicleStatus(T).filter((v) => v.done).map((v) => v.id));
   c.parts = [];
   for (const id of ids) if (!cv(T).banked.includes(id)) cv(T).banked.push(id);
+  moved(T);
   const ready = vehicleStatus(T).filter((v) => v.done && !before.has(v.id)).map((v) => v.id);
   if (T.out) T.out.supplies += ready.length * VEHICLE_PAY;
   return { stowed: ids, ready };
@@ -278,7 +294,9 @@ export function pickupText(T, id, c) {
   return `${def.name}: for the ${v.lower} (${v.ids.filter((q) => have.has(q)).length} of ${v.need})`;
 }
 export function stowText(T, ids) {
-  return ids.length === 1 ? `${partDef(T, ids[0]).name} sent down to Kilowatt` : `${ids.length} parts sent down to Kilowatt`;
+  // before she has introduced herself the hatch has no name on it
+  const to = cv(T).revealed ? 'to Kilowatt' : 'the hatch';
+  return ids.length === 1 ? `${partDef(T, ids[0]).name} sent down ${to}` : `${ids.length} parts sent down ${to}`;
 }
 export const readyText = (v) => `${VEHICLES[v].name.toUpperCase()} READY: +${VEHICLES[v].seats} SEATS`;
 // "Storage, floor 14": a room's name for a tag, short enough that the tag fits
@@ -305,7 +323,7 @@ export function stretchOf(T, id) {
 }
 // One slot of the board: its state and its status line.
 //   state: 'banked' | 'carried' | 'risen' | 'dropped' | 'known' (level 1-3) | 'empty'
-export function slotStatus(T, id) {
+export function slotStatus(T, id, met = false) {
   const p = partById(T, id), def = PARTS[p.type], w = whereIs(T, id), lv = levelOf(T, id);
   const room = () => `${roomName(T, w.n, w.room).toLowerCase()}${/room$/i.test(roomName(T, w.n, w.room)) ? '' : ' room'}`;
   if (w.at === 'banked') return { state: 'banked', name: def.name, line: 'with Kilowatt' };
@@ -316,7 +334,8 @@ export function slotStatus(T, id) {
   if (lv === 2) return { state: 'known', name: def.name, line: `${room()}, floor ${w.n}` };
   if (lv === 1) return { state: 'known', name: def.name, line: `floor ${w.n}` };
   const st = stretchOf(T, id);
-  return { state: 'empty', name: def.name, line: signalClear(T) && st ? `floors ${st[0]}-${st[1]}` : 'no signal yet' };
+  // (a slot that has met her knows the deal from the start of a new tower)
+  return { state: 'empty', name: def.name, line: (signalClear(T) || met) && st ? `floors ${st[0]}-${st[1]}` : 'no signal yet' };
 }
 // the first part a vehicle still needs ("needs: spare wheel" over a vehicle left at the kerb)
 export function needsText(T, v) {
@@ -346,7 +365,8 @@ export function tuneIn(T, radioId, n) {
     return { kind: 'found', pay: RADIO_PAY, line: c.revealed ? vary(T, 'found', 2) : null, tag: 'All found' };
   }
   learn(T, best.p.id, 2);
-  return { kind: 'tip', part: best.p.id, n: best.w.n, room: best.w.room, at: best.w.at, line: c.revealed ? vary(T, 'tip', 2) : null, tag: `${roomName(T, best.w.n, best.w.room)}, floor ${best.w.n}`, text: `${PARTS[best.p.type].name}: ${roomName(T, best.w.n, best.w.room).toLowerCase()}, floor ${best.w.n}` };
+  // the toast: "Radio tip: fan belt, storage, floor 18, on the map"
+  return { kind: 'tip', part: best.p.id, n: best.w.n, room: best.w.room, at: best.w.at, line: c.revealed ? vary(T, 'tip', 2) : null, tag: `${roomName(T, best.w.n, best.w.room)}, floor ${best.w.n}`, text: `${PARTS[best.p.type].name.toLowerCase()}, ${roomName(T, best.w.n, best.w.room).toLowerCase()}, floor ${best.w.n}` };
 }
 
 // ---------------------------------------------------------------- Kilowatt on the air
@@ -428,6 +448,25 @@ export function fragmentText(id, L) {
 // kind 'new' (a new tower's first Roof), 'death' or 'alive' (rode or climbed back up)
 export function noteArrival(T, a) { cv(T).arrival = { kind: 'alive', stowed: [], ready: [], crewId: null, ...a }; }
 
+// The reveal played through: she has introduced herself (this tower, and this slot).
+export function commitReveal(T, slot) {
+  const c = cv(T), sc = slotConvoy(slot);
+  if (c.revealed || !T.parts) return false;
+  c.revealed = true;
+  c.firstMeet = !sc.met; // the board opens with reveal-2 the slot's first time
+  sc.met = true;
+  return true;
+}
+// The Convoy board opens by itself, once, after the reveal: reveal-2 the slot's first time.
+export function boardLine(T) {
+  const c = cv(T);
+  if (!c.revealed || c.boardShown) return null;
+  c.boardShown = true;
+  if (c.firstMeet) return said(T, { id: 'reveal-2', tag: '', text: LINES['reveal-2'], board: true });
+  c.quiet = (c.quiet || 0) + 1;
+  return { id: null, tag: '', text: '', board: true };
+}
+
 // In play (each event is voiced once, where it happens). ev:
 //   { t: 'fuse' }                  the first fuse flips: the reveal (or the opener on a later tower)
 //   { t: 'stow', stowed, ready }   parts down the hatch: a ready line, otherwise one stow line
@@ -438,12 +477,11 @@ export function playLine(T, slot, ev) {
   const c = cv(T), sc = slotConvoy(slot);
   const line = (id, tag = '') => said(T, { id, tag, text: LINES[id] });
   if (ev.t === 'fuse') {
+    // The reveal (or the opener on a later tower). She has only introduced herself once
+    // the line has played through (commitReveal): cut short by a death, a pause, the map
+    // or a ride up, she says it again on the next Roof.
     if (c.revealed || !T.parts) return null;
-    c.revealed = true;
-    const id = sc.met ? 'opener' : 'reveal-1';
-    c.firstMeet = !sc.met; // the next Roof's board opens with reveal-2
-    sc.met = true;
-    return line(id);
+    return { ...line(sc.met ? 'opener' : 'reveal-1'), reveal: true };
   }
   if (!T.parts || !c.revealed) return null; // parts stowed before the reveal get only the clunk and the toast
   if (ev.t === 'stow') {
@@ -467,7 +505,9 @@ export const lastLanding = (H) => H - 5;
 // On the Roof: at most one line per visit, the first that applies, otherwise
 // silence. Reads the pending arrival and clears it, so Continue (or coming
 // back from the Workshop) says nothing twice. Returns
-//   { id, tag, text, board?, static? } or null.
+//   { id, tag, text, board?, static?, reveal? } or null.
+// reveal: her introduction, said again because it was cut short in play; the caller
+// calls commitReveal when it has played through, then boardLine.
 // board: the Convoy board opens once by itself on the first Roof after the reveal.
 export function roofLine(T, slot) {
   const c = cv(T), sc = slotConvoy(slot), a = c.arrival;
@@ -488,18 +528,15 @@ export function roofLine(T, slot) {
   // a tower from before the getaway: once a landing is powered, idents and dedications only
   if (!T.parts) return signalClear(T) ? dedication() || ident() : null;
   if (!c.revealed) {
+    // a landing is powered but her reveal was cut short: she says it again, here, before the board
+    if (signalClear(T)) return { ...line(sc.met ? 'opener' : 'reveal-1'), reveal: true };
     // static: fragments, clearer with each new deepest floor
     const L = staticLevel(T), id = a.kind === 'new' || !c.said.frag ? 'frag-1' : c.said.frag === 1 ? 'frag-2' : 'frag-1';
     c.said.frag = id === 'frag-1' ? 1 : 2;
     return said(T, { id, tag: '', text: fragmentText(id, L), static: 4 - L });
   }
-  if (!c.boardShown) {
-    // the first Roof after the reveal: the board opens once, with reveal-2 the slot's first time; no other line that visit
-    c.boardShown = true;
-    if (c.firstMeet) return line('reveal-2', '', { board: true });
-    c.quiet = (c.quiet || 0) + 1;
-    return { id: null, tag: '', text: '', board: true };
-  }
+  // the first Roof after the reveal: the board opens once, with reveal-2 the slot's first time; no other line that visit
+  if (!c.boardShown) return boardLine(T);
   if (a.ready && a.ready.length) { const v = a.ready[a.ready.length - 1]; return line(VEHICLES[v].line, readyTag(v)); }
   if (a.stowed && a.stowed.length) return line(vary(T, 'stow', 5), stowTag(T, a.stowed));
   // parts on a risen body: "Belt: floor 9"
@@ -516,18 +553,44 @@ export function fallenLine(T) {
 // ---------------------------------------------------------------- the caption pager
 // Wrap a caption to maxW (px at 1x; `width` measures a string at 1x) and cut it
 // into pages of `per` lines. Each page's share of the recording by its length.
-export function captionPages(s, maxW, width, per = 2) {
-  const lines = [];
-  let cur = '';
-  for (const w of String(s).split(' ')) {
-    const t = cur ? `${cur} ${w}` : w;
-    if (cur && width(t) > maxW) { lines.push(cur); cur = w; } else cur = t;
+export function captionPages(s, maxW, width, per = 2, maxPages = null) {
+  const wrapWords = (words) => { const lines = []; let cur = ''; for (const w of words) { const t = cur ? `${cur} ${w}` : w; if (cur && width(t) > maxW) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines; };
+  const words = String(s).split(' ').filter(Boolean);
+  const share = (pages) => { const total = pages.reduce((a, p) => a + p.join(' ').length, 0) || 1; return pages.map((p) => ({ lines: p, share: p.join(' ').length / total })); };
+  // as it falls: every page full
+  const all = wrapWords(words), plain = [];
+  for (let i = 0; i < all.length; i += per) plain.push(all.slice(i, i + per));
+  // by the phrase: of every way to cut the words into at most `cap` pages (never more than the cap,
+  // or than the plain cut when that is already over it), the one whose pages end best: at a
+  // sentence end, else at a phrase end (, : ;), and never a stub of a page; so no page ends
+  // mid-phrase ("I'VE GOT A") where the cap allows
+  const cap = Math.max(maxPages ?? plain.length, plain.length), N = words.length;
+  const fits = (i, j) => wrapWords(words.slice(i, j)); // lines of words i..j-1
+  const full = (all[0] || '').length || 1;
+  const endCost = (j) => (j === N ? 0 : /[.!?]$/.test(words[j - 1]) ? 0 : /[,:;]$/.test(words[j - 1]) ? 1 : 4);
+  // best[k][i]: the least cost of cutting words i.. into exactly k pages
+  const INF = 1e9, best = [], next = [];
+  for (let k = 0; k <= cap; k++) { best.push(new Array(N + 1).fill(INF)); next.push(new Array(N + 1).fill(-1)); }
+  best[0][N] = 0;
+  for (let k = 1; k <= cap; k++) for (let i = N - 1; i >= 0; i--) {
+    for (let j = i + 1; j <= N; j++) {
+      const l = fits(i, j);
+      if (l.length > per) break;
+      if (best[k - 1][j] >= INF) continue;
+      const len = l.join(' ').length;
+      // (a little for the room left on a page, so equal cuts fall the plain way: full pages first)
+      const c = endCost(j) + (len < full * 0.6 && j < N ? 3 : 0) + (j < N ? Math.max(0, 1 - len / (full * per)) * 0.5 : 0) + best[k - 1][j];
+      if (c < best[k][i]) { best[k][i] = c; next[k][i] = j; }
+    }
   }
-  if (cur) lines.push(cur);
-  const pages = [];
-  for (let i = 0; i < lines.length; i += per) pages.push(lines.slice(i, i + per));
-  const total = lines.join(' ').length || 1;
-  return pages.map((p) => ({ lines: p, share: p.join(' ').length / total }));
+  let bk = -1;
+  for (let k = 1; k <= cap; k++) if (best[k][0] < INF && (bk < 0 || best[k][0] < best[bk][0])) bk = k;
+  if (bk < 0) return share(plain);
+  const phrased = [];
+  for (let i = 0, k = bk; i < N; k--) { const j = next[k][i]; phrased.push(fits(i, j)); i = j; }
+  return share(phrased);
 }
+// the caps (GAME_DESIGN.md): at phone size two pages a line and six a reveal; at desktop size one and three
+export const pageCap = (id, scale) => (/^reveal-/.test(id) ? (scale > 1 ? 6 : 3) : scale > 1 ? 2 : 1);
 // how long each page shows for a recording of `dur` seconds (at least 1.2 s a page)
 export const pageTimes = (pages, dur) => pages.map((p) => Math.max(1.2, p.share * dur));

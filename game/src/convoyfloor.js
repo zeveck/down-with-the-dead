@@ -11,7 +11,7 @@
 //   tuneStart / tuneCancel { x }         the Tune in ring
 //   tuned { res, x }                     the ring completed (convoy.tuneIn's result)
 import { ROOM_H } from './consts.js';
-import { partsOnFloor, genRadios, carriedBy, stow, pickupText, stowText, readyText, tuneIn, learn, dropSpot, shortText, lastLanding, PARTS, VEHICLES, PICK_R, TUNE_S, SFX } from './convoy.js';
+import { partsOnFloor, genRadios, carriedBy, stow, pickupText, stowText, readyText, tuneIn, learn, dropSpot, moved, shortText, lastLanding, PARTS, VEHICLES, PICK_R, TUNE_S, SFX } from './convoy.js';
 
 const HATCH_DX = 22;   // the parcel hatch: this far from the lift door's middle
 const TUNE_R = 14;     // reach of a radio's Use prompt
@@ -54,6 +54,7 @@ export const convoyMethods = {
     this.parts = this.parts.filter((q) => q !== p);
     if (p.dropped) this.d.items = this.d.items.filter((q) => !(q.kind === 'part' && q.id === p.id));
     (c.parts ||= []).push(p.id);
+    moved(T);
     learn(T, p.id, 3);
     this.sfx(SFX.pickup);
     this.emit({ t: 'partPickup', id: p.id, type: p.type, x: p.x });
@@ -84,6 +85,7 @@ export const convoyMethods = {
     for (const k of r.keys || []) this.dropItem({ kind: 'key', type: k }, at.x);
     if (r.heavy) this.dropItem({ kind: 'heavy', type: r.heavy.type, ammo: r.heavy.ammo }, at.x);
     const ids = (r.parts || []).slice();
+    if (r.parts) r.parts = [];
     for (const id of ids) this.dropPart(id, at.x);
     if (ids.length) { this.sfx('arsenal-empty-drop'); this.emit({ t: 'partDrop', ids, x: at.x }); }
     return at;
@@ -93,6 +95,7 @@ export const convoyMethods = {
     if (!p) return;
     const roomId = this.roomAt(x);
     this.d.items.push({ kind: 'part', id, roomId, x: Math.round(x) });
+    moved(T);
     this.parts.push({ id, type: p.type, vehicle: p.vehicle, x: Math.round(x), room: roomId, dropped: true });
     learn(T, id, 3);
   },
@@ -121,16 +124,14 @@ export const convoyMethods = {
       this.toast(`Radio: nothing left to find. +${res.pay} supplies`, 'good', 3);
     } else {
       this.sfx('map-open');
-      this.toast(`Radio tip: ${res.text} (on the map)`, 'good', 4);
+      this.toast(`Radio tip: ${res.text}, on the map`, 'good', 4);
     }
     this.emit({ t: 'tuned', res, x: q.x });
   },
 
   // the Street doors never ask: their prompt names what's short
-  exitLabel() {
-    const s = shortText(this.tower, this.crew);
-    return s ? `Revolving doors: ${s}` : 'Revolving doors';
-  },
+  exitShort() { return shortText(this.tower, this.crew); },
+  exitLabel() { const s = this.exitShort(); return s ? `Revolving doors — ${s}` : 'Revolving doors'; },
   // what the HUD shows of the convoy: parts in hand
   convoyInfo() { return { carried: carriedBy(this.crew).length }; },
 };

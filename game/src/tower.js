@@ -9,7 +9,7 @@ import { Rng, hash } from './rng.js';
 import { identityFor, makeNewcomer, migrateCrew } from './newcomers.js';
 import { newKindsFor } from './mobs.js';
 import { rules, respawnsActive, refillPlan, restockList, floorExempt, bankRound, respawn } from './respawn.js';
-import { newConvoy, restoreConvoy, noteArrival, dropSpot, stow, learn, carriedBy, genParts, whereIs, levelOf } from './convoy.js';
+import { newConvoy, restoreConvoy, noteArrival, dropSpot, stow, learn, carriedBy, genParts, whereIs, levelOf, moved } from './convoy.js';
 
 export class Tower {
   // mobs: 1 = the new zombies (every new tower); a save without it is mobs 0 and keeps the old mix
@@ -236,6 +236,7 @@ export class Tower {
       drops.forEach((q, k) => d.items.push({ id: `${floor}-drop-${c.id}-${k}`, ...q, roomId: at.roomId, x: at.x }));
     }
     // a part moved by a death (on a body, dropped): the black box saw it
+    moved(this);
     for (const id of parts) learn(this, id, 3);
     c.keys = []; c.heavy = null; if (c.parts) c.parts = [];
     if (floor === this.height) this.streetAttempts++;
@@ -334,6 +335,7 @@ export class Tower {
       const ls = t.lastSummary, c = ls && t.crewById(ls.crewId);
       if (c && c.persona) { ls.name = c.name; ls.look = c.look; }
     }
+    moved(t);
     return t;
   }
   // Keep the deltas' `seen` arrays in step with the live map.
