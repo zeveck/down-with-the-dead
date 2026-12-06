@@ -541,6 +541,11 @@ export class PlayScreen {
       const f = this.floor, h = f.hero, ut = h.useTarget, Z = this.zoom(), { cam, oy } = this._promptAt;
       if (ut) { const g = this.app.g, W0 = view.W; g.save(); g.scale(Z, Z); view.W = W0 / Z; try { this.drawUsePrompt(cam, oy, ut, Math.round(h.x - cam.x), oy + Math.round(h.y - h.h), input.family() === 'touch'); } finally { view.W = W0; g.restore(); } }
     }
+    // issue #10: the ambusher's tell (the head twitching over its desk) stays above a use prompt that sits over the desk
+    if (this._promptAt && !this.dying && !this.outro && this.app.screen === this && this.floor.ambusher && this.floor.ambusher.state !== 'hidden') {
+      const { cam, oy } = this._promptAt, Z = this.zoom(), g = this.app.g;
+      g.save(); g.scale(Z, Z); try { drawAmbusher(this.floor.ambusher, cam, oy, this.floor.t); } finally { g.restore(); }
+    }
     if (this.stowCard && !this.outro && !this.dying) this.stowCard.vs.forEach((v, i) => drawStowCard({ ...this.stowCard, v }, this.app.touch ? (view.safeL || 0) + 4 : view.W - (view.safeR || 0) - 106, (this.app.touch ? 72 : 52) + i * 53, this.app.touch ? 88 : 100)); // (phones: left, under the HUD and the weapon box, clear of her wide strip)
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
@@ -560,6 +565,7 @@ export class PlayScreen {
     const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8 + bw;
     // a long prompt by the floor's end (the Street doors naming what's short) stays on screen
     const PX = Math.round(Math.max(w / 2 + 2, Math.min(view.W - w / 2 - 2, X)));
+    this.fx.promptRect = { x0: PX - w / 2 - 2, x1: PX + w / 2 + 2, y0: top - 21, y1: top - 8 };
     rect(PX - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
     frame(PX - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : ut.tier ? TIER_COLOUR[ut.tier] : PAL.orange);
     if (ut.tier) rect(PX - w / 2 + 1, top - 20, w - 2, 1, TIER_COLOUR[ut.tier]);
@@ -570,7 +576,7 @@ export class PlayScreen {
   }
   drawPrompts(cam, oy) {
     const f = this.floor, h = f.hero;
-    this._promptAt = null;
+    this._promptAt = null; this.fx.promptRect = null;
     if (h.dead || this.outro || this.intro || this.bossCard) return;
     const X = Math.round(h.x - cam.x), top = oy + Math.round(h.y - h.h);
     const ut = h.useTarget;
@@ -812,12 +818,19 @@ export class PlayScreen {
       const col = t.kind === 'bad' || t.kind === 'alarm' ? PAL.red : t.kind === 'good' ? PAL.green : t.kind === 'listen' ? PAL.cyan : t.kind === 'zone' ? PAL.yellow : PAL.white;
       const w = textWidth(t.text) + 10;
       for (const b of signs) if (b.x1 > view.W / 2 - w / 2 && b.x0 < view.W / 2 + w / 2 && b.y1 > ty && b.y0 < ty + 12) ty = Math.ceil(b.y1) + 2;
-      const y = ty; ty += 14;
+      let y = ty, cx = view.W / 2; ty += 14;
+      // clear of the hero's Use prompt: beside it (right, else left), else just under it
+      const pr = this.fx.promptRect;
+      if (pr && cx + w / 2 > pr.x0 * Z && cx - w / 2 < pr.x1 * Z && y + 12 > pr.y0 * Z && y < pr.y1 * Z) {
+        if (pr.x1 * Z + 4 + w <= view.W - 4) cx = pr.x1 * Z + 4 + w / 2;
+        else if (pr.x0 * Z - 4 - w >= 4) cx = pr.x0 * Z - 4 - w / 2;
+        else y = Math.ceil(pr.y1 * Z) + 2;
+      }
       const g = this.app.g;
       g.globalAlpha = a;
-      rect(view.W / 2 - w / 2, y, w, 12, 'rgba(10,13,22,0.88)');
-      rect(view.W / 2 - w / 2, y, 2, 12, col);
-      text(t.text, view.W / 2, y + 4, col, 'center', null);
+      rect(cx - w / 2, y, w, 12, 'rgba(10,13,22,0.88)');
+      rect(cx - w / 2, y, 2, 12, col);
+      text(t.text, cx, y + 4, col, 'center', null);
       g.globalAlpha = 1;
     });
     // the controls hint strip (H / pause / Settings), and the first life's
@@ -855,7 +868,7 @@ export function touchVerb(t) {
     lockdown: 'Switch', trapSwitch: 'Switch', fuse: 'Fuse box',
     takedown: 'Takedown', down: 'Stairs down', exit: 'Exit', shaft: 'Drop', balcony: 'Drop', hole: 'Drop', escDown: 'Down',
     'dead-elevator': 'No power', big: 'Too big', ventIn: 'Vent', ventOut: 'Drop out',
-    loot: t.l?.kind === 'snack' ? 'Eat' : 'Take', item: /^Swap/.test(L) ? 'Swap' : /^Take/.test(L) ? 'Take' : 'No thanks',
+    loot: L === 'Not for me' ? 'Not for me' : t.l?.kind === 'snack' ? 'Eat' : 'Take', item: /^Swap/.test(L) ? 'Swap' : /^Take/.test(L) ? 'Take' : 'No thanks',
     rescue: L === 'Rescue' ? 'Rescue' : 'Fuse first', cameras: 'Cameras', plans: 'Read', locker: 'Open', coffin: 'Open', tune: 'Tune in',
     bay: /^Swipe/.test(L) ? 'Swipe' : 'Needs card',
     up: L === 'Roof' ? 'Roof' : 'Stairs up', ride: 'Ride up', escUp: 'Up', drum: 'Kick: roll drum',

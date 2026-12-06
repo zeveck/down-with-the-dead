@@ -569,7 +569,7 @@ export class Floor {
     const h = this.hero;
     if (this.t - (this._bleh || -9) < 0.6) return;
     this._bleh = this.t;
-    this.emit({ t: 'notForMe', x: h.x + h.face * 16, y: h.y - 8 });
+    this.emit({ t: 'notForMe', x: h.x + h.face * 12, y: h.y - 22 }); // up over the item's sprite
     this.sfx('uv-burn', { vol: 0.35, rate: 1.4, max: 1 });
     this.toast(l.kind === 'medkit' ? 'Bandages? How quaint. I heal by feeding.' : 'Snacks? Darling, I feed on the dead.', 'info');
   }

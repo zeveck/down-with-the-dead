@@ -9,7 +9,7 @@
 // assets/items/getaway/, anchored at the bottom middle) when there is one, the
 // radio 'getaway/radio'; until then each is a code-drawn placeholder in its
 // vehicle's colour.
-import { rect, frame, text, img, ctx2d, PAL, view } from './render.js';
+import { rect, frame, text, textWidth, img, ctx2d, PAL, view } from './render.js';
 import { item } from './assets.js';
 import { ROOM_H } from './consts.js';
 import { PARTS, VEHICLES } from './convoy.js';
@@ -138,9 +138,12 @@ export function drawReadyPlate(p, cx, y, textWidth) {
 export function drawStowCard(c, x, y, w = 100) {
   const g = ctx2d(), v = c.v, V = VEHICLES[v.id] || {}, col = V.colour || PAL.white;
   const a = Math.max(0, Math.min(1, c.t / 0.2, (c.life - c.t) / 0.4)), h = 50;
+  // the same full name as the READY plate at every size: the card grows (toward the screen's middle) to fit it
+  const need = textWidth((V.name || v.id).toUpperCase()) + textWidth(`${v.have}/${v.need}`) + 14;
+  if (need > w) { if (x + w / 2 > view.W / 2) x -= need - w; w = need; }
   g.save(); g.globalAlpha = a;
   rect(x, y, w, h, 'rgba(10,13,22,0.9)'); frame(x, y, w, h, col); rect(x + 1, y + 1, w - 2, 1, col);
-  text((w < 100 ? V.tag || V.name || v.id : V.name || v.id).toUpperCase(), x + 4, y + 4, PAL.white);
+  text((V.name || v.id).toUpperCase(), x + 4, y + 4, PAL.white);
   text(`${v.have}/${v.need}`, x + w - 4, y + 4, v.done ? PAL.green : PAL.yellow, 'right');
   // the vehicle, small, greyed until it's whole
   const it = item(V.art);

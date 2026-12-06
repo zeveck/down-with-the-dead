@@ -611,7 +611,19 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
   for (const ch of floor.charges) { const X = sx(ch.x, cam); rect(X - 3, oy + F - 4, 6, 4, '#3a3020'); if (Math.floor(ch.t * 10) % 2) rect(X - 1, oy + F - 6, 2, 2, PAL.red); }
   if (floor.breachX) { const X = sx(floor.breachX.x, cam), Y = oy + F - 6; if (Math.floor(floor.breachX.t * 6) % 4 !== 0) for (let k = -4; k <= 4; k++) { rect(X + k, Y + k, 2, 2, PAL.red); rect(X + k, Y - k, 2, 2, PAL.red); } }
   // grenades: a blinking light on a fixed 1.2 s fuse
-  for (const g of floor.grenades) { const X = sx(g.x, cam), Y = oy + Math.round(g.y); rect(X - 2, Y - 2, 4, 4, '#3a4030'); rect(X - 1, Y - 3, 2, 1, '#6a7050'); if (Math.floor(g.t * (g.t < 0.4 ? 20 : 8)) % 2) rect(X - 1, Y - 1, 2, 2, PAL.red); }
+  for (const g of floor.grenades) {
+    const X = sx(g.x, cam), Y = oy + Math.round(g.y);
+    if (g.thrown) { // a thrown hand grenade: its own sprite, a little bigger than the launcher's, with a short trail while it flies
+      const gi = item('common/grenade'), g2 = ctx2d();
+      if (!g.rest) for (let k = 4; k >= 1; k--) { const tx = X - Math.round(g.vx * 0.022 * k), ty = Y - Math.round(g.vy * 0.022 * k); rect(tx - 1, ty - 1, 3 - (k > 2 ? 1 : 0), 3 - (k > 2 ? 1 : 0), k > 2 ? 'rgba(244,239,230,0.35)' : 'rgba(255,210,63,0.7)'); }
+      rect(X - 8, Y - 9, 16, 16, 'rgba(10,13,22,0.35)');
+      if (gi?.img) { g2.save(); g2.imageSmoothingEnabled = false; g2.translate(X, Y - 1); if (!g.rest) g2.rotate(floor.t * 9 * Math.sign(g.vx || 1)); g2.drawImage(gi.img, -7, -8, 14, 17); g2.restore(); }
+      else { rect(X - 4, Y - 5, 8, 8, '#4a5a30'); frame(X - 4, Y - 5, 8, 8, PAL.ink); }
+      if (Math.floor(g.t * (g.t < 0.4 ? 20 : 8)) % 2) rect(X - 1, Y - 8, 3, 3, PAL.red);
+      continue;
+    }
+    rect(X - 2, Y - 2, 4, 4, '#3a4030'); rect(X - 1, Y - 3, 2, 1, '#6a7050'); if (Math.floor(g.t * (g.t < 0.4 ? 20 : 8)) % 2) rect(X - 1, Y - 1, 2, 2, PAL.red);
+  }
   // laser tripwires: emitters and a beam (low: jump it, high: crouch under)
   const em = item('common/laser-emitter');
   for (const l of floor.lasers) {

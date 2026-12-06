@@ -75,7 +75,8 @@
   body.has-found #btn-swap { display: block; }
   body.intro #touch #btn-swap { visibility: hidden; }
   /* issue #14: a hand grenade: shows only while carrying any, above Fire */
-  #btn-grenade { display: none; width: 56px; height: 56px; right: calc(40px + env(safe-area-inset-right)); bottom: calc(116px + env(safe-area-inset-bottom)); font-size: 8px; flex-direction: column; border-color: rgba(255,138,42,0.7); }
+  #btn-grenade { display: none; width: 56px; height: 56px; right: calc(40px + env(safe-area-inset-right)); bottom: calc(116px + env(safe-area-inset-bottom)); font-size: 8px; flex-direction: column; border-color: rgba(255,138,42,0.9); background: rgba(10,13,22,0.88); opacity: 0.92; color: #fff; text-shadow: 1px 1px 0 #05070c; }
+  #btn-grenade.down { background: rgba(255,138,42,0.8); }
   #btn-grenade b { font-size: 13px; }
   body.has-grenade #btn-grenade { display: flex; }
   body.intro #touch #btn-grenade { visibility: hidden; }

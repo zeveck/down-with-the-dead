@@ -847,7 +847,11 @@ export class Fx {
     }
     for (const t of this.texts) {
       const hw = t.sc > 1 ? textWidth(t.s, t.sc, true) / 2 + 2 : 0; // a big pop stays on screen
-      text(t.s, hw ? Math.max(hw, Math.min(view.W - hw, X(t.x))) : X(t.x), Y(t.y), t.c, 'center', PAL.ink, t.sc || 1, (t.sc || 1) > 1);
+      const tx = hw ? Math.max(hw, Math.min(view.W - hw, X(t.x))) : X(t.x), sc = t.sc || 1, tw = textWidth(t.s, sc, sc > 1) / 2;
+      let ty = Y(t.y);
+      const pr = this.promptRect; // a pop-up word (a picked-up weapon's name...) rides above the use prompt, never half under it
+      if (pr && tx + tw > pr.x0 && tx - tw < pr.x1 && ty + 8 * sc > pr.y0 && ty < pr.y1) ty = pr.y0 - 9 * sc;
+      text(t.s, tx, ty, t.c, 'center', PAL.ink, sc, sc > 1);
     }
     for (const w of this.waves) {
       const k = w.t / w.life, r = w.r0 + (w.r1 - w.r0) * (1 - (1 - k) * (1 - k));
@@ -981,18 +985,20 @@ export class Fx {
     // rescue: a portrait slides in with the line and "+1 crew"
     for (const sl of this.slides) {
       const k = sl.t < 0.3 ? sl.t / 0.3 : sl.t > sl.life - 0.4 ? (sl.life - sl.t) / 0.4 : 1;
-      const w = 210, x = Math.round(-w + (w + 8) * (1 - (1 - k) * (1 - k))), y = 196;
-      rect(x, y, w, 40, 'rgba(10,13,22,0.92)'); rect(x, y, w, 1, PAL.green); rect(x, y + 39, w, 1, PAL.green); rect(x + w - 1, y, 1, 40, PAL.green);
+      // phones: stop short of the Use button (its left edge: 402 CSS px from the right), three rows for a long line
+      const touch = input.touchSeen, useLeft = view.W - 402 / (view.scale / view.dpr) - (view.safeR || 0);
+      const w = touch ? Math.max(120, Math.min(210, Math.floor(useLeft - 14))) : 210, H = touch ? 48 : 40, x = Math.round(-w + (w + 8) * (1 - (1 - k) * (1 - k))), y = touch ? 186 : 196;
+      rect(x, y, w, H, 'rgba(10,13,22,0.92)'); rect(x, y, w, 1, PAL.green); rect(x, y + H - 1, w, 1, PAL.green); rect(x + w - 1, y, 1, H, PAL.green);
       const pi = portrait(sl.look || sl.hero);
       rect(x + 4, y + 4, 32, 32, PAL.ink);
       if (pi) img(pi, x + 5, y + 5, faceCrop(sl.look || sl.hero, 30)); else rect(x + 5, y + 5, 30, 30, HEROES[sl.hero]?.color || PAL.grey);
       text(sl.secret ? `${sl.name} joins!` : `${sl.name} rescued`, x + 42, y + 6, PAL.white);
       text('+1 crew', x + w - 6, y + 6, PAL.green, 'right');
-      // the line, wrapped to two rows
+      // the line, wrapped to two rows (three on a phone's narrower card)
       const words = `"${sl.line}"`.split(' ');
       const rows = [''];
       for (const wd of words) { const cur = rows[rows.length - 1]; if (textWidth(cur ? `${cur} ${wd}` : wd) > w - 50 && cur) rows.push(wd); else rows[rows.length - 1] = cur ? `${cur} ${wd}` : wd; }
-      rows.slice(0, 2).forEach((r2, i) => text(r2, x + 42, y + 18 + i * 10, PAL.yellow));
+      rows.slice(0, touch ? 3 : 2).forEach((r2, i) => text(r2, x + 42, y + 18 + i * (touch ? 9 : 10), PAL.yellow));
     }
     if (this.alarmT > 0 && Math.floor(this.alarmT * 4) % 2) { rect(0, 0, view.W, 2, PAL.red); rect(0, 268, view.W, 2, PAL.red); rect(0, 0, 2, 270, PAL.red); rect(view.W - 2, 0, 2, 270, PAL.red); }
     if (this.flash > 0) rect(0, 0, view.W, 270, `rgba(${this.flashColor},${(this.flash * (settings.shake ? 0.5 : 0.2)).toFixed(3)})`);
@@ -1026,7 +1032,7 @@ export class Fx {
       else x0 = x + W + 4;
     }
     for (const k of h.keys) bits.push([k === 'keycard' ? 'KEYCARD' : 'VAULT KEY', PAL.yellow]);
-    if (h.grenades > 0) bits.push([`GRENADE x${h.grenades}`, PAL.orange]); // issue #14 (G / its button throws one)
+    if (h.grenades > 0 && !input.touchSeen) bits.push([`GRENADE x${h.grenades}`, PAL.orange]); // issue #14 (G throws one; on a phone the button shows the count)
     if (h.charges !== null) bits.push([`CHARGES ${h.charges}`, h.charges ? PAL.orange : PAL.grey]);
     if (h.patchUsed !== null) bits.push([h.patchUsed ? 'PATCHED' : 'PATCH READY', h.patchUsed ? PAL.grey : PAL.green]);
     if (h.medkit) bits.push(['MEDKIT', PAL.green]);
