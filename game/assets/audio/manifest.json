@@ -1411,6 +1411,14 @@
    "file": "assets/audio/sfx/grenade-pickup.mp3",
    "duration": 0.409,
    "note": "issue #14: a grenade picked up (pin-ring / lever clink)"
+  },
+  {
+   "id": "vending-buy",
+   "loop": false,
+   "volume": 0.55,
+   "file": "assets/audio/sfx/vending-buy.mp3",
+   "duration": 0.947,
+   "note": "issue #9: the Roof vending machine: coin in, snack drop clunk"
   }
  ],
  "vo": [

@@ -3,7 +3,7 @@
 // Prices (the way back, with kill pay; checked by tools/balance.mjs): a beaten
 // Short tower buys 5 or 6; everything costs ~3,370, about a beaten Tall tower
 // plus 2-3 Skyscraper tries; the next cheapest is never past a Short run.
-import { GRENADE_MAX, GRENADE_COST } from './crew.js';
+import { GRENADE_MAX, GRENADE_COST, HEROES } from './crew.js';
 export const HERO_INFO = {
   deuce: { name: 'Deuce', hearts: 4, sig: 'Dual pistols', alt: 'Twin hand cannons', altText: 'Slow, heavy, pierces one', special: 'Roll', specialText: 'Dodge through enemies, untouchable (3 s)', bio: 'Cocky ex-stuntman. Brown leather jacket, quiff.', takedown: 'Heel drop', takedownText: 'a flip into a heel-drop', role: 'Ex-stuntman', voice: 'm' },
   mags: { name: 'Mags', hearts: 5, sig: 'Pump shotgun', alt: 'Double-barrel', altText: 'Two-shot burst, wider spread', special: 'Slam', specialText: 'Shoulder charge that breaks doors (6 s)', bio: 'Building maintenance chief. Orange overalls, tool belt.', takedown: 'Wrench', takedownText: 'a pipe-wrench clonk', role: 'Maintenance chief', voice: 'f' },
@@ -37,6 +37,17 @@ export const CATALOGUE = [
   { id: 'kit-grenade', tab: 'Kit', consumable: 'grenade', cost: GRENADE_COST, icon: 'kit-grenade', name: 'Grenade', text: `One hand grenade for the survivor picked on the Roof (they carry up to ${GRENADE_MAX}). Throw it with its button; it blows like Kaboom's.` },
 ];
 
+// Issue #9: the Roof's vending machine: supplies for a heart (two half-hearts) for the survivor picked on the
+// Roof (tools/balance.mjs checks the price). Vesper can't eat (issue #19).
+export const VEND_COST = 10;
+export function vendBlocker(c, wallet) {
+  if (!c) return 'Pick a survivor';
+  if (HEROES[c.hero]?.noFood) return `${c.name}: not for me`;
+  const max = c.maxHearts ?? HEROES[c.hero].hearts * 2;
+  if (c.hearts >= max) return `${c.name} is at full health`;
+  if (wallet < VEND_COST) return `Need ${VEND_COST - wallet} more`;
+  return null;
+}
 export function owned(slot, it) {
   const u = slot.unlocks;
   if (it.consumable) return false;

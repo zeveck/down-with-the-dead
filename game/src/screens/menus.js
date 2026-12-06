@@ -4,7 +4,7 @@
 import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap, disc } from '../render.js';
 import { input } from '../input.js';
 import { Menu, Board, nearest, touchUI, TAP, button, pointer, hit, drawPanel, promptLine, buttonsShownPush, PressGate } from '../ui.js';
-import { affordable, HERO_INFO } from '../workshop.js';
+import { affordable, HERO_INFO, VEND_COST, vendBlocker } from '../workshop.js';
 import { bg, ui as uiArt, tile, item, im } from '../assets.js';
 import { drawFrame, portrait, anim, frameAt, charDef, sheetOf, handPoint } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
@@ -227,7 +227,9 @@ export class RoofScreen {
     if (n * (cw + gap) - gap > avail) cw = Math.max(minW, Math.floor((avail + gap) / n - gap));
     while (shownDead > 0 && n * (cw + gap) - gap > avail) { shownDead--; n--; }
     const total = n * (cw + gap) - gap, x0 = Math.round(L + (avail - total) / 2), y = 210, h = 50;
-    return { cw, gap, x0, y, h, rd, dead: dead.slice(0, shownDead), hidden: dead.length - shownDead, stage: { x0: Math.min(R, x0 + total) + 6, x1: BL - 4 } };
+    // issue #9: the vending machine stands at the stage's right end; the crew huddle left of it
+    const sx0 = Math.min(R, x0 + total) + 6, sx1 = BL - 4, vend = { x: sx1 - 22, base: FLOOR - 2 };
+    return { cw, gap, x0, y, h, rd, dead: dead.slice(0, shownDead), hidden: dead.length - shownDead, stage: { x0: sx0, x1: Math.max(sx0 + 40, sx1 - 44) }, vend };
   }
   cardItems() {
     const { cw, gap, x0, y, h, rd } = this.layout();
@@ -262,7 +264,10 @@ export class RoofScreen {
     // the picked survivor's weapon row on the card: tap (or focus and press) to swap
     const sw = c && this.canSwap(c) && weaponRow;
     const swap = sw ? [{ id: 'swap', label: `Swap to ${c.weapon === 'alt' ? HERO_INFO[c.hero].sig : HERO_INFO[c.hero].alt}`, x: sw.x, y: sw.y, w: sw.w, h: sw.h, act: () => this.swapWeapon(c), draw: () => {} }] : [];
-    return [...this.cardItems(), ...swap, ...defs];
+    // issue #9: the vending machine on the roof: a tap (or focus and press) buys the picked survivor a heart
+    const V = this.layout().vend, vb = vendBlocker(c, this.app.wallet());
+    const vend = [{ id: 'vend', label: vb ? `Snacks: ${vb}` : `Snacks: +1 heart for ${VEND_COST}`, x: V.x - 20, y: V.base - 66, w: 40, h: 66, act: () => this.vend(), draw: (r, f) => this.drawVend(r, f) }];
+    return [...this.cardItems(), ...swap, ...vend, ...defs];
   }
   // the radio screen's floors: the wheel or a drag scrolls them, a tap opens the Map there
   monitorInput() {
@@ -274,6 +279,27 @@ export class RoofScreen {
     if (this.monDrag && pointer.up) { const tap = !this.monDrag.moved; this.monDrag = null; pointer.up = null; if (tap) this.app.openMap(); }
   }
   canSwap(c) { return !!c && this.app.slot.unlocks.weapons.includes(c.hero); }
+  // issue #9: a heart for the survivor about to be sent, VEND_COST supplies
+  vend() {
+    const c = this.picked(), why = vendBlocker(c, this.app.wallet());
+    if (why) { this.vendMsg = { s: why, t: 2, bad: true }; audio.play('ui'); return; }
+    this.app.slot.supplies -= VEND_COST;
+    const max = c.maxHearts ?? HEROES[c.hero].hearts * 2;
+    c.hearts = Math.min(max, c.hearts + 2);
+    this.vendT = 0.9; this.vendMsg = { s: `${c.name}: +1 heart`, t: 2 };
+    audio.sfx('vending-buy', { vary: false });
+    this.app.save();
+  }
+  drawVend(r, f) {
+    const it = item(this.vendT > 0 ? 'roof/vending-machine-on' : 'roof/vending-machine') || item('roof/vending-machine');
+    if (f) frame(r.x - 2, r.y - 2, r.w + 4, r.h + 4, PAL.yellow);
+    // the price on a tag on its front (or a red "full" / "not for me" while that's why)
+    const why = vendBlocker(this.picked(), this.app.wallet()), s = `${VEND_COST}`;
+    rect(r.x + r.w / 2 - 9, r.y + r.h - 13, 18, 9, 'rgba(10,13,22,0.9)');
+    text(s, r.x + r.w / 2, r.y + r.h - 11, why ? '#c86a5a' : PAL.green, 'center', null);
+    if (f || this.vendMsg) { const m = this.vendMsg ? this.vendMsg.s : why || `+1 heart for ${VEND_COST}`, w = textWidth(m) + 8, mx = Math.max(4, r.x + r.w - w) /* ends at the machine's right edge: the buttons are just right of it */; rect(mx, r.y + r.h + 2, w, 11, 'rgba(10,13,22,0.92)'); text(m, mx + 4, r.y + r.h + 4, this.vendMsg?.bad || (!this.vendMsg && why) ? '#c86a5a' : PAL.green, 'left', null); }
+    void it;
+  }
   swapWeapon(c) {
     if (!this.canSwap(c)) return;
     c.weapon = c.weapon === 'alt' ? 'sig' : 'alt';
@@ -299,7 +325,7 @@ export class RoofScreen {
     return false;
   }
   update(dt) {
-    this.t += dt;
+    this.t += dt; this.vendT = Math.max(0, (this.vendT || 0) - dt); if (this.vendMsg && (this.vendMsg.t -= dt) <= 0) this.vendMsg = null;
     if (!this.aired) { this.aired = true; if (this.goOnAir()) return; }
     if (this.stats) { if (['confirm', 'back', 'pause', 'jump', 'kick'].some((a) => input.pressed(a)) || pointer.up) { this.stats = false; input.block(); pointer.up = null; } return; }
     if (!this.ready.length) return;
@@ -397,6 +423,7 @@ export class RoofScreen {
     // scale (2x): the picked survivor in front, the others a step back
     const rd = this.ready, Lh = this.layout();
     const pc = rd[this.choice], others = rd.filter((c) => c !== pc);
+    { const it = item(this.vendT > 0 ? 'roof/vending-machine-on' : 'roof/vending-machine'); if (it?.img) img(it.img, Lh.vend.x - 20, Lh.vend.base - it.size[1]); } // issue #9
     const spots = huddle(ox, rd.length, Lh.stage.x0, Lh.stage.x1);
     const who = pc ? [pc, ...others].slice(0, spots.length) : [];
     who.map((c, i) => ({ c, i, p: spots[i] })).sort((a, b) => a.p.y - b.p.y).forEach(({ c, i, p }) => {

@@ -2553,6 +2553,32 @@
     10
    ],
    "use": "HUD grenade count icon, Workshop card (issue #14)"
+  },
+  "roof/vending-machine": {
+   "file": "items/roof/vending-machine.png",
+   "size": [
+    40,
+    66
+   ],
+   "mount": "floor",
+   "anchor": [
+    20,
+    66
+   ],
+   "note": "issue #9: the Roof's vending machine, at the roof-hub painting's scale (1x)"
+  },
+  "roof/vending-machine-on": {
+   "file": "items/roof/vending-machine-on.png",
+   "size": [
+    40,
+    66
+   ],
+   "mount": "floor",
+   "anchor": [
+    20,
+    66
+   ],
+   "note": "second state: vending (same frame/anchor)"
   }
  },
  "bg": {

@@ -24,7 +24,7 @@ import { generateTower } from '../game/src/towergen.js';
 import { Rng, hash } from '../game/src/rng.js';
 import { variantOf, variantDrop } from '../game/src/mobs.js';
 import { refillPlan, respawn, restockList, restockAmount, PAY, chainMult, winBonus, floorExempt } from '../game/src/respawn.js';
-import { CATALOGUE, nextBuy, owned, buy, visible, blocker } from '../game/src/workshop.js';
+import { CATALOGUE, nextBuy, owned, buy, visible, blocker, VEND_COST } from '../game/src/workshop.js';
 import { vehiclesFor, VEHICLE_PAY, RADIO_PAY } from '../game/src/convoy.js';
 
 const N = Number(process.argv.slice(2).find((a) => /^\d+$/.test(a)) || 120);
@@ -201,6 +201,12 @@ if (med(o.tries) < 2 || med(o.tries) > 3) fails.push(`everything takes a beaten 
   const g = CATALOGUE.find((c) => c.consumable === 'grenade'), share = g.cost / med(o.S);
   console.log(`Grenade: ${g.cost} supplies = ${(100 * share).toFixed(1)}% of a median beaten Short (${med(o.S)}); a full carry of 3 = ${g.cost * 3}`);
   if (g.cost <= 6 || share > 0.05) fails.push(`a grenade costs ${g.cost} (${(100 * share).toFixed(1)}% of a Short run): want more than 6 and at most 5%`);
+}
+// issue #9: the Roof's vending machine: a heart for VEND_COST; a full refill (4 hearts) stays a small share of a run
+{
+  const full = VEND_COST * 4, share = full / med(o.S);
+  console.log(`Vending machine: ${VEND_COST} supplies a heart; a 4-heart refill ${full} = ${(100 * share).toFixed(1)}% of a median beaten Short`);
+  if (VEND_COST < 5 || share > 0.1) fails.push(`vending: ${VEND_COST} a heart (a refill ${(100 * share).toFixed(1)}% of a Short run): want 5+ and a refill at most 10%`);
 }
 if (Math.max(...o.worstNext) > med(o.S)) fails.push(`the next cheapest item reaches ${Math.max(...o.worstNext)}, past a median Short run (${med(o.S)})`);
 console.log('\nTargets (kill fraction 0.55): beaten Short buys 5-6; everything = Short + Tall + 2-3 Skyscraper tries; next cheapest <= median Short run');

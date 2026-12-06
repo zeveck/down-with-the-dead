@@ -85,7 +85,7 @@ const LABEL = {
   'heal-chime': 'Patch up', 'elbow-drop': 'Elbow drop', 'shield-hum': 'Overcharge', 'mist-whoosh': 'Mist dash', jump: 'Jump', land: 'Land', 'steps-shoes': 'Footsteps', 'steps-bare': 'Bare feet',
   'door-creak': 'Door creak', 'door-kick': 'Door kick', 'door-kick-shove': 'Shove', 'door-smash': 'Brute smash', 'lockdown-slam': 'Lockdown', 'vault-door': 'Vault door', 'revolving-door': 'Revolving door',
   'glass-crunch': 'Glass smash', 'uv-burn': 'Sizzle (Vesper: not for me)', 'tripwire-alarm': 'Tripwire alarm', 'vent-crawl': 'Vent crawl', 'elevator-ding': 'Elevator ding', 'elevator-hum': 'Elevator hum',
-  'fuse-flip': 'Fuse box', 'switch-click': 'Switch', 'keycard-beep': 'Keycard', 'coffin-creak': 'Coffin', 'robot-powerup': 'Robot power-up', 'pickup-supplies': 'Supplies', 'pickup-medkit': 'Medkit', 'pickup-weapon': 'Weapon pickup', 'grenade-pickup': 'Grenade pickup',
+  'fuse-flip': 'Fuse box', 'switch-click': 'Switch', 'keycard-beep': 'Keycard', 'coffin-creak': 'Coffin', 'robot-powerup': 'Robot power-up', 'pickup-supplies': 'Supplies', 'pickup-medkit': 'Medkit', 'pickup-weapon': 'Weapon pickup', 'grenade-pickup': 'Grenade pickup', 'vending-buy': 'Roof vending machine',
   'takedown-deuce': 'Takedown: heel drop', 'takedown-mags': 'Takedown: wrench', 'takedown-whisper': 'Takedown: pistol-whip', 'takedown-kaboom': 'Takedown: headbutt',
   'takedown-patch': 'Takedown: defib', 'takedown-nick': 'Takedown: haymaker', 'takedown-unit9': 'Takedown: crush grip', 'takedown-vesper': 'Takedown: bite',
   'ui-move': 'Menu move', 'ui-select': 'Menu select', 'map-open': 'Map open', toast: 'Toast', 'radio-static': 'Signal lost', 'rescue-fanfare': 'Rescue', 'workshop-buy': 'Workshop buy', 'hero-sting': 'Hero shot', 'chain-sting': 'Kill chain',
@@ -96,7 +96,7 @@ const ICON = {
   'steps-shoes': 'footsteps', 'steps-bare': 'footsteps', jump: 'footsteps', land: 'footsteps',
   'door-creak': 'door', 'door-kick': 'door', 'door-kick-shove': 'door', 'door-smash': 'door', 'lockdown-slam': 'door', 'vault-door': 'door', 'revolving-door': 'door', 'coffin-creak': 'door',
   'glass-crunch': 'footsteps', 'uv-burn': 'alarm', 'tripwire-alarm': 'alarm', 'vent-crawl': 'footsteps', 'elevator-ding': 'elevator', 'elevator-hum': 'elevator', 'fuse-flip': 'fuse', 'switch-click': 'fuse',
-  'keycard-beep': 'keycard', 'robot-powerup': 'fuse', 'pickup-supplies': 'crate', 'pickup-medkit': 'medkit', 'pickup-weapon': 'gun', 'grenade-pickup': 'gun',
+  'keycard-beep': 'keycard', 'robot-powerup': 'fuse', 'pickup-supplies': 'crate', 'pickup-medkit': 'medkit', 'pickup-weapon': 'gun', 'grenade-pickup': 'gun', 'vending-buy': 'coins',
   'ui-move': 'speaker', 'ui-select': 'speaker', 'map-open': 'radio', toast: 'speech', 'radio-static': 'radio', 'rescue-fanfare': 'music', 'workshop-buy': 'coins', 'hero-sting': 'music', 'chain-sting': 'speaker', 'turret-shot': 'gun', 'turret-beep': 'alarm', 'zombie-hit': 'gun', 'heal-chime': 'medkit',
 };
 function tabOf(e) {
