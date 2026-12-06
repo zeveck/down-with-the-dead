@@ -303,7 +303,7 @@ export class Tower {
       seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, parts: this.parts, lifeNo: this.lifeNo, deepest: this.deepest,
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
       crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null, ...(c.parts ? { parts: c.parts.slice() } : {}) })), out: this.out ? { ...this.out } : null,
-      floors, streetAttempts: this.streetAttempts, found: { ...this.found }, spare: this.spare ? { ...this.spare } : null, rodeUp: this.rodeUp ? { ...this.rodeUp, reached: this.rodeUp.reached.slice() } : null, respawnV: 1,
+      floors, streetAttempts: this.streetAttempts, found: { ...this.found }, spare: this.spare ? { ...this.spare } : null, rodeUp: this.rodeUp ? { ...this.rodeUp, reached: this.rodeUp.reached.slice() } : null, respawnV: 1, genV: 2, // genV 2: the rooms after the uv-lab's removal (issue #19)
       lastSummary: this.lastSummary ? { ...this.lastSummary, newRooms: [] } : null, // the Roof radio's last report
       convoy: restoreConvoy(this.convoy), // a copy
     };
@@ -338,6 +338,30 @@ export class Tower {
       for (const d of Object.values(t.floors)) for (const r of d.risen || []) { const c = t.crewById(r.crewId); if (c && c.persona) { r.name = c.name; r.look = c.look; } }
       const ls = t.lastSummary, c = ls && t.crewById(ls.crewId);
       if (c && c.persona) { ls.name = c.name; ls.look = c.look; }
+    }
+    // A tower in progress from before a generation change (no genV: the uv-lab removal, issue #19) may have
+    // different rooms now: a risen body or a dropped item lies in the room its x is in, never in a hidden room
+    // (else on the nearest open room's floor, the drop rule), and a part the box "knew" in a room nobody has
+    // seen on the new floor is known only to be on that floor again (light-touch, review round 2)
+    if (!s.genV) for (const [n, d] of Object.entries(t.floors)) {
+      const fd = t.fd(+n); if (!fd) continue;
+      const fix = (q) => {
+        if (q.x == null) return;
+        let ri = fd.rooms.findIndex((r) => q.x >= r.x0 && q.x < r.x1);
+        if (ri < 0 || fd.rooms[ri].hidden) {
+          const open = fd.rooms.filter((r) => !r.hidden && !r.door);
+          if (!open.length) return;
+          const near = open.reduce((a, r) => (Math.abs((r.x0 + r.x1) / 2 - q.x) < Math.abs((a.x0 + a.x1) / 2 - q.x) ? r : a));
+          const sp = dropSpot(fd, near.i, Math.max(near.x0, Math.min(near.x1 - 1, q.x))); ri = sp.roomId; q.x = sp.x;
+        }
+        q.roomId = ri;
+      };
+      for (const r of d.risen || []) fix(r);
+      for (const q of d.items || []) fix(q);
+    }
+    if (!s.genV && t.parts) {
+      const k = t.convoy.known || {};
+      for (const p of genParts(t)) { const w = whereIs(t, p.id); if (w && w.at === 'spot' && (k[p.id] || 0) >= 2 && !(t.map[w.n] ? t.map[w.n].seen : new Set(t.floors[w.n]?.seen || [])).has(w.room)) k[p.id] = 1; }
     }
     moved(t);
     return t;

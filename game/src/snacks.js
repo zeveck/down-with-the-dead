@@ -1,10 +1,11 @@
 // snacks.js: snacks spread evenly through a tower (issue #11). The rooms roll
 // their own snack spots as before (towergen fillFloor); then this last pass,
 // on its own stream (hash(seed, 'snacks')), evens them out over the floors
-// that count: about one a floor, never more than 2 on a floor, never 3 such
-// floors in a row with none. Teaching floors, set-piece floors and the Street
-// keep what they have and don't count. It runs after the Arsenal, the new
-// zombies and the getaway's parts, so nothing else in the tower moves.
+// that count (every generated floor but the teaching floors and the Street, set
+// pieces included: every snack on a floor counts): about one a floor, never
+// more than 2, never 3 such floors in a row with none.
+// It runs after the Arsenal, the new zombies and the getaway's parts, so
+// nothing else in the tower moves.
 // Ids: a snack kept or added at a template snack spot keeps that spot's id
 // (`<room>-l<k>`, only ever a snack); one at a new spot is `<floor>-sn<k>`,
 // an id no tower had before, so an old save's taken loot never points at it.
@@ -17,12 +18,13 @@ export const SNACKS_DRY = 2;      // at most this many counted floors in a row w
 const SNACK_ODDS = [[0, 2.5], [1, 6], [2, 1.5]];
 const CLEAR = 12;                 // px from other loot, items, lockers, survivors, drums, parts, radios
 
-// The floors the rule counts: generated floors, not set pieces, not the Street.
+// The floors the rule counts: every generated floor (set pieces and landings too: review round 2), not the
+// teaching floors, not the Street.
 export function snackFloor(fd, H) {
-  return !!fd && fd.kind === 'gen' && !fd.hand && !fd.setPiece && !(fd.atrium && fd.atrium.setPiece) && fd.n < H;
+  return !!fd && fd.kind === 'gen' && !fd.hand && fd.n < H;
 }
-// Rooms a snack may be added to or taken from (safe rooms never hold loot; hidden,
-// trap and vault rooms keep what the template gave them).
+// Rooms a snack may be added to (safe rooms never hold loot; hidden, trap, vault and set-piece rooms keep what the
+// template gave them, up to the floor's cap).
 export const ordinary = (fd, r) => !r.safe && !r.hidden && !r.door && !r.setPiece && r.tpl !== 'boss-arena' && !(fd.boss && fd.boss.room === r.i);
 
 export function placeSnacks(seed, H, floors, convoy = {}) {
@@ -34,14 +36,16 @@ export function placeSnacks(seed, H, floors, convoy = {}) {
     let want = rng.weighted(SNACK_ODDS, (e) => e[1])[0];
     if (dry >= SNACKS_DRY) want = Math.max(want, 1);
     const snacks = fd.loot.filter((l) => l.kind === 'snack');
-    const fixed = snacks.filter((l) => !ordinary(fd, fd.rooms[l.room]));
+    // every snack counts: a special room's own (hidden, trap, vault, set piece) stay first, never more than SNACKS_MAX
+    const fixed = rng.shuffle(snacks.filter((l) => !ordinary(fd, fd.rooms[l.room]))).slice(0, SNACKS_MAX);
     const reach = weaponReach(fd);
     // a rolled snack the stairs can't reach (a spot only a way up from below gets to) never counts: it goes
     const movable = rng.shuffle(snacks.filter((l) => ordinary(fd, fd.rooms[l.room]))).filter((l) => reach(l.x));
     const keepN = Math.max(0, Math.min(movable.length, want - fixed.length));
-    const drop = new Set(snacks.filter((l) => ordinary(fd, fd.rooms[l.room]) && !movable.slice(0, keepN).includes(l)));
+    const keep = new Set([...fixed, ...movable.slice(0, keepN)]);
+    const drop = new Set(snacks.filter((l) => !keep.has(l)));
     if (drop.size) fd.loot = fd.loot.filter((l) => !drop.has(l));
-    let have = fixed.length + keepN;
+    let have = keep.size;
     if (have < want) {
       const others = (x) => [...fd.items, ...fd.loot, ...fd.lockers, ...fd.survivors, ...(fd.traps || []), ...fd.drums, ...extras.filter((q) => q.n === fd.n)].some((q) => Math.abs(q.x - x) < CLEAR);
       // the template's own snack spots first (the rooms' unrolled ones)
@@ -55,7 +59,8 @@ export function placeSnacks(seed, H, floors, convoy = {}) {
       }
       // then a clear spot in an ordinary room the stairs can reach
       let k = 0;
-      for (const r of rng.shuffle(fd.rooms.filter((q) => ordinary(fd, q)))) {
+      // (an added one goes in a room of one part: never behind a server rack or a ledge you'd climb)
+      for (const r of rng.shuffle(fd.rooms.filter((q) => ordinary(fd, q) && !(q.regions && q.regions.length > 1)))) {
         if (have >= want) break;
         const x = spotIn(fd, r.i, rng, null, extras.filter((q) => q.n === fd.n).map((q) => q.x));
         if (x == null || !reach(x) || others(x)) continue;
