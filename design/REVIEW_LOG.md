@@ -211,3 +211,18 @@ Not applied as written, and why:
 - **P8 caption cap.** "Max 2 lines" holds as 2 lines *on screen*; a single 2-line cap would be about 42 characters at 2×, shorter than the lead's own example lines (53 and 78 characters). Captions page instead (two pages at most; reveals five), and the specifics tag is a third row. All fit the 284×50 gap.
 - **B8 sw.js FILES.** Not reproduced (above).
 - **P4 "first loss of each named hero"** is read as per slot (needs `mourned`).
+
+## Patch's kit change (requests 116–119), one round, 2026-12-06
+
+One combined Player + Builder reviewer (Sonnet); claims checked against the code before acting.
+
+| # | Finding | Severity | Verified | Done |
+|---|---|---|---|---|
+| 1 | The jolt "aims up and down" but shots are level; Specimen on the ceiling, Manager behind a desk; mob-soak never tests Patch's alternate | must-fix | Yes (floor.js shoot is level; mob-soak sets weapon 'sig') | Reach box 100 px ahead, ±45 px; mob-soak runs both weapons and asserts reach per boss |
+| 2 | Stun doubles damage (floor.js:1473) and cancels boss wind-ups: stun-lock | must-fix | Yes | A separate short "jolted" hold, no damage multiplier, shorter than the jolt gap, bosses a flash only; numbers set to 5 dps |
+| 3 | Code Blue 56 px / 1.6 s is a trap; vents | should-fix | Judgment | 70 px, 1.0 s, knockback 90; ahead only in vents |
+| 4 | Reads like UNIT-9's Arc zapper | nice | Judgment | Twin white-yellow arcs, spark, own sound |
+| 5 | Hard-coded nail names (workshop.js, sprites.js, soundcheck.js); saves store sig/alt | should-fix | Yes | Listed; no migration needed |
+| 6 | Bots ignore short reach | should-fix | Judgment from code | `reach` field the bots respect |
+| 7 | The gun is baked into every frame | should-fix | Yes (bare variant exists, sprites.js) | Bare variant + code-drawn paddles at the hand point; icons generated |
+| 8 | "Clear!" spam vs the takedown line; hint text | nice | Judgment | Gated; "Short range: stay close" |

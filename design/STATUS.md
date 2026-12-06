@@ -138,6 +138,10 @@
    - #19: Vesper: remove the UV lamps; her weakness becomes no healing from snacks and medkits (https://github.com/zeveck/down-with-the-dead/issues/19)
    - #20: Dead zombies lie as their standing sprite turned 90° — looks wrong, worst for crawlers and big ones (https://github.com/zeveck/down-with-the-dead/issues/20)
 115. (typed, about #8: "did you see items reappear while the same survivor went back and forth?") I thought I observed #2. If it seems I'm mistaken, check, and if so you can close this for now. / I meant, your 2 to #8.
+116. (typed) Who is Patch?
+117. (typed) Why does the paramedic have a nail gun / nail spray?
+118. (typed) I like the Defibrillator idea, but how good is it? what's the "arc of electricity" called as a gun? Hacked Defibrillator?
+119. (typed, approving "Hacked defibrillator + Code Blue" for Patch) Do it and publish
 
 ## Settings
 
@@ -233,3 +237,4 @@ After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bu
   - Proof: gen-check 1000 seeds per height PASS (fingerprint baselines re-written deliberately for #11/#19/#6), save-roundtrip, parts-check 11162/0, newcomer, respawn, arsenal-soak, mob-soak 13094/0, drum-check, balance PASS; traversals re-found for the regenerated towers (724 cases, uv-lab gone) and replayed twice in the browser, 0 failed (replay-log-fixall.txt); a Low-rise won by real keys, seed 555, 4 lives, 14.0 min, 1 of 2 vehicles, 8 people (route-run-fixall-seed555-WON.txt); tours at 1280x720, 844x390 and 667x375 touch, 0 console errors.
   - Not checked: audio by ear; a physical controller; a boss's lying body in play (frames checked on a contact sheet).
 - [x] Published 2026-12-06 (requests 114-115): 2b1d35a pushed, deploy passed; live title and Roof checked at 1280x720 and 667x375, no errors (GitHub Pages briefly answered 429 to rapid reloads; cleared after ~10 min). Issues #4-#20 closed (#8 by hand, not reproduced). Art sheet and design page on the plans site updated (gallery 36a6c27).
+- [ ] Change (requests 116-119), 2026-12-06: Patch's kit becomes the Hacked defibrillator (short-range stun jolt) + Code Blue (shock ring all round her), replacing the nail gun / nail spray. Budget $20 (est. $3-4). Then publish.

@@ -280,7 +280,7 @@ All heroes share the same run speed (90 px/s) and jump (40 px), so one set of re
 | **Mags** | Starting crew | 5 | Pump shotgun, short range, knockback / **Double-barrel**: two-shot burst, wider spread | **Slam** (6 s): shoulder charge that breaks ordinary doors and shoves a room | Building maintenance chief. Orange overalls, tool belt. |
 | **Whisper** | Starting crew | 4 | Silenced pistol: silent, double damage on unaware enemies / **Silenced SMG**: silent, automatic, lighter | **Smoke** (10 s): zombies lose track of her for 3 s | Quiet security analyst. Grey suit, red tie. |
 | **Kaboom** | Workshop unlock, then rescuable | 4 | Grenade launcher, lobbed arcs / **Cluster launcher**: splits into 3 small blasts | **Breach charge** (2 a life): blows a hole to drop one floor (rules below) | Demolitions expert. Yellow hard hat, bandolier. |
-| **Patch** | Workshop unlock, then rescuable | 4 | Nail gun / **Nail spray**: short cone of nails | **Patch up** (once a floor): heals 2 hearts (Patch's own; it heals only her) | Paramedic. Teal scrubs, white cross. |
+| **Patch** | Workshop unlock, then rescuable | 4 | **Hacked defibrillator**: a short-range stun jolt / **Code Blue**: a shock ring all round her (see "Patch's kit") | **Patch up** (once a floor): heals 2 hearts (Patch's own; it heals only her) | Paramedic. Teal scrubs, white cross. |
 | **Nick "Bare Knuckles" Kowalczyk** | Always trapped in zone 1 or 2 of every tower, floor 4 or deeper; once found, pickable as starting crew | 5 | Snub-nosed revolver and machine pistol, short bursts / **Lever-action rifle**: slow, pierces a row | **Elbow drop** (6 s): a jumping slam that stuns a group | Barefoot off-duty cop, hates heights, talks to himself. Stocky, big moustache, dark curly mullet, white torn grimy undershirt, badge on a lanyard, one bandaged bare foot. Hurt by broken glass. Shouts **"Giddy-up, deadheads!"** when rescued and every time he sets out. |
 | **UNIT-9** (secret) | Find the keycard on its lab floor (zone 3) and power up the robot in its charging bay | 5 | Arm laser, pierces a row / **Arc zapper**: chains to 3 enemies | **Overcharge** (15 s): a shield that blocks all damage for 3 s. Immune to acid. No vents. | Polite old lab security robot, slightly glitchy. Pale blue casing, one red eye. |
 | **Countess Vesper** (secret) | Find the vault key in the zone-4 records room, open the vault, wake her from her coffin | 4 | Claw swipe (melee), heals ½ heart per kill / **Bat swarm**: short-range homing bats, same healing | **Mist dash** (6 s): turns to mist and passes through one ordinary closed door; untouchable | 300-year-old vampire, bored and dramatic. Black gown, crimson cape. **Weakness (issue #19): snacks and medkits don't heal her**: she heals only by feeding (claw and bats, ½ heart a kill; her Bite takedown too). Use on a snack or a medkit gets a small "not for me" (a BLEH, a hiss, a line) and the item stays on the floor for the others; she never uses the Workshop medkit, and the Roof's vending machine won't sell to her. Patch's **Patch up** heals Patch only (it's her own special), so it never heals Vesper either. |
@@ -294,6 +294,24 @@ All heroes share the same run speed (90 px/s) and jump (40 px), so one set of re
 - **Weapons:** each hero carries their signature weapon or, once bought, their alternate (chosen on their crew card). Both have unlimited ammo. A **found heavy weapon** (flamethrower: 6 s of fuel; rocket launcher: 3 rockets), from armory labs and gun lockers, takes over Fire until it's empty (an empty click), then the hero goes back to their own gun. Any hero can carry one.
 - **Breach charge rules:** it works only where the room below has a way out (a red X shows where it's refused: over landings, the street floor, atriums, vaults, trap rooms and set pieces, so no one drops into a sealed pocket). The hole stays.
 - **Mist dash rules:** only through ordinary doors (never lockdown, locked or vault doors), landing in the next room.
+
+### Patch's kit: the hacked defibrillator (requests 116–119)
+
+Patch is a paramedic, so she fights with what's in the ambulance: a defibrillator she's rigged to fire. It replaces the nail gun and nail spray (which had no reason to be hers; the found **Framing nail gun** now has nails to itself). Her hearts, special (Patch up) and takedown (the paddles, "Clear!") are unchanged.
+
+| | Hacked defibrillator (signature) | **Code Blue** (alternate, Workshop) |
+|---|---|---|
+| What it does | A jolt from the paddles to the **nearest** zombie in a reach box **100 px ahead and ±45 px up and down** from her chest (the `melee()` box style, not a level shot), so a ceiling hanger, a crawler or a boss behind a desk inside that box is hit. Instant, no projectile. | She slams the paddles together: a **shock ring** out to **70 px on both sides**, hitting everything in it, front and back. In a vent it hits only ahead (no hits through the duct). |
+| Numbers (mob-soak and balance confirm) | 1.5 damage, a jolt every 0.3 s held (5 dps, the nail gun's, at half its reach); **jolted**: an ordinary zombie is held in place 0.3 s, an elite 0.15 s; bosses get a hit flash only (never an interrupted attack) | 1.5 damage to each, knockback 90, jolted 0.8 s (elites 0.4; bosses a flash); one ring every 1.0 s held |
+| Role | Hold a doorway: a rush stutters on each jolt, so she can wade in without the nail gun's reach | Her "get off me" button when surrounded, which no other hero has |
+
+- **Jolted is not stunned.** It's its own short hold (`z.jolt`): the zombie stops moving and attacking, but it doesn't double damage the way a stun does (floor.js `damageZombie`), it never cancels a boss's wind-up, and it's always shorter than the gap between jolts, so nothing is locked forever. The Riot zombie's shield blocks a jolt from the front, as it blocks shots.
+- **Looks and sounds unlike UNIT-9's Arc zapper** (a cyan bolt chaining between three, far away): two short white-yellow arcs leap from both paddles to the one target, a big spark burst there, a 1-frame screen tick; its own sound (a charge whine and a snap), never arc-zap. Code Blue: a white flash on her, an expanding white-yellow ring with sparks, a deep "thoom" and crackle.
+- **"Clear!"**: about one jolt in six she shouts it (the existing vo/patch-clear), never within 4 s of the last and never while her takedown line is playing.
+- **She's drawn holding paddles:** her sprite's gun pixels are hidden (the `bare` variant already used for heavy weapons) and two paddles with a coiled cable are drawn in code at the frame's hand point, the same in every frame, both weapons (Code Blue's paddles glow brighter). Her portrait, loadout card and the risen Patch use the same rule. New small icons (imagegen2): defibrillator and Code Blue, for the Workshop, crew card and loadout.
+- **Words:** crew card and Workshop say what each does and **"Short range: stay close"**; Sound Check gets the jolt and Code Blue pads in place of the nail gun and spray (the found Framing nail gun's pad stays).
+- **Saves:** crew members store `sig`/`alt`, not weapon ids, so old saves and newcomers who fight like Patch get the new kit with no migration.
+- **The bots and the proof:** the weapon carries a `reach` the route and boss bots respect (close to about 70 px, fire only in reach); tools/mob-soak runs Patch with **both** weapons against every boss and asserts each boss's hittable body is inside the reach box from the bot's standing spot (Specimen from the catwalk, Middle Manager from his desk); balance re-run; every room route replayed and a whole tower run by real keys.
 
 ### Signature takedowns (request 28)
 
@@ -897,8 +915,8 @@ Two other directions are on the table:
 **Decision:** made by listening, once the game is playable. The build makes the planned set first; the person then hears it in play and picks this mix or one of the other directions, and the tracks are remade to suit.
 
 - **Sound effects** (short and punchy, 83):
-  - Signature weapons (8): dual pistols, shotgun, silenced shot, grenade launch, nail gun, revolver/machine pistol, arm laser, claw swipe.
-  - Alternate weapons (8): hand cannon, double-barrel, silenced SMG, cluster pop, nail spray, lever rifle, arc zap, bat swarm.
+  - Signature weapons (8): dual pistols, shotgun, silenced shot, grenade launch, hacked defibrillator, revolver/machine pistol, arm laser, claw swipe.
+  - Alternate weapons (8): hand cannon, double-barrel, silenced SMG, cluster pop, Code Blue, lever rifle, arc zap, bat swarm.
   - Heavy weapons (3): flamethrower loop, rocket launch, empty click.
   - Explosions (2): explosion (shared by drums, grenades, rockets, breach); the Overload blast (deeper and longer, layered with the explosion in code).
   - Hits (4): bullet hits zombie (2 variants), zombie death splat, silent-finish crunch.
