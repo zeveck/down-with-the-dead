@@ -216,7 +216,8 @@ async (page) => {
       }
       // pick who goes: the healthiest ready survivor (the next in line on a tie)
       await page.waitForTimeout(500);
-      const who = await page.evaluate(() => { const rd = window.__app.tower.ready(); return rd.reduce((b, c) => (c.hearts > b.hearts ? c : b), rd[0])?.name; });
+      // (window.__routePrefer = 'patch': a survivor of that hero type goes whenever one is ready, the healthiest of them)
+      const who = await page.evaluate(() => { let rd = window.__app.tower.ready(); const pf = window.__routePrefer; if (pf && rd.some((c) => c.hero === pf)) rd = rd.filter((c) => c.hero === pf); return rd.reduce((b, c) => (c.hearts > b.hearts ? c : b), rd[0])?.name; });
       if (who) { await click(who); await log(`Roof: picked ${who}`); }
       if (!(await click(`Send ${who}`))) await page.keyboard.press('Enter');
       await page.waitForTimeout(500);

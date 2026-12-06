@@ -1,0 +1,57 @@
+Roof: picked Patch
+floor 1 life 1 patch [mix keys]: cleared at 0.4 min (18 s on the floor)
+floor 2 life 1 patch [mix keys]: cleared at 0.7 min (19 s on the floor)
+floor 3 life 1 patch [mix keys]: cleared at 1.0 min (15 s on the floor)
+floor 4 life 1 patch [mix keys]: cleared at 1.3 min (23 s on the floor)
+floor 5 life 1: ON AIR reveal-1 at 1.5 min
+floor 5 life 1 patch [mix keys]: cleared at 1.6 min (17 s on the floor)
+floor 6 life 1 patch [mix keys]: cleared at 2.2 min (32 s on the floor)
+floor 7 life 1 patch [mix keys]: cleared at 2.4 min (16 s on the floor)
+floor 8 life 1 patch [mix keys]: cleared at 2.7 min (16 s on the floor)
+floor 9 life 1 patch [mix keys]: cleared at 2.9 min (13 s on the floor)
+floor 10 life 1 patch [mix keys]: cleared at 3.1 min (11 s on the floor)
+floor 11 life 1 patch [mix keys]: cleared at 3.5 min (26 s on the floor)
+floor 12 life 1 patch [mix keys]: cleared at 3.9 min (24 s on the floor)
+floor 13 life 1 patch [mix keys]: cleared at 4.3 min (23 s on the floor)
+floor 14 life 1: picked up a part (part-0 carried) at 4.4 min
+floor 14 life 1 patch [mix keys]: cleared at 4.8 min (28 s on the floor)
+floor 15 life 1: stowed part-0 down the hatch (1 banked); plate "AMBULANCE READY: +6 SEATS" at 4.9 min
+floor 15 life 1: ON AIR ready-amb [Ambulance ready: +6] at 4.9 min
+floor 15 life 1 patch [mix keys]: cleared at 5.0 min (14 s on the floor)
+floor 16 life 1 patch: DIED (Brute) at 5.1 min
+Roof: picked Dot
+floor 15 life 2 patch [mix keys]: cleared at 5.3 min (4 s on the floor)
+floor 16 life 2 patch [mix keys]: cleared at 5.7 min (25 s on the floor)
+floor 17 life 2 patch: DIED (Runner) at 6.0 min
+Workshop: Extra heart bought (359 supplies)
+Roof: picked Gina
+floor 15 life 3 patch [mix keys]: cleared at 6.2 min (4 s on the floor)
+floor 16 life 3 patch [mix keys]: cleared at 6.3 min (9 s on the floor)
+floor 17 life 3 patch [mix keys]: cleared at 6.8 min (29 s on the floor)
+floor 18 life 3: picked up a part (part-1 carried) at 7.4 min
+floor 18 life 3 patch [mix keys]: cleared at 7.5 min (40 s on the floor)
+floor 19 life 3 patch [mix keys]: cleared at 8.0 min (29 s on the floor)
+floor 20 life 3 patch: DIED (Brute) at 8.0 min
+Workshop: Medkit bought (105 supplies)
+Roof: picked Lorraine
+floor 15 life 4 patch [mix keys]: cleared at 8.3 min (4 s on the floor)
+floor 16 life 4 patch [mix keys]: cleared at 8.4 min (9 s on the floor)
+floor 17 life 4 patch [mix keys]: cleared at 8.6 min (12 s on the floor)
+floor 18 life 4 patch [mix keys]: cleared at 8.9 min (14 s on the floor)
+floor 19 life 4 patch [mix keys]: cleared at 9.1 min (13 s on the floor)
+floor 20 life 4: picked up a part (part-1 carried) at 9.1 min
+floor 20 life 4: stowed part-1 down the hatch (2 banked); plate "ICE-CREAM VAN READY: +10 SEATS" at 9.5 min
+floor 20 life 4: ON AIR ready-van [Van ready: +10] at 9.5 min
+floor 20 life 4 patch [mix keys]: cleared at 9.8 min (45 s on the floor)
+floor 21 life 4 patch: DIED (Brute) at 12.7 min
+Roof: picked Jo-Jo
+floor 20 life 5 patch [mix keys]: cleared at 13.0 min (11 s on the floor)
+floor 21 life 5 patch [mix keys]: cleared at 13.2 min (17 s on the floor)
+floor 22 life 5 patch [mix keys]: cleared at 13.7 min (28 s on the floor)
+floor 23 life 5 patch [mix keys]: cleared at 14.2 min (28 s on the floor)
+floor 24 life 5 patch [mix keys]: cleared at 14.7 min (31 s on the floor)
+CONVOY SCENE at 15.2 min (deepest 25, life 5)
+  convoy scene: vehicle 1 rolled out (count 9) at scene 7.1 s
+  convoy scene: vehicle 2 rolled out (count 18) at scene 14.4 s
+  convoy scene: {"t":19.45,"step":14,"count":18,"rolled":2,"canSkip":true,"final":true,"gate":true,"vehicles":[{"id":"amb","done":true,"gone":true,"heads":6},{"id":"van","done":true,"gone":true,"heads":12}],"crewIn":2}; prompt up, pressing Enter
+THE STREET: tower won (deepest 25, life 5) at 15.5 min; stats screen: People out of the city 18, Vehicles in the convoy 2 of 2
