@@ -184,6 +184,8 @@ export class Fx {
       case 'shieldHit': for (let k = 0; k < 4; k++) this.part(e.x + cr.range(-10, 10), e.y + cr.range(-10, 10), cr.range(-40, 40), cr.range(-40, 10), 0.2, PAL.cyan, 1, 0); return true;
       case 'elbow': this.waves.push({ x: e.x, y: e.y - 2, r0: 4, r1: 46, t: 0, life: 0.3 }); this.dust(e.x, e.y, 10); this.shake(6, Math.PI / 2); this.word(e.x, e.y - 40, cr.pick(['ELBOW DROP!', 'GIDDY-UP!', 'WHUMP!']), PAL.yellow, 2); return true;
       case 'patch': for (let k = 0; k < 6; k++) this.texts.push({ x: e.x + cr.range(-10, 10), y: e.y + cr.range(-6, 6), s: '+', c: k % 2 ? PAL.white : PAL.green, life: 0.9, max: 0.9 }); return true;
+      case 'ambushTell': this.dust(e.x, e.y, 3); return true; // issue #10: a twitch behind the desk (and a groan)
+      case 'ambushRise': this.dust(e.x, e.y, 8); this.word(e.x, e.y - 22, 'RAAH!', PAL.red, 1); this.shake(1.5, Math.PI / 2); return true;
       case 'notForMe': this.texts.push({ x: e.x, y: e.y - 8, s: 'BLEH', c: PAL.violet, life: 0.8, max: 0.8 }); return true; // Vesper turns down a snack or a medkit (issue #19)
       case 'cameras': this.texts.push({ x: e.x, y: 40, s: 'CAMERAS ON', c: PAL.green, life: 1.4, max: 1.4 }); return true;
       case 'doorOpen': this.dust(e.x, ROOM_H, 4); return true;

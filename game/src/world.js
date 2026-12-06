@@ -1063,6 +1063,21 @@ export function drawHeroPose(heroId, pose, x, feetY, face, t, o = {}) {
 
 const idHash = new Map();
 const zh = (id) => { if (!idHash.has(id)) idHash.set(id, hashStr(id)); return idHash.get(id); };
+// Issue #10: an ambusher behind its desk. Hidden: nothing. The tell: the top of a
+// head twitching just over the desk. Rising: up over it. Clipped at the desk's
+// top so it reads as behind it (the desk is drawn before the people).
+export function drawAmbusher(a, cam, oy, t, tell = 0.6, rise = 0.3) {
+  if (!a || a.state === 'hidden') return;
+  const g = ctx2d(), X = sx(a.x, cam), top = oy + ROOM_H - a.top, H = a.type === 'runner' ? 23 : 24;
+  const k = a.state === 'rise' ? Math.min(1, a.t / rise) : 0;
+  // the tell: only the top 4 px of the head over the desk; the rise: up until it stands on the desk's top
+  const feet = top + Math.round((H - 4) * (1 - k));
+  const jx = a.state === 'tell' ? (Math.floor(t * 18) % 2 ? 1 : -1) : 0, jy = a.state === 'tell' && Math.floor(t * 9) % 3 === 0 ? 1 : 0;
+  g.save(); g.beginPath(); g.rect(X - 40, top - 80, 80, 80); g.clip();
+  drawFrame(zombieSprite({ type: a.type, shownType: a.type }), k > 0.5 ? 'attack' : 'idle', 0, X + jx, feet + jy, a.face, {});
+  g.restore();
+}
+
 export function drawZombie(z, cam, oy, t) {
   if (z.ceiling) return drawSpecimen(z, cam, oy, t);
   const id = zombieSprite(z);

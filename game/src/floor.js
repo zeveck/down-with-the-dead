@@ -17,7 +17,7 @@ import { ARSENAL } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
 import { drumsMethods } from './drumsfloor.js';
-import { MOB_ZT, MOB_NAMES, drumX } from './mobs.js';
+import { MOB_ZT, MOB_NAMES, drumX, ambushOf, AMBUSH_NEAR, AMBUSH_TELL, AMBUSH_RISE } from './mobs.js';
 import { respawn, respawnsActive, restockAmount, PAY, PAY_CHAIN_GAP, chainMult } from './respawn.js';
 import { identityFor, linesOf, voiceOf, lookOf } from './newcomers.js';
 import { convoyMethods } from './convoyfloor.js';
@@ -196,6 +196,9 @@ export class Floor {
       z.driftOf = q;
       this.zombies.push(z);
     }
+    // issue #10: an ambusher behind a desk (mobs.js ambushOf), until it rises (then it's a drift-in)
+    this.ambusher = null;
+    { const am = ambushOf(fd, this.ctx.seed); if (am && !d.drift.some((q) => q.id === am.id)) this.ambusher = { ...am, state: 'hidden', t: 0 }; }
     // the respawned crowd (re-walked floors): regenerated from its record
     this.rsCrowd = [];
     const rs = d.respawn;
@@ -628,9 +631,10 @@ export class Floor {
   shoot(w) {
     const h = this.hero;
     const inVent = h.state === 'vent';
-    const y = inVent ? DUCT_H - 6 : h.y - (h.crouch ? 9 : 17);
+    // issue #10: in a duct the shot leaves the crawling hero's gun (the crawl frames hold it low and forward)
+    const y = inVent ? DUCT_H - 4 : h.y - (h.crouch ? 9 : 17);
     h.hand ^= 1;
-    const mx = h.x + h.face * 7;
+    const mx = h.x + h.face * (inVent ? 12 : 7);
     const x = inVent ? mx : this.muzzleX(mx, y);
     const wid = weaponIdOf(this.crew);
     this.emit({ t: 'shot', x, y, face: h.face, weapon: wid, sfx: w.sfx, shake: w.shake, laser: !!w.laser });
@@ -1545,8 +1549,36 @@ export class Floor {
     return this.clearBetween(z.x, h.x);
   }
 
+  // issue #10: the ambusher's tell (a twitch and a groan), then it rises over its desk and lunges
+  updateAmbush(dt) {
+    const a = this.ambusher, h = this.hero;
+    if (!a) return;
+    if (a.state === 'hidden') {
+      if (h.dead || h.state === 'vent' || h.state === 'mist' || this.roomAt(h.x) !== a.room || Math.abs(h.x - a.x) > AMBUSH_NEAR || Math.abs(h.y - ROOM_H) > 40) return;
+      a.state = 'tell'; a.t = 0; a.face = Math.sign(h.x - a.x) || a.face;
+      this.sfx('zombie-groan', { rate: 1.25, vol: 0.9, max: 1 });
+      this.emit({ t: 'ambushTell', x: a.x, y: ROOM_H - a.top, id: a.id });
+      return;
+    }
+    a.t += dt;
+    if (a.state === 'tell' && a.t >= AMBUSH_TELL) { a.state = 'rise'; a.t = 0; this.sfx('runner-screech', { rate: 0.9, max: 1 }); }
+    if (a.state === 'rise' && a.t >= AMBUSH_RISE) {
+      // up and over: a real zombie now, saved like a drift-in
+      const q = { id: a.id, type: a.type, roomId: a.room, x: a.x, dead: false, seen: true, src: 'ambush', face: a.face };
+      this.d.drift.push(q);
+      const z = this.makeZombie({ id: q.id, type: q.type, x: a.x, room: a.room, asleep: false, awake: true, face: a.face });
+      z.driftOf = q; z.seen = true; z.aware = true; z.alert = 0;
+      z.face = Math.sign(h.x - a.x) || a.face; z.y = ROOM_H - a.top; z.onGround = false; z.vx = z.face * 110; z.vy = -70; z.knock = 0.3; // off the desk's top at the hero
+      z.biteCd = Math.max(z.biteCd, 0.35);
+      this.zombies.push(z);
+      this.emit({ t: 'ambushRise', x: a.x, y: ROOM_H - a.top, id: a.id });
+      this.ambusher = null;
+    }
+  }
+
   updateZombies(dt) {
     const h = this.hero;
+    this.updateAmbush(dt);
     const hr = this.roomAt(h.x);
     for (const z of this.zombies.slice()) {
       z.flash = Math.max(0, z.flash - dt);

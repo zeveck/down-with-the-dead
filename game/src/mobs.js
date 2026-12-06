@@ -229,3 +229,33 @@ export function mobsPass(seed, H, floors, { drops = 1 } = {}) {
   }
   return { bosses };
 }
+
+// ---------------------------------------------------------------- ambushers (issue #10)
+// Now and then (from zone 2 on, at most one a floor) a zombie hides behind a
+// desk, a counter or a bench and lunges up when a survivor comes close, after
+// a short fair tell (a twitch and a groan). Decided from the seed at the floor
+// (hash(seed, 'ambush', n)), never by towergen, so towers and saves stay the
+// same; once it has risen it is saved like a drift-in (delta.drift, src 'ambush').
+// Never on teaching floors, set-piece floors, boss arenas, landings or safe,
+// hidden or special-door rooms, and never within AMBUSH_CLEAR of a way in.
+export const AMBUSH_P = 0.5, AMBUSH_CLEAR = 72, AMBUSH_NEAR = 40;
+export const AMBUSH_TELL = 0.6, AMBUSH_RISE = 0.3;
+const AMBUSH_ART = /desk|counter|bench|workbench|blueprint-table|snack-table/;
+export function ambushOf(fd, seed) {
+  if (!fd || fd.kind !== 'gen' || fd.hand || fd.setPiece || (fd.atrium && fd.atrium.setPiece) || (fd.zone ?? 0) < 1) return null;
+  const rng = new Rng(hash(seed >>> 0, 'ambush', fd.n));
+  if (!rng.chance(AMBUSH_P)) return null;
+  const ways = waysIn(fd), out = [];
+  for (const r of fd.rooms) {
+    if (r.safe || r.hidden || r.door || r.setPiece || r.start || r.noSpawns || r.tpl === 'landing' || r.tpl === 'boss-arena' || (fd.boss && fd.boss.room === r.i)) continue;
+    for (const p of r.props) {
+      if (!p.art || !AMBUSH_ART.test(p.art) || p.solid || p.h < 16) continue;
+      const x = Math.round((p.x0 + p.x1) / 2);
+      if (x < r.x0 + 20 || x > r.x1 - 20 || ways.some((w) => Math.abs(w - x) < AMBUSH_CLEAR)) continue;
+      out.push({ x, room: r.i, top: p.h, x0: p.x0, x1: p.x1 });
+    }
+  }
+  if (!out.length) return null;
+  const s = rng.pick(out);
+  return { id: `${fd.n}-amb`, type: rng.chance(0.25) && fd.zone >= 2 ? 'runner' : 'shambler', face: rng.chance(0.5) ? 1 : -1, ...s };
+}

@@ -11,7 +11,7 @@ import { HEROES } from '../crew.js';
 import { defOf, jobOf } from '../newcomers.js';
 import { HERO_INFO } from '../workshop.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
-import { signBoxes, drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
+import { signBoxes, drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawAmbusher, drawCeilingHoles } from '../world.js';
 import { handPoint, portrait, anim, frameAt, faceCrop } from '../sprites.js';
 import { drawFloorArsenal, muzzleAt } from '../arsenalart.js';
 import { ARSENAL, TIER_COLOUR } from '../arsenal.js';
@@ -508,6 +508,7 @@ export class PlayScreen {
       if (r.peel > 0 && r.peel < 1) { const fr = f.fd.rooms[r.i]; const front = r.peelDir > 0 ? fr.x0 + fr.w * r.peel : fr.x1 - fr.w * r.peel; if ((z.x - front) * r.peelDir > 0) continue; }
       drawZombie(z, cam, oy, f.t);
     }
+    if (f.ambusher && f.rooms[f.ambusher.room]?.fade > 0.02) drawAmbusher(f.ambusher, cam, oy, f.t); // issue #10
     for (const b of f.bullets) {
       const X = Math.round(b.x - cam.x), Y = Math.round(oy + b.y), d = b.vx > 0 ? 1 : -1;
       // a bright head and a short tracer

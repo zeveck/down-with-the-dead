@@ -324,6 +324,60 @@ for (const id of bosses) {
   console.log(`runners: ${bites} bites at ½ heart each, stacked ${(100 * overlapT / totalT).toFixed(1)}% of frames, walked clear ${gotAway}/${tries}, kicked off ${kicked}/${kickTries}`);
 }
 
+// ------------------------------------------------------------ 6. ambushers (issue #10): where they may hide, their
+// tell, the rise, and that a risen one is saved (it never hides again) and a dead one stays dead
+{
+  const { ambushOf, waysIn: ways, AMBUSH_CLEAR, AMBUSH_TELL } = await import('../game/src/mobs.js');
+  let floors = 0, ambush = 0, zone1 = 0;
+  for (let sd = 1; sd <= 60; sd++) for (const H of [25, 50, 100]) {
+    const Tw = new Tower({ seed: sd * 3301 + H, height: H, templates, handFloors, firstTower: H === 25 && sd % 2 === 0 });
+    for (let n = 1; n <= H; n++) {
+      const fd = Tw.fd(n); floors++;
+      const a = ambushOf(fd, Tw.seed);
+      check(JSON.stringify(a) === JSON.stringify(ambushOf(fd, Tw.seed)), `ambush: deterministic (seed ${Tw.seed} floor ${n})`);
+      if (!a) continue;
+      ambush++;
+      const r = fd.rooms[a.room];
+      if (fd.zone < 1) zone1++;
+      check(fd.kind === 'gen' && !fd.hand && !fd.setPiece, `ambush on a teaching / set-piece floor (seed ${Tw.seed} floor ${n})`);
+      check(!r.safe && r.tpl !== 'landing' && r.tpl !== 'boss-arena' && !r.hidden && !r.door, `ambush in a ${r.tpl} room (seed ${Tw.seed} floor ${n})`);
+      check(ways(fd).every((w) => Math.abs(w - a.x) >= AMBUSH_CLEAR), `ambush within ${AMBUSH_CLEAR} px of a way in (seed ${Tw.seed} floor ${n})`);
+    }
+  }
+  check(zone1 === 0, `${zone1} ambushers in zone 1`);
+  check(ambush > 0 && ambush / floors < 0.3, `ambushers on ${ambush} of ${floors} floors`);
+  // one played: walk up, the tell, the rise; saved; back again it's a zombie, not a hider; killed, it stays dead
+  let played = null;
+  for (let n = 5; n <= 100 && !played; n++) { const a = ambushOf(T.fd(n), T.seed); if (a) played = { n, a }; }
+  check(!!played, 'an ambusher on the soak tower');
+  if (played) {
+    const { n, a } = played;
+    const f = freshFloor(n, 'deuce', { god: true });
+    f.zombies.length = 0;
+    check(f.ambusher && f.ambusher.state === 'hidden', 'ambush: hidden at first');
+    const inp = new Inp();
+    f.hero.x = a.x + (a.x > f.fd.rooms[a.room].x0 + 60 ? -60 : 60); f.hero.lastRoom = -1;
+    const dir = Math.sign(a.x - f.hero.x);
+    let tellAt = null, roseAt = null;
+    for (let i = 0; i < 400 && roseAt == null; i++) {
+      inp.set(tellAt == null ? [dir > 0 ? 'right' : 'left'] : []); f.update(inp, STEP);
+      if (tellAt == null && f.ambusher && f.ambusher.state === 'tell') tellAt = i;
+      if (!f.ambusher && roseAt == null) roseAt = i;
+    }
+    check(tellAt != null && roseAt != null && (roseAt - tellAt) * STEP >= AMBUSH_TELL - 0.02, `ambush: a ${tellAt != null && roseAt != null ? ((roseAt - tellAt) * STEP).toFixed(2) : '?'} s tell before it rose`);
+    check(f.zombies.some((z) => z.id === a.id && z.aware), 'ambush: risen and after the hero');
+    f.captureDelta();
+    const g = freshFloor(n, 'deuce', { god: true, keep: true });
+    check(!g.ambusher && g.zombies.some((z) => z.id === a.id), 'ambush: back on the floor, it is a zombie, not hiding again');
+    const z = g.zombies.find((q) => q.id === a.id);
+    if (z) g.killZombie(z, 'shot', 1);
+    g.captureDelta();
+    const h2 = freshFloor(n, 'deuce', { god: true, keep: true });
+    check(!h2.ambusher && !h2.zombies.some((q) => q.id === a.id), 'ambush: killed, it stays dead');
+    console.log(`ambushers: on ${ambush} of ${floors} floors (none in zone 1, teaching, set pieces, landings, safe rooms, or within ${AMBUSH_CLEAR} px of a way in); played on floor ${n}: a ${((roseAt - tellAt) * STEP).toFixed(2)} s tell, then up; saved as risen; killed stays dead`);
+  }
+}
+
 const wins = results.filter((q) => q.won).length;
 console.log(`\nbosses: ${wins}/${results.length} fights won (god off, 90 s limit)${closeLosses.length ? `; close losses (own weapon only, boss under 1/4): ${closeLosses.join(', ')}` : ''}`);
 console.log(`${checks} checks, ${fails} failed`);
