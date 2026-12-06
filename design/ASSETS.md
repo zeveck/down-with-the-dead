@@ -229,3 +229,18 @@ Its own $20 budget. Details per file: .gamegen/handoff/getaway-art.md and getawa
 Four colours added for this change (magenta ×2, pink, army dark): design/mockups/palette-getaway.png.
 
 Getaway total (flat rates): images $1.01 + audio $3.58 = **$4.59 of $20**. Running total: $52.57 + $4.59 = **$57.16**
+
+## Fix all: issues #4–#20 (2026-12-06)
+
+Its own $20 budget. Details per file: .gamegen/handoff/fixall-art.md.
+
+| Asset | File | Tool | Tries | Est. cost |
+|---|---|---|---|---|
+| Dead bodies, 15 zombie types and bosses (#20) | sprites/<type>/dead-0.png + a new row in each sheet | imagegen2 via anim8gen, character pipeline (crawler-small reuses the crawler's take) | 14 | $1.12 |
+| Crouch-walk, 8 heroes × 4 frames (#4) | sprites/<hero>/crouch-walk-0..3.png (+ masks), a new row in each sheet | imagegen2 via anim8gen, character pipeline | 38 | $3.04 |
+| Nail gun pickup, icon, held (#6) | items/weapons/arsenal/nail-gun-*.png | imagegen2 design, then hand-pixelled in Pillow (redrawn after the polish pass) | 1 | $0.08 |
+| Grenade pickup and icon (#14) | items/common/grenade.png, grenade-icon.png | nanogen pro design, hand-pixelled in Pillow (imagegen2 refused grenades) | 1 | $0.13 |
+| Roof vending machine, 2 states (#9) | items/roof/vending-machine.png, -on.png | imagegen2 + edit, Pillow | 2 | $0.16 |
+| Sounds: nail gun, nail impact, vending, grenade pickup | audio/sfx/*.mp3 | audiogen sfx | 4 | $0.48 |
+
+Fix-all total (flat rates): **$5.01 of $20**. Running total: $57.16 + $0.02 (dj-reveal-2 re-record) + $5.01 = **$62.19**

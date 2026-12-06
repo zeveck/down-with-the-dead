@@ -116,6 +116,7 @@ Two keyboard layouts are on at once, so either hand can move: **WASD** with J K 
 | **Fire** (hold for auto) | J | X | Fire | □ / X, or R2 / RT |
 | **Kick** (kick a door in, shove) / **Takedown** | K | C | Kick | ○ / B |
 | **Special** (roll, slam, smoke, grenade...) | L | V | Special | △ / Y, or L2 / LT |
+| **Grenade** (when you carry one) | G | . | The grenade button (shows while you carry one) | D-pad up |
 | **Swap weapon** (a found weapon or your own gun) | Q | / | Tap the weapon (top left) | R3, or tap L1 / LB |
 | **Overload** the black box | Hold B | Hold B | Pause menu, Overload, then hold | Hold L1 / LB |
 | **Tower map** | Tab or N | Tab or N | Map (top right) | Create / View |
@@ -130,6 +131,9 @@ E (Use) and Space (Jump) work in both layouts. **Takedown:** walk up to a sleepi
 - **Updates:** a new version downloads in the background and waits, so a game in progress never changes under you. When it's in, **Update ready: Restart** shows on the title, the Roof, Settings and the pause menu (never during play): tap it, or press Special, to save and restart into it. **Settings, App, Check for updates** checks now and shows the version's date; the game also checks at launch and when you come back to it (at most every 30 minutes).
 - Each hero has a few hearts. When they're gone, the next survivor sets out from the Roof (or rides the elevator down to the deepest relay landing you've powered). Rescue trapped survivors to grow the crew; lose the whole crew and the tower falls.
 - Vehicle parts for Kilowatt's convoy: walk over one to take it, and walk into any relay landing's room to stow what you carry at the elevator hatch. Reach the street and you've beaten the tower, on foot or with a convoy; every vehicle you finished takes more people out with you (see [The getaway](#the-getaway)).
+- **Grenades:** buy them in the Workshop (Kit) or find them in crates; carry up to three and throw with the Grenade key. Explosive drums are back every time you return to a floor, so a cracked wall can always be blown open.
+- **The vending machine on the Roof** heals the survivor you're about to send: 5 supplies a half heart. Vesper won't touch snacks or medkits: she heals only by feeding, from her kills.
+- **Overload** asks once: the first time on a save, a full hold stops at a panel that says what it does (the black box scans the whole floor for the next survivor, then blows, and this survivor dies); hold again to go through with it.
 - The game saves by itself, in three save slots: every new floor, every death, every Workshop purchase and every part stowed.
 
 Found a bug? Pause and pick "Report a bug", or press Ctrl+Shift+F (you'll need a GitHub account).
@@ -225,6 +229,35 @@ On her name (first Mama Static) and her lines:
 
 ("1." was the reveal where the tower is the caller on line one; every line of hers was rewritten and recorded again to go with it.)
 
+Then a second round of player reports and ideas, filed as issues while playing:
+
+> /gamegen:gamegen --fix all But you can hold individual issues to ask me about if anything is unclear.
+
+- [#4](https://github.com/zeveck/down-with-the-dead/issues/4): Sliding crouch
+- [#5](https://github.com/zeveck/down-with-the-dead/issues/5): Some people's faces are cut off
+- [#6](https://github.com/zeveck/down-with-the-dead/issues/6): Leaf blower
+- [#7](https://github.com/zeveck/down-with-the-dead/issues/7): Map confusing
+- [#8](https://github.com/zeveck/down-with-the-dead/issues/8): Items respawn too often
+- [#9](https://github.com/zeveck/down-with-the-dead/issues/9): Snacks
+- [#10](https://github.com/zeveck/down-with-the-dead/issues/10): Gun shots look wrong from the vent
+- [#11](https://github.com/zeveck/down-with-the-dead/issues/11): Snacks
+- [#12](https://github.com/zeveck/down-with-the-dead/issues/12): Running zombies get "too close"
+- [#13](https://github.com/zeveck/down-with-the-dead/issues/13): Workshop
+- [#14](https://github.com/zeveck/down-with-the-dead/issues/14): Explosive barrels should respawn
+- [#15](https://github.com/zeveck/down-with-the-dead/issues/15): Overload
+- [#16](https://github.com/zeveck/down-with-the-dead/issues/16): Van between lives
+- [#17](https://github.com/zeveck/down-with-the-dead/issues/17): Elevator shafts shouldn't hurt you
+- [#18](https://github.com/zeveck/down-with-the-dead/issues/18): NickNick
+- [#19](https://github.com/zeveck/down-with-the-dead/issues/19): Vesper: remove the UV lamps; her weakness becomes no healing from snacks and medkits
+- [#20](https://github.com/zeveck/down-with-the-dead/issues/20): Dead zombies lie as their standing sprite turned 90° — looks wrong, worst for crawlers and big ones
+
+One needed a question first (did items come back while the same survivor went back and forth?):
+
+> I thought I observed #2. If it seems I'm mistaken, check, and if so you can close this for now.
+> I meant, your 2 to #8.
+
+A script tried twelve ways back to a floor with one survivor (4,320 checks) and nothing came back, so #8 was closed. The other sixteen became the changes above: crouch-walking, whole faces in the portraits, the nail gun in place of the leaf blower, a clearer map, snacks spread about one a floor, the vending machine, ambushers behind desks, gentler runners, grenades and drums that come back, the Overload warning, no Convoy board between lives (a card when you stow a part instead), safe shaft drops, Nick met only once, Vesper's new weakness with the UV lamps gone, and dead zombies that lie like bodies.
+
 ### What gamegen did
 
 gamegen wrote a brief and a full design, then had review agents (a player, a builder, and an art and sound director) pick it apart over two rounds: 29 findings, then 22, all worked into the design before anything was built. It made picture mockups of every character and each zone, shared the plan as a page, then made the art, animation, music and sound with these plugins, built the game in five milestones, play-tested it, and ran two final review rounds and a fresh-eyes polish pass on every screen at desktop and two phone sizes.
@@ -267,13 +300,21 @@ Once built it was reviewed twice more: a playtester and a bug hunter (17 fixes),
 
 **The music is still to be decided by ear.** The planned set (an 80s action-movie backbone that climbs from a lonely synth theme on the Roof to full-throttle guitars and synths at the street) is in the game, but the direction was always meant to be picked by listening once the game was playable: this mix, an all-in 80s action score, or a horror-first sound. The tracks will be remade to suit.
 
+### The second round of fixes
+
+- [anim8gen](https://github.com/zeveck/anim8gen) (with imagegen2): a lying-dead frame for each of the 15 zombie types and bosses, and a four-frame crouch-walk for each of the eight heroes, all made from their own sprites so they stay on-model.
+- [imagegen2](https://github.com/zeveck/imagegen2) and [nanogen](https://github.com/zeveck/nanogen): the Roof's vending machine, and the designs for the nail gun and the grenade (both then finished by hand in Pillow, so they read at their tiny size).
+- [audiogen](https://github.com/zeveck/audiogen): the nail gun, its nails hitting home, the vending machine and picking up a grenade.
+
+That cost about $5.01 of its $20 budget. The fixes were then checked by a playtester, a bug hunter and a polish reviewer (another 23 fixes between them), every room's way across was recorded again for the new towers, and a whole tower was played to the street once more.
+
 ### The proof it can be finished
 
 A procedural tower is only fair if no floor can trap you, so gamegen proved it:
 
 - `tools/gen-check.mjs` runs the game's own tower generator over thousands of seeds at every height and fails on any floor with a sealed pocket, a key behind its own door, or a room edge without a recorded way across.
-- `tools/find-traversals.mjs` searched out a way across every room template in every direction (402 recordings in `design/solutions/`), and `tools/replay-traversals.js` replays all 736 cases in the real game, twice, and checks they end the same.
-- `tools/play-route.js` played a whole 25-floor tower by real key presses and clicks, from New Game to the street in one session (`design/solutions/route-run-10-seed555-WON.txt`).
+- `tools/find-traversals.mjs` searched out a way across every room template in every direction (398 recordings in `design/solutions/`), and `tools/replay-traversals.js` replays all 724 cases in the real game, twice, and checks they end the same.
+- `tools/play-route.js` played a whole 25-floor tower by real key presses and clicks, from New Game to the street in one session (`design/solutions/route-run-10-seed555-WON.txt`, and after the latest fixes `design/solutions/route-run-fixall-seed555-WON.txt`).
 - `tools/mob-soak.mjs` spawns every zombie kind with every elite it can wear and checks its rules, then has every one of the 8 heroes beat every boss with god mode off inside the 90-second seal (with a found weapon, and with their own gun only), dies in an arena to check the next life, and saves and quits mid-fight. `tools/gen-check.mjs` also proves Short towers and old saves come out exactly as before the new zombies, and `tools/play-route.js` beat the Specimen and the Doorman by real key presses.
 - `tools/arsenal-soak.mjs` fires all 26 found weapons at a shambler (until each runs dry and drops), a brute (never moved; only the One-Liner kills one outright), a fuel drum, a closed door and inside the siege room, and checks each makes the noise the design says.
 - `tools/respawn-check.mjs` regenerates every refill a tower could ever get (5,000 Short, 500 Tall and 250 Skyscraper seeds, every floor, lives 1 to 5) and checks each respawned zombie stands at least 64 px from every way in, never in a safe room, arena or trap room, never more than the room first held, and the same every time; then it plays out the rules (the deepest floor kept, the last death's floor spared, one refill a life, Respawns off, the gentle first tower). `tools/balance.mjs` simulates whole runs with kill pay at three kill rates and checks the Workshop's prices: a beaten Short tower buys 5 or 6 things, everything takes a beaten Tall tower and 2 or 3 Skyscraper tries.

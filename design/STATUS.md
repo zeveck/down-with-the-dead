@@ -119,6 +119,25 @@
 111. (typed) Hrm. Kilowatt and Deadline. What would their lines be?
 112. (typed, about the reveal line) this is alittle too mechanical / AI and not game enoughy
 113. (typed, choosing the "caller on line one" reveal) I like 1. a lot We need all her lines to feel like they go with that. re-recording to get great lines is fine. We'll use Kilowatt.
+114. (typed) /gamegen:gamegen --fix all But you can hold individual issues to ask me about if anything is unclear.
+   - #4: Sliding crouch (https://github.com/zeveck/down-with-the-dead/issues/4)
+   - #5: Some people's faces are cut off (https://github.com/zeveck/down-with-the-dead/issues/5)
+   - #6: Leaf blower (https://github.com/zeveck/down-with-the-dead/issues/6)
+   - #7: Map confusing (https://github.com/zeveck/down-with-the-dead/issues/7)
+   - #8: Items respawn too often (https://github.com/zeveck/down-with-the-dead/issues/8)
+   - #9: Snacks (https://github.com/zeveck/down-with-the-dead/issues/9)
+   - #10: Gun shots look wrong from the vent (https://github.com/zeveck/down-with-the-dead/issues/10)
+   - #11: Snacks (https://github.com/zeveck/down-with-the-dead/issues/11)
+   - #12: Running zombies get "too close" (https://github.com/zeveck/down-with-the-dead/issues/12)
+   - #13: Workshop (https://github.com/zeveck/down-with-the-dead/issues/13)
+   - #14: Explosive barrels should respawn (https://github.com/zeveck/down-with-the-dead/issues/14)
+   - #15: Overload (https://github.com/zeveck/down-with-the-dead/issues/15)
+   - #16: Van between lives (https://github.com/zeveck/down-with-the-dead/issues/16)
+   - #17: Elevator shafts shouldn't hurt you (https://github.com/zeveck/down-with-the-dead/issues/17)
+   - #18: NickNick (https://github.com/zeveck/down-with-the-dead/issues/18)
+   - #19: Vesper: remove the UV lamps; her weakness becomes no healing from snacks and medkits (https://github.com/zeveck/down-with-the-dead/issues/19)
+   - #20: Dead zombies lie as their standing sprite turned 90° — looks wrong, worst for crawlers and big ones (https://github.com/zeveck/down-with-the-dead/issues/20)
+115. (typed, about #8: "did you see items reappear while the same survivor went back and forth?") I thought I observed #2. If it seems I'm mistaken, check, and if so you can close this for now. / I meant, your 2 to #8.
 
 ## Settings
 
@@ -210,3 +229,6 @@ After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bu
   - Not checked: nobody has listened to the audio (levels, lengths and pitch were measured; the words were not verified by ear). A physical controller wasn't tried on the new screens.
   - Handoffs: .gamegen/handoff/getaway-a.md, getaway-b.md, getaway-art.md, getaway-audio.md.
 - [x] Published 2026-12-04 (requests 106-113: #3 and #2): d5798bf pushed, deploy passed first try; live game checked at 1280x720 and 844x390 (title, Roof with Kilowatt's fragment, Convoy board), new files load, no console errors; issues #2 and #3 closed by the push. GitHub preview image is set. Gallery card unchanged (same title, tagline and picture).
+- [x] Fix all (requests 114-115), 2026-12-06: #8 not reproduced (same-survivor check over 12 routes, 4,320 checks) and closed with a note, as allowed; #4-#7, #9-#20 fixed, one commit each (4b6511c..7e8a928): crouch-walk, whole faces, nail gun for the leaf blower and no weapon pile-ups, map you-are-here and elevator icons, Roof vending machine (5 supplies a half heart), vent shots + ambushers, snacks about one a floor (every snack counts), runners half a heart and back off, Workshop says whose weapon, drums back every visit + grenades (G / . / d-pad up / touch button), Overload first-time warning, no Convoy board between lives (stow card), shaft drops safe, secret heroes met once, Vesper: UV lamps removed and no healing from snacks/medkits, lying-dead frames. Review: playtester (Sonnet) + bug hunter, 12 fixes (33dad1b, f999289, 6c8f790); polish pass (Sonnet), 11 fixes (88bf3e8, ca18deb) + nail gun redrawn (4a94c72). Old in-progress towers: saves get genV 2; older ones restore with room ids clamped (no compat layer beyond that). Art/sound $5.01 of $20 (ASSETS.md).
+  - Proof: gen-check 1000 seeds per height PASS (fingerprint baselines re-written deliberately for #11/#19/#6), save-roundtrip, parts-check 11162/0, newcomer, respawn, arsenal-soak, mob-soak 13094/0, drum-check, balance PASS; traversals re-found for the regenerated towers (724 cases, uv-lab gone) and replayed twice in the browser, 0 failed (replay-log-fixall.txt); a Low-rise won by real keys, seed 555, 4 lives, 14.0 min, 1 of 2 vehicles, 8 people (route-run-fixall-seed555-WON.txt); tours at 1280x720, 844x390 and 667x375 touch, 0 console errors.
+  - Not checked: audio by ear; a physical controller; a boss's lying body in play (frames checked on a contact sheet).
