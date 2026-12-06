@@ -22,6 +22,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the history, for the next step
+      # Pages' ETag and Last-Modified come from each file's date, and a fresh
+      # checkout dates every file now, so every deploy looked like a change to
+      # every file. Date each file by the last commit that changed it instead:
+      # the service worker's update (sw.js) then downloads only files that
+      # really changed (it asks with the old copy's ETag and keeps it on a 304).
+      - name: Date files by their last commit
+        run: |
+          git -c core.quotepath=off log --first-parent -m --format='T %ct' --name-only -- game | awk '/^T /{t=$2; next} NF && !($0 in seen) {seen[$0]=1; print t "\t" $0}' |
+            while IFS=$'\t' read -r t f; do if [ -f "$f" ]; then touch -d "@$t" "$f"; fi; done
       # Only the game folder is published. Stamp the service worker with this
       # version, the build time (Settings > App shows it as the version's
       # date) and the list of files to cache.

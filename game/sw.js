@@ -14,9 +14,43 @@ const FILES = [/*__FILES__*/];
 const PREFIX = 'down-with-the-dead-';            // replace with the game's slug
 const CACHE = PREFIX + VERSION;
 
+// Install: the page registers this worker only once the game is up and floor
+// 1's sounds are in (src/pwa.js), so most files are already in the browser's
+// HTTP cache.
+// - First install (no older copy here): every file through the HTTP cache, so
+//   what the page downloaded is reused and only the rest is fetched.
+// - An update (an older down-with-the-dead- copy): each file is asked for with
+//   the old copy's ETag / Last-Modified. 304: unchanged, the old copy goes
+//   into the new cache. Anything else comes fresh from the server (never the
+//   HTTP cache), so a new version can't mix in an old file.
+// Any file that can't be fetched fails the install, and the half-filled new
+// cache is deleted (as cache.addAll did).
+const AT_ONCE = 6;
+async function fill() {
+  const olds = (await caches.keys()).filter(k => k.startsWith(PREFIX) && k !== CACHE).reverse(); // the newest first
+  const oldCaches = await Promise.all(olds.map(k => caches.open(k)));
+  const cache = await caches.open(CACHE);
+  const one = async url => {
+    let prev = null;
+    for (const c of oldCaches) if ((prev = await c.match(url))) break;
+    const tag = prev && prev.headers.get('ETag'), mod = prev && prev.headers.get('Last-Modified');
+    let res;
+    if (tag || mod) {
+      const headers = tag ? { 'If-None-Match': tag } : { 'If-Modified-Since': mod };
+      res = await fetch(url, { headers, cache: 'no-store' });
+      if (res.status === 304) return cache.put(url, prev);
+    } else res = await fetch(url, { cache: olds.length ? 'no-cache' : 'default' });
+    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    return cache.put(url, res);
+  };
+  const list = ['./', ...FILES];
+  let next = 0, stop = false;
+  const worker = async () => { try { while (next < list.length && !stop) await one(list[next++]); } catch (e) { stop = true; throw e; } };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE)
-    .then(cache => cache.addAll(['./', ...FILES].map(url => new Request(url, { cache: 'reload' })))));
+  event.waitUntil(fill().catch(async e => { await caches.delete(CACHE); throw e; }));
 });
 
 self.addEventListener('message', event => {
