@@ -9,7 +9,7 @@ import { Board, pointer, drawPanel, drawButton, psShape, tapH, touchUI, TAP } fr
 import { audio } from '../audio.js';
 import { backdrop } from './front.js';
 
-const ORDER = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special', 'swap', 'overload', 'map', 'hints', 'mute', 'pause'];
+const ORDER = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special', 'swap', 'grenade', 'overload', 'map', 'hints', 'mute', 'pause'];
 const NAME = (a) => BINDINGS[a].name;
 const PS = ['✕', '○', '□', '△'];
 const MODIFIERS = ['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight'];

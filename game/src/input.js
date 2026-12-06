@@ -8,7 +8,7 @@
 // Gameplay keys and buttons come from the player's bindings (controls.js,
 // gamegen's references/controls.md; Settings > Controls). Menus keep their
 // own fixed keys (arrows/WASD, Enter/Space, Esc) and read them directly.
-export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'swap', 'overload', 'map', 'pause', 'mute', 'hints', 'confirm', 'back', 'tabL', 'tabR', 'navU', 'navD', 'navL', 'navR'];
+export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'kick', 'special', 'use', 'swap', 'grenade', 'overload', 'map', 'pause', 'mute', 'hints', 'confirm', 'back', 'tabL', 'tabR', 'navU', 'navD', 'navL', 'navR'];
 
 // Both layouts on by default: slot 0 is the WASD layout, slot 1 the Arrows one.
 export const BINDINGS = {
@@ -22,6 +22,8 @@ export const BINDINGS = {
   special: { name: 'Special', keys: ['KeyL', 'KeyV'], pad: [3] },
   // the Arsenal: found weapon <-> own gun (pad: R3, or a tap of L1, see readPad)
   swap: { name: 'Swap weapon', keys: ['KeyQ', 'Slash'], pad: [11] },
+  // issue #14: throw a grenade (pad: L3, the one button nothing used)
+  grenade: { name: 'Grenade', keys: ['KeyG', 'Period'], pad: [10] },
   overload: { name: 'Overload (hold)', keys: ['KeyB'], pad: [4] },
   map: { name: 'Map', keys: ['Tab', 'KeyN'], pad: [8] },
   hints: { name: 'Show controls', keys: ['KeyH'], pad: [] },
@@ -30,7 +32,7 @@ export const BINDINGS = {
 };
 // held movement: never blocked by a boss card, the hero card or a floor change
 export const MOVES = ['left', 'right'];
-export const LAYOUT_ACTIONS = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special', 'swap'];
+export const LAYOUT_ACTIONS = ['left', 'right', 'use', 'down', 'jump', 'fire', 'kick', 'special', 'swap', 'grenade'];
 // Swap weapon came after players had saved their own keys: a key or button they
 // already gave to another action stays theirs (Swap keeps whatever is left), so
 // the saved choices aren't thrown away as a clash.
@@ -41,6 +43,13 @@ try {
     BINDINGS.swap.keys = BINDINGS.swap.keys.filter((k) => !usedK.has(k));
     BINDINGS.swap.pad = BINDINGS.swap.pad.filter((p) => !usedP.has(p));
     if (!BINDINGS.swap.keys.length) BINDINGS.swap.keys = ['KeyG'].filter((k) => !usedK.has(k));
+  }
+  // Grenade (issue #14) came later still: the same rule, so saved choices stay
+  if (Object.keys(saved).length && !saved.grenade) {
+    const usedK = new Set([...Object.values(saved).flatMap((b) => b.keys || []), ...BINDINGS.swap.keys]), usedP = new Set([...Object.values(saved).flatMap((b) => b.pad || []), ...BINDINGS.swap.pad]);
+    BINDINGS.grenade.keys = BINDINGS.grenade.keys.filter((k) => !usedK.has(k));
+    BINDINGS.grenade.pad = BINDINGS.grenade.pad.filter((p) => !usedP.has(p));
+    if (!BINDINGS.grenade.keys.length) BINDINGS.grenade.keys = ['KeyF', 'KeyR', 'KeyT'].filter((k) => !usedK.has(k)).slice(0, 1);
   }
 } catch {}
 export const controls = (typeof window !== 'undefined' && window.gameControls)
@@ -387,7 +396,7 @@ function update(dt) {
 // key cap and list asks here, and keys come from the live bindings.
 const FIXED = {
   keyboard: { confirm: 'Enter', back: 'Esc', tabL: 'Q', tabR: 'E', pause: 'Esc' },
-  touch: { use: 'Use', swap: 'tap the weapon', kick: 'Kick', fire: 'Fire', jump: 'Jump', down: 'stick down', up: 'stick up', special: 'Special', overload: 'Pause > Overload', map: 'Map', pause: 'Pause', move: 'stick', confirm: 'Tap', back: 'Back', tabL: '<', tabR: '>', hints: 'Settings', mute: 'Pause menu' },
+  touch: { use: 'Use', swap: 'tap the weapon', grenade: 'Grenade', kick: 'Kick', fire: 'Fire', jump: 'Jump', down: 'stick down', up: 'stick up', special: 'Special', overload: 'Pause > Overload', map: 'Map', pause: 'Pause', move: 'stick', confirm: 'Tap', back: 'Back', tabL: '<', tabR: '>', hints: 'Settings', mute: 'Pause menu' },
 };
 // Pad button names by family and standard index.
 const PADN = {

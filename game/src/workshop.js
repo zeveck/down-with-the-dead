@@ -3,6 +3,7 @@
 // Prices (the way back, with kill pay; checked by tools/balance.mjs): a beaten
 // Short tower buys 5 or 6; everything costs ~3,370, about a beaten Tall tower
 // plus 2-3 Skyscraper tries; the next cheapest is never past a Short run.
+import { GRENADE_MAX, GRENADE_COST } from './crew.js';
 export const HERO_INFO = {
   deuce: { name: 'Deuce', hearts: 4, sig: 'Dual pistols', alt: 'Twin hand cannons', altText: 'Slow, heavy, pierces one', special: 'Roll', specialText: 'Dodge through enemies, untouchable (3 s)', bio: 'Cocky ex-stuntman. Brown leather jacket, quiff.', takedown: 'Heel drop', takedownText: 'a flip into a heel-drop', role: 'Ex-stuntman', voice: 'm' },
   mags: { name: 'Mags', hearts: 5, sig: 'Pump shotgun', alt: 'Double-barrel', altText: 'Two-shot burst, wider spread', special: 'Slam', specialText: 'Shoulder charge that breaks doors (6 s)', bio: 'Building maintenance chief. Orange overalls, tool belt.', takedown: 'Wrench', takedownText: 'a pipe-wrench clonk', role: 'Maintenance chief', voice: 'f' },
@@ -32,10 +33,13 @@ export const CATALOGUE = [
   { id: 'kit-heart', tab: 'Kit', kit: 'heart', cost: 340, icon: 'kit-heart', name: 'Extra heart', text: '+1 heart for every hero.' },
   { id: 'kit-medkit', tab: 'Kit', kit: 'medkit', cost: 100, icon: 'kit-medkit', name: 'Medkit', text: 'Every life starts with a medkit.' },
   { id: 'kit-fourth', tab: 'Kit', kit: 'fourth', cost: 450, icon: 'kit-fourth', name: 'Fourth survivor', text: 'Towers start with 4 survivors, not 3.' },
+  // issue #14: bought again and again, one at a time, for the survivor picked on the Roof (up to 3 each)
+  { id: 'kit-grenade', tab: 'Kit', consumable: 'grenade', cost: GRENADE_COST, icon: 'kit-grenade', name: 'Grenade', text: `One hand grenade for the survivor picked on the Roof (they carry up to ${GRENADE_MAX}). Throw it with its button; it blows like Kaboom's.` },
 ];
 
 export function owned(slot, it) {
   const u = slot.unlocks;
+  if (it.consumable) return false;
   if (it.tab === 'Weapons') return u.weapons.includes(it.hero);
   if (it.tab === 'Crew') return u.crew.includes(it.hero);
   if (it.tab === 'Sensors') return u.sensor >= it.level;
@@ -46,14 +50,20 @@ export function owned(slot, it) {
 // shown at all (secret heroes' weapons once found)
 export function visible(slot, it) { return !it.needs || !!slot.found[it.needs]; }
 // why it can't be bought yet (null when it can)
-export function blocker(slot, it, wallet) {
+export function blocker(slot, it, wallet, who = null) {
+  if (it.consumable) { // a grenade: for the survivor picked on the Roof
+    if (!who) return 'Pick a survivor on the Roof';
+    if ((who.grenades || 0) >= GRENADE_MAX) return `${who.name} carries ${GRENADE_MAX}`;
+    return wallet < it.cost ? `Need ${it.cost - wallet} more` : null;
+  }
   if (owned(slot, it)) return 'Owned';
   if ((it.tab === 'Sensors' || it.tab === 'Overload') && it.level > (it.tab === 'Sensors' ? slot.unlocks.sensor : slot.unlocks.overload) + 1) return 'Buy the one before first';
   if (wallet < it.cost) return `Need ${it.cost - wallet} more`;
   return null;
 }
-export function buy(slot, it) {
+export function buy(slot, it, who = null) {
   const u = slot.unlocks;
+  if (it.consumable) { if (who) who.grenades = Math.min(GRENADE_MAX, (who.grenades || 0) + 1); slot.supplies -= it.cost; return; }
   if (it.tab === 'Weapons') u.weapons.push(it.hero);
   else if (it.tab === 'Crew') u.crew.push(it.hero);
   else if (it.tab === 'Sensors') u.sensor = it.level;
@@ -64,9 +74,9 @@ export function buy(slot, it) {
 // The cheapest thing that could be bought next (visible, not owned, its
 // predecessor owned): the Workshop's "Next:" line, and tools/balance.mjs.
 export function nextBuy(slot) {
-  return CATALOGUE.filter((it) => visible(slot, it) && !owned(slot, it) && !(blocker(slot, it, Infinity))).sort((a, b) => a.cost - b.cost)[0] || null;
+  return CATALOGUE.filter((it) => !it.consumable && visible(slot, it) && !owned(slot, it) && !(blocker(slot, it, Infinity))).sort((a, b) => a.cost - b.cost)[0] || null;
 }
-export const affordable = (slot) => CATALOGUE.some((it) => visible(slot, it) && !blocker(slot, it, slot.supplies));
+export const affordable = (slot) => CATALOGUE.some((it) => !it.consumable && visible(slot, it) && !blocker(slot, it, slot.supplies));
 // heroes this slot can start with
 export function unlockedHeroes(slot) {
   const out = ['deuce', 'mags', 'whisper', ...slot.unlocks.crew];

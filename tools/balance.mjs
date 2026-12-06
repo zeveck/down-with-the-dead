@@ -171,13 +171,13 @@ for (const kf of KF) {
     sl.supplies += T[i]; sl.found.unit9 = sl.found.vesper = true; // the secret heroes turn up on the way
     shop(sl); worst = Math.max(worst, nextBuy(sl)?.cost || 0);
     let k = 0;
-    while (CATALOGUE.some((c) => !owned(sl, c)) && k < 20) { sl.supplies += K[(i + k * 7) % K.length]; shop(sl); worst = Math.max(worst, nextBuy(sl)?.cost || 0); k++; }
+    while (CATALOGUE.some((c) => !c.consumable && !owned(sl, c)) && k < 20) { sl.supplies += K[(i + k * 7) % K.length]; shop(sl); worst = Math.max(worst, nextBuy(sl)?.cost || 0); k++; }
     tries.push(k); worstNext.push(worst);
   }
   out[kf] = { S, T, K, buys, tries, worstNext, partsS };
 }
 
-const total = CATALOGUE.reduce((a, c) => a + c.cost, 0);
+const total = CATALOGUE.filter((c) => !c.consumable).reduce((a, c) => a + c.cost, 0);
 const line = (name, a) => `${name.padEnd(22)} median ${String(med(a)).padStart(5)}   10%-90% ${pct(a, 0.1)}-${pct(a, 0.9)}`;
 console.log(`balance.mjs: ${N} seeds a height and kill fraction; convoy pay +${VEHICLE_PAY} a vehicle, +${RADIO_PAY} a spent radio (parts found ${TAKE_PART}, radios tuned ${TUNE_P}); prices total ${total}; win bonus ${winBonus(25)}/${winBonus(50)}/${winBonus(100)}`);
 for (const kf of KF) {
@@ -195,6 +195,13 @@ for (const kf of KF) {
 const o = out[0.55], fails = [];
 if (med(o.buys) < 5 || med(o.buys) > 6) fails.push(`a beaten Short buys ${med(o.buys)} (want 5-6)`);
 if (med(o.tries) < 2 || med(o.tries) > 3) fails.push(`everything takes a beaten Short, a beaten Tall and ${med(o.tries)} Skyscraper tries (want 2-3)`);
+// issue #14: a grenade (bought one at a time, not part of "everything") costs a fair share of a run: more than the
+// most kill pay one blast can bring (4 kills in a chain: 4 x 1 x 1.5 = 6), at most a twentieth of a median beaten Short
+{
+  const g = CATALOGUE.find((c) => c.consumable === 'grenade'), share = g.cost / med(o.S);
+  console.log(`Grenade: ${g.cost} supplies = ${(100 * share).toFixed(1)}% of a median beaten Short (${med(o.S)}); a full carry of 3 = ${g.cost * 3}`);
+  if (g.cost <= 6 || share > 0.05) fails.push(`a grenade costs ${g.cost} (${(100 * share).toFixed(1)}% of a Short run): want more than 6 and at most 5%`);
+}
 if (Math.max(...o.worstNext) > med(o.S)) fails.push(`the next cheapest item reaches ${Math.max(...o.worstNext)}, past a median Short run (${med(o.S)})`);
 console.log('\nTargets (kill fraction 0.55): beaten Short buys 5-6; everything = Short + Tall + 2-3 Skyscraper tries; next cheapest <= median Short run');
 if (fails.length) { console.log('FAIL'); for (const f of fails) console.log('  ' + f); process.exit(1); }

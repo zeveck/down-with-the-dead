@@ -1016,6 +1016,7 @@ export class Fx {
       else x0 = x + W + 4;
     }
     for (const k of h.keys) bits.push([k === 'keycard' ? 'KEYCARD' : 'VAULT KEY', PAL.yellow]);
+    if (h.grenades > 0) bits.push([`GRENADE x${h.grenades}`, PAL.orange]); // issue #14 (G / its button throws one)
     if (h.charges !== null) bits.push([`CHARGES ${h.charges}`, h.charges ? PAL.orange : PAL.grey]);
     if (h.patchUsed !== null) bits.push([h.patchUsed ? 'PATCHED' : 'PATCH READY', h.patchUsed ? PAL.grey : PAL.green]);
     if (h.medkit) bits.push(['MEDKIT', PAL.green]);

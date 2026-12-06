@@ -8,6 +8,7 @@
 // per trigger, burstGap s apart), lob (a grenade arc: fuse s, blast r),
 // cluster (splits into 3 small blasts), melee (reach px), chain (arc jumps),
 // homing (bats), heal (half-hearts per kill), sfx (sound id).
+import { hash } from './rng.js';
 export const WEAPONS = {
   pistols: { name: 'Dual pistols', cd: 0.14, dmg: 1, speed: 380, range: 230, pellets: 1, spread: 0, knock: 40, silent: false, shake: 0.6, alternate: true, auto: true, sfx: 'pistol-dual' },
   cannons: { name: 'Twin hand cannons', cd: 0.42, dmg: 2, speed: 400, range: 240, pellets: 1, spread: 0, knock: 110, silent: false, shake: 1.8, alternate: true, auto: true, pierce: 1, sfx: 'hand-cannon' },
@@ -95,6 +96,11 @@ export const HEROES = {
 
 export const STARTING_CREW = ['deuce', 'mags', 'whisper'];
 export const SECRET = ['nick', 'unit9', 'vesper'];
+// Issue #14: hand grenades, carried by a crew member (saved with them, dropped on death like keys)
+export const GRENADE_MAX = 3;
+export const GRENADE_COST = 30;          // the Workshop's price for one (tools/balance.mjs)
+export const CRATE_GRENADE = 0.15;      // the share of supply crates that hold one too
+export const crateGrenade = (seed, id) => (hash(seed >>> 0, 'grenade', String(id)) % 1000) / 1000 < CRATE_GRENADE;
 export const SPECIAL_NAMES = { roll: 'Roll', slam: 'Slam', smoke: 'Smoke', breach: 'Breach', patch: 'Patch up', elbow: 'Elbow drop', shield: 'Overcharge', mist: 'Mist dash' };
 
 // Between-run progress the game reads (the Workshop / slot code sets it:

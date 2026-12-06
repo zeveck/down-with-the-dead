@@ -215,7 +215,7 @@ export class Tower {
     const d = this.delta(floor);
     d.deaths.push({ crewId: c.id, roomId, x: Math.round(x), killer });
     const parts = carriedBy(c).slice();
-    const drops = [...c.keys.map((k) => ({ kind: 'key', type: k })), ...(c.heavy && c.heavy.ammo > 0 ? [{ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }] : []), ...parts.map((id) => ({ kind: 'part', id }))];
+    const drops = [...c.keys.map((k) => ({ kind: 'key', type: k })), ...(c.grenades > 0 ? [{ kind: 'grenade', n: c.grenades }] : []), ...(c.heavy && c.heavy.ammo > 0 ? [{ kind: 'heavy', type: c.heavy.type, ammo: c.heavy.ammo }] : []), ...parts.map((id) => ({ kind: 'part', id }))];
     const wreck = overload || HEROES[c.hero].robot;
     // the body rises clear of the stairs, lifts and grates (never on the next one's way in)
     let rise = riseSpot(this.fd(floor), roomId, x);
@@ -229,7 +229,7 @@ export class Tower {
         if (sp.roomId !== ar) { rise = sp; break; }
       }
     }
-    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, ...(c.look ? { look: c.look } : {}), roomId: rise.roomId, x: Math.round(rise.x), keys: c.keys.slice(), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, ...(parts.length ? { parts } : {}), dead: false, seen: false });
+    if (!wreck) d.risen.push({ id: `risen-${c.id}`, crewId: c.id, hero: c.hero, name: c.name, ...(c.look ? { look: c.look } : {}), roomId: rise.roomId, x: Math.round(rise.x), keys: c.keys.slice(), ...(c.grenades > 0 ? { grenades: c.grenades } : {}), heavy: c.heavy && c.heavy.ammo > 0 ? { ...c.heavy } : null, ...(parts.length ? { parts } : {}), dead: false, seen: false });
     else {
       // a wreck's or an Overload's drops: the one rule for every death drop (convoy.dropSpot)
       const at = dropSpot(fdx, roomId, x);
@@ -238,7 +238,7 @@ export class Tower {
     // a part moved by a death (on a body, dropped): the black box saw it
     moved(this);
     for (const id of parts) learn(this, id, 3);
-    c.keys = []; c.heavy = null; if (c.parts) c.parts = [];
+    c.keys = []; c.heavy = null; if (c.parts) c.parts = []; if (c.grenades) c.grenades = 0;
     if (floor === this.height) this.streetAttempts++;
     this.spare = { life: this.lifeNo + 1, floor }; // the next life finds this floor as it was left
     const rooms = this.newRooms ? this.newRooms.size : 0;

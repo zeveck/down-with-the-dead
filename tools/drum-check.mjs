@@ -153,5 +153,68 @@ for (const w of ['leaf-blower', 'fire-hose', 'saxophone']) {
   run(f, 120);
   check(d.tipped && d.x > x + 70 && d.state === 'ok', `${w} rolled the drum ${Math.round(d.x - x - 40)} px`);
 }
+// 8. issue #14: drums are back on every visit (a blown or rolled one too); grenades: thrown, a blast like
+// Kaboom's, from the crew member's count (max 3), found in some crates (seeded), carried by a risen body and dropped
+{
+  const { GRENADE_MAX, crateGrenade, CRATE_GRENADE } = await import('../game/src/crew.js');
+  const n = 4;
+  let f = floorAt(n);
+  const ids0 = f.drums.map((d) => d.id).sort().join();
+  check(f.drums.length > 0, `floor ${n} has drums (${f.drums.length})`);
+  f.lightDrum(f.drums[0], 0, 0); run(f, 120);
+  if (f.drums[0]) f.rollDrum(f.drums[0], 140);
+  run(f, 60);
+  f.captureDelta(); f.d.drums = f.d.drums || []; // (what play.js leaveFloor does next)
+  const blownNow = f.d.drums.length;
+  f.d.drums = []; f.d.drumAt = {};
+  T.syncSeen();
+  f = floorAt(n);
+  check(f.drums.map((d) => d.id).sort().join() === ids0 && f.drums.every((d) => !d.tipped), `drums back on the next visit (${blownNow} blown this visit; ${f.drums.length} standing again, none tipped)`);
+  // an old save with blown drums in its delta: back too
+  T.floors[n].drums = [ids0.split(',')[0]]; T.floors[n].drumAt = {};
+  f = floorAt(n);
+  check(f.drums.length === ids0.split(',').length, 'an old save\'s blown drum is back');
+  // a grenade
+  const z0 = bare(f, 0); f.drums.length = 0; void z0;
+  const x = openSpot(f); place(f, x, 1);
+  c.grenades = 2;
+  const zid = 'chk-z', z = f.makeZombie({ id: zid, type: 'shambler', x: x + 80, room: f.roomAt(x + 80), asleep: true, face: -1 });
+  f.zombies.push(z);
+  f.update({ held: (a) => a === 'grenade', pressed: (a) => a === 'grenade' });
+  check(c.grenades === 1 && f.grenades.length === 1, `G throws one (${c.grenades} left)`);
+  let bx = null; for (let i = 0; i < 120 && f.grenades.length; i++) { bx = f.grenades[0].x; f.update(none); }
+  run(f, 30);
+  check(!f.zombies.includes(z), `the blast killed a shambler (it blew at ${bx != null ? Math.round(bx - x) : '?'} px, a sleeping shambler at 80 px; hero hearts ${c.hearts})`);
+  c.grenades = 0; f.update({ held: (a) => a === 'grenade', pressed: (a) => a === 'grenade' });
+  check(f.grenades.length === 0, 'none carried: nothing thrown');
+  // crates: about CRATE_GRENADE of them hold one, the same every time
+  let crates = 0, with1 = 0;
+  for (let s = 1; s <= 40; s++) for (const fd of new Tower({ seed: s * 31, height: 25, templates, handFloors }).gen.floors) for (const l of (fd && fd.loot) || []) if (l.kind === 'crate') { crates++; if (crateGrenade(s * 31, l.id)) with1++; }
+  check(Math.abs(with1 / crates - CRATE_GRENADE) < 0.04, `${with1} of ${crates} crates hold a grenade (${(100 * with1 / crates).toFixed(1)}%)`);
+  // a crate with one: +1 (never past GRENADE_MAX)
+  const Tg = new Tower({ seed: 555, height: 25, templates, handFloors }); Tg.sendOut(Tg.crew[0].id); const cg = Tg.crew[0];
+  let got = null;
+  for (let k = 2; k < 24 && !got; k++) { const fd = Tg.fd(k); const l = fd.loot.find((q) => q.kind === 'crate' && crateGrenade(Tg.seed, q.id)); if (l) got = { k, l }; }
+  if (got) {
+    Tg.reachFloor(got.k);
+    const g = new Floor(Tg.fd(got.k), Tg.delta(got.k), { seed: Tg.seed, lifeNo: Tg.lifeNo, crew: cg, heroDef: HEROES[cg.hero], map: Tg.mapOf(got.k), entryX: Tg.fd(got.k).arrivalX, entryKind: 'stairs', god: true, tower: Tg, kit: {} });
+    cg.grenades = GRENADE_MAX - 1;
+    g.doUse({ k: 'loot', l: g.loot.find((q) => q.id === got.l.id) });
+    check(cg.grenades === GRENADE_MAX, `a crate with a grenade: ${cg.grenades}/${GRENADE_MAX}`);
+    // death: the risen body carries them; killed, it drops them; picked up again
+    Tg.death({ floor: got.k, roomId: 1, x: Tg.fd(got.k).rooms[1].x0 + 40, killer: 'test' });
+    const rz = Tg.floors[got.k].risen.at(-1);
+    check(rz.grenades === GRENADE_MAX && !cg.grenades, `the risen body carries ${rz.grenades}`);
+    Tg.sendOut(Tg.crew[1].id); const c2 = Tg.crew[1];
+    const h = new Floor(Tg.fd(got.k), Tg.delta(got.k), { seed: Tg.seed, lifeNo: Tg.lifeNo, crew: c2, heroDef: HEROES[c2.hero], map: Tg.mapOf(got.k), entryX: Tg.fd(got.k).arrivalX, entryKind: 'stairs', god: true, tower: Tg, kit: {} });
+    const rzz = h.zombies.find((q) => q.risenOf === rz) || h.zombies.find((q) => q.id === rz.id);
+    h.killZombie(rzz, 'shot', 1);
+    const it = h.items.find((q) => q.kind === 'grenade');
+    check(!!it && it.n === GRENADE_MAX, `killed, it drops its ${it ? it.n : 0} grenades`);
+    if (it) { h.takeItem(it); check(c2.grenades === GRENADE_MAX, `picked up: ${c2.grenades}`); }
+    const s1 = JSON.parse(JSON.stringify(Tg.serialise()));
+    check(Tower.restore(s1, templates, handFloors).crewById(c2.id).grenades === GRENADE_MAX, 'saved with the crew member');
+  } else check(false, 'no crate with a grenade on seed 555');
+}
 console.log(fails ? `${fails} FAILED` : 'PASS: rolling drums');
 process.exit(fails ? 1 : 0);

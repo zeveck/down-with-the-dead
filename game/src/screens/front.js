@@ -464,15 +464,15 @@ export class HowToScreen {
     if (fam === 'touch') return [
       ['Move', 'Left thumb: the stick'], ['Fire', 'The big button, right'], ['Jump, Kick, Special', 'In the row beside it'],
       ['Use', 'Shows what it will do'], ['Way up', 'Hold Use or the stick up'], ['Crouch / listen', 'Stick down (at a door)'],
-      ['Swap weapon', 'Tap the found weapon'], ['Overload (hold)', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
+      ['Swap weapon', 'Tap the found weapon'], ['Grenade', 'Its button, once you carry one'], ['Overload (hold)', 'Pause, then hold it'], ['Map / Pause', 'Top right'],
     ];
     if (fam === 'keyboard') return [
       ['Move', ['left', 'right']], ['Use', ['use']], ['Crouch / listen', ['down']], ['Jump', ['jump']], ['Fire', ['fire']], ['Kick / takedown', ['kick']],
-      ['Special', ['special']], ['Swap weapon', ['swap']], ['Overload (hold)', ['overload']], ['Map', ['map']], ['Show controls', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
+      ['Special', ['special']], ['Swap weapon', ['swap']], ['Grenade', ['grenade']], ['Overload (hold)', ['overload']], ['Map', ['map']], ['Show controls', ['hints']], ['Mute', ['mute']], ['Pause', ['pause']],
     ];
     return [
       ['Move', '{move}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick / takedown', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
-      ['Crouch / listen', 'hold {down}'], ['Way up', 'hold {use}'], ['Swap weapon', '{swap} / tap {overload}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
+      ['Crouch / listen', 'hold {down}'], ['Way up', 'hold {use}'], ['Swap weapon', '{swap} / tap {overload}'], ['Grenade', '{grenade}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
     ];
   }
   // The keyboard: the two layouts side by side, from the live bindings.
@@ -495,11 +495,10 @@ export class HowToScreen {
       const single = acts.every((a) => controls.keys(a).length === 1);
       if (single && p === 'Both') cap(k0, (c1 + c2) / 2); // B, M, H: the same in both
       else { cap(k0, c1); if (k1.every(Boolean)) cap(k1, c2); }
-      y += 12;
+      y += 11; // (11, not 12: Grenade made it 14 rows, issue #14)
     }
-    text('E and Space work too', cx + cw / 2, y, '#8a90a0', 'center');
-    text('Change keys in', cx + cw / 2, y + 9, '#8a90a0', 'center');
-    text('Settings > Controls', cx + cw / 2, y + 18, '#8a90a0', 'center');
+    text('E and Space work too', cx + cw / 2, y + 1, '#8a90a0', 'center');
+    text('Keys: Settings > Controls', cx + cw / 2, y + 10, '#8a90a0', 'center');
   }
   draw() {
     backdrop(this.under, 0.96); // the HUD's bright words must not ghost through

@@ -2532,6 +2532,27 @@
    ],
    "boardX": 104,
    "seats": 40
+  },
+  "common/grenade": {
+   "file": "items/common/grenade.png",
+   "size": [
+    9,
+    11
+   ],
+   "mount": "floor",
+   "anchor": [
+    4,
+    11
+   ],
+   "note": "issue #14: a hand grenade on the floor (a fallen survivor's)"
+  },
+  "common/grenade-icon": {
+   "file": "items/common/grenade-icon.png",
+   "size": [
+    8,
+    10
+   ],
+   "use": "HUD grenade count icon, Workshop card (issue #14)"
   }
  },
  "bg": {

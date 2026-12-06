@@ -84,7 +84,7 @@ export class PlayScreen {
   }
 
   // a held stream, the chainsaw or the mini-gun stops at the stairs (the next floor starts it again if fire is still held)
-  leaveFloor() { this.floor.releaseFire?.(); audio.stopLoops('arsenal-'); this.floor.captureDelta(); this.tower.syncSeen(); this.tower.stats.kills += this.floor.kills || 0; this.floor.kills = 0; }
+  leaveFloor() { this.floor.releaseFire?.(); audio.stopLoops('arsenal-'); this.floor.captureDelta(); this.floor.d.drums = []; this.floor.d.drumAt = {}; /* issue #14: the drums are back next visit */ this.tower.syncSeen(); this.tower.stats.kills += this.floor.kills || 0; this.floor.kills = 0; }
 
   toast(text, kind = 'info', life = null) {
     if (this.toasts.some((t) => t.text === text)) return;
@@ -632,9 +632,9 @@ export class PlayScreen {
   // The controls hint: a slim strip along the bottom from the live bindings.
   hintText(full) {
     const fam = input.family();
-    const carrying = !!this.floor?.crew?.heavy;
-    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold Use or stick up: way up', 'Use shows what it does', ...(carrying ? ['tap the weapon: swap'] : []), 'Overload: in Pause'];
-    const L = ['{move} move', '{use} use', '{down} crouch', '{jump} jump', '{fire} fire', ...(carrying ? ['{swap} swap'] : []), '{kick} kick', '{special} special', '{overload} overload'];
+    const carrying = !!this.floor?.crew?.heavy, nades = (this.floor?.crew?.grenades || 0) > 0; // issue #14: the grenade hint while carrying any
+    if (fam === 'touch') return ['Stick: move', 'stick down: crouch / listen', 'hold Use or stick up: way up', 'Use shows what it does', ...(carrying ? ['tap the weapon: swap'] : []), ...(nades ? ['Grenade: its button'] : []), 'Overload: in Pause'];
+    const L = ['{move} move', '{use} use', '{down} crouch', '{jump} jump', '{fire} fire', ...(carrying ? ['{swap} swap'] : []), ...(nades ? ['{grenade} grenade'] : []), '{kick} kick', '{special} special', '{overload} overload'];
     if (fam === 'keyboard') { if (full) L.push('{map} map'); L.push('{hints} show controls'); }
     else L.push('{map} map');
     return L;
@@ -692,6 +692,10 @@ export class PlayScreen {
     if (typeof document === 'undefined') return;
     const b = document.getElementById('btn-swap'), r = this.fx.swapRect;
     document.body.classList.toggle('has-found', !!r && !this.floor.hero.dead && this.app.screen === this);
+    // issue #14: the Grenade button, only while carrying any
+    const n = this.floor.crew?.grenades || 0, gb = document.getElementById('btn-grenade');
+    document.body.classList.toggle('has-grenade', n > 0 && !this.floor.hero.dead && this.app.screen === this);
+    if (gb && gb.lastChild && gb.lastChild.textContent !== String(n)) gb.lastChild.textContent = String(n);
     if (!b || !r) return;
     const cs = (x, y) => ({ x: ((x + (view.safeL || 0)) * view.scale + view.ox) / view.dpr, y: (y * view.scale + view.oy) / view.dpr });
     const a = cs(r.x, r.y), z = cs(r.x + r.w, r.y + r.h);

@@ -84,6 +84,7 @@ export const convoyMethods = {
     const at = dropSpot(this.fd, this.roomAt(z.x), z.x);
     for (const k of r.keys || []) this.dropItem({ kind: 'key', type: k }, at.x);
     if (r.heavy) this.dropItem({ kind: 'heavy', type: r.heavy.type, ammo: r.heavy.ammo }, at.x);
+    if (r.grenades > 0) { this.dropItem({ kind: 'grenade', n: r.grenades }, at.x); r.grenades = 0; } // issue #14
     const ids = (r.parts || []).slice();
     if (r.parts) r.parts = [];
     for (const id of ids) this.dropPart(id, at.x);

@@ -74,6 +74,11 @@
   #btn-swap.down { background: rgba(255,138,42,0.3); }
   body.has-found #btn-swap { display: block; }
   body.intro #touch #btn-swap { visibility: hidden; }
+  /* issue #14: a hand grenade: shows only while carrying any, above Fire */
+  #btn-grenade { display: none; width: 56px; height: 56px; right: calc(40px + env(safe-area-inset-right)); bottom: calc(116px + env(safe-area-inset-bottom)); font-size: 8px; flex-direction: column; border-color: rgba(255,138,42,0.7); }
+  #btn-grenade b { font-size: 13px; }
+  body.has-grenade #btn-grenade { display: flex; }
+  body.intro #touch #btn-grenade { visibility: hidden; }
   body.intro #touch #stick-zone, body.intro #touch #btn-fire, body.intro #touch #btn-jump, body.intro #touch #btn-kick, body.intro #touch #btn-special, body.intro #touch #btn-use, body.intro #touch #btn-map, body.intro #touch #btn-pause { visibility: hidden; }
   #btn-use span { font-size: 10px; max-width: 58px; text-align: center; line-height: 1.15; }
   #btn-use.long span { font-size: 8px; }
@@ -137,6 +142,7 @@
   <div class="tb" id="btn-special" data-act="special">Special</div>
   <div class="tb" id="btn-use" data-act="use,up" aria-label="Use"><span>Use</span></div>
   <div class="tb" id="btn-swap" data-act="swap" aria-label="Swap weapon"></div>
+  <div class="tb" id="btn-grenade" data-act="grenade" aria-label="Throw a grenade"><span>Grenade</span><b>0</b></div>
   <div class="tb" id="btn-pause" data-act="pause">||</div>
   <div class="tb" id="btn-map" data-act="map">Map</div>
 </div>

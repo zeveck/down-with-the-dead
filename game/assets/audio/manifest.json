@@ -1403,6 +1403,14 @@
    "duration": 0.798,
    "note": "tally hit: synth stab that rings out",
    "group": "getaway"
+  },
+  {
+   "id": "grenade-pickup",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/grenade-pickup.mp3",
+   "duration": 0.409,
+   "note": "issue #14: a grenade picked up (pin-ring / lever clink)"
   }
  ],
  "vo": [

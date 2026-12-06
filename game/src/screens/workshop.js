@@ -26,6 +26,8 @@ export class WorkshopScreen {
     this.board.onMove = (it) => { if (it?.cat) this.sel = it.cat; };
   }
   get slot() { return this.app.slot; }
+  // issue #14: who a grenade is for: the survivor picked on the Roof
+  who() { const T = this.app.tower; if (!T || T.fallen || T.won) return null; return this.under?.picked?.() || T.nextUp(); }
   get infoY() { return touchUI() ? 160 : 146; }
   list() { return CATALOGUE.filter((c) => c.tab === TABS[this.tab]); }
   setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.sel = null; this.board.focus = `tab${this.tab}`; audio.play('ui'); } // focus follows the tab (it fell back to the first tab, so Weapons looked picked too)
@@ -42,14 +44,15 @@ export class WorkshopScreen {
       out.push({ id: c.id, label: visible(this.slot, c) ? c.name : 'Secret', cat: c, x, y, w: cw, h: ch, act: () => { this.sel = c; this.board.setFocus('buy'); }, draw: (r, f, d) => this.drawCard(r, f, d), silent: false });
     });
     const s = this.sel || this.board.focused()?.cat || list[0];
-    const why = s ? (visible(this.slot, s) ? blocker(this.slot, s, this.app.wallet()) : 'Find this hero in a tower first') : 'Owned';
+    const why = s ? (visible(this.slot, s) ? blocker(this.slot, s, this.app.wallet(), this.who()) : 'Find this hero in a tower first') : 'Owned';
     out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: T ? this.infoY + 10 : 158, w: 100, h: tapH(18), disabled: !!why, act: () => this.purchase(s) });
     out.push({ id: 'back', label: 'Back', x: 10, y: T ? 268 - TAP() : 248, w: 70, h: tapH(16), act: () => this.back() });
     return out;
   }
   purchase(c) {
-    if (!c || blocker(this.slot, c, this.app.wallet())) return;
-    buy(this.slot, c);
+    if (!c || blocker(this.slot, c, this.app.wallet(), this.who())) return;
+    const who = this.who();
+    buy(this.slot, c, who);
     applyUnlocks(this.slot);
     // the Workshop's kit reaches the crew already on the roof
     const T = this.app.tower;
@@ -60,7 +63,7 @@ export class WorkshopScreen {
     if (T && c.tab === 'Weapons' && c.hero) for (const m of T.crew) if (m.hero === c.hero && m.status !== 'dead') { m.weapon = 'alt'; equipped = HERO_INFO[c.hero]?.name || equipped; }
     this.app.save();
     audio.sfx('workshop-buy', { vary: false });
-    this.flashT = 0.5; this.msg = { s: equipped ? `${c.name}: bought, and in ${equipped}'s hands!` : `${c.name}: bought!`, t: 3 };
+    this.flashT = 0.5; this.msg = { s: c.consumable && who ? `Grenade: ${who.name} carries ${who.grenades} of 3` : equipped ? `${c.name}: bought, and in ${equipped}'s hands!` : `${c.name}: bought!`, t: 3 };
     const r = this.board.get(c.id);
     if (r) for (let k = 0; k < 24; k++) this.sparks.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, vx: cr.range(-90, 90), vy: cr.range(-120, -20), life: cr.range(0.4, 0.9), c: cr.pick([PAL.yellow, PAL.white, PAL.orange]) });
     this.board.setFocus(c.id);
@@ -82,13 +85,13 @@ export class WorkshopScreen {
     rect(r.x, r.y, r.w, r.h, on ? '#3a2a1a' : 'rgba(10,13,22,0.85)');
     frame(r.x, r.y, r.w, r.h, f ? PAL.yellow : on ? PAL.orange : '#3a4258');
     if (on) rect(r.x + 1, r.y + r.h - 2, r.w - 2, 2, PAL.orange);
-    const n = CATALOGUE.filter((c) => c.tab === TABS[i] && visible(this.slot, c) && !blocker(this.slot, c, this.app.wallet())).length;
+    const n = CATALOGUE.filter((c) => c.tab === TABS[i] && visible(this.slot, c) && !blocker(this.slot, c, this.app.wallet(), this.who())).length;
     text(TABS[i], r.x + r.w / 2, r.y + Math.round(r.h / 2) - 3, on || f ? PAL.yellow : PAL.white, 'center', PAL.ink);
     if (n) { rect(r.x + r.w - 6, r.y - 2, 7, 7, PAL.ink); rect(r.x + r.w - 5, r.y - 1, 5, 5, PAL.green); }
   }
   drawCard(r, f, d) {
     const c = r.cat, vis = visible(this.slot, c), own = owned(this.slot, c);
-    const why = vis ? blocker(this.slot, c, this.app.wallet()) : 'secret';
+    const why = vis ? blocker(this.slot, c, this.app.wallet(), this.who()) : 'secret';
     const sel = this.sel === c;
     drawPanel(r.x, r.y + (d ? 1 : 0), r.w, r.h, own ? 0.7 : 0.95);
     if (f || sel) frame(r.x, r.y, r.w, r.h, f ? PAL.yellow : PAL.orange);
@@ -97,6 +100,7 @@ export class WorkshopScreen {
     rect(r.x + 4, r.y + 5, 28, 28, '#2a3248'); frame(r.x + 4, r.y + 5, 28, 28, '#46506c');
     rect(r.x + 5, r.y + 6, 26, 1, '#56607e');
     if (ic) img(vis ? lit(ic) : shade(ic), r.x + 6, r.y + 7);
+    else if (c.consumable) { const gi = item('common/grenade-icon'); if (gi?.img) { const g2 = ctx2d(); g2.save(); g2.imageSmoothingEnabled = false; g2.drawImage(gi.img, r.x + 10, r.y + 9, 16, 20); g2.restore(); } }
     // issue #13: a hero's alternate weapon says whose it is (their name over the weapon's) and wears their face bottom right
     const whose = c.tab === 'Weapons' && c.hero && vis;
     if (whose) ownerBadge(c.hero, r.x + r.w - 17, r.y + r.h - 17);
@@ -106,6 +110,7 @@ export class WorkshopScreen {
     if (whose) { text(`${HERO_INFO[c.hero].name}'s`, r.x + 34, r.y + 6, PAL.orange); nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 14 + k * 7, f ? PAL.yellow : PAL.white)); }
     else nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
     const coin = scIcon('coins');
+    if (c.consumable) { const w = this.who(); if (w) text(`${w.name} ${w.grenades || 0}/3`, r.x + 34, r.y + 22, PAL.orange); }
     if (own) text('OWNED', r.x + 34, r.y + 31, PAL.green);
     else if (!vis) text('Secret hero', r.x + 34, r.y + 31, '#7a8098');
     else { if (coin) img(coin, r.x + 31, r.y + 27); text(String(c.cost), r.x + 49, r.y + 31, why ? '#c86a5a' : PAL.green); }
@@ -137,7 +142,7 @@ export class WorkshopScreen {
       text(vis ? s.name : 'A secret hero\'s weapon', 18, 154 + dy, PAL.yellow);
       const desc = vis ? s.text : `Appears once you find ${HERO_INFO[s.hero]?.name} in a tower.`;
       wrap(desc, W - 150).slice(0, 2).forEach((l, k) => text(l, 18, 165 + dy + k * 9, PAL.white));
-      const why = vis ? blocker(this.slot, s, this.app.wallet()) : null;
+      const why = vis ? blocker(this.slot, s, this.app.wallet(), this.who()) : null;
       // issue #13: whose it is, said on the buy line, so nobody buys one not knowing
       const only = s.tab === 'Weapons' && s.hero && vis && !owned(this.slot, s) ? `For ${HERO_INFO[s.hero].name} only (and ${HERO_INFO[s.hero].name}-type newcomers)` : null;
       if (only) { ownerBadge(s.hero, W - 136, 152 + dy); }

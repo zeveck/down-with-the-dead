@@ -17,6 +17,7 @@ import { ARSENAL } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
 import { drumsMethods } from './drumsfloor.js';
+import { GRENADE_MAX, crateGrenade } from './crew.js';
 import { MOB_ZT, MOB_NAMES, drumX, ambushOf, AMBUSH_NEAR, AMBUSH_TELL, AMBUSH_RISE } from './mobs.js';
 import { respawn, respawnsActive, restockAmount, PAY, PAY_CHAIN_GAP, chainMult } from './respawn.js';
 import { identityFor, linesOf, voiceOf, lookOf } from './newcomers.js';
@@ -214,9 +215,11 @@ export class Floor {
         if (rwoke.has(q.id)) settle.push(z);
       }
     }
-    const blown = new Set(d.drums || []);
-    // a kicked drum lies where it stopped (drumAt), tipped on its side
-    const at = d.drumAt || {};
+    // issue #14: fuel drums are back on every visit (a blown one too), so a hidden room's wall can always be blown;
+    // what blew this visit is kept in the delta until the hero leaves (play.js leaveFloor clears it)
+    d.drums = []; d.drumAt = {};
+    const blown = new Set(d.drums);
+    const at = d.drumAt;
     this.drums = fd.drums.filter((q) => !blown.has(q.id)).map((q) => {
       const p = at[q.id];
       return { ...q, x: p ? p[0] : drumX(fd, q), y: p ? p[1] : ROOM_H, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0, vx: 0, vy: 0, tipped: !!p, rot: p ? 1 : 0, roll: 0 };
@@ -542,6 +545,7 @@ export class Floor {
       if (h.burst > 0) this.burstStep(dt);
       if (P('kick')) this.startKick();
       if (P('special')) this.special();
+      if (P('grenade')) this.throwGrenade();
     } else if (h.burst > 0) this.burstStep(dt);
     if (!H('fire') && (this.flameOn || this.loopOn || h.saw || h.spin)) this.releaseFire();
     this.updateUse(inp, dt);
@@ -924,7 +928,7 @@ export class Floor {
       const dist = Math.abs(l.x - h.x);
       if (dist < 12 && Math.abs(h.y - l.y) < 30) out.push({ k: 'loot', l, label: l.kind !== 'crate' && h.def.noFood ? 'Not for me' : l.kind === 'snack' ? 'Eat snack' : l.kind === 'medkit' ? 'Medkit' : 'Take supplies', d: dist });
     }
-    for (const it of this.items) if (near(it.x) && h.y > ROOM_H - 30) out.push({ k: 'item', it, label: it.kind === 'key' ? (it.type === 'keycard' ? 'Take keycard' : 'Take vault key') : this.foundLabel(it), d: Math.abs(it.x - h.x), tier: it.kind === 'heavy' ? ARSENAL[it.type]?.tier : null });
+    for (const it of this.items) if (near(it.x) && h.y > ROOM_H - 30) out.push({ k: 'item', it, label: it.kind === 'key' ? (it.type === 'keycard' ? 'Take keycard' : 'Take vault key') : it.kind === 'grenade' ? `Take grenade${(it.n || 1) > 1 ? 's' : ''}` : this.foundLabel(it), d: Math.abs(it.x - h.x), tier: it.kind === 'heavy' ? ARSENAL[it.type]?.tier : null });
     for (const t of this.traps) {
       const door = this.doors.find((d) => d.id === t.door);
       if (near(t.x, 10) && door && door.state === 'closed') out.push({ k: 'trapSwitch', t, door, label: 'Wall switch', d: Math.abs(t.x - h.x) });
@@ -1034,7 +1038,11 @@ export class Floor {
         if (l.kind !== 'crate' && h.def.noFood) { this.notForMe(l); break; }
         this.loot = this.loot.filter((q) => q !== l);
         if (l.restock) this.d.respawn.taken.push(l.id); else this.d.loot.push(l.id);
-        if (l.kind === 'crate') { this.request = { t: 'supplies', amount: l.amount }; this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: `+${l.amount} supplies` }); }
+        if (l.kind === 'crate') {
+          this.request = { t: 'supplies', amount: l.amount }; this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: `+${l.amount} supplies` });
+          // issue #14: some crates hold a grenade too (seeded by the crate)
+          if (crateGrenade(this.ctx.seed, l.id) && (c.grenades || 0) < GRENADE_MAX) { c.grenades = (c.grenades || 0) + 1; this.sfx('grenade-pickup'); this.emit({ t: 'pickup', x: l.x, y: l.y - 18, text: '+1 grenade' }); this.toast(`+1 grenade (${c.grenades}/${GRENADE_MAX})`, 'good'); }
+        }
         if (l.kind === 'snack') { this.request = { t: 'heal', amount: l.heal }; this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: 'Snack' }); }
         if (l.kind === 'medkit') { this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: 'Medkit' }); this.heal(4, 'Medkit'); }
         break;
@@ -1117,9 +1125,17 @@ export class Floor {
   takeItem(it) {
     const c = this.crew;
     if (it.kind === 'heavy') return this.takeFound(it); // a found weapon (arsenalfloor.js): a swap if one's carried
+    if (it.kind === 'grenade' && (c.grenades || 0) >= GRENADE_MAX) { this.toast(`You carry ${GRENADE_MAX} grenades already`, 'info'); return; }
     this.items = this.items.filter((q) => q !== it);
     if (it.dropped) this.d.items = this.d.items.filter((q) => q.id !== it.id);
     else this.d.loot.push(it.id);
+    if (it.kind === 'grenade') { // a fallen survivor's grenades
+      const n = Math.min(GRENADE_MAX - (c.grenades || 0), it.n || 1);
+      c.grenades = (c.grenades || 0) + n;
+      if (it.n > n) this.dropItem({ kind: 'grenade', n: it.n - n }, it.x);
+      this.sfx('grenade-pickup'); this.emit({ t: 'pickup', x: it.x, y: ROOM_H - 14, text: `+${n} grenade${n > 1 ? 's' : ''}` });
+      return;
+    }
     if (it.kind === 'key') {
       c.keys.push(it.type);
       this.sfx('keycard-beep');
@@ -1217,6 +1233,19 @@ export class Floor {
     h.lastRoom = ri;
   }
 
+  // Issue #14: a hand grenade (carried, up to GRENADE_MAX): the same arc and blast as
+  // Kaboom's launcher grenades, thrown a little softer
+  throwGrenade() {
+    const h = this.hero, c = this.crew;
+    if (!(c.grenades > 0)) { if (!this._noNadeT || this.t - this._noNadeT > 1.5) { this._noNadeT = this.t; this.toast('No grenades: buy them in the Workshop or find them in crates', 'info'); } return; }
+    if (h.state === 'vent') { this.toast('No room to throw in a vent', 'bad'); return; }
+    c.grenades--;
+    const x = this.muzzleX(h.x + h.face * 6, h.y - 18);
+    this.grenades.push({ x, y: h.y - 20, vx: h.face * 120, vy: -170, t: 1.2, r: 32, dmg: 3, cluster: 0, rest: false, thrown: true });
+    this.sfx('briefcase-whoosh', { rate: 1.2 });
+    this.emit({ t: 'grenadeThrow', x, y: h.y - 20, face: h.face, left: c.grenades });
+    this.noise(this.roomAt(h.x), 0, 'shot');
+  }
   // ------------------------------------------------------------ specials
   special() {
     const h = this.hero, c = this.crew;
@@ -1480,9 +1509,9 @@ export class Floor {
       z.risenOf.dead = true;
       // a risen survivor drops their keys, found weapon and vehicle parts, by the one rule for death drops
       const r = z.risenOf;
-      const hadParts = (r.parts || []).length;
+      const hadParts = (r.parts || []).length, hadNades = r.grenades > 0;
       this.dropGear(z, r);
-      if ((r.keys || []).length || r.heavy || hadParts) this.toast(`${r.name || 'Their'} gear dropped`, 'good');
+      if ((r.keys || []).length || r.heavy || hadParts || hadNades) this.toast(`${r.name || 'Their'} gear dropped`, 'good');
       r.keys = []; r.heavy = null; if (r.parts) r.parts = [];
     } else if (z.driftOf) z.driftOf.dead = true;
     else if (z.rsOf) this.rsDead(z);
@@ -2145,7 +2174,7 @@ export class Floor {
     const c = this.crew;
     return {
       heavy: this.foundInfo(),
-      keys: c.keys.slice(), charges: this.hero.def.special === 'breach' ? c.charges || 0 : null,
+      keys: c.keys.slice(), grenades: c.grenades || 0, charges: this.hero.def.special === 'breach' ? c.charges || 0 : null,
       patchUsed: this.hero.def.special === 'patch' ? c.patchFloor === this.n : null,
       siege: this.siegeInfo(), shield: this.hero.shield, medkit: !!c.medkit, boss: this.bossInfo(), burning: this.burnHero > 0,
       weapon: this.weapon().name, parts: this.convoyInfo().carried,
