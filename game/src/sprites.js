@@ -125,7 +125,7 @@ export function drawFrame(id, animName, fi, x, feetY, face = 1, o = {}) {
   const sheet = sheetOf(id, o.variant || 'base');
   if (!sheet) return false;
   const [fx, fy, fw, fh] = an.frames[Math.min(fi, an.frames.length - 1)];
-  const ax = an.anchorX ?? fw / 2, fr = def.feetRow + 1;
+  const ax = an.anchorX ?? fw / 2, fr = (an.floorRow ?? def.feetRow) + 1; // (a lying body's frame rests on its floorRow: issue #20)
   const g = ctx2d();
   const k = Math.max(1, Math.round(o.scale || 1));
   const plain = !o.sx && !o.sy && !o.rot && (o.alpha ?? 1) === 1 && k === 1;

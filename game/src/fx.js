@@ -728,9 +728,9 @@ export class Fx {
       if (c.oy >= 0) {
         c.oy = 0;
         if (Math.abs(c.vy) > 90) { c.vy = -c.vy * 0.3; c.vx *= 0.6; for (let k = 0; k < 3; k++) this.part(c.x, ROOM_H - 1, cr.range(-30, 30), cr.range(-40, -10), 0.3, '#b0a898', 1, 120); }
-        else { c.vy = 0; c.vx *= 0.82; if (!c.landed && (st !== 'fly' || Math.abs(c.vx) < 20)) { c.landed = true; c.rot = (Math.sign(c.rot) || 1) * Math.PI / 2; this.part(c.x, ROOM_H - 1, 0, 0, 3, '#5a1010', 2, 0, false, 1); } }
+        else { c.vy = 0; c.vx *= 0.82; if (!c.landed && (st !== 'fly' || Math.abs(c.vx) < 20)) { c.landed = true; c.landT = c.t; c.rot = (Math.sign(c.rot) || 1) * Math.PI / 2; this.part(c.x, ROOM_H - 1, 0, 0, 3, '#5a1010', 2, 0, false, 1); } }
       }
-      if (!c.landed && (st === 'crumple' || st === 'knees' || st === 'stagger' || st === 'backflop') && Math.abs(c.rot) >= Math.PI / 2) { c.rot = Math.sign(c.rot) * Math.PI / 2; c.landed = true; this.part(c.x, ROOM_H - 1, 0, 0, 3, '#5a1010', 2, 0, false, 1); }
+      if (!c.landed && (st === 'crumple' || st === 'knees' || st === 'stagger' || st === 'backflop') && Math.abs(c.rot) >= Math.PI / 2) { c.rot = Math.sign(c.rot) * Math.PI / 2; c.landed = true; c.landT = c.t; this.part(c.x, ROOM_H - 1, 0, 0, 3, '#5a1010', 2, 0, false, 1); }
     }
     for (const w of this.words) w.t += dt;
     this.words = this.words.filter((w) => w.t < w.life);
@@ -789,6 +789,16 @@ export class Fx {
       if (c.life < 1 && Math.floor(c.life * 12) % 2) continue;
       if (c.style === 'heap') { drawFrame(c.sprite, 'collapse', Math.min(2, Math.floor(c.t * 6)), X(c.x), Y(ROOM_H), c.face, {}); continue; }
       const o = { variant: c.flash > 0 ? 'white' : c.party ? 'party0' : c.variant || 'base', rot: c.rot, pivotY: 6 };
+      // issue #20: landed, a body lies as its own lying frame (style 'lie'), not its standing frame turned 90°;
+      // a thump into it (flattened a moment). Risen crew have no such frame: their own idle frame, laid down
+      // and flattened in code.
+      if (c.landed) {
+        const k = Math.min(1, (c.t - (c.landT ?? c.t)) / 0.14), sq = { sy: 0.78 + 0.22 * k, sx: 1.08 - 0.08 * k };
+        if (charDef(c.sprite)?.animations?.dead) { drawFrame(c.sprite, 'dead', 0, X(c.x), Y(ROOM_H), c.face, { variant: o.variant, ...(k < 1 ? sq : {}) }); continue; }
+        o.rot = (Math.sign(c.rot) || 1) * Math.PI / 2; o.sx = 0.7; o.pivotY = 4;
+        drawFrame(c.sprite, 'idle', 0, X(c.x), Y(ROOM_H) + 1, c.face, o);
+        continue;
+      }
       if (c.style === 'crumple' && !c.landed) { o.sy = Math.max(0.45, 1 - c.t * 1.6); o.rot = c.rot * 0.4; }
       if (c.sink) o.sy = 1 - c.sink * 0.35;
       drawFrame(c.sprite, 'idle', 0, X(c.x), Y(ROOM_H + c.oy) + (c.landed ? 2 : 0), c.face, o);

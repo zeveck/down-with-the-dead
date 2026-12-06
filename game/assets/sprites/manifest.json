@@ -5372,6 +5372,21 @@
      "fps": 8,
      "loop": false,
      "anchorX": 16
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       96,
+       40,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "floorRow": 13,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    }
   },
@@ -5446,6 +5461,21 @@
      "fps": 8,
      "loop": false,
      "anchorX": 20
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       96,
+       40,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "floorRow": 13,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    }
   },
@@ -5520,6 +5550,21 @@
      "fps": 8,
      "loop": false,
      "anchorX": 16
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       96,
+       40,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "floorRow": 13,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    }
   },
@@ -5594,6 +5639,21 @@
      "fps": 8,
      "loop": false,
      "anchorX": 16
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       96,
+       40,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "floorRow": 13,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    }
   },
@@ -5668,6 +5728,21 @@
      "fps": 8,
      "loop": false,
      "anchorX": 24
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       144,
+       56,
+       24
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 28,
+     "floorRow": 21,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    }
   },
@@ -5742,6 +5817,21 @@
      "fps": 8,
      "loop": false,
      "anchorX": 20
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       96,
+       40,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "floorRow": 13,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    }
   },
@@ -6482,6 +6572,21 @@
      "loop": false,
      "anchorX": 20,
      "note": "shield knocked up by a kick: hold ~1 s, front open"
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       128,
+       40,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "floorRow": 13,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    },
    "note": "shield is on the front (facing) side; the clear shield is glass-cyan"
@@ -6659,6 +6764,21 @@
      "loop": false,
      "anchorX": 20,
      "note": "briefcase throw: wind-up, release (projectile drawn in code; spawn at frame 1, from the raised hand ~ (anchorX+8, 6))"
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       96,
+       40,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "floorRow": 13,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    }
   },
@@ -6734,6 +6854,21 @@
      "loop": false,
      "anchorX": 20,
      "note": "push-off, glide (hold frame 1 while sliding); lay the wet patch behind"
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       96,
+       40,
+       16
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 20,
+     "floorRow": 13,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    }
   },
@@ -6808,6 +6943,21 @@
      "fps": 8,
      "loop": false,
      "anchorX": 12
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       48,
+       24,
+       12
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 12,
+     "floorRow": 9,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    },
    "note": "swarm crawler: the crawler raw takes downscaled at 0.6x of the crawler factor (no generation); 24x16, feetRow 13"
@@ -6904,6 +7054,21 @@
      "loop": false,
      "anchorX": 28,
      "note": "clap, welcome: summons party-goers"
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       224,
+       64,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 32,
+     "floorRow": 29,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    },
    "boss": true
@@ -6956,6 +7121,21 @@
      "loop": false,
      "anchorX": 28,
      "note": "point, bellow: sends office workers"
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       112,
+       64,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 32,
+     "floorRow": 29,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    },
    "boss": true,
@@ -7009,6 +7189,22 @@
      "loop": false,
      "anchorX": 32,
      "note": "swell, burst (one sac ruptures; spawn a bloater / goo from the underside on frame 1; goo spray is cut at the frame bottom)"
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       112,
+       64,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 32,
+     "floorRow": 29,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing",
+     "anchor": "floor"
     }
    },
    "boss": true,
@@ -7088,6 +7284,21 @@
      "loop": false,
      "anchorX": 32,
      "note": "sack swing-back, fling (crawlers pour from the sack mouth at frame 1, ~ (anchorX+20, 14))"
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       168,
+       64,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 32,
+     "floorRow": 29,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    },
    "boss": true
@@ -7198,6 +7409,21 @@
      "loop": true,
      "anchorX": 28,
      "note": "wall-stun reel, sway (loop)"
+    },
+    "dead": {
+     "frames": [
+      [
+       0,
+       224,
+       64,
+       32
+      ]
+     ],
+     "fps": 1,
+     "loop": false,
+     "anchorX": 32,
+     "floorRow": 29,
+     "note": "issue #20: the body lying on the floor: drawn with floorRow on the floor line (not feetRow), anchorX on the body x, mirrored with facing"
     }
    },
    "boss": true
