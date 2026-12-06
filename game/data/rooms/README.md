@@ -92,8 +92,6 @@ it is. "Point" means an anchored position `{a, x}` like a spawn.
   `floorEnd: "require"` so nothing but treasure is behind it.
 - **`noSpawns`**: no ordinary zombies are placed (makeRoom only sets
   `noSpawns` from `safe` today; read this field too).
-- **`zones` on an item** (inside `uvLamps`): the item exists only on floors in
-  those zones (security office's UV lamp only in zones 3-5).
 
 ### Loot, keys, items
 - **`loot[].always`**: placed every time (skip the 45%/70% roll).
@@ -129,10 +127,6 @@ it is. "Point" means an anchored position `{a, x}` like a spawn.
   its control box at floor level. Same shape floor.js already reads from hand
   floors (`{x, y, box}`, room-relative): layoutRoom/populate need to emit
   `fd.turrets` from templates.
-- **`uvLamps`**: `[{a, x, cone, switches: [point, point], zones?}]`: a UV lamp
-  in the ceiling at `x`, cone `cone` px wide (40) on the floor below; a switch
-  on each wall, outside the cone (validated). Art `common/uv-lamp` /
-  `common/uv-lamp-broken`.
 - **`cameras`**: `{a, x, floors}`: Use at the monitors to light up the next
   `floors` floors' layouts and contents on the map (security office 3;
   Security HQ 10).
@@ -184,7 +178,7 @@ it is. "Point" means an anchored position `{a, x}` like a spawn.
 
 All the fields above are read now. `towergen.layoutRoom` maps every item to
 floor x (`room.x.*`), `populate` turns them into `fd.lasers`, `fd.lockdowns`,
-`fd.turrets`, `fd.uvLamps`, `fd.cameras`, `fd.blueprints`, `fd.glass`,
+`fd.turrets`, `fd.cameras`, `fd.blueprints`, `fd.glass`,
 `fd.lockers`, `fd.items` (keys, heavy weapons), `fd.survivors`, `fd.traps`
 (outside switches), `fd.bays`, `fd.coffins`, `fd.tanks`, `fd.siege`, and the
 atrium features (`balcony`, `escTop`, `escBottom` with `to` = the other end's x,

@@ -27,12 +27,11 @@ for (const id of ids) {
     const pts = [...(t.spawns || []).map((s) => ['spawn', s]), ...(t.loot || []).map((s) => ['loot', s]), ...(t.drums || []).map((s) => ['drum', s])];
     for (const extra of ['lasers', 'glassShards', 'tanks']) for (const s of t[extra] || []) pts.push([extra, s]);
     for (const k of ['cameras', 'gunLocker', 'blueprints', 'keySpot', 'heavy', 'survivor', 'chargingBay', 'coffin']) if (t[k]) pts.push([k, t[k]]);
-    for (const u of t.uvLamps || []) { pts.push(['uv', u]); for (const s of u.switches) pts.push(['uvSwitch', s]); }
     for (const u of t.turrets || []) { pts.push(['turret', u]); pts.push(['turretBox', u.box]); }
     for (const u of t.lockdowns || []) { pts.push(['lockdown', u]); for (const s of u.switches) pts.push(['ldSwitch', s]); }
     for (const [k, s] of pts) { const x = pos(s, w); if (x < 6 || x > w - 6) errs.push(`${id} w${w}: ${k} at ${x} out of room`); }
-    // drums apart from each other >= 20 and away from spawns? (chain is fine) ; UV switches outside cone
-    for (const u of t.uvLamps || []) { const c = pos(u, w); for (const s of u.switches) if (Math.abs(pos(s, w) - c) < (u.cone || 40) / 2 + 4) errs.push(`${id} w${w}: UV switch inside cone`); }
+    // (issue #19: the UV lamps and their cone rule are gone)
+    if (t.uvLamps) errs.push(`${id}: uvLamps are gone (issue #19)`);
     const lay = layoutRoom(t, 0, w, false);
     const free = lay.free.reduce((a, [s0, s1]) => a + Math.max(0, s1 - s0), 0);
     if (preview) {

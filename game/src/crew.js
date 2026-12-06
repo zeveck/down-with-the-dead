@@ -85,7 +85,7 @@ export const HEROES = {
     bio: 'Polite old lab security robot, slightly glitchy.',
   },
   vesper: {
-    id: 'vesper', name: 'Vesper', fullName: 'Countess Vesper', hearts: 4, weapon: 'claw', alt: 'bats', special: 'mist', specialCd: 6, voice: 'f', uvWeak: true,
+    id: 'vesper', name: 'Vesper', fullName: 'Countess Vesper', hearts: 4, weapon: 'claw', alt: 'bats', special: 'mist', specialCd: 6, voice: 'f', noFood: true, // issue #19: snacks and medkits don't heal her (she heals only by feeding)
     color: '#1a1020', accent: '#a8222c', skin: '#e8dce8', hair: '#120a14',
     lines: { out: 'How tedious. Lead on.', rescued: 'Three centuries, and *this* wakes me?', overload: 'Remember me... dramatically.' },
     quips: ["Crude, but effective.", "Darling, please.", "Next."], // text-only pop-ins after a big moment (m5)

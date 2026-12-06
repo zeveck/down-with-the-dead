@@ -3,7 +3,7 @@
 // 'std' (standard heroes) and 'u9' (UNIT-9: no vents).
 // checkFloor proves: every entry place reaches the exit, and nothing you can
 // reach is a sealed pocket (every reachable node reaches the exit). Enemies,
-// turrets, glass and UV never count as blocking.
+// turrets and glass never count as blocking.
 
 export const KINDS = ['std', 'u9'];
 

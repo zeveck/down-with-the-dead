@@ -204,7 +204,7 @@ const KEY = [
   ['Food, medkit', (x, y, s) => icon('food', x, y, s, COL.food)], ['Key', (x, y, s) => icon('key', x, y, s, COL.key)],
   ['Heavy weapon', (x, y, s) => icon('heavy', x, y, s, COL.heavy)], ['Vehicle part', (x, y, s) => icon('part', x, y, s, COL.part)], ['Survivor', (x, y, s) => icon('survivor', x, y, s, COL.survivor)],
   ['Turret', (x, y, s) => icon('turret', x, y - 3 * s, s, COL.turret, true)], ['Turret (off)', (x, y, s) => icon('turret', x, y - 3 * s, s, COL.turretOff, true)],
-  ['UV lamp', (x, y, s) => icon('uv', x, y - 2 * s, s, COL.uv, true)], ['Laser', (x, y, s) => { for (let k = 0; k < 3; k++) rect(x, y - s - k * 2 * s, s, s, COL.laser); }, 5],
+  ['Laser', (x, y, s) => { for (let k = 0; k < 3; k++) rect(x, y - s - k * 2 * s, s, s, COL.laser); }, 5],
   ['Stairs down', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.down), 5], ['Stairs up', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.up), 5],
   ['Elevator', (x, y, s) => icon('elevator', x, y, s, COL.elevator)], ['Shaft (drop)', (x, y, s) => icon('shaft', x, y, s, COL.shaft)],
   ['Vents', (x, y, s) => rect(x - 3 * s, y - s, 6 * s, s, COL.vent), 1], ['Relay landing', (x, y, s) => icon('landing', x, y, s, PAL.cyan)],
@@ -354,7 +354,7 @@ export class MapScreen {
   }
 }
 // an icon's height in its own pixels, from the bitmap it draws
-const KEY_ICON = { Shambler: 'shambler', Runner: 'runner', Screamer: 'screamer', Bloater: 'bloater', Brute: 'brute', Crawler: 'crawler', 'Red: awake': 'shambler', 'Blue: asleep': 'shambler', 'Risen crew': 'risen', 'Sensed, unseen': 'shambler', 'Fuel drum': 'drum', Supplies: 'crate', 'Food, medkit': 'food', Key: 'key', 'Heavy weapon': 'heavy', 'Vehicle part': 'part', Survivor: 'survivor', Turret: 'turret', 'Turret (off)': 'turret', 'UV lamp': 'uv', 'Relay landing': 'landing', Death: 'death', Elevator: 'elevator', 'Shaft (drop)': 'shaft' };
+const KEY_ICON = { Shambler: 'shambler', Runner: 'runner', Screamer: 'screamer', Bloater: 'bloater', Brute: 'brute', Crawler: 'crawler', 'Red: awake': 'shambler', 'Blue: asleep': 'shambler', 'Risen crew': 'risen', 'Sensed, unseen': 'shambler', 'Fuel drum': 'drum', Supplies: 'crate', 'Food, medkit': 'food', Key: 'key', 'Heavy weapon': 'heavy', 'Vehicle part': 'part', Survivor: 'survivor', Turret: 'turret', 'Turret (off)': 'turret', 'Relay landing': 'landing', Death: 'death', Elevator: 'elevator', 'Shaft (drop)': 'shaft' };
 const keyIconH = (label) => iconSize(KEY_ICON[label] || 'shambler')[1];
 function up(x, y, s, down = false) { for (let i = 0; i < 3 * s; i++) rect(x - i, down ? y + 3 * s - i : y + i, 2 * i + 1, 1, '#8a8f9c'); }
 const hitBack = (p) => buttonsShown().some((b) => b.label === 'Back' && hit(b, p));

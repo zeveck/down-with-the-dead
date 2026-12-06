@@ -37,7 +37,7 @@ const inp = (held = [], pressed = []) => ({ held: (a) => held.includes(a), press
 function floorFor(n, opts = {}) {
   const fd = T.fd(n);
   const f = new Floor(fd, null, { seed: T.seed, lifeNo: T.lifeNo, crew: c, heroDef: HEROES[opts.hero || c.hero], map: T.mapOf(n), entryX: fd.arrivalX, entryKind: 'stairs', god: true, tower: T });
-  f.zombies.length = 0; f.drums.length = 0; f.turrets.length = 0; f.lasers.length = 0; f.tanks.length = 0; f.survivors.length = 0; f.items.length = 0; f.lockers.length = 0; f.loot.length = 0; f.uvLamps.length = 0;
+  f.zombies.length = 0; f.drums.length = 0; f.turrets.length = 0; f.lasers.length = 0; f.tanks.length = 0; f.survivors.length = 0; f.items.length = 0; f.lockers.length = 0; f.loot.length = 0;
   for (const r of f.rooms) { r.lit = true; r.fade = 1; }
   return f;
 }

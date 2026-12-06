@@ -94,7 +94,6 @@ export function layoutRoom(tpl, x0, w, flip) {
     lasers: (tpl.lasers || []).map((q) => ({ x: P(q), beam: q.beam })),
     lockdowns: (tpl.lockdowns || []).map((q) => ({ x: P(q), switches: (q.switches || []).map(P) })),
     turrets: (tpl.turrets || []).map((q) => ({ x: P(q), y: q.y ?? 18, box: P(q.box) })),
-    uvLamps: (tpl.uvLamps || []).map((q) => ({ x: P(q), cone: q.cone || 40, switches: (q.switches || []).map(P), zones: q.zones || null })),
     cameras: tpl.cameras ? { x: P(tpl.cameras), floors: tpl.cameras.floors || 3 } : null,
     blueprints: tpl.blueprints ? { x: P(tpl.blueprints) } : null,
     glassShards: (tpl.glassShards || []).map(span),
@@ -567,7 +566,7 @@ function assemble(ctx, fl, z, rooms, doorKinds = {}) {
     n: fl.n, zone: z, kind: fl.kind, setPiece: fl.setPiece, landing: fl.landing, specials: fl.specials.slice(),
     arrivalX: fl.arrivalX, downX: fl.downX, travel: Math.sign(fl.downX - fl.arrivalX) || 1,
     rooms, doors: [], vents: [], zombies: [], drums: [], loot: [], turrets: [], signs: [],
-    lasers: [], lockdowns: [], uvLamps: [], cameras: [], blueprints: [], glass: [], lockers: [], items: [],
+    lasers: [], lockdowns: [], cameras: [], blueprints: [], glass: [], lockers: [], items: [],
     survivors: [], traps: [], bays: [], coffins: [], tanks: [], siege: null,
   };
   fd.atrium = fl.atrium || null;
@@ -667,7 +666,6 @@ function populate(ctx, fd, rng) {
     X.lasers.forEach((q, k) => fd.lasers.push({ id: `${r.id}-z${k}`, x: q.x, beam: q.beam, room: r.i }));
     X.lockdowns.forEach((q, k) => fd.lockdowns.push({ id: `${r.id}-k${k}`, x: q.x, switches: q.switches, room: r.i }));
     X.turrets.forEach((q, k) => fd.turrets.push({ id: `${r.id}-t${k}`, x: q.x, y: q.y, box: q.box, room: r.i }));
-    X.uvLamps.forEach((q, k) => { if (!q.zones || q.zones.includes(z + 1)) fd.uvLamps.push({ id: `${r.id}-u${k}`, x: q.x, cone: q.cone, switches: q.switches, room: r.i }); });
     if (X.cameras) fd.cameras.push({ id: `${r.id}-cam`, x: X.cameras.x, floors: X.cameras.floors, room: r.i });
     if (X.blueprints) fd.blueprints.push({ id: `${r.id}-bp`, x: X.blueprints.x, room: r.i });
     X.glassShards.forEach((q, k) => { if (z <= 1) fd.glass.push({ id: `${r.id}-g${k}`, x0: q.x0, x1: q.x1, room: r.i }); });

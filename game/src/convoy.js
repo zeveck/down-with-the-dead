@@ -317,7 +317,7 @@ const ROOM_PHRASE = {
   lab: 'the lab', 'lab-corridor': 'the lab corridor', 'hotel-corridor': 'the hotel corridor', 'mall-shop': 'a shop', 'hotel-room': 'a hotel room', 'lobby-hall': 'the lobby hall',
   'security-desk': 'the security desk', landing: 'the relay landing', 'set-party': 'the ballroom', 'corner-office': 'the corner office', 'penthouse-kitchen': 'the kitchen',
   'glass-walkway': 'the glass walkway', 'wine-cellar': 'the wine cellar', 'open-plan': 'the open-plan office', mailroom: 'the mail room', 'secure-corridor': 'the secure corridor',
-  'security-office': 'the security office', 'server-lasers': 'the server room', 'records-room': 'the records room', 'turret-hall': 'the turret hall', 'uv-lab': 'the UV lab',
+  'security-office': 'the security office', 'server-lasers': 'the server room', 'records-room': 'the records room', 'turret-hall': 'the turret hall',
   'chem-store': 'the chemical store', 'decon-hall': 'the decon hall', 'lab-office': 'the lab office', 'armory-lab': 'the armory', 'hotel-suite': 'a hotel suite',
   'fountain-court': 'the fountain court', 'vending-nook': 'the vending nook', 'luggage-room': 'the luggage room', 'restroom-crawlers': 'the restroom', 'security-hq': 'security HQ',
   'elevator-bank': 'the elevator bank', 'lobby-cafe': 'the lobby cafe', 'loading-dock': 'the loading dock', 'trap-room': 'a locked room', 'robot-lab': 'the robot lab',

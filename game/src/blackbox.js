@@ -107,9 +107,7 @@ export function drawMapExtras(T, n, x, y, w, h, opts = {}) {
     if (small) rect(x + z.x * k - 1, y + h - 6, 2, 3, 'rgba(168,34,44,0.7)');
     else { const kd = z.shownType || z.type; icon(ICON_KINDS.has(kd) ? kd : 'shambler', x + z.x * k, y + h - 1, s, COL.peek); }
   }
-  // UV rooms get a violet dot once seen; keys, weapons and survivors in seen rooms
-  const off = new Set(d ? d.uvOff : []);
-  for (const u of fd.uvLamps) if (m.seen.has(u.room) && !off.has(u.id)) { if (small) rect(x + u.x * k - 1, y + 1, 3, 3, PAL.violet); else icon('uv', x + u.x * k, y + 1, s, COL.uv, true); }
+  // keys, weapons and survivors in seen rooms
   const taken = new Set(d ? d.loot : []);
   const items = [...fd.items.filter((q) => !taken.has(q.id)), ...(d ? d.items.filter((q) => q.kind !== 'part') : [])];
   for (const it of items) if (m.seen.has(it.room ?? it.roomId)) { if (small) rect(x + it.x * k - 1, y + h / 2 - 2, 3, 3, it.kind === 'key' ? PAL.yellow : PAL.orange); else icon(it.kind === 'key' ? 'key' : 'heavy', x + it.x * k, y + h - 1, s, it.kind === 'key' ? COL.key : COL.heavy); }

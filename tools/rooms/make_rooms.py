@@ -99,8 +99,6 @@ T.append({
  "grates": [S("l", 30)],
  "cameras": {"a": "r", "x": 30, "floors": 3},
  "gunLocker": {"a": "l", "x": 66, "pool": ["flamethrower", "rocket"], "chance": 0.5},
- "uvLamps": [{"a": "c", "x": 6, "cone": 40, "zones": [3, 4, 5],
-              "switches": [S("l", 6), S("r", 6)]}],
  "spawns": [S("c", 14), S("r", 62)],
  "loot": [S("l", 44, k="crate")],
  "drums": [S("r", 58)],
@@ -140,18 +138,6 @@ T.append({
 
 # ---------------------------------------------------------------- zone 3: Research Labs
 T.append({
- "id": "uv-lab", "kind": "lab", "zones": [3], "weight": 2.5, "w": [176, 240],
- "vent": True,
- "props": [P("bench", "l", 16, 40, 24, "zone3/lab-bench"),
-           P("fridge", "r", 12, 19, 34, "zone3/specimen-fridge"),
-           P("centrifuge", "c", 22, 13, 16, "zone3/centrifuge", decor=True)],
- "grates": [S("l", 36)],
- "uvLamps": [{"a": "c", "x": -12, "cone": 40, "switches": [S("l", 6), S("r", 6)]}],
- "spawns": [S("c", -26), S("c", 44), S("r", 46)],
- "loot": [S("r", 40, k="crate")],
- "drums": [S("c", 54)],
-})
-T.append({
  "id": "chem-store", "kind": "storage", "zones": [3], "weight": 2, "w": [128, 176],
  "props": [P("chemshelf", "l", 10, 26, 32, "zone3/chemical-shelf"),
            P("fridge", "r", 10, 19, 34, "zone3/specimen-fridge"),
@@ -167,7 +153,6 @@ T.append({
            P("decon", "c", 6, 24, 40, "zone3/decon-shower", decor=True),
            P("chemshelf", "r", 18, 26, 32, "zone3/chemical-shelf")],
  "grates": [S("l", 35)],
- "uvLamps": [{"a": "c", "x": 52, "cone": 40, "switches": [S("l", 6), S("r", 6)]}],
  "spawns": [S("c", -36), S("c", 40), S("r", 62)],
  "drums": [S("c", -60)],
 })
@@ -261,7 +246,6 @@ T.append({
  "props": [P("sofa", "l", 24, 40, 17, "zone5/lobby-sofa"),
            P("planter", "r", 18, 20, 24, "zone5/planter"),
            P("liftsign", "c", 0, 24, 16, "zone5/elevator-sign", decor=True, y=40)],
- "uvLamps": [{"a": "c", "x": -30, "cone": 40, "switches": [S("l", 6), S("r", 6)]}],
  "spawns": [S("c", -38), S("c", 40), S("r", 60)],
  "drums": [S("c", 22)],
 })

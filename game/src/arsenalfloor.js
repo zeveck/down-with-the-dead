@@ -271,7 +271,6 @@ export const arsenalMethods = {
       this.damageZombie(z, dps * 0.1, h.face, true);
     }
     for (const d of this.drums) if (d.state === 'ok' && (d.x - h.x) * h.face > 0 && Math.abs(d.x - h.x) < reach && this.clearBetween(h.x, d.x)) this.lightDrum(d, 0.2, 0);
-    for (const u of this.uvLamps) if (u.on && Math.abs(u.x - (h.x + h.face * 30)) < 26 && this.clearBetween(h.x, u.x)) this.breakUv(u);
     if (this.crew.heavy.ammo <= 0.1) this.toast('Out of fuel', 'bad');
     this.useAmmo(0.1);
   },
@@ -550,7 +549,6 @@ export const arsenalMethods = {
       }
       if (!dead) { const d = this.drumOnShot(ox, oy, b, wall); if (d) { this.lightDrum(d, 0.1, 0); if (b.kind !== 'water' && b.kind !== 'acid') dead = true; } }
       if (!dead) for (const t of this.turrets) if (t.on && Math.abs(b.x - t.box) < 5 && Math.abs(b.y - (ROOM_H - 26)) < 7) { this.turretOff(t); dead = true; break; }
-      if (!dead && b.y < 52) for (const u of this.uvLamps) if (u.on && Math.abs(b.x - u.x) < 6) { this.breakUv(u); dead = true; break; }
       if (!dead && wall) {
         b.x = wall.x - Math.sign(b.vx) * 1; b.y = wall.y;
         if (b.flare) { this.stickFlare(b, wall.s); dead = true; }

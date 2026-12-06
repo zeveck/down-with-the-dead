@@ -1,5 +1,5 @@
 // floor.js: one live floor: geometry, the hero on it, zombies, doors, drums,
-// loot, security (turrets, lasers, lockdowns, UV lamps), rescues, keys,
+// loot, security (turrets, lasers, lockdowns), rescues, keys,
 // heavy weapons, set pieces, bullets. DOM-free and deterministic: gameplay
 // randomness comes from the life stream (and the set-piece stream); cosmetic
 // effects are only *described* in `events`, which fx.js and audio.js turn
@@ -241,8 +241,6 @@ export class Floor {
     const sw = new Set(d.switches);
     this.switchesUsed = sw;
     this.lasers = (fd.lasers || []).map((q) => ({ ...q, y: LASER_Y[q.beam] || 82, cd: 0, flash: 0 }));
-    const uvOff = new Set(d.uvOff);
-    this.uvLamps = (fd.uvLamps || []).map((q) => ({ ...q, on: !uvOff.has(q.id) }));
     this.cameras = fd.cameras || [];
     this.blueprints = fd.blueprints || [];
     // broken glass was dropped (request 70): towergen still rolls it, so towers and saves
@@ -351,7 +349,7 @@ export class Floor {
       crouch: false, state: 'normal', stateT: 0, invuln: 0.6, fireCd: 0, hand: 0, kickT: 0, kickHit: false,
       useT: 0, creakDoor: null, listenT: 0, listenDoor: null, upHoldT: 0, coyote: 0, jumpBuf: 0, jumpHeld: false,
       specialCd: 0, overloadT: 0, dead: false, recoil: 0, squash: 0, ventIdx: -1, walkT: 0, sprint: false,
-      useTarget: null, killer: null, lastRoom: -1, shield: 0, uvT: 0, acidT: 0, glassT: 0, burst: 0, burstT: 0, mistDoor: null,
+      useTarget: null, killer: null, lastRoom: -1, shield: 0, acidT: 0, glassT: 0, burst: 0, burstT: 0, mistDoor: null,
     };
     if (ctx.entryKind === 'vent') {
       const v = ducts(this.fd).runs.find((q) => ctx.entryX >= q.x0 && ctx.entryX <= q.x1);
@@ -545,8 +543,8 @@ export class Floor {
     if (!H('fire') && (this.flameOn || this.loopOn || h.saw || h.spin)) this.releaseFire();
     this.updateUse(inp, dt);
     this.updateListen(inp, dt);
-    // the Workshop medkit: used at the last heart
-    if (this.crew.medkit && this.crew.hearts <= 2 && this.crew.hearts > 0) {
+    // the Workshop medkit: used at the last heart (never by Vesper: issue #19)
+    if (this.crew.medkit && this.crew.hearts <= 2 && this.crew.hearts > 0 && !h.def.noFood) {
       this.crew.medkit = false;
       this.heal(4, 'Medkit');
     }
@@ -554,6 +552,15 @@ export class Floor {
 
   endState() { const h = this.hero; h.state = 'normal'; h.stateT = 0; }
   inLanding(x) { const r = this.landingRoom; return !!r && x >= r.x0 && x < r.x1; }
+  // Vesper and a snack or a medkit: a small "not for me", the item stays on the floor
+  notForMe(l) {
+    const h = this.hero;
+    if (this.t - (this._bleh || -9) < 0.6) return;
+    this._bleh = this.t;
+    this.emit({ t: 'notForMe', x: h.x + h.face * 16, y: h.y - 8 });
+    this.sfx('uv-burn', { vol: 0.35, rate: 1.4, max: 1 });
+    this.toast(l.kind === 'medkit' ? 'Bandages? How quaint. I heal by feeding.' : 'Snacks? Darling, I feed on the dead.', 'info');
+  }
   heal(halves, why = null) {
     const c = this.crew, max = maxHeartsOf(c);
     const before = c.hearts;
@@ -564,7 +571,7 @@ export class Floor {
     this.toast(`${why ? why + ': ' : ''}+${got} ${got === 1 ? 'heart' : 'hearts'}`, 'good');
   }
 
-  // Acid puddles, UV lamps (Vesper), laser beams.
+  // Acid puddles, laser beams.
   heroHazards(dt) {
     const h = this.hero, def = h.def;
     if (h.state === 'vent' || h.dead) return;
@@ -573,16 +580,6 @@ export class Floor {
     h.acidT = Math.max(0, h.acidT - dt);
     if (!def.acidProof && !mist && h.onGround && h.y > ROOM_H - 2 && h.acidT <= 0) { // (not from up on a desk or ledge)
       for (const a of this.acid) if (!a.own && Math.abs(h.x - a.x) < ACID_W / 2) { h.acidT = 1; this.hurtHero(1, 'Acid', null, { soft: true, acid: true }); this.sfx('acid-sizzle', { max: 1 }); break; }
-    }
-    // UV lamps burn Vesper: half a heart a second in the cone
-    if (def.uvWeak && !mist) {
-      const lamp = this.uvLamps.find((u) => u.on && Math.abs(h.x - u.x) < u.cone / 2 && this.roomAt(h.x) === u.room);
-      if (lamp) {
-        h.uvT += dt;
-        if (h.uvT >= 0.5 && !h.uvHurt) { h.uvHurt = true; this.hurtHero(1, 'UV lamp', null, { soft: true, uv: true }); this.sfx('uv-burn', { max: 1 }); this.emit({ t: 'uvBurn', x: h.x, y: h.y - 14 }); }
-        if (h.uvT >= 1) { h.uvT = 0; h.uvHurt = false; }
-        if (Math.floor(this.t * 10) !== Math.floor((this.t - dt) * 10)) this.emit({ t: 'uvSmoke', x: h.x, y: h.y - 20 });
-      } else { h.uvT = 0; h.uvHurt = false; }
     }
     // laser tripwires: a low beam hits the legs (jump it), a high one the
     // head (crouch under it); zombies never trip them
@@ -921,7 +918,7 @@ export class Floor {
     }
     for (const l of this.loot) {
       const dist = Math.abs(l.x - h.x);
-      if (dist < 12 && Math.abs(h.y - l.y) < 30) out.push({ k: 'loot', l, label: l.kind === 'snack' ? 'Eat snack' : l.kind === 'medkit' ? 'Medkit' : 'Take supplies', d: dist });
+      if (dist < 12 && Math.abs(h.y - l.y) < 30) out.push({ k: 'loot', l, label: l.kind !== 'crate' && h.def.noFood ? 'Not for me' : l.kind === 'snack' ? 'Eat snack' : l.kind === 'medkit' ? 'Medkit' : 'Take supplies', d: dist });
     }
     for (const it of this.items) if (near(it.x) && h.y > ROOM_H - 30) out.push({ k: 'item', it, label: it.kind === 'key' ? (it.type === 'keycard' ? 'Take keycard' : 'Take vault key') : this.foundLabel(it), d: Math.abs(it.x - h.x), tier: it.kind === 'heavy' ? ARSENAL[it.type]?.tier : null });
     for (const t of this.traps) {
@@ -930,7 +927,6 @@ export class Floor {
     }
     for (const q of this.lockdowns) for (const sx of q.switches) if (near(sx, 10) && !q.panel.off) out.push({ k: 'lockdown', q, label: 'Lockdown switch', d: Math.abs(sx - h.x) });
     for (const v of this.survivors) if (near(v.x, 14) && !v.waiting) out.push({ k: 'rescue', v, label: v.why === 'landing' ? 'Power the landing first' : 'Rescue', d: Math.abs(v.x - h.x) });
-    for (const u of this.uvLamps) if (u.on) for (const sx of u.switches) if (near(sx, 10)) out.push({ k: 'uvOff', u, label: 'UV lamp off', d: Math.abs(sx - h.x) });
     for (const cam of this.cameras) if (near(cam.x, 14) && !this.switchesUsed.has(cam.id)) out.push({ k: 'cameras', cam, label: 'Security cameras', d: Math.abs(cam.x - h.x) });
     for (const bp of this.blueprints) if (near(bp.x, 14) && !this.switchesUsed.has(bp.id)) out.push({ k: 'plans', bp, label: 'Read blueprints', d: Math.abs(bp.x - h.x) });
     this.tuneTargets(out);
@@ -1030,6 +1026,8 @@ export class Floor {
         break;
       case 'loot': {
         const l = t.l;
+        // issue #19: Vesper feeds on the dead; a snack or a medkit stays where it is, for the others
+        if (l.kind !== 'crate' && h.def.noFood) { this.notForMe(l); break; }
         this.loot = this.loot.filter((q) => q !== l);
         if (l.restock) this.d.respawn.taken.push(l.id); else this.d.loot.push(l.id);
         if (l.kind === 'crate') { this.request = { t: 'supplies', amount: l.amount }; this.emit({ t: 'pickup', x: l.x, y: l.y - 8, text: `+${l.amount} supplies` }); }
@@ -1039,7 +1037,6 @@ export class Floor {
       }
       case 'item': this.takeItem(t.it); break;
       case 'rescue': if (t.v.why !== 'landing') this.rescue(t.v); else this.toast('Flip the fuse box: they ride up with the power'); break;
-      case 'uvOff': this.sfx('switch-click'); this.uvOff(t.u); this.toast('UV lamp off', 'info'); break;
       case 'cameras': this.useCameras(t.cam); break;
       case 'plans': this.usePlans(t.bp); break;
       case 'locker': this.openLocker(t.q); break;
@@ -1077,8 +1074,6 @@ export class Floor {
     this.sfx('switch-click'); this.sfx('lockdown-slam', { rate: 1.3, vol: 0.6 });
     this.emit({ t: 'doorOpen', x: q.x, kind: 'lockdown' });
   }
-  uvOff(u) { u.on = false; if (!this.d.uvOff.includes(u.id)) this.d.uvOff.push(u.id); this.emit({ t: 'uvOff', x: u.x }); }
-  breakUv(u) { this.uvOff(u); this.sfx('glass-crunch'); this.emit({ t: 'uvBreak', x: u.x, y: ceilOf(this.fd, this.fd.rooms[u.room]) + 6 }); }
 
   useCameras(cam) {
     this.useSwitch(cam.id);
@@ -1798,8 +1793,6 @@ export class Floor {
       if (wall) { b.x = wall.x; b.y = wall.y; }
       const stopAtWall = () => { dead = true; if (b.rocket) this.rocketBoom(b); else this.emit({ t: 'spark', x: b.x - Math.sign(b.vx) * 2, y: b.y, dir: -Math.sign(b.vx) }); };
       if (!dead && b.from === 'hero') {
-        // UV lamps: a shot up near the ceiling breaks one
-        for (const u of this.uvLamps) if (u.on && Math.abs(b.x - u.x) < 6 && b.y < 52) { this.breakUv(u); if (!b.pierce) dead = true; }
         if (!dead) for (const { z, t } of zHits) {
           if (b.rocket) { b.x = ox + (b.x - ox) * t; b.y = oy + (b.y - oy) * t; this.rocketBoom(b); dead = true; break; }
           const unaware = z.asleep || !z.aware;
@@ -1943,7 +1936,6 @@ export class Floor {
       }
     }
     for (const t of this.turrets) if (t.on && Math.abs(t.x - x) <= r) this.turretOff(t);
-    for (const u of this.uvLamps) if (u.on && Math.abs(u.x - x) <= r) this.breakUv(u);
     for (const tk of this.tanks) if (!tk.burst && Math.abs(tk.x - x) <= r) this.burstTank(tk);
     this.noise(this.roomAt(x), 1, 'boom');
   }
@@ -2230,7 +2222,7 @@ Floor.prototype.ZT = ZT;
 export function emptyDelta() {
   return {
     seen: [], known: [], peek: [], intel: null, heard: {}, doors: {}, dead: [], woken: [], moved: {}, drift: [], loot: [],
-    turretsOff: [], uvOff: [], lockdownsOpen: [], switches: [], breaches: [], rescued: [], deaths: [],
+    turretsOff: [], lockdownsOpen: [], switches: [], breaches: [], rescued: [], deaths: [],
     risen: [], items: [], setPiece: null, burst: [], drums: [], drumAt: {}, scorch: [], siegeAttempt: 0, wander: null,
     boss: null, swarmDone: false, mobLoot: [],
   };

@@ -184,10 +184,7 @@ export class Fx {
       case 'shieldHit': for (let k = 0; k < 4; k++) this.part(e.x + cr.range(-10, 10), e.y + cr.range(-10, 10), cr.range(-40, 40), cr.range(-40, 10), 0.2, PAL.cyan, 1, 0); return true;
       case 'elbow': this.waves.push({ x: e.x, y: e.y - 2, r0: 4, r1: 46, t: 0, life: 0.3 }); this.dust(e.x, e.y, 10); this.shake(6, Math.PI / 2); this.word(e.x, e.y - 40, cr.pick(['ELBOW DROP!', 'GIDDY-UP!', 'WHUMP!']), PAL.yellow, 2); return true;
       case 'patch': for (let k = 0; k < 6; k++) this.texts.push({ x: e.x + cr.range(-10, 10), y: e.y + cr.range(-6, 6), s: '+', c: k % 2 ? PAL.white : PAL.green, life: 0.9, max: 0.9 }); return true;
-      case 'uvSmoke': this.puffs.push({ x: e.x + cr.range(-3, 3), y: e.y, r: cr.range(2, 4), vx: cr.range(-5, 5), vy: -18, life: 0.6, max: 0.6, delay: 0, smoke: true, grey: true }); return true;
-      case 'uvBurn': this.texts.push({ x: e.x, y: e.y - 8, s: 'HSSS', c: PAL.violet, life: 0.7, max: 0.7 }); return true;
-      case 'uvBreak': for (let k = 0; k < 8; k++) this.part(e.x, e.y, cr.range(-60, 60), cr.range(-30, 30), cr.range(0.5, 1.5), k % 2 ? PAL.violet : '#e8d8ff', 1, 400, true, 1); return true;
-      case 'uvOff': return true;
+      case 'notForMe': this.texts.push({ x: e.x, y: e.y - 8, s: 'BLEH', c: PAL.violet, life: 0.8, max: 0.8 }); return true; // Vesper turns down a snack or a medkit (issue #19)
       case 'cameras': this.texts.push({ x: e.x, y: 40, s: 'CAMERAS ON', c: PAL.green, life: 1.4, max: 1.4 }); return true;
       case 'doorOpen': this.dust(e.x, ROOM_H, 4); return true;
       case 'clang': for (let k = 0; k < 4; k++) this.part(e.x, e.y, cr.range(-60, 60), cr.range(-60, 0), 0.2, PAL.yellow, 1, 200); this.shake(1.5); return true;

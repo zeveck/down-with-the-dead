@@ -833,7 +833,7 @@ export function touchVerb(t) {
   const L = t.label;
   const V = {
     door: L === 'Open' || L === 'Open vault' ? 'Open' : L === 'Sealed' ? 'Sealed' : L === 'Locked down' ? 'Locked' : 'Needs key',
-    lockdown: 'Switch', trapSwitch: 'Switch', uvOff: 'Switch', fuse: 'Fuse box',
+    lockdown: 'Switch', trapSwitch: 'Switch', fuse: 'Fuse box',
     takedown: 'Takedown', down: 'Stairs down', exit: 'Exit', shaft: 'Drop', balcony: 'Drop', hole: 'Drop', escDown: 'Down',
     'dead-elevator': 'No power', big: 'Too big', ventIn: 'Vent', ventOut: 'Drop out',
     loot: t.l?.kind === 'snack' ? 'Eat' : 'Take', item: /^Swap/.test(L) ? 'Swap' : /^Take/.test(L) ? 'Take' : 'No thanks',

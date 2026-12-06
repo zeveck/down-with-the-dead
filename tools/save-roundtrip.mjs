@@ -52,7 +52,7 @@ play(6, (f, fd) => {
   if (f.drums[1]) f.rollDrum(f.drums[1], 140);                                 // drumAt: a kicked drum, rolled and tipped
   f.d.breaches.push('2@400');
 });
-play(P.robotLab, (f) => { if (f.uvLamps[0]) f.uvOff(f.uvLamps[0]); if (f.bays[0]) { c.keys.push('keycard'); f.doUse({ k: 'bay', b: f.bays[0] }); } });
+play(P.robotLab, (f) => { if (f.bays[0]) { c.keys.push('keycard'); f.doUse({ k: 'bay', b: f.bays[0] }); } });
 const rescue = P.rescues.find((n) => n > 2);
 play(rescue, (f) => { const v = f.survivors[0]; if (v) f.rescue(v); f.d.lockdownsOpen.push('x'); f.d.switches.push('sw'); });
 play(11, (f) => { if (f.tanks[0]) f.burstTank(f.tanks[0]); if (f.turrets[0]) f.turretOff(f.turrets[0]); f.d.setPiece = 'done'; });
@@ -96,7 +96,7 @@ T2.sendOut(T2.crew[1].id);
 for (const n of [6, 8, 11]) {
   const mk = (TT) => new Floor(TT.fd(n), TT.delta(n), { seed: TT.seed, lifeNo: 9, crew: TT.crew[1], heroDef: HEROES[TT.crew[1].hero], map: TT.mapOf(n), entryX: TT.fd(n).arrivalX, entryKind: 'stairs', god: true, tower: TT });
   const a = mk(T), b = mk(T2);
-  const sig = (f) => JSON.stringify({ z: f.zombies.map((z) => [z.id, Math.round(z.x), z.asleep]), d: f.doors.map((q) => q.state), l: f.loot.length, i: f.items.map((q) => q.id), t: f.turrets.map((q) => q.on), u: f.uvLamps.map((q) => q.on), k: f.tanks.map((q) => q.burst), seen: [...f.map.seen].sort(), known: [...f.map.known].sort(), peek: [...f.map.peek].sort(), sp: f.siege && f.siege.state });
+  const sig = (f) => JSON.stringify({ z: f.zombies.map((z) => [z.id, Math.round(z.x), z.asleep]), d: f.doors.map((q) => q.state), l: f.loot.length, i: f.items.map((q) => q.id), t: f.turrets.map((q) => q.on), k: f.tanks.map((q) => q.burst), seen: [...f.map.seen].sort(), known: [...f.map.known].sort(), peek: [...f.map.peek].sort(), sp: f.siege && f.siege.state });
   check(sig(a) === sig(b), `floor ${n} rebuilt differently after restore`);
 }
 // the risen body carries the One-Liner; putting it down drops it with full ammo

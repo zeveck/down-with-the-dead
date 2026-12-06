@@ -19,7 +19,7 @@ const api = {
     const out = [];
     for (let n = 1; n <= t.height; n++) {
       const fd = t.fd(n);
-      if (fd.setPiece === what || fd.specials.includes(what) || fd.rooms.some((r) => r.tpl === what) || (what === 'lasers' && fd.lasers.length) || (what === 'uv' && fd.uvLamps.length) || (what === 'lockdowns' && fd.lockdowns.length) || (what === 'cameras' && fd.cameras.length) || (what === 'blueprints' && fd.blueprints.length) || (what === 'glass' && fd.glass.length) || (what === 'lockers' && fd.lockers.length) || (what === 'turrets' && fd.turrets.length) || (what === 'vents' && fd.vents.length) || (what === 'crawlerVent' && fd.zombies.some((z) => z.vent != null)) || (fd.zombies.some((z) => z.type === what))) out.push(n);
+      if (fd.setPiece === what || fd.specials.includes(what) || fd.rooms.some((r) => r.tpl === what) || (what === 'lasers' && fd.lasers.length) || (what === 'lockdowns' && fd.lockdowns.length) || (what === 'cameras' && fd.cameras.length) || (what === 'blueprints' && fd.blueprints.length) || (what === 'glass' && fd.glass.length) || (what === 'lockers' && fd.lockers.length) || (what === 'turrets' && fd.turrets.length) || (what === 'vents' && fd.vents.length) || (what === 'crawlerVent' && fd.zombies.some((z) => z.vent != null)) || (fd.zombies.some((z) => z.type === what))) out.push(n);
     }
     return out;
   },
@@ -87,7 +87,7 @@ const api = {
       siege: f.siege ? { state: f.siege.state, t: +f.siege.t.toFixed(1), wave: f.siege.wave, attempt: f.siege.attempt || f.d.siegeAttempt } : null,
       zombies: f.zombies.map((z) => ({ id: z.id, type: z.type, x: Math.round(z.x), aware: z.aware, asleep: z.asleep, stun: +z.stun.toFixed(2), hp: +z.hp.toFixed(1), vent: z.vent, charge: !!z.charge, shrieked: z.shrieked })),
       lasers: f.lasers.map((l) => ({ x: l.x, beam: l.beam })), lockdowns: f.lockdowns.map((q) => ({ x: q.x, shut: !q.panel.off })),
-      uv: f.uvLamps.map((u) => ({ x: u.x, on: u.on })), doors: f.doors.filter((d) => d.kind !== 'door' || d.sealed).map((d) => ({ id: d.id, kind: d.kind, state: d.state, sealed: d.sealed, x: d.x })),
+      doors: f.doors.filter((d) => d.kind !== 'door' || d.sealed).map((d) => ({ id: d.id, kind: d.kind, state: d.state, sealed: d.sealed, x: d.x })),
       survivors: f.survivors.map((v) => ({ id: v.id, hero: v.hero, x: v.x, why: v.why })), items: f.items.map((i) => ({ kind: i.kind, type: i.type, x: i.x })),
       bays: f.bays, coffins: f.coffins, tanks: f.tanks.map((q) => ({ x: q.x, burst: q.burst })), holes: f.holes, acid: f.acid.length,
       crew: t.crew.map((q) => ({ id: q.id, hero: q.hero, name: q.name, status: q.status, keys: q.keys, heavy: q.heavy })), found: t.found, rescues: t.stats.rescues,

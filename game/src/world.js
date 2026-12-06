@@ -626,7 +626,7 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     for (const ex of [X - 9, X + 9]) { if (em?.img) img(em.img, ex - em.anchor[0], Y - em.anchor[1]); else rect(ex - 2, Y - 2, 4, 4, '#3a3e44'); }
     rect(X - 10, Y + 4, 1, F - l.y - 4, '#2a2e34'); rect(X + 9, Y + 4, 1, F - l.y - 4, '#2a2e34');
   }
-  // UV lamps: a violet cone on the floor below; a switch on each wall
+  // wall switches
   const sw = item('common/wall-switch');
   const swAt = (x, on, col) => { const X = sx(x, cam), Y = oy + F - 30; if (sw?.img) img(sw.img, X - sw.anchor[0], Y - sw.anchor[1]); else rect(X - 3, Y - 4, 6, 8, '#5a5e66'); rect(X - 1, Y - 7, 2, 2, on ? (col || PAL.red) : '#3a4048'); };
   // a switch someone needs (a trap room's, a shut lockdown's): the same switch on
@@ -641,20 +641,6 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     if (sw?.img) img(sw.img, X - sw.anchor[0], Y - sw.anchor[1] + 1); else rect(X - 3, Y - 3, 6, 8, '#5a5e66');
     rect(X - 2, Y - 8, 4, 3, col); if (p > 0.5) rect(X - 1, Y - 9, 2, 1, PAL.white);
   };
-  for (const u of floor.uvLamps) {
-    if (!vis(u.x - 40, u.x + 40)) continue;
-    const lit = litAt(u.x);
-    const ceil = oy + ceilOf(fd, fd.rooms[u.room]);
-    const X = sx(u.x, cam);
-    if (u.on && lit) {
-      const g = ctx2d();
-      g.fillStyle = `rgba(170,110,255,${(0.26 + 0.05 * (Math.floor(t * 6) % 2)).toFixed(2)})`;
-      g.beginPath(); g.moveTo(X - 6, ceil + 5); g.lineTo(X + 6, ceil + 5); g.lineTo(X + u.cone / 2, oy + F); g.lineTo(X - u.cone / 2, oy + F); g.fill();
-      rect(X - u.cone / 2, oy + F - 1, u.cone, 1, 'rgba(200,160,255,0.6)');
-    }
-    itemAt(u.on ? 'common/uv-lamp' : 'common/uv-lamp-broken', X, ceil);
-    if (lit) for (const q of u.switches) swAt(q, u.on, PAL.violet);
-  }
   // internal lockdown doors and their switches
   for (const q of floor.lockdowns) {
     if (!vis(q.x - 30, q.x + 30)) continue;
