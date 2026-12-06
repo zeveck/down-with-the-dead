@@ -509,6 +509,9 @@ export class HowToScreen {
     // the controls panel is wide enough for the Controls screen's own names ("Kick / takedown")
     const cw = 166, gx = 5, gy = 30, vw = Math.floor((view.W - cw - 17) / 3), vh = 104;
     for (let i = 0; i < 6; i++) this.vignette(i, gx + (i % 3) * (vw + 2), gy + Math.floor(i / 3) * (vh + 4), vw, vh);
+    // issue #15: what the Overload is for, under the scenes
+    { const oy = gy + 2 * vh + 8, ow = 3 * vw + 4; rect(gx, oy - 2, ow, 22, 'rgba(10,13,22,0.85)');
+      wrap('OVERLOAD (hold): the black box scans this floor for the next survivor, then blows. This one dies.', ow - 8).slice(0, 2).forEach((l, k) => text(l, gx + 4, oy + 1 + k * 9, PAL.white)); }
     const cx = view.W - cw - 5;
     drawPanel(cx, gy, cw, touchUI() ? 268 - TAP() - 4 - gy : 214, 0.95);
     text('CONTROLS', cx + cw / 2, gy + 8, PAL.yellow, 'center');

@@ -7,7 +7,7 @@ import { STEP, HEIGHTS, FLOOR_W } from './consts.js';
 import { Tower } from './tower.js';
 import { PlayScreen } from './screens/play.js';
 import { MapScreen } from './screens/map.js';
-import { TitleScreen, RoofScreen, SignalLostScreen, PauseScreen, RideScreen, EndScreen } from './screens/menus.js';
+import { TitleScreen, RoofScreen, SignalLostScreen, PauseScreen, OverloadWarnScreen, RideScreen, EndScreen } from './screens/menus.js';
 import { LoadScreen, TowerSelectScreen, SettingsScreen, CreditsScreen, HowToScreen, ConfirmScreen } from './screens/front.js';
 import { WorkshopScreen, CrewCardScreen } from './screens/workshop.js';
 import { SoundCheckScreen, soundCheckHook } from './screens/soundcheck.js';
@@ -42,6 +42,7 @@ const newSlot = () => ({
   unlocks: { weapons: [], crew: [], sensor: 1, overload: 0, kit: { heart: false, medkit: false, fourth: false } },
   found: { nick: false, unit9: false, vesper: false }, supplies: 0, towersBeaten: { short: 0, tall: 0, sky: 0 },
   firstGameDone: false, firstDeathShown: false, tower: null,
+  overloadWarned: false, // the first Overload's warning was answered (issue #15)
   rack: [], rackNew: [], // the Gun Rack: every found weapon ever picked up on this slot; those found since it was last opened
   convoy: newSlotConvoy(), // the getaway: people out of the city (all towers), the best per height, vehicles ever finished, met, mourned
 });
@@ -295,6 +296,7 @@ const app = {
   // never mid-death, mid-Overload scan or mid-outro: those beats play out to
   // Signal Lost / The Street (a pause there could save a survivor with 0 hearts)
   pause() { if (this.play && this.screen === this.play && !this.play.busy()) { window.gameReport?.snapshot?.(); this.setScreen(new PauseScreen(this)); } },
+  overloadWarn() { if (this.play) { audio.loop('overload-charge', false); this.setScreen(new OverloadWarnScreen(this)); } }, // issue #15
   resume() { if (this.play) { this.padLost = false; this.setScreen(this.play); window.gameReport?.resumed?.(); } },
   openMap(fromPause = false) {
     const back = this.screen;

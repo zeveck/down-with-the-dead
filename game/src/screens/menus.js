@@ -679,7 +679,7 @@ export class PauseScreen {
       { label: 'Show controls', value: () => (hintsOn() ? 'on' : 'off'), act: () => setHints(!hintsOn()) },
     ];
     if (window.gameReport?.shown?.()) items.push({ label: 'Report a bug', act: () => window.gameReport.open() });
-    items.push({ label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { app.resume(); app.play.floor.startOverload(); } });
+    items.push({ label: 'Overload (hold)', hold: 1.5, disabled: !canOverload, act: () => { if (!app.slot.overloadWarned) { app.overloadWarn(); return; } app.resume(); app.play.floor.startOverload(); } });
     items.push({ label: 'Save and quit', act: () => app.saveAndQuit() });
     this.menu = new Menu(items, { x: () => view.W / 2, y: 76, w: 160, h: 15, gap: 3, armAfter: 0.15, touch: { cols: 3, w: 126, y: 78, gap: 4 } });
   }
@@ -710,6 +710,51 @@ export class PauseScreen {
     promptLine(tip, view.W / 2, 251, PAL.grey, 'center');
   }
 
+}
+
+// Issue #15: the first Overload on a save stops here. A full hold (the key, the
+// button, or the panel's own hold button) blows it; anything else backs out.
+// The slot remembers (slot.overloadWarned), so it asks once.
+export const OVERLOAD_WARN = ['Overload: your black box scans this floor', 'and the next survivor sees all of it...', 'then it blows, and this survivor dies.'];
+export class OverloadWarnScreen {
+  constructor(app) {
+    this.app = app; this.name = 'overloadWarn'; this.under = app.play; this.t = 0; this.keyT = 0;
+    input.block(); // the hold that brought it up doesn't count: a fresh hold confirms
+    this.menu = new Menu([
+      { label: 'Overload (hold)', hold: 1.5, act: () => this.confirm() },
+      { label: 'Not now', act: () => this.cancel() },
+    ], { x: () => view.W / 2, y: 158, w: 160, h: 15, gap: 3, armAfter: 0.3, touch: { cols: 2, w: 150, y: 158, gap: 6 } });
+  }
+  confirm() {
+    const app = this.app;
+    app.slot.overloadWarned = true; app.save();
+    app.resume();
+    const f = app.play?.floor;
+    if (f) { f.ctx.overloadWarn = false; f.startOverload(); }
+  }
+  cancel() { input.block(); this.app.resume(); }
+  update(dt) {
+    this.t += dt;
+    if (input.pressed('back') || input.pressed('pause')) { this.cancel(); return; }
+    // the Overload key held through again: the same 1.5 s
+    if (this.t > 0.3 && input.held('overload')) { this.keyT += dt; if (this.keyT >= 1.5) { this.confirm(); return; } } else this.keyT = 0;
+    this.menu.update(dt);
+    const charging = this.keyT > 0 || (this.menu.holdT > 0 && this.menu.items[this.menu.focus]?.hold);
+    if (!!charging !== !!this.whine) { this.whine = !!charging; audio.loop('overload-charge', this.whine); }
+  }
+  draw() {
+    this.under.draw();
+    rect(0, 0, view.W, 270, 'rgba(30,5,5,0.66)');
+    const pw = Math.min(view.W - 20, 330), px = Math.round(view.W / 2 - pw / 2);
+    drawPanel(px, 62, pw, 150);
+    text('OVERLOAD?', view.W / 2, 72, PAL.red, 'center', PAL.ink, 2);
+    OVERLOAD_WARN.forEach((l, i) => text(l, view.W / 2, 96 + i * 11, i === 2 ? PAL.yellow : PAL.white, 'center'));
+    text('Why: the next survivor goes in knowing the whole floor', view.W / 2, 134, PAL.cyan, 'center');
+    text('(and the blast takes zombies with it).', view.W / 2, 145, PAL.cyan, 'center');
+    if (this.keyT > 0) { const k = Math.min(1, this.keyT / 1.5); rect(px + 10, 153, Math.round((pw - 20) * k), 3, PAL.red); }
+    this.menu.draw();
+    if (!this.app.touch) promptLine('{overload} again to blow it  ·  {back} not now', view.W / 2, 199, PAL.grey, 'center');
+  }
 }
 
 // The elevator ride (floors ticking) or the run across the roof to the

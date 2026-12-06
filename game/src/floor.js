@@ -465,7 +465,11 @@ export class Floor {
     // Overload: hold 1.5 s (not in a landing room)
     if (H('overload') && h.state !== 'dead' && !this.inLanding(h.x)) {
       h.overloadT += dt;
-      if (h.overloadT >= 1.5) { this.startOverload(); return; }
+      if (h.overloadT >= 1.5) {
+        // issue #15: the first full hold on a save stops at a warning (the game's PlayScreen asks for a second hold)
+        if (this.ctx.overloadWarn) { h.overloadT = 0; this.emit({ t: 'overloadCancel' }); this.request = { t: 'overloadWarn' }; return; }
+        this.startOverload(); return;
+      }
     } else if (h.overloadT > 0) { h.overloadT = 0; this.emit({ t: 'overloadCancel' }); }
     else if (H('overload') && this.inLanding(h.x) && P('overload')) this.toast('No Overload in a landing');
 

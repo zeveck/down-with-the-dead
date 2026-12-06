@@ -62,7 +62,7 @@ export class PlayScreen {
     this.floor = new Floor(fd, T.delta(n), {
       seed: T.seed, lifeNo: T.lifeNo, visit: T.visits[n], crew, heroDef: def, map: T.mapOf(n), entryX: x, entryKind,
       god: this.app.god, landingPowered: T.landingsPowered.includes(n), streetAttempt: T.streetAttempts,
-      unlocks: this.app.slot.unlocks, sensor: this.app.slot.unlocks.sensor, overload: this.app.slot.unlocks.overload, kit: this.app.slot.unlocks.kit, found: this.app.slot.found,
+      overloadWarn: !this.app.slot.overloadWarned, unlocks: this.app.slot.unlocks, sensor: this.app.slot.unlocks.sensor, overload: this.app.slot.unlocks.overload, kit: this.app.slot.unlocks.kit, found: this.app.slot.found,
     });
     this.fx.reset();
     this.carry?.clear();
@@ -426,6 +426,7 @@ export class PlayScreen {
         this.app.save?.();
         break;
       }
+      case 'overloadWarn': this.app.overloadWarn?.(); break; // issue #15: the first time, a warning and a second hold
       case 'death': this.die(req.killer, req.overload); break;
       case 'win': this.startOutro(); break;
     }
