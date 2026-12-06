@@ -78,6 +78,8 @@ const app = {
     const prev = this.screen?.name;
     // Kilowatt fades out when the screen changes (a screen that speaks says its line after it is up)
     if (prev && this.screen !== s) onair.hush(0.25);
+    if (s && s._shown && this.screen !== s) s.onReturn?.(); // back on a screen from one it opened (the Roof's focus: review round 2)
+    if (s) s._shown = true;
     this.screen = s; input.block(); pointer.down = pointer.up = null;
     // music per screen (play sets its zone's track on each floor)
     const n = s.name;
@@ -97,7 +99,7 @@ const app = {
     if (n !== 'play') this.play?.carry?.clear(); // presses waiting out a hit-stop don't survive a menu
     if (n !== 'play' && this.play?.whining) { this.play.whining = false; audio.loop('overload-charge', false); }
     if (n !== 'play') { audio.stopLoops('arsenal-'); this.play?.floor?.releaseFire?.(); if (this.play?.floor) this.play.floor.events.length = 0; } // a chainsaw or a stream never runs on under a menu
-    if (prev === 'pause') audio.loop('overload-charge', false); // the pause menu's Overload hold
+    if (prev === 'pause' || prev === 'overloadWarn') audio.loop('overload-charge', false); // the pause menu's / the warning's Overload hold (issue #15 review)
     document.body.classList.toggle('playing', s.name === 'play'); input.inPlay = s.name === 'play';
     document.body.classList.toggle('on-title', s.name === 'title');
     if (s.name !== 'play') input.setUse(null); input.setKickDoor(false);

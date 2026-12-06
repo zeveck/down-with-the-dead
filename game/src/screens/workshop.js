@@ -45,7 +45,7 @@ export class WorkshopScreen {
     });
     const s = this.sel || this.board.focused()?.cat || list[0];
     const why = s ? (visible(this.slot, s) ? blocker(this.slot, s, this.app.wallet(), this.who()) : 'Find this hero in a tower first') : 'Owned';
-    out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: T ? this.infoY + 10 : 158, w: 100, h: tapH(18), disabled: !!why, act: () => this.purchase(s) });
+    out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : s.consumable && / carries /.test(why) ? 'Full' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: T ? this.infoY + 10 : 158, w: 100, h: tapH(18), disabled: !!why, act: () => this.purchase(s) });
     out.push({ id: 'back', label: 'Back', x: 10, y: T ? 268 - TAP() : 248, w: 70, h: tapH(16), act: () => this.back() });
     return out;
   }
@@ -110,7 +110,7 @@ export class WorkshopScreen {
     if (whose) { text(`${HERO_INFO[c.hero].name}'s`, r.x + 34, r.y + 6, PAL.orange); nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 14 + k * 7, f ? PAL.yellow : PAL.white)); }
     else nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
     const coin = scIcon('coins');
-    if (c.consumable) { const w = this.who(); if (w) text(`${w.name} ${w.grenades || 0}/3`, r.x + 34, r.y + 22, PAL.orange); }
+    if (c.consumable) { const w = this.who(); if (w) text((w.grenades || 0) >= 3 ? `${w.name}: full` : `${w.name} ${w.grenades || 0}/3`, r.x + 34, r.y + 22, (w.grenades || 0) >= 3 ? PAL.green : PAL.orange); }
     if (own) text('OWNED', r.x + 34, r.y + 31, PAL.green);
     else if (!vis) text('Secret hero', r.x + 34, r.y + 31, '#7a8098');
     else { if (coin) img(coin, r.x + 31, r.y + 27); text(String(c.cost), r.x + 49, r.y + 31, why ? '#c86a5a' : PAL.green); }

@@ -204,9 +204,9 @@ if (med(o.tries) < 2 || med(o.tries) > 3) fails.push(`everything takes a beaten 
 }
 // issue #9: the Roof's vending machine: a heart for VEND_COST; a full refill (4 hearts) stays a small share of a run
 {
-  const full = VEND_COST * 4, share = full / med(o.S);
-  console.log(`Vending machine: ${VEND_COST} supplies a heart; a 4-heart refill ${full} = ${(100 * share).toFixed(1)}% of a median beaten Short`);
-  if (VEND_COST < 5 || share > 0.1) fails.push(`vending: ${VEND_COST} a heart (a refill ${(100 * share).toFixed(1)}% of a Short run): want 5+ and a refill at most 10%`);
+  const full = VEND_COST * 2 * 4, share = full / med(o.S);
+  console.log(`Vending machine: ${VEND_COST} supplies a half heart; a 4-heart refill ${full} = ${(100 * share).toFixed(1)}% of a median beaten Short`);
+  if (VEND_COST < 3 || share > 0.1) fails.push(`vending: ${VEND_COST} a half heart (a refill ${(100 * share).toFixed(1)}% of a Short run): want 5+ and a refill at most 10%`);
 }
 if (Math.max(...o.worstNext) > med(o.S)) fails.push(`the next cheapest item reaches ${Math.max(...o.worstNext)}, past a median Short run (${med(o.S)})`);
 console.log('\nTargets (kill fraction 0.55): beaten Short buys 5-6; everything = Short + Tall + 2-3 Skyscraper tries; next cheapest <= median Short run');

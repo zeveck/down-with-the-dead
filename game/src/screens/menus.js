@@ -4,7 +4,7 @@
 import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap, disc } from '../render.js';
 import { input } from '../input.js';
 import { Menu, Board, nearest, touchUI, TAP, button, pointer, hit, drawPanel, promptLine, buttonsShownPush, PressGate } from '../ui.js';
-import { affordable, HERO_INFO, VEND_COST, vendBlocker } from '../workshop.js';
+import { affordable, HERO_INFO, VEND_COST, vendBlocker, vendHalves } from '../workshop.js';
 import { bg, ui as uiArt, tile, item, im } from '../assets.js';
 import { drawFrame, portrait, anim, frameAt, charDef, sheetOf, handPoint } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
@@ -174,6 +174,9 @@ export class RoofScreen {
     this.flash = new Set(T.lastSummary ? T.lastSummary.newRooms : []);
   }
   get ready() { return this.app.tower.ready(); }
+  // back from the Workshop, a crew card, the map...: focus goes back to the picked survivor, so the prompt's
+  // "{confirm} send" is true again (it stayed on the button that opened the screen)
+  onReturn() { const it = this.cardItems()[this.choice]; if (it) this.board.focus = it.id; }
   // armed: up 0.6 s, and 0.3 s since the last press (mashing keeps it shut)
   armed() { return this.t >= ARM_AFTER && this.t - this.lastPress >= ARM_QUIET; }
   picked() { return this.ready[this.choice] || null; }
@@ -266,7 +269,7 @@ export class RoofScreen {
     const swap = sw ? [{ id: 'swap', label: `Swap to ${c.weapon === 'alt' ? HERO_INFO[c.hero].sig : HERO_INFO[c.hero].alt}`, x: sw.x, y: sw.y, w: sw.w, h: sw.h, act: () => this.swapWeapon(c), draw: () => {} }] : [];
     // issue #9: the vending machine on the roof: a tap (or focus and press) buys the picked survivor a heart
     const V = this.layout().vend, vb = vendBlocker(c, this.app.wallet());
-    const vend = [{ id: 'vend', label: vb ? `Snacks: ${vb}` : `Snacks: +1 heart for ${VEND_COST}`, x: V.x - 20, y: V.base - 66, w: 40, h: 66, act: () => this.vend(), draw: (r, f) => this.drawVend(r, f) }];
+    const vend = [{ id: 'vend', label: vb ? `Snacks: ${vb}` : `Snacks: ${VEND_COST} a half heart`, x: V.x - 20, y: V.base - 66, w: 40, h: 66, act: () => this.vend(), draw: (r, f) => this.drawVend(r, f) }];
     return [...this.cardItems(), ...swap, ...vend, ...defs];
   }
   // the radio screen's floors: the wheel or a drag scrolls them, a tap opens the Map there
@@ -283,10 +286,11 @@ export class RoofScreen {
   vend() {
     const c = this.picked(), why = vendBlocker(c, this.app.wallet());
     if (why) { this.vendMsg = { s: why, t: 2, bad: true }; audio.play('ui'); return; }
-    this.app.slot.supplies -= VEND_COST;
-    const max = c.maxHearts ?? HEROES[c.hero].hearts * 2;
-    c.hearts = Math.min(max, c.hearts + 2);
-    this.vendT = 0.9; this.vendMsg = { s: `${c.name}: +1 heart`, t: 2 };
+    // up to a heart, 5 supplies a half heart healed (as many halves as the wallet and the hearts allow)
+    const n = Math.min(vendHalves(c), Math.floor(this.app.wallet() / VEND_COST));
+    this.app.slot.supplies -= n * VEND_COST;
+    c.hearts += n;
+    this.vendT = 0.9; this.vendMsg = { s: `${c.name}: +${n === 2 ? '1 heart' : '½ heart'} (${n * VEND_COST})`, t: 2 };
     audio.sfx('vending-buy', { vary: false });
     this.app.save();
   }
@@ -294,10 +298,10 @@ export class RoofScreen {
     const it = item(this.vendT > 0 ? 'roof/vending-machine-on' : 'roof/vending-machine') || item('roof/vending-machine');
     if (f) frame(r.x - 2, r.y - 2, r.w + 4, r.h + 4, PAL.yellow);
     // the price on a tag on its front (or a red "full" / "not for me" while that's why)
-    const why = vendBlocker(this.picked(), this.app.wallet()), s = `${VEND_COST}`;
-    rect(r.x + r.w / 2 - 9, r.y + r.h - 13, 18, 9, 'rgba(10,13,22,0.9)');
+    const why = vendBlocker(this.picked(), this.app.wallet()), s = `${VEND_COST}/½`;
+    rect(r.x + r.w / 2 - 13, r.y + r.h - 13, 26, 9, 'rgba(10,13,22,0.9)');
     text(s, r.x + r.w / 2, r.y + r.h - 11, why ? '#c86a5a' : PAL.green, 'center', null);
-    if (f || this.vendMsg) { const m = this.vendMsg ? this.vendMsg.s : why || `+1 heart for ${VEND_COST}`, w = textWidth(m) + 8, mx = Math.max(4, r.x + r.w - w) /* ends at the machine's right edge: the buttons are just right of it */; rect(mx, r.y + r.h + 2, w, 11, 'rgba(10,13,22,0.92)'); text(m, mx + 4, r.y + r.h + 4, this.vendMsg?.bad || (!this.vendMsg && why) ? '#c86a5a' : PAL.green, 'left', null); }
+    if (f || this.vendMsg) { const m = this.vendMsg ? this.vendMsg.s : why || `${VEND_COST} a half heart`, w = textWidth(m) + 8, mx = Math.max(4, r.x + r.w - w) /* ends at the machine's right edge: the buttons are just right of it */; rect(mx, r.y + r.h + 2, w, 11, 'rgba(10,13,22,0.92)'); text(m, mx + 4, r.y + r.h + 4, this.vendMsg?.bad || (!this.vendMsg && why) ? '#c86a5a' : PAL.green, 'left', null); }
     void it;
   }
   swapWeapon(c) {

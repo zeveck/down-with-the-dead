@@ -204,7 +204,8 @@ export class PlayScreen {
       this.app.dj?.(playLine(T, slot, { t: 'stow', stowed: e.ids, ready: e.ready })); this.app.save?.();
       // issue #16: a small card shows the vehicle the part belongs to, its slot filling in
       const vs = vehicleStatus(T).filter((v) => v.ids.some((id) => e.ids.includes(id)));
-      if (vs.length) this.stowCard = { v: vs[vs.length - 1], fresh: new Set(e.ids), banked: new Set(T.convoy.banked || []), t: 0, life: 3.4 };
+      if (vs.length) this.stowCard = { vs, fresh: new Set(e.ids), banked: new Set(T.convoy.banked || []), t: 0, life: 3.4 }; // every vehicle that changed
+      this.toasts = this.toasts.filter((q) => !q.text.startsWith('Parts on you')); // stowed: the nudge is done
     }
     else if (e.t === 'vehicleReady') { this.plate = { vehicle: e.vehicle, text: e.text, sub: `+${VEHICLE_PAY} supplies`, t: 0, life: 3 }; this.fx.shake?.(2); } // (it steps aside for a speech bubble: update)
     else if (e.t === 'lastCall') this.app.dj?.(playLine(T, slot, { t: 'lastCall' }));
@@ -535,7 +536,12 @@ export class PlayScreen {
     this.drawHud();
     if (this.cctv) this.drawCctv();
     if (this.plate && this.plate.t > 0 && !this.fx.bubbles.length && !this.outro) drawReadyPlate(this.plate, view.W / 2, this.plate.y ?? 64, textWidth);
-    if (this.stowCard && !this.outro && !this.dying) drawStowCard(this.stowCard, this.app.touch ? (view.safeL || 0) + 4 : view.W - (view.safeR || 0) - 106, this.app.touch ? 72 : 52, this.app.touch ? 88 : 100); // (phones: left, under the HUD and the weapon box, clear of her wide strip)
+    // the Use prompt stays readable over toasts, her strip and the plate (review round 2): drawn again on top
+    if (this._promptAt && !this.dying && !this.outro && this.app.screen === this) {
+      const f = this.floor, h = f.hero, ut = h.useTarget, Z = this.zoom(), { cam, oy } = this._promptAt;
+      if (ut) { const g = this.app.g, W0 = view.W; g.save(); g.scale(Z, Z); view.W = W0 / Z; try { this.drawUsePrompt(cam, oy, ut, Math.round(h.x - cam.x), oy + Math.round(h.y - h.h), input.family() === 'touch'); } finally { view.W = W0; g.restore(); } }
+    }
+    if (this.stowCard && !this.outro && !this.dying) this.stowCard.vs.forEach((v, i) => drawStowCard({ ...this.stowCard, v }, this.app.touch ? (view.safeL || 0) + 4 : view.W - (view.safeR || 0) - 106, (this.app.touch ? 72 : 52) + i * 53, this.app.touch ? 88 : 100)); // (phones: left, under the HUD and the weapon box, clear of her wide strip)
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {
@@ -544,8 +550,27 @@ export class PlayScreen {
     }
   }
 
+  // the Use prompt over the hero (play.drawPrompts; drawn again over the toasts and plates so it stays readable)
+  drawUsePrompt(cam, oy, ut, X, top, touch) {
+    const h = this.floor.hero;
+    // touch: a little Use button (a green-ringed dot) where the keyboard shows its key cap
+    // at a fuel drum the prompt names the kick that rolls it
+    const s = ut.kick ? (touch ? 'Kick: roll drum' : `{kick} ${ut.label}`) : touch ? (ut.k === 'ventOut' ? 'Stick down: drop out' : `${ut.hold ? 'hold ' : ''}${ut.label}`) : ut.k === 'ventOut' ? `{down} ${ut.label}` : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
+    const bw = touch && !ut.kick ? 11 : 0;
+    const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8 + bw;
+    // a long prompt by the floor's end (the Street doors naming what's short) stays on screen
+    const PX = Math.round(Math.max(w / 2 + 2, Math.min(view.W - w / 2 - 2, X)));
+    rect(PX - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
+    frame(PX - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : ut.tier ? TIER_COLOUR[ut.tier] : PAL.orange);
+    if (ut.tier) rect(PX - w / 2 + 1, top - 20, w - 2, 1, TIER_COLOUR[ut.tier]);
+    if (bw) useDot(PX - w / 2 + 4, top - 19);
+    promptLine(s, PX + bw / 2, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
+    if (h.upHoldT > 0) ring(PX + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
+    if (h.tune) ring(PX + w / 2 + 7, top - 15, 5, PAL.cyan, Math.min(1, h.tune.t / TUNE_S), 2); // the Tune in ring: the Use-hold ring's style, cyan
+  }
   drawPrompts(cam, oy) {
     const f = this.floor, h = f.hero;
+    this._promptAt = null;
     if (h.dead || this.outro || this.intro || this.bossCard) return;
     const X = Math.round(h.x - cam.x), top = oy + Math.round(h.y - h.h);
     const ut = h.useTarget;
@@ -554,21 +579,8 @@ export class PlayScreen {
       // on touch, over the door itself, in the touch controls' own names
       this.drawDoorChoices(touch ? Math.round(ut.door.x - cam.x) : X, top - 21);
     } else if (ut && h.state !== 'creak' && !(h.listenT > 0 && h.listenDoor && !h.listenDone) && !this.fx.words.some((w) => w.t < 0.6 && w.scale >= 2 && Math.abs(w.x - h.x) < 100)) { // a fresh callout near the hero goes first
-      // touch: a little Use button (a green-ringed dot) where the keyboard shows its key cap
-      // at a fuel drum the prompt names the kick that rolls it
-      const s = ut.kick ? (touch ? 'Kick: roll drum' : `{kick} ${ut.label}`) : touch ? (ut.k === 'ventOut' ? 'Stick down: drop out' : `${ut.hold ? 'hold ' : ''}${ut.label}`) : ut.k === 'ventOut' ? `{down} ${ut.label}` : `${ut.hold ? 'hold ' : ''}{use} ${ut.label}`;
-      const bw = touch && !ut.kick ? 11 : 0;
-      const w = promptLine(s, 0, 0, PAL.white, 'left', true) + 8 + bw;
-      // a long prompt by the floor's end (the Street doors naming what's short) stays on screen
-      const PX = Math.round(Math.max(w / 2 + 2, Math.min(view.W - w / 2 - 2, X)));
-      rect(PX - w / 2, top - 21, w, 13, 'rgba(10,13,22,0.85)');
-      frame(PX - w / 2, top - 21, w, 13, ut.label.includes('fatal') ? PAL.red : ut.tier ? TIER_COLOUR[ut.tier] : PAL.orange);
-      if (ut.tier) rect(PX - w / 2 + 1, top - 20, w - 2, 1, TIER_COLOUR[ut.tier]);
-      if (bw) useDot(PX - w / 2 + 4, top - 19);
-      promptLine(s, PX + bw / 2, top - 16, ut.label.includes('fatal') ? PAL.red : PAL.white, 'center');
-      if (h.upHoldT > 0) ring(PX + w / 2 + 6, top - 15, 4, PAL.yellow, h.upHoldT / 0.3, 2);
-      if (h.tune) ring(PX + w / 2 + 7, top - 15, 5, PAL.cyan, Math.min(1, h.tune.t / TUNE_S), 2); // the Tune in ring: the Use-hold ring's style, cyan
-    }
+      this.drawUsePrompt(cam, oy, ut, X, top, touch); this._promptAt = { cam, oy }; // (drawn again over the HUD: review round 2)
+    } else this._promptAt = null;
     this.drawClimbHint(cam, oy);
     this.drawIntelTags(cam, oy);
     if (h.listenT > 0 && h.listenDoor && !h.listenDone) {
@@ -792,7 +804,9 @@ export class PlayScreen {
     if (under) drawOnAir(this.app.touch ? null : Math.min(Math.round(view.W / 2 - stripW() / 2), view.W - 108 - stripW()), 36, f.t); // clear of the mini map
     let ty = under ? 36 + STRIP_H + 3 : 36;
     // the READY plate sits below the whole toast stack, at the y it first took (it never hides a toast, and never moves)
-    if (this.plate && this.plate.y == null) this.plate.y = Math.max(64, ty + this.toasts.length * 14 + 3);
+    // (and never on the hero's row: it sits above the hero's Use prompt, over the toasts if it must: review round 2)
+    // phones: just under the floor line, above the touch buttons (her strip and the toasts fill the top)
+    if (this.plate && this.plate.y == null) { const h = this.floor.hero, heroTop = Math.round((this.floorY() + h.y - h.h - 23) * Z); this.plate.y = this.app.touch ? Math.round((this.floorY() + ROOM_H) * Z) + 4 : Math.max(40, Math.min(Math.max(64, ty + this.toasts.length * 14 + 3), heroTop - 32)); }
     this.toasts.filter((t) => !(talking && TOAST_WAITS.includes(t.kind))).forEach((t) => {
       const a = Math.min(1, t.life / 0.3);
       const col = t.kind === 'bad' || t.kind === 'alarm' ? PAL.red : t.kind === 'good' ? PAL.green : t.kind === 'listen' ? PAL.cyan : t.kind === 'zone' ? PAL.yellow : PAL.white;

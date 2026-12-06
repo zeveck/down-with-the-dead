@@ -34,18 +34,19 @@ export const CATALOGUE = [
   { id: 'kit-medkit', tab: 'Kit', kit: 'medkit', cost: 100, icon: 'kit-medkit', name: 'Medkit', text: 'Every life starts with a medkit.' },
   { id: 'kit-fourth', tab: 'Kit', kit: 'fourth', cost: 450, icon: 'kit-fourth', name: 'Fourth survivor', text: 'Towers start with 4 survivors, not 3.' },
   // issue #14: bought again and again, one at a time, for the survivor picked on the Roof (up to 3 each)
-  { id: 'kit-grenade', tab: 'Kit', consumable: 'grenade', cost: GRENADE_COST, icon: 'kit-grenade', name: 'Grenade', text: `One hand grenade for the survivor picked on the Roof (they carry up to ${GRENADE_MAX}). Throw it with its button; it blows like Kaboom's.` },
+  { id: 'kit-grenade', tab: 'Kit', consumable: 'grenade', cost: GRENADE_COST, icon: 'kit-grenade', name: 'Grenade', text: `A hand grenade for the survivor picked on the Roof (${GRENADE_MAX} at most). Throw: G, or its button.` },
 ];
 
 // Issue #9: the Roof's vending machine: supplies for a heart (two half-hearts) for the survivor picked on the
 // Roof (tools/balance.mjs checks the price). Vesper can't eat (issue #19).
-export const VEND_COST = 10;
+export const VEND_COST = 5; // a half heart (review round 2: a press heals up to a heart and costs 5 for each half healed)
+export const vendHalves = (c) => Math.min(2, (c.maxHearts ?? HEROES[c.hero].hearts * 2) - c.hearts);
 export function vendBlocker(c, wallet) {
   if (!c) return 'Pick a survivor';
   if (HEROES[c.hero]?.noFood) return `${c.name}: not for me`;
   const max = c.maxHearts ?? HEROES[c.hero].hearts * 2;
   if (c.hearts >= max) return `${c.name} is at full health`;
-  if (wallet < VEND_COST) return `Need ${VEND_COST - wallet} more`;
+  if (wallet < VEND_COST) return `Need ${VEND_COST - wallet} more`; // (one half heart at least)
   return null;
 }
 export function owned(slot, it) {
