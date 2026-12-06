@@ -38,6 +38,8 @@ const ZT = {
   ...MOB_ZT, // the new kinds and bosses (mobs.js)
 };
 export const zkind = (t) => (ZT[t] ? t : 'shambler');
+// issue #12: runners stop short of the hero and back off after a bite
+const RUNNER_STOP = 10, RUNNER_BACKOFF = 0.6, RUNNER_BACKOFF_V = 70;
 export const ZOMBIE_NAMES = { shambler: 'Shambler', runner: 'Runner', screamer: 'Screamer', bloater: 'Bloater', brute: 'Brute', crawler: 'Crawler', risen: 'Risen crew', ...MOB_NAMES };
 
 const DRUM_R = 64;
@@ -721,7 +723,7 @@ export class Floor {
       if (z.vent !== null) continue;
       const dx = (z.x - h.x) * h.face;
       // a sleeper you overlap (walked a step past) still takes the kick
-      const back = z.asleep ? -(z.w / 2 + 3) : -2;
+      const back = z.asleep ? -(z.w / 2 + 3) : z.aware && z.type === 'runner' ? -(z.w / 2 + 2) : -2; // issue #12: a runner on top of you can be kicked off
       if (dx < back || dx > 20 + (z.w - 10) / 2 || Math.abs(z.y - h.y) > 20 || !this.clearBetween(h.x, z.x)) continue;
       if (dx < bd) { bd = dx; best = z; }
     }
@@ -829,9 +831,11 @@ export class Floor {
     // Shove: never a kill (it can't take the last hit point), a short stun
     // (brutes don't budge). Damage first, so only an earlier stun doubles it.
     this.hitStop = 0.04;
-    this.damageZombie(z, 1, h.face, false, false, 0, true);
-    if (z.type !== 'brute') { z.vx = h.face * 160; z.knock = 0.25; z.stun = Math.max(z.stun, 0.35); z.lunge = 0; z.bite = 0; }
-    this.emit({ t: 'shove', x: z.x, y: z.y - 12, face: h.face });
+    // one on top of you, a step behind your facing, goes back the way it came (off you, not through you)
+    const away = (z.x - h.x) * h.face < 0 ? -h.face : h.face;
+    this.damageZombie(z, 1, away, false, false, 0, true);
+    if (z.type !== 'brute') { z.vx = away * 160; z.knock = 0.25; z.stun = Math.max(z.stun, 0.35); z.lunge = 0; z.bite = 0; z.backoff = 0; }
+    this.emit({ t: 'shove', x: z.x, y: z.y - 12, face: away });
   }
 
   // A cracked wall (a hidden room's) caves in to a kick, a slam or a blast.
@@ -1625,13 +1629,16 @@ export class Floor {
       if (z.type === 'brute' && this.bruteStep(z, h, dt)) continue;
       if (z.mob && this.mobStep(z, h, dt)) continue;
       z.face = Math.sign(dx) || z.face;
+      // issue #12: a runner that has bitten backs off a step before it comes again (it faces you, walking backwards)
+      if (z.backoff > 0) { z.backoff -= dt; z.vx = -z.face * RUNNER_BACKOFF_V + this.spread(z); stepBody(z, this.world, dt); continue; }
       // Bite: wind up, then bite if the hero is still in the mouth.
       if (z.bite > 0) {
         z.bite -= dt;
         z.vx = 0;
         if (z.bite <= 0) {
-          if (this.inMouth(z, h)) { if (this.hurtHero(z.type === 'swarm' ? 1 : 2, ZOMBIE_NAMES[z.shownType] || cap(z.shownType), z.x)) { this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); if (z.elite) this.biteFx(z); } }
+          if (this.inMouth(z, h)) { if (this.hurtHero(z.type === 'swarm' || z.type === 'runner' ? 1 : 2, ZOMBIE_NAMES[z.shownType] || cap(z.shownType), z.x)) { this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); if (z.elite) this.biteFx(z); } }
           z.biteCd = 0.9;
+          if (z.type === 'runner') this.runnerBackoff(z);
         }
         stepBody(z, this.world, dt);
         continue;
@@ -1640,16 +1647,41 @@ export class Floor {
       if (z.type === 'runner') {
         if (z.lunge > 0) {
           z.lunge -= dt;
-          if (this.inMouth(z, h, 2)) { if (this.hurtHero(2, 'Runner', z.x)) { this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); if (z.elite) this.biteFx(z); } z.lunge = 0; z.biteCd = 0.9; }
-        } else if (adx > 24 && adx < 60 && z.onGround && z.lungeCd <= 0 && Math.abs(h.y - z.y) < 30) {
+          if (this.inMouth(z, h, 2)) { if (this.hurtHero(1, 'Runner', z.x)) { this.emit({ t: 'bite', x: h.x, y: h.y - 14 }); if (z.elite) this.biteFx(z); } z.lunge = 0; z.biteCd = 0.9; this.runnerBackoff(z); }
+        } else if (adx > 24 && adx < 60 && z.onGround && z.lungeCd <= 0 && Math.abs(h.y - z.y) < 30 && !this.zombies.some((o) => o !== z && o.lunge > 0 && Math.abs(o.x - z.x) < 20)) { // one lunge at a time from a pack
           z.lunge = 0.45; z.lungeCd = 1.4; z.vy = -150; z.vx = z.face * 190;
           this.emit({ t: 'lunge', x: z.x, y: z.y, id: z.id });
         }
       }
       // a rager runs 1.3x, never faster than the hero's 90
-      if (z.lunge <= 0) z.vx = adx > 6 ? z.face * (z.elite === 'rager' ? Math.min(90, T.speed * 1.3) : T.speed) * (z.slow > 0 ? 0.5 : 1) : 0;
+      if (z.lunge <= 0) z.vx = (z.type === 'runner' ? adx > RUNNER_STOP && !this.queued(z, dx) : adx > 6) ? z.face * (z.elite === 'rager' ? Math.min(90, T.speed * 1.3) : T.speed) * (z.slow > 0 ? 0.5 : 1) : 0;
+      if (z.type === 'runner' && z.lunge <= 0) z.vx += this.spread(z);
       stepBody(z, this.world, dt);
     }
+  }
+  // issue #12: a runner that bit (or lunged into you) backs off for a moment and
+  // can't lunge straight back in, so a bitten survivor can always get away
+  runnerBackoff(z) { z.backoff = RUNNER_BACKOFF; z.lungeCd = Math.max(z.lungeCd, RUNNER_BACKOFF + 0.8); z.biteCd = Math.max(z.biteCd, RUNNER_BACKOFF + 0.3); }
+  // two runners standing in each other step apart (a push the walls and doors still stop)
+  spread(z) {
+    let v = 0;
+    for (const o of this.zombies) {
+      if (o === z || o.vent !== null || o.type !== 'runner' || o.asleep) continue;
+      const d = z.x - o.x;
+      if (Math.abs(d) < 7 && Math.abs(o.y - z.y) < 12) v += (Math.sign(d) || (z.id < o.id ? -1 : 1)) * 45;
+    }
+    return v;
+  }
+  // runners don't pile into one spot: one waits while another awake chaser is just
+  // ahead of it on the way to the hero (within 9 px), so a pack strings out instead of stacking
+  queued(z, dx) {
+    const dir = Math.sign(dx);
+    for (const o of this.zombies) {
+      if (o === z || o.vent !== null || o.asleep || !o.aware || o.boss || o.dead) continue;
+      const ahead = (o.x - z.x) * dir;
+      if (ahead > 0 && ahead < 9 && Math.abs(o.y - z.y) < 12) return true;
+    }
+    return false;
   }
 
   // The brute: winds up, charges in a line, knocks you back, smashes doors,

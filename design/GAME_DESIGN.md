@@ -172,7 +172,7 @@ So: kick when the map or a listen says the room is awake, or you want the stun; 
 | Enemy | Zone from | What it does |
 |---|---|---|
 | **Shambler** | 1 | Slow walk, bites. The bread and butter. 3 hits. (Party-goers in the Penthouse are shamblers in party clothes, recoloured in code.) |
-| **Runner** | 1 (rare), 2 | Fast sprint once it sees you, lunges. 2 hits. |
+| **Runner** | 1 (rare), 2 | Fast sprint once it sees you, lunges. 2 hits. A bite or a lunge costs ½ heart, then it backs off for 0.6 s (walking backwards, facing you) and can't lunge again for 1.4 s; it stops 10 px short of you rather than standing in you, and runners queue behind whoever is just ahead instead of stacking (issue #12). A kick reaches one overlapping you and shoves it back off you. |
 | **Screamer** | 2 | Shrieks when it sees you, waking the rooms next door. Kill it first. 2 hits. |
 | **Bloater** | 3 | Slow; bursts into an acid puddle when killed (hurts ½ a second; fades in 4 s). Kill from range. 5 hits. |
 | **Brute** (a huge security guard) | 4 | Charges in a line, head down (jump it), knocks you back; can smash a door. 16 hits; stunned 2 s by a kick to the back or a takedown. |

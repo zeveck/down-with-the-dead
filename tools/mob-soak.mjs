@@ -274,6 +274,51 @@ for (const id of bosses) {
   check(g.arena.state === 'idle', 'resume: the arena seals again on entry');
 }
 
+// ------------------------------------------------------------ 5. runners (issue #12): half a heart a bite, they back
+// off after one, never stack on each other, a hero walking away gets clear, a kick knocks one off you
+{
+  const n = zoneFloor(1);
+  let bites = 0, worst = 99, gotAway = 0, tries = 0, kicked = 0, kickTries = 0, overlapT = 0, totalT = 0;
+  for (let k = 0; k < 12; k++) {
+    const f = freshFloor(n, ['deuce', 'mags', 'whisper', 'nick'][k % 4], { god: false });
+    f.zombies.length = 0; f.drums.length = 0; f.turrets.length = 0;
+    const r = f.fd.rooms.reduce((a, b) => (b.w > a.w ? b : a));
+    for (const d of f.doors) if (d.kind === 'door') { d.state = 'open'; d.panel.off = true; d.swing = 1; }
+    f.hero.x = r.x0 + r.w / 2; f.hero.y = ROOM_H; f.hero.invuln = 0;
+    const c = f.crew; c.hearts = 40; c.maxHearts = 40; f.ctx.deadMans = false;
+    const rs = [0, 1, 2].map((j) => { const z = f.makeZombie({ id: `rr${j}`, type: 'runner', x: f.hero.x + 30 + j * 4, room: f.roomAt(f.hero.x), asleep: false, awake: true, face: -1 }); z.aware = true; f.zombies.push(z); return z; });
+    const inp = new Inp();
+    let last = c.hearts;
+    // stand still 6 s: every bite costs one half-heart; count how long two runners stand in each other
+    for (let i = 0; i < 360; i++) {
+      inp.set([]); f.update(inp); f.hero.invuln = Math.min(f.hero.invuln, 0.2);
+      if (c.hearts < last) { worst = Math.min(worst, -(last - c.hearts)); bites++; check(last - c.hearts === 1, `runner bite took ${last - c.hearts} half-hearts`); last = c.hearts; }
+      totalT++; const g = rs.filter((q) => q.onGround && !(q.lunge > 0)); if (g.some((a) => g.some((b) => a !== b && Math.abs(a.x - b.x) < 3))) overlapT++; // (a lunge leaps over the others: not standing in them)
+    }
+    // then walk away from the pack (no fire): after a bite, the runner that bit is farther off 0.5 s later
+    tries++;
+    const away = Math.sign(f.hero.x - rs[0].x) || 1;
+    let clear = false;
+    for (let i = 0; i < 300 && !clear; i++) {
+      inp.set([away > 0 ? 'right' : 'left']); f.update(inp);
+      if (f.hero.x < r.x0 + 30 || f.hero.x > r.x1 - 30) break;
+      if (rs.every((z) => Math.abs(z.x - f.hero.x) > 24)) clear = true;
+    }
+    if (clear) gotAway++;
+    // a runner standing in the hero (a step behind their facing) is kicked off
+    kickTries++;
+    const z = rs[0]; f.zombies = [z]; f.hero.state = 'normal'; f.hero.face = 1; f.hero.vx = 0; f.hero.x = r.x0 + r.w / 2; z.x = f.hero.x - 3; z.stun = 0; z.bite = 0; z.backoff = 0; z.knock = 0;
+    f.hero.kickCd = 0;
+    for (let i = 0; i < 20; i++) { inp.set(i === 0 ? ['kick'] : []); f.update(inp); }
+    if (z.x < f.hero.x - 12 || !f.zombies.includes(z)) kicked++; else if (verbose) console.log('kick', f.hero.x, z.x);
+  }
+  check(bites > 0, 'runners bit at all');
+  check(overlapT / totalT < 0.05, `runners stood in each other ${(100 * overlapT / totalT).toFixed(1)}% of the time`);
+  check(gotAway >= tries * 0.75, `walking away got clear of the pack ${gotAway}/${tries}`);
+  check(kicked === kickTries, `a runner on top of the hero was kicked off ${kicked}/${kickTries}`);
+  console.log(`runners: ${bites} bites at ½ heart each, stacked ${(100 * overlapT / totalT).toFixed(1)}% of frames, walked clear ${gotAway}/${tries}, kicked off ${kicked}/${kickTries}`);
+}
+
 const wins = results.filter((q) => q.won).length;
 console.log(`\nbosses: ${wins}/${results.length} fights won (god off, 90 s limit)`);
 console.log(`${checks} checks, ${fails} failed`);
