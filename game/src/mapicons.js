@@ -37,6 +37,10 @@ const ICONS = {
   death: ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'],
   landing: ['####', '#o##', '#o##', '####'],
   part: ['#.#', '###', '.#.', '.#.', '.#.'], // a spanner: a vehicle part (the getaway)
+  // issue #7: a lift car with its doors and an arrow (the relay landing's elevator), and a broken one you drop down
+  elevator: ['..*..', '.***.', '#####', '#o#o#', '#o#o#', '#####'],
+  shaft: ['#####', '#o.o#', '#o.o#', '#####', '.***.', '..*..'],
+  you: ['#####', '.###.', '..#..'], // the "you are here" pointer over the strip
 };
 export const ICON_KINDS = new Set(['shambler', 'runner', 'screamer', 'bloater', 'brute', 'crawler', 'riot', 'mascot', 'exec', 'janitor', 'swarm']);
 export const iconSize = (k) => { const a = ICONS[k]; return a ? [a[0].length, a.length] : [3, 3]; };

@@ -111,12 +111,16 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
   }
   const Y = (f) => y + h - 2 - f;
   for (const rm of v.fd.rooms) for (const f of rm.features) {
-    if (!v.seen.has(rm.i)) continue;
     const fx = x + f.x * k, s = opts.small ? 1 : opts.s || 1, bw = 2 * s + 1;
+    // issue #7: lifts are part of the building: a landing's elevator and an elevator shaft show on every floor that has one, seen or not
+    if (f.t === 'elevator' || f.t === 'shaft') {
+      if (opts.small) rect(fx - s, y + 1, bw, h - 2, f.t === 'elevator' ? COL.elevator : COL.shaft);
+      else icon(f.t, fx, Math.round(y + h / 2 + 3 * s), s, f.t === 'elevator' ? COL.elevator : COL.shaft);
+      continue;
+    }
+    if (!v.seen.has(rm.i)) continue;
     if (f.t === 'stairsDown' || f.t === 'exit') rect(fx - s, y + 1, bw, h - 2, COL.down);
     if (f.t === 'stairsUp') rect(fx - s, y + 1, bw, h - 2, COL.up);
-    if (f.t === 'elevator') rect(fx - s, y + 1, bw, h - 2, COL.elevator);
-    if (f.t === 'shaft') rect(fx - s, y + 1, 2 * s, h - 2, COL.shaft);
   }
   if (bbox?.drawMapExtras) { try { bbox.drawMapExtras(app.tower, n, x, y, w, h, opts); } catch (e) { if (!drawFloorStrip.warned) { drawFloorStrip.warned = true; console.warn('drawMapExtras', e); } } }
   if (bbox?.drawMapParts) bbox.drawMapParts(app.tower, n, x, y, w, h, opts); // the getaway's parts, whatever else is known of the floor
@@ -167,9 +171,17 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
     if (dd && !opts.small) text(String(c), x + dd.x * k, y - (s > 1 ? 12 : 8), a ? COL.awake : PAL.cyan, 'center', PAL.ink, s, false);
   }
   // where you are: drawn under the death crosses, so a cross you're standing on still reads
+  // issue #7: the room you're in pulses (a yellow outline), a pointer hangs over you, and the bar marks the spot
   if (app.play && app.play.floor && app.play.floor.n === n && app.tower.out) {
-    const hx = Math.round(x + app.play.floor.hero.x * k);
-    rect(hx - 1, y - 2, 3, h + 4, PAL.yellow);
+    const lf = app.play.floor, hx = Math.round(x + lf.hero.x * k), s = opts.small ? 1 : opts.s || 1;
+    const rm = v.fd.rooms[lf.roomAt(lf.hero.x)], on = (Math.sin((opts.t || 0) * 6) + 1) / 2;
+    if (rm && !opts.small) {
+      const c = on > 0.5 ? PAL.yellow : '#b08a20', rx = Math.round(x + rm.x0 * k), rw = Math.round(rm.w * k);
+      frame(rx - s, y - s, rw + 2 * s, h + 2 * s, c);
+      if (s > 1) frame(rx, y, rw, h, c);
+    }
+    rect(hx - Math.floor(s / 2) - 1, y - 2, s + 2, h + 4, PAL.yellow);
+    if (!opts.small) icon('you', hx, y - 2 * s - Math.round(on * 2 * s), s, PAL.yellow);
     if (v.deaths.some((dth) => Math.abs(x + dth.x * k - hx) < 6)) { rect(hx - 1, y - 4, 3, 2, PAL.yellow); rect(hx - 1, y + h + 2, 3, 2, PAL.yellow); }
   }
   for (const dth of v.deaths) {
@@ -194,9 +206,9 @@ const KEY = [
   ['Turret', (x, y, s) => icon('turret', x, y - 3 * s, s, COL.turret, true)], ['Turret (off)', (x, y, s) => icon('turret', x, y - 3 * s, s, COL.turretOff, true)],
   ['UV lamp', (x, y, s) => icon('uv', x, y - 2 * s, s, COL.uv, true)], ['Laser', (x, y, s) => { for (let k = 0; k < 3; k++) rect(x, y - s - k * 2 * s, s, s, COL.laser); }, 5],
   ['Stairs down', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.down), 5], ['Stairs up', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.up), 5],
-  ['Elevator', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.elevator), 5], ['Shaft', (x, y, s) => rect(x - s, y - 5 * s, 2 * s, 5 * s, COL.shaft), 5],
+  ['Elevator', (x, y, s) => icon('elevator', x, y, s, COL.elevator)], ['Shaft (drop)', (x, y, s) => icon('shaft', x, y, s, COL.shaft)],
   ['Vents', (x, y, s) => rect(x - 3 * s, y - s, 6 * s, s, COL.vent), 1], ['Relay landing', (x, y, s) => icon('landing', x, y, s, PAL.cyan)],
-  ['Death', (x, y, s) => icon('death', x, y, s, COL.death)], ['You', (x, y, s) => rect(x - s, y - 5 * s, 2 * s + 1, 5 * s, COL.hero), 5],
+  ['Death', (x, y, s) => icon('death', x, y, s, COL.death)], ['You are here', (x, y, s) => { icon('you', x, y - 4 * s, s, COL.hero); rect(x - 1, y - 3 * s, 3, 3 * s, COL.hero); }, 7],
   ['Listen count', (x, y, s) => text('2', x, y - 5 * s, PAL.cyan, 'center', PAL.ink, s, false), 5], ['Refilled (radio)', (x, y, s) => { icon('shambler', x - 2 * s, y, s, '#8a8f9c'); text('?', x + 3 * s, y - 6 * s, PAL.grey, 'left', PAL.ink, s, false); }], ['Hidden room', (x, y, s) => text('?', x, y - 5 * s, PAL.yellow, 'center', PAL.ink, s, false), 5],
 ];
 
@@ -263,7 +275,10 @@ export class MapScreen {
       if (n > T.height) break;
       const y = y0 + i * rowH;
       const fd = T.fd(n);
-      const col = T.landingsPowered.includes(n) ? PAL.cyan : n <= T.deepest ? PAL.white : '#4a5068';
+      const here = !!(T.out && this.app.play && this.app.play.floor && this.app.play.floor.n === n);
+      // issue #7: your floor's row glows faintly and its number is yellow
+      if (here) rect(x - 8, y + 1, w + 14, rowH - 2, `rgba(255,210,60,${(0.08 + 0.06 * Math.sin(this.t * 6)).toFixed(3)})`);
+      const col = here ? PAL.yellow : T.landingsPowered.includes(n) ? PAL.cyan : n <= T.deepest ? PAL.white : '#4a5068';
       const ny = y + so + Math.round((sh - 5 * s) / 2);
       text(String(n), x - 6, ny, col, 'right', PAL.ink, s, false);
       const lw = textWidth(String(n), s);
@@ -307,7 +322,7 @@ export class MapScreen {
     } else {
       // a short legend, and the full key on Use
       let lx = 8; const ly = 250;
-      const items = [[(a, b) => icon('shambler', a, b, 1, COL.awake), 'awake'], [(a, b) => icon('shambler', a, b, 1, COL.asleep), 'asleep'], [(a, b) => icon('crate', a, b, 1, COL.crate), 'supplies'], [(a, b) => icon('death', a, b, 1, COL.death), 'death']];
+      const items = [[(a, b) => { icon('you', a, b - 4, 1, COL.hero); rect(a - 1, b - 3, 3, 3, COL.hero); }, 'you'], [(a, b) => icon('shambler', a, b, 1, COL.awake), 'awake'], [(a, b) => icon('shambler', a, b, 1, COL.asleep), 'asleep'], [(a, b) => icon('crate', a, b, 1, COL.crate), 'supplies'], [(a, b) => icon('death', a, b, 1, COL.death), 'death']];
       for (const [d, l] of items) { d(lx + 3, ly + 6); lx += 9; lx += text(l, lx, ly, PAL.grey) + 9; }
       promptLine(`{tabR} ${this.showKey ? 'hide the key' : 'map key: every icon'}`, lx + 4, ly, PAL.yellow);
     }
@@ -339,7 +354,7 @@ export class MapScreen {
   }
 }
 // an icon's height in its own pixels, from the bitmap it draws
-const KEY_ICON = { Shambler: 'shambler', Runner: 'runner', Screamer: 'screamer', Bloater: 'bloater', Brute: 'brute', Crawler: 'crawler', 'Red: awake': 'shambler', 'Blue: asleep': 'shambler', 'Risen crew': 'risen', 'Sensed, unseen': 'shambler', 'Fuel drum': 'drum', Supplies: 'crate', 'Food, medkit': 'food', Key: 'key', 'Heavy weapon': 'heavy', 'Vehicle part': 'part', Survivor: 'survivor', Turret: 'turret', 'Turret (off)': 'turret', 'UV lamp': 'uv', 'Relay landing': 'landing', Death: 'death' };
+const KEY_ICON = { Shambler: 'shambler', Runner: 'runner', Screamer: 'screamer', Bloater: 'bloater', Brute: 'brute', Crawler: 'crawler', 'Red: awake': 'shambler', 'Blue: asleep': 'shambler', 'Risen crew': 'risen', 'Sensed, unseen': 'shambler', 'Fuel drum': 'drum', Supplies: 'crate', 'Food, medkit': 'food', Key: 'key', 'Heavy weapon': 'heavy', 'Vehicle part': 'part', Survivor: 'survivor', Turret: 'turret', 'Turret (off)': 'turret', 'UV lamp': 'uv', 'Relay landing': 'landing', Death: 'death', Elevator: 'elevator', 'Shaft (drop)': 'shaft' };
 const keyIconH = (label) => iconSize(KEY_ICON[label] || 'shambler')[1];
 function up(x, y, s, down = false) { for (let i = 0; i < 3 * s; i++) rect(x - i, down ? y + 3 * s - i : y + i, 2 * i + 1, 1, '#8a8f9c'); }
 const hitBack = (p) => buttonsShown().some((b) => b.label === 'Back' && hit(b, p));
