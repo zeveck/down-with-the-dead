@@ -6,17 +6,17 @@
  "cases": [
   {
    "w": 208,
-   "x0": 512,
+   "x0": 432,
    "flip": false,
    "liveEdge": "LR",
-   "seed": 1002,
+   "seed": 1001,
    "height": 50,
    "first": false,
    "mobs": 1,
-   "floor": 7,
-   "room": 3,
+   "floor": 23,
+   "room": 2,
    "start": {
-    "x": 522
+    "x": 442
    },
    "grateX": null,
    "chunk": 6,
@@ -32,11 +32,11 @@
    ],
    "frames": 132,
    "end": {
-    "x": 711,
+    "x": 631,
     "y": 90,
     "state": "normal",
     "onGround": true,
-    "room": 3
+    "room": 2
    },
    "expansions": 22
   },

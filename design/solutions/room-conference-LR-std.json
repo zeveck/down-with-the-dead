@@ -6,33 +6,33 @@
  "cases": [
   {
    "w": 176,
-   "x0": 304,
-   "flip": true,
-   "liveEdge": "RL",
-   "seed": 1004,
+   "x0": 1056,
+   "flip": false,
+   "liveEdge": "LR",
+   "seed": 1005,
    "height": 50,
    "first": false,
    "mobs": 1,
-   "floor": 21,
-   "room": 2,
+   "floor": 5,
+   "room": 5,
    "start": {
-    "x": 470
+    "x": 1066
    },
    "grateX": null,
    "chunk": 6,
    "steps": [
     [
-     "L",
+     "R",
      108
     ]
    ],
    "frames": 108,
    "end": {
-    "x": 310.17,
+    "x": 1225.83,
     "y": 90,
     "state": "normal",
     "onGround": true,
-    "room": 2
+    "room": 5
    },
    "expansions": 18
   },

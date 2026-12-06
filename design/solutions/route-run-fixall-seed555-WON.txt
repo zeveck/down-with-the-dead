@@ -1,0 +1,52 @@
+Roof: picked Mags
+floor 1 life 1 mags [mix keys]: cleared at 0.4 min (21 s on the floor)
+floor 2 life 1 mags [mix keys]: cleared at 0.7 min (18 s on the floor)
+floor 3 life 1 mags [mix keys]: cleared at 1.0 min (14 s on the floor)
+floor 4 life 1 mags [mix keys]: cleared at 1.4 min (23 s on the floor)
+floor 5 life 1: ON AIR reveal-1 at 1.6 min
+floor 5 life 1 mags [mix keys]: cleared at 1.7 min (18 s on the floor)
+floor 6 life 1 mags [mix keys]: cleared at 2.2 min (33 s on the floor)
+floor 7 life 1 mags [mix keys]: cleared at 2.6 min (20 s on the floor)
+floor 8 life 1 mags [mix keys]: cleared at 2.8 min (15 s on the floor)
+floor 9 life 1 mags [mix keys]: cleared at 3.0 min (15 s on the floor)
+floor 10 life 1 mags [mix keys]: cleared at 3.3 min (15 s on the floor)
+floor 11 life 1 mags [mix keys]: cleared at 3.7 min (26 s on the floor)
+floor 11 life 1 mags [mix keys]: cleared at 3.7 min (26 s on the floor)
+floor 12 life 1 mags [mix keys]: cleared at 4.3 min (35 s on the floor)
+floor 13 life 1 mags [mix keys]: cleared at 4.7 min (23 s on the floor)
+floor 14 life 1: picked up a part (part-0 carried) at 4.8 min
+floor 14 life 1 mags [mix keys]: cleared at 5.2 min (33 s on the floor)
+floor 15 life 1: stowed part-0 down the hatch (1 banked); plate "AMBULANCE READY: +6 SEATS" at 5.4 min
+floor 15 life 1: ON AIR ready-amb [Ambulance ready: +6] at 5.4 min
+floor 15 life 1 mags [mix keys]: cleared at 5.5 min (13 s on the floor)
+floor 16 life 1 mags [mix keys]: cleared at 5.8 min (22 s on the floor)
+floor 17 life 1 mags [mix keys]: cleared at 6.3 min (27 s on the floor)
+floor 18 life 1 mags: DIED (Runner) at 6.6 min
+Workshop: Extra heart bought (353 supplies)
+Roof: picked Dot
+floor 15 life 2 mags [mix keys]: cleared at 6.9 min (4 s on the floor)
+floor 16 life 2 mags [mix keys]: cleared at 7.0 min (9 s on the floor)
+floor 17 life 2 mags [mix keys]: cleared at 7.2 min (12 s on the floor)
+floor 18 life 2 mags [mix keys]: cleared at 7.5 min (16 s on the floor)
+floor 19 life 2 mags [mix keys]: cleared at 8.2 min (41 s on the floor)
+floor 20 life 2: ON AIR last-1 [Van: 1 part short] at 8.5 min
+floor 20 life 2 mags [mix keys]: cleared at 8.9 min (42 s on the floor)
+floor 21 life 2 mags: DIED (Brute) at 9.2 min
+floor 21 life 2 mags: DIED (Brute) at 9.2 min
+Roof: picked Deuce
+floor 20 life 3 deuce [mix keys]: cleared at 9.6 min (13 s on the floor)
+floor 21 life 3 deuce [mix keys]: cleared at 9.8 min (17 s on the floor)
+floor 22 life 3 deuce [mix keys]: cleared at 10.3 min (27 s on the floor)
+floor 23 life 3 deuce: DIED (Acid) at 10.7 min
+Workshop: Medkit bought (143 supplies)
+Roof: picked Whisper
+floor 20 life 4 whisper [mix keys]: cleared at 11.2 min (21 s on the floor)
+floor 21 life 4 whisper [mix keys]: cleared at 11.6 min (23 s on the floor)
+floor 22 life 4 whisper [mix keys]: cleared at 11.8 min (15 s on the floor)
+floor 23 life 4 whisper [mix keys]: cleared at 12.4 min (33 s on the floor)
+floor 23 life 4 whisper [mix keys]: cleared at 12.4 min (33 s on the floor)
+floor 24 life 4 whisper [mix keys]: cleared at 13.1 min (41 s on the floor)
+CONVOY SCENE at 13.7 min (deepest 25, life 4)
+  convoy scene: vehicle 1 rolled out (count 8) at scene 8.35 s
+  convoy scene: {"t":13.38,"step":10,"count":8,"rolled":1,"canSkip":true,"final":true,"gate":true,"vehicles":[{"id":"amb","done":true,"gone":true,"heads":8},{"id":"van","done":false,"gone":false,"heads":0}],"crewIn":2}; prompt up, pressing Enter
+THE STREET: tower won (deepest 25, life 4) at 14.0 min; stats screen: People out of the city 8, Vehicles in the convoy 1 of 2

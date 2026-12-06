@@ -6,9 +6,9 @@
  "cases": [
   {
    "w": 128,
-   "x0": 784,
-   "flip": true,
-   "liveEdge": "LR",
+   "x0": 800,
+   "flip": false,
+   "liveEdge": "RL",
    "seed": 1001,
    "height": 50,
    "first": false,
@@ -16,13 +16,13 @@
    "floor": 28,
    "room": 4,
    "start": {
-    "x": 794
+    "x": 918
    },
    "grateX": null,
    "chunk": 6,
    "steps": [
     [
-     "R",
+     "L",
      72
     ],
     [
@@ -32,7 +32,7 @@
    ],
    "frames": 78,
    "end": {
-    "x": 902,
+    "x": 810,
     "y": 90,
     "state": "normal",
     "onGround": true,
@@ -42,7 +42,7 @@
   },
   {
    "w": 176,
-   "x0": 320,
+   "x0": 720,
    "flip": false,
    "liveEdge": "RL",
    "seed": 1001,
@@ -50,9 +50,9 @@
    "first": false,
    "mobs": 1,
    "floor": 24,
-   "room": 2,
+   "room": 4,
    "start": {
-    "x": 486
+    "x": 886
    },
    "grateX": null,
    "chunk": 6,
@@ -64,11 +64,11 @@
    ],
    "frames": 108,
    "end": {
-    "x": 326.17,
+    "x": 726.17,
     "y": 90,
     "state": "normal",
     "onGround": true,
-    "room": 2
+    "room": 4
    },
    "expansions": 18
   }

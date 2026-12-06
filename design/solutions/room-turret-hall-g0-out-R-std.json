@@ -6,20 +6,20 @@
  "cases": [
   {
    "w": 208,
-   "x0": 912,
+   "x0": 560,
    "flip": true,
    "liveEdge": "g1-out-L",
    "seed": 1001,
    "height": 50,
    "first": false,
    "mobs": 1,
-   "floor": 30,
-   "room": 5,
+   "floor": 31,
+   "room": 3,
    "start": {
-    "x": 1082,
+    "x": 730,
     "vent": true
    },
-   "grateX": 1082,
+   "grateX": 730,
    "chunk": 6,
    "steps": [
     [
@@ -37,30 +37,30 @@
    ],
    "frames": 120,
    "end": {
-    "x": 921.58,
+    "x": 569.58,
     "y": 90,
     "state": "normal",
     "onGround": true,
-    "room": 5
+    "room": 3
    },
    "expansions": 20
   },
   {
    "w": 240,
-   "x0": 288,
+   "x0": 912,
    "flip": true,
    "liveEdge": "g1-out-L",
    "seed": 1001,
    "height": 50,
    "first": false,
    "mobs": 1,
-   "floor": 36,
-   "room": 2,
+   "floor": 27,
+   "room": 5,
    "start": {
-    "x": 490,
+    "x": 1114,
     "vent": true
    },
-   "grateX": 490,
+   "grateX": 1114,
    "chunk": 6,
    "steps": [
     [
@@ -74,11 +74,11 @@
    ],
    "frames": 138,
    "end": {
-    "x": 295.75,
+    "x": 919.75,
     "y": 90,
     "state": "normal",
     "onGround": true,
-    "room": 2
+    "room": 5
    },
    "expansions": 23
   }

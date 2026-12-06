@@ -6,43 +6,43 @@
  "cases": [
   {
    "w": 160,
-   "x0": 128,
-   "flip": false,
-   "liveEdge": "g0-in-R",
-   "seed": 1002,
+   "x0": 1280,
+   "flip": true,
+   "liveEdge": "g0-in-L",
+   "seed": 1001,
    "height": 50,
    "first": false,
    "mobs": 1,
-   "floor": 35,
-   "room": 1,
+   "floor": 28,
+   "room": 7,
    "start": {
-    "x": 278
+    "x": 1290
    },
-   "grateX": 158,
+   "grateX": 1410,
    "chunk": 6,
    "steps": [
     [
-     "LJ",
+     "RJ",
      6
     ],
     [
-     "L",
+     "R",
      30
     ],
     [
-     "LJ",
+     "RJ",
      6
     ],
     [
-     "L",
+     "R",
      18
     ],
     [
-     "LJ",
+     "RJ",
      6
     ],
     [
-     "L",
+     "R",
      12
     ],
     [
@@ -52,61 +52,61 @@
    ],
    "frames": 84,
    "end": {
-    "x": 158,
+    "x": 1410,
     "y": 15,
     "state": "vent",
     "onGround": false,
-    "room": 1
+    "room": 7
    },
    "expansions": 24
   },
   {
    "w": 208,
-   "x0": 416,
-   "flip": true,
-   "liveEdge": "g0-in-L",
-   "seed": 1001,
+   "x0": 736,
+   "flip": false,
+   "liveEdge": "g0-in-R",
+   "seed": 1003,
    "height": 50,
    "first": false,
    "mobs": 1,
-   "floor": 47,
-   "room": 2,
+   "floor": 27,
+   "room": 5,
    "start": {
-    "x": 426
+    "x": 934
    },
-   "grateX": 594,
+   "grateX": 766,
    "chunk": 6,
    "steps": [
     [
-     "RJ",
+     "LJ",
      6
     ],
     [
-     "R",
+     "L",
      30
     ],
     [
-     "RJ",
+     "LJ",
      6
     ],
     [
-     "R",
+     "L",
      18
     ],
     [
-     "RJ",
+     "LJ",
      18
     ],
     [
-     "R",
+     "L",
      12
     ],
     [
-     "RJ",
+     "LJ",
      6
     ],
     [
-     "R",
+     "L",
      12
     ],
     [
@@ -116,11 +116,11 @@
    ],
    "frames": 114,
    "end": {
-    "x": 594,
+    "x": 766,
     "y": 15,
     "state": "vent",
     "onGround": false,
-    "room": 2
+    "room": 5
    },
    "expansions": 39
   }

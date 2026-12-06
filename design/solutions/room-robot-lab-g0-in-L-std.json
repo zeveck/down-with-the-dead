@@ -14,7 +14,7 @@
    "first": false,
    "mobs": 1,
    "floor": 23,
-   "room": 5,
+   "room": 4,
    "start": {
     "x": 714
    },
@@ -40,7 +40,7 @@
     "y": 15,
     "state": "vent",
     "onGround": true,
-    "room": 5
+    "room": 4
    },
    "expansions": 4
   },

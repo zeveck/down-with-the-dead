@@ -13,14 +13,26 @@ async (page) => {
   if (opts.only) files = files.filter((f) => f.includes(opts.only));
   files = files.slice(opts.from, opts.from + opts.count);
   await page.evaluate(() => { window.__runLog = window.__runLog || []; window.__replayFails = window.__replayFails || []; });
+  // a replay started right after the page loads can beat the room data (towergen's templates are not in yet): wait until one works
+  for (let k = 0; k < 20; k++) { const ok = await page.evaluate(() => { try { window.__game.newTower({ seed: 1, height: 10, first: false, mobs: 0 }); return true; } catch (e) { return false; } }); if (ok) break; await page.waitForTimeout(500); }
   let pass = 0, fail = 0;
   const t0 = Date.now();
   for (const fn of files) {
-    const sol = await page.evaluate((f) => fetch('../design/solutions/' + f).then((r) => r.json()), fn);
+    const sol = await page.evaluate((f) => fetch('../design/solutions/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null), fn);
+    if (!sol) { // an index entry with no file (stale): a failure, but the replay goes on
+      fail++;
+      await page.evaluate((l) => { window.__runLog.push(l); window.__replayFails.push(l); }, `${fn}: FAIL index entry has no file (stale)`);
+      continue;
+    }
     const res = [];
     for (let ci = 0; ci < sol.cases.length; ci++) {
-      const a = await page.evaluate(([s, i]) => window.__game.replayTraversal(s, i), [sol, ci]);
-      const b = await page.evaluate(([s, i]) => window.__game.replayTraversal(s, i), [sol, ci]);
+      let a, b;
+      try {
+        a = await page.evaluate(([s, i]) => window.__game.replayTraversal(s, i), [sol, ci]);
+        b = await page.evaluate(([s, i]) => window.__game.replayTraversal(s, i), [sol, ci]);
+      } catch (e) { // the replay itself threw (e.g. a recorded vent grate no longer exists): a failure, the replay goes on
+        res.push(`w${sol.cases[ci].w} FAIL threw: ${String(e.message).split('\n')[0]}`); fail++; continue;
+      }
       const same = JSON.stringify(a.end) === JSON.stringify(b.end);
       const ok = same && a.match && b.match;
       res.push(`w${sol.cases[ci].w}${ok ? ' ok' : ` FAIL a=${JSON.stringify(a.end)} b=${JSON.stringify(b.end)} want=${JSON.stringify(sol.cases[ci].end)}`}`);

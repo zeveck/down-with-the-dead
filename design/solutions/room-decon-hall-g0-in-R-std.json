@@ -6,51 +6,51 @@
  "cases": [
   {
    "w": 208,
-   "x0": 176,
-   "flip": true,
-   "liveEdge": "g0-in-L",
-   "seed": 1002,
+   "x0": 384,
+   "flip": false,
+   "liveEdge": "g0-in-R",
+   "seed": 1001,
    "height": 50,
    "first": false,
    "mobs": 1,
-   "floor": 24,
-   "room": 1,
+   "floor": 30,
+   "room": 2,
    "start": {
-    "x": 186
+    "x": 582
    },
-   "grateX": 349,
+   "grateX": 419,
    "chunk": 6,
    "steps": [
     [
-     "RJ",
+     "LJ",
      6
     ],
     [
-     "R",
+     "L",
      24
     ],
     [
-     "RJ",
+     "LJ",
      6
     ],
     [
-     "R",
+     "L",
      12
     ],
     [
-     "RJ",
+     "LJ",
      12
     ],
     [
-     "R",
+     "L",
      18
     ],
     [
-     "RJ",
+     "LJ",
      6
     ],
     [
-     "R",
+     "L",
      24
     ],
     [
@@ -60,69 +60,69 @@
    ],
    "frames": 114,
    "end": {
-    "x": 349,
+    "x": 419,
     "y": 15,
     "state": "vent",
     "onGround": true,
-    "room": 1
+    "room": 2
    },
    "expansions": 36
   },
   {
    "w": 240,
-   "x0": 192,
-   "flip": false,
-   "liveEdge": "g0-in-R",
+   "x0": 336,
+   "flip": true,
+   "liveEdge": "g0-in-L",
    "seed": 1001,
    "height": 50,
    "first": false,
    "mobs": 1,
-   "floor": 23,
-   "room": 1,
+   "floor": 26,
+   "room": 2,
    "start": {
-    "x": 422
+    "x": 346
    },
-   "grateX": 227,
+   "grateX": 541,
    "chunk": 6,
    "steps": [
     [
-     "LJ",
+     "RJ",
      6
     ],
     [
-     "L",
+     "R",
      24
     ],
     [
-     "LJ",
+     "RJ",
      6
     ],
     [
-     "L",
+     "R",
      12
     ],
     [
-     "LJ",
+     "RJ",
      12
     ],
     [
-     "L",
+     "R",
      18
     ],
     [
-     "LJ",
+     "RJ",
      12
     ],
     [
-     "L",
+     "R",
      18
     ],
     [
-     "LJ",
+     "RJ",
      6
     ],
     [
-     "L",
+     "R",
      12
     ],
     [
@@ -132,11 +132,11 @@
    ],
    "frames": 132,
    "end": {
-    "x": 227,
+    "x": 541,
     "y": 15,
     "state": "vent",
     "onGround": false,
-    "room": 1
+    "room": 2
    },
    "expansions": 51
   }
