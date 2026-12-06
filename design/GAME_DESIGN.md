@@ -48,7 +48,7 @@ Phones play in **landscape**: the tower scrolls sideways along a floor, and a la
 | Action | Keyboard | Touch | Gamepad |
 |---|---|---|---|
 | Move | A / D or ← / → | Left thumb stick (bottom-left) | Left stick or d-pad |
-| Crouch (shoot low, dodge high beams; held at a closed door: listen) | S or ↓ (hold) | Stick down | Stick / d-pad down |
+| Crouch (shoot low, dodge high beams; held at a closed door: listen; held with a direction: a slow crouched walk, 0.4x, with its own 4-frame crouch-walk animation per hero, issue #4) | S or ↓ (hold) | Stick down | Stick / d-pad down |
 | Use: open a door quietly, a takedown, pick up, rescue, flip a switch, take stairs (up or down), enter or leave a vent, call the elevator, drop down a shaft | W or ↑ (a fresh press), or E | **Use** button (always in the row, dim "Use" with nothing to use; it names what a tap does: "Open", "Takedown", "Stairs down", "Vent") | R1 |
 | Up: hold to take an *upward* way (stairs up, the Roof, elevator up, escalator up; also a ceiling grate) | W or ↑ (or E), held 0.3 s | Stick pushed up, or the Use button, held 0.3 s | Use button, stick or d-pad up, held 0.3 s |
 | Jump | Space | **Jump** button | Bottom (✕ / A) |

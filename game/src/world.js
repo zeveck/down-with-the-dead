@@ -995,6 +995,12 @@ export function heroPose(h, t) {
   const shotAgo = t - (h._shotT ?? -9);
   // braced for the Overload: feet planted, a little squat, shaking
   if (h.overloadT > 0.15 && h.onGround && Math.abs(h.vx) < 5) return { a: 'idle', f: 0, sx: 1.06, sy: 0.93, dy: Math.floor(t * 30) % 2 && h.overloadT > 0.9 ? -1 : 0 };
+  // issue #4: moving while crouched walks crouched (its own 4-frame loop), not a slide on the crouch frame;
+  // a hero without the frames shuffles the crouch frame with a little bob instead
+  if (h.crouch && Math.abs(h.vx) > 4 && shotAgo >= 0.25) {
+    if (has('crouch-walk')) return { a: 'crouch-walk', f: frameAt(anim(id, 'crouch-walk'), (h.walkT || t) * 1.9), crouchWalk: true };
+    return { a: 'crouch-shoot', f: 0, dy: Math.floor(t * 8) % 2 ? -1 : 0, lean: 0.05 };
+  }
   if (h.crouch) return { a: 'crouch-shoot', f: shotAgo < 0.08 ? 1 : 0, shooting: shotAgo < 0.25 };
   if (!h.onGround) return { a: 'run', f: 3, air: true }; // run frame 3: legs apart, airborne (frame 1 is the crouched down pose)
   if (shotAgo < 0.22) return { a: 'shoot', f: shotAgo < 0.07 ? 1 : 0, shooting: true };
