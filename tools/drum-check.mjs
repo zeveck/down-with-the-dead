@@ -170,10 +170,13 @@ for (const w of ['fire-hose', 'saxophone']) { // (the leaf blower went: issue #6
   T.syncSeen();
   f = floorAt(n);
   check(f.drums.map((d) => d.id).sort().join() === ids0 && f.drums.every((d) => !d.tipped), `drums back on the next visit (${blownNow} blown this visit; ${f.drums.length} standing again, none tipped)`);
-  // an old save with blown drums in its delta: back too
+  // Save and quit mid-visit, then Continue: as they were (review round 2); left again: back
   T.floors[n].drums = [ids0.split(',')[0]]; T.floors[n].drumAt = {};
   f = floorAt(n);
-  check(f.drums.length === ids0.split(',').length, 'an old save\'s blown drum is back');
+  check(f.drums.length === ids0.split(',').length - 1, 'Save and quit + Continue mid-visit: the blown drum stays blown');
+  f.captureDelta(); f.d.drums = []; f.d.drumAt = {}; // (leaving: play.js leaveFloor)
+  f = floorAt(n);
+  check(f.drums.length === ids0.split(',').length, 'left and back: it is back');
   // a grenade
   const z0 = bare(f, 0); f.drums.length = 0; void z0;
   const x = openSpot(f); place(f, x, 1);

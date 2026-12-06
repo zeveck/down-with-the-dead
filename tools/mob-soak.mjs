@@ -374,6 +374,13 @@ for (const id of bosses) {
     g.captureDelta();
     const h2 = freshFloor(n, 'deuce', { god: true, keep: true });
     check(!h2.ambusher && !h2.zombies.some((q) => q.id === a.id), 'ambush: killed, it stays dead');
+    // a blast kills a hidden one (review round 2): it never hides there again
+    T.floors[n] = emptyDelta();
+    const g2 = freshFloor(n, 'deuce', { god: true });
+    check(g2.ambusher && g2.ambusher.state === 'hidden', 'ambush: hidden again on a fresh delta');
+    g2.explode(a.x + 10, ROOM_H - 4, 32, 0, 'grenade', { dmg: 3, heroDmg: 0 }); g2.captureDelta();
+    const g3 = freshFloor(n, 'deuce', { god: true, keep: true });
+    check(!g3.ambusher && !g3.zombies.some((q) => q.id === a.id), 'ambush: a blast killed the hidden one; it stays dead');
     console.log(`ambushers: on ${ambush} of ${floors} floors (none in zone 1, teaching, set pieces, landings, safe rooms, or within ${AMBUSH_CLEAR} px of a way in); played on floor ${n}: a ${((roseAt - tellAt) * STEP).toFixed(2)} s tell, then up; saved as risen; killed stays dead`);
   }
 }

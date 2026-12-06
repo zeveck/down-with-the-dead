@@ -319,6 +319,8 @@ export const mobsMethods = {
   },
   bossStep(z, h, dt) {
     const B = BOSSES[z.bossId];
+    // a boss with no arena on this floor (a debug spawn): it just walks at the hero (review round 2)
+    if (!this.fd.boss || !this.arena || !B) { z.face = Math.sign(h.x - z.x) || z.face; z.vx = h.dead || h.state === 'vent' ? 0 : z.face * 20; stepBody(z, this.world, dt); return; }
     z.hitT = Math.max(0, (z.hitT || 0) - dt);
     if (z.ceiling) return this.specimenStep(z, h, dt);
     const on = this.inArena(h) && this.arena.state !== 'idle';

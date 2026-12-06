@@ -22,8 +22,8 @@ export const BINDINGS = {
   special: { name: 'Special', keys: ['KeyL', 'KeyV'], pad: [3] },
   // the Arsenal: found weapon <-> own gun (pad: R3, or a tap of L1, see readPad)
   swap: { name: 'Swap weapon', keys: ['KeyQ', 'Slash'], pad: [11] },
-  // issue #14: throw a grenade (pad: L3, the one button nothing used)
-  grenade: { name: 'Grenade', keys: ['KeyG', 'Period'], pad: [10] },
+  // issue #14: throw a grenade (pad: d-pad up, which only doubled the stick's Up; not L3: a click while running threw one)
+  grenade: { name: 'Grenade', keys: ['KeyG', 'Period'], pad: [12] },
   overload: { name: 'Overload (hold)', keys: ['KeyB'], pad: [4] },
   map: { name: 'Map', keys: ['Tab', 'KeyN'], pad: [8] },
   hints: { name: 'Show controls', keys: ['KeyH'], pad: [] },
@@ -50,6 +50,10 @@ try {
     BINDINGS.grenade.keys = BINDINGS.grenade.keys.filter((k) => !usedK.has(k));
     BINDINGS.grenade.pad = BINDINGS.grenade.pad.filter((p) => !usedP.has(p));
     if (!BINDINGS.grenade.keys.length) BINDINGS.grenade.keys = ['KeyF', 'KeyR', 'KeyT'].filter((k) => !usedK.has(k)).slice(0, 1);
+    // a saved one-layout preset (WASD only, Arrows only) gets that layout's grenade key alone, so it still reads as its preset
+    const lk = (saved.left && saved.left.keys) || [];
+    if (lk.length === 1 && (lk[0] === 'KeyA' || lk[0] === 'ArrowLeft')) { const want = lk[0] === 'KeyA' ? 'KeyG' : 'Period'; if (!usedK.has(want)) BINDINGS.grenade.keys = [want]; }
+    if (!BINDINGS.grenade.pad.length) BINDINGS.grenade.pad = [12, 10].filter((p) => !usedP.has(p)).slice(0, 1);
   }
 } catch {}
 export const controls = (typeof window !== 'undefined' && window.gameControls)
