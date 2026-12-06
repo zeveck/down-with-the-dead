@@ -4,7 +4,7 @@ import { text, rect, frame, PAL, view, ctx2d, textWidth, img, wrap } from '../re
 import { input } from '../input.js';
 import { Board, drawPanel, drawButton, promptLine, keycap, tapH, touchUI, TAP } from '../ui.js';
 import { item, ui as uiArt, A, im } from '../assets.js';
-import { portrait } from '../sprites.js';
+import { portrait, faceCrop } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
 import { painting } from './menus.js';
@@ -97,16 +97,20 @@ export class WorkshopScreen {
     rect(r.x + 4, r.y + 5, 28, 28, '#2a3248'); frame(r.x + 4, r.y + 5, 28, 28, '#46506c');
     rect(r.x + 5, r.y + 6, 26, 1, '#56607e');
     if (ic) img(vis ? lit(ic) : shade(ic), r.x + 6, r.y + 7);
+    // issue #13: a hero's alternate weapon says whose it is (their name over the weapon's) and wears their face bottom right
+    const whose = c.tab === 'Weapons' && c.hero && vis;
+    if (whose) ownerBadge(c.hero, r.x + r.w - 17, r.y + r.h - 17);
     // names wrap at spaces only ("Double-barrel" stays whole): the line runs to 4 px inside the frame
     const room = r.w - 38;
     const nameLines = wrap(vis ? c.name : '???', room).slice(0, 2);
-    nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
+    if (whose) { text(`${HERO_INFO[c.hero].name}'s`, r.x + 34, r.y + 6, PAL.orange); nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 14 + k * 7, f ? PAL.yellow : PAL.white)); }
+    else nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
     const coin = scIcon('coins');
     if (own) text('OWNED', r.x + 34, r.y + 31, PAL.green);
     else if (!vis) text('Secret hero', r.x + 34, r.y + 31, '#7a8098');
     else { if (coin) img(coin, r.x + 31, r.y + 27); text(String(c.cost), r.x + 49, r.y + 31, why ? '#c86a5a' : PAL.green); }
     // the owned check sits bottom right, clear of the name
-    if (own) { const cy = r.y + r.h - 14; rect(r.x + r.w - 12, cy, 7, 7, PAL.green); rect(r.x + r.w - 11, cy + 3, 2, 2, PAL.ink); rect(r.x + r.w - 9, cy + 4, 1, 1, PAL.ink); rect(r.x + r.w - 8, cy + 1, 1, 3, PAL.ink); }
+    if (own) { const cy = r.y + r.h - 14, ox = whose ? -18 : 0; r = { ...r, w: r.w + ox }; rect(r.x + r.w - 12, cy, 7, 7, PAL.green); rect(r.x + r.w - 11, cy + 3, 2, 2, PAL.ink); rect(r.x + r.w - 9, cy + 4, 1, 1, PAL.ink); rect(r.x + r.w - 8, cy + 1, 1, 3, PAL.ink); }
   }
   draw() {
     painting('roof-hub', 0.6);
@@ -134,13 +138,25 @@ export class WorkshopScreen {
       const desc = vis ? s.text : `Appears once you find ${HERO_INFO[s.hero]?.name} in a tower.`;
       wrap(desc, W - 150).slice(0, 2).forEach((l, k) => text(l, 18, 165 + dy + k * 9, PAL.white));
       const why = vis ? blocker(this.slot, s, this.app.wallet()) : null;
-      if (why && why !== 'Owned') text(why, 18, 185 + dy, '#c86a5a');
+      // issue #13: whose it is, said on the buy line, so nobody buys one not knowing
+      const only = s.tab === 'Weapons' && s.hero && vis && !owned(this.slot, s) ? `For ${HERO_INFO[s.hero].name} only (and ${HERO_INFO[s.hero].name}-type newcomers)` : null;
+      if (only) { ownerBadge(s.hero, W - 136, 152 + dy); }
+      if (only && !(why && why !== 'Owned')) text(only, 18, 185 + dy, PAL.orange);
+      else if (why && why !== 'Owned') text(only ? `${why} · ${HERO_INFO[s.hero].name} only` : why, 18, 185 + dy, '#c86a5a');
       else if (s.tab === 'Weapons' && owned(this.slot, s)) text('Owned. Swap it on the Roof: the SWAP chip on their panel', 18, 185 + dy, PAL.green);
     }
     this.board.draw();
     for (const p of this.sparks) rect(p.x, p.y, 1, 1, p.c);
     if (this.msg) { const mw = textWidth(this.msg.s) + 14; const my = this.infoY + 54; rect(W / 2 - mw / 2, my, mw, 13, 'rgba(10,13,22,0.92)'); frame(W / 2 - mw / 2, my, mw, 13, PAL.green); text(this.msg.s, W / 2, my + 4, PAL.green, 'center', null); }
   }
+}
+
+// A hero's face, small (the portrait's face square at half size) in a frame: whose weapon this is.
+function ownerBadge(hero, x, y) {
+  const pi = portrait(hero);
+  rect(x - 1, y - 1, 15, 15, PAL.ink);
+  if (pi) { const g = ctx2d(), f = faceCrop(hero, 26); g.save(); g.imageSmoothingEnabled = true; g.drawImage(pi, f.sx, f.sy, f.sw, f.sh, x, y, 13, 13); g.restore(); }
+  frame(x - 1, y - 1, 15, 15, PAL.orange);
 }
 
 // ------------------------------------------------------------ crew card
