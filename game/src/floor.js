@@ -314,20 +314,8 @@ export class Floor {
   }
 
   // Who a survivor is: Nick on his floor, the right secret in its spot,
-  // else a seeded pick from the unlocked types.
-  // A secret hero already in this tower's crew isn't trapped twice: that roll
-  // goes to one of the other types (a newcomer; newcomers.js).
-  survivorHero(v) {
-    if (v.why === 'nick') return 'nick';
-    const types = progress.rescueTypes();
-    const t = types[hash(this.ctx.seed, 'rescue', v.id) % types.length];
-    const crew = this.tower?.crew || [];
-    if (SECRET_IDS.includes(t) && crew.some((c) => c.hero === t)) {
-      const plain = types.filter((q) => !SECRET_IDS.includes(q));
-      return plain[hash(this.ctx.seed, 'rescue2', v.id) % plain.length];
-    }
-    return t;
-  }
+  // else a seeded pick from the unlocked types (rescueHero below).
+  survivorHero(v) { return rescueHero(this.tower, this.ctx.seed, v); }
   // Who each trapped survivor is (the hero, or a newcomer in their colours), as the crew stands now.
   survivorLooks() {
     const T = this.tower;
@@ -1054,13 +1042,13 @@ export class Floor {
         t.b.on = true; this.useSwitch(t.b.id);
         this.sfx('keycard-beep'); this.sfx('robot-powerup', { delay: 0.3 });
         this.emit({ t: 'bayOn', x: t.b.x });
-        this.rescue({ id: t.b.id, x: t.b.x, room: t.b.room, hero: t.b.hero, why: 'secret' });
+        this.rescue({ id: t.b.id, x: t.b.x, room: t.b.room, hero: rescueHero(this.tower, this.ctx.seed, { id: t.b.id, hero: t.b.hero, why: 'secret' }), why: 'secret' });
         break;
       }
       case 'coffin': {
         t.q.open = true; this.useSwitch(t.q.id);
         this.sfx('coffin-creak'); this.emit({ t: 'coffinOpen', x: t.q.x });
-        this.rescue({ id: t.q.id, x: t.q.x, room: t.q.room, hero: t.q.hero, why: 'secret' });
+        this.rescue({ id: t.q.id, x: t.q.x, room: t.q.room, hero: rescueHero(this.tower, this.ctx.seed, { id: t.q.id, hero: t.q.hero, why: 'secret' }), why: 'secret' });
         break;
       }
     }
@@ -1151,7 +1139,7 @@ export class Floor {
     this.sfx('rescue-fanfare');
     // a newcomer says their own line in their own voice
     this.emit({ t: 'voice', hero: c ? voiceOf(c) : hero, kind: 'rescued' });
-    this.emit({ t: 'rescue', hero, look: c ? lookOf(c) : hero, name: c ? c.name : HEROES[hero].name, line: (c ? linesOf(c) : HEROES[hero].lines).rescued, x: v.x, secret: v.why === 'secret' || hero === 'nick', newcomer: !!(c && c.persona) });
+    this.emit({ t: 'rescue', hero, look: c ? lookOf(c) : hero, name: c ? c.name : HEROES[hero].name, line: (c ? linesOf(c) : HEROES[hero].lines).rescued, x: v.x, secret: SECRET_IDS.includes(hero), newcomer: !!(c && c.persona) });
     // the others still trapped here: who they are may have changed (a second of the same type)
     this.survivorLooks();
     // some survivors hand over a found weapon (decided when the tower was built)
@@ -2143,6 +2131,27 @@ export class Floor {
     d.intel = { ...this.map.intel };
     return d;
   }
+}
+
+// Who a trapped survivor is (issue #18: a secret hero is in a tower at most
+// once). Nick on his floor, UNIT-9 in the charging bay and Vesper in the
+// coffin are themselves unless they're already in this tower's crew (a
+// starting crew member, or an older save): then whoever is trapped there is a
+// seeded pick of the other types. A random roll of a found secret goes to the
+// other types while that hero is in the crew or their own spot is in this
+// tower (every generated tower has all three), so they're met there, once.
+const OWN_SPOT = { nick: 'nick', unit9: 'robotLab', vesper: 'vault' };
+export function rescueHero(T, seed, v) {
+  const crew = (T && T.crew) || [];
+  const types = progress.rescueTypes();
+  const plain = () => { const p = types.filter((q) => !SECRET_IDS.includes(q)); return p[hash(seed, 'rescue2', v.id) % p.length]; };
+  const has = (h) => crew.some((c) => c.hero === h);
+  if (v.why === 'nick') return has('nick') ? plain() : 'nick';
+  if (v.why === 'secret') return SECRET_IDS.includes(v.hero) && has(v.hero) ? plain() : v.hero;
+  const t = types[hash(seed, 'rescue', v.id) % types.length];
+  const P = T && T.gen && T.gen.placements;
+  if (SECRET_IDS.includes(t) && (has(t) || (P && P[OWN_SPOT[t]] != null))) return plain();
+  return t;
 }
 
 // Where a fallen survivor's body rises: in the room (and part of it) where
