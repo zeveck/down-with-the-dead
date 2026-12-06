@@ -81,7 +81,7 @@ Towers begun before the getaway was added have no parts to find; Kilowatt's own 
 
 ## The crew
 
-Eight heroes, each with their own gun, special move and one-liners: Deuce (dual pistols), Mags (shotgun), Whisper (silenced pistol), Kaboom (grenade launcher), Patch (nail gun), and Nick "Bare Knuckles" Kowalczyk, a barefoot off-duty cop trapped somewhere in the top floors of every tower. Two more are secrets: search the tower the right way to find them. Rescue someone who isn't one of them and you get a newcomer: a new face and voice who fights like one of your heroes.
+Eight heroes, each with their own gun, special move and one-liners: Deuce (dual pistols), Mags (shotgun), Whisper (silenced pistol), Kaboom (grenade launcher), Patch (a hacked defibrillator that jolts and stuns at close range, and Code Blue, a shock ring all round her), and Nick "Bare Knuckles" Kowalczyk, a barefoot off-duty cop trapped somewhere in the top floors of every tower. Two more are secrets: search the tower the right way to find them. Rescue someone who isn't one of them and you get a newcomer: a new face and voice who fights like one of your heroes.
 
 | | |
 |---|---|
@@ -307,6 +307,20 @@ Once built it was reviewed twice more: a playtester and a bug hunter (17 fixes),
 - [audiogen](https://github.com/zeveck/audiogen): the nail gun, its nails hitting home, the vending machine and picking up a grenade.
 
 That cost about $5.01 of its $20 budget. The fixes were then checked by a playtester, a bug hunter and a polish reviewer (another 23 fixes between them), every room's way across was recorded again for the new towers, and a whole tower was played to the street once more.
+
+### Patch's defibrillator
+
+Then a question about a hero:
+
+> Who is Patch?
+
+> Why does the paramedic have a nail gun / nail spray?
+
+> I like the Defibrillator idea, but how good is it? what's the "arc of electricity" called as a gun? Hacked Defibrillator?
+
+> Do it and publish
+
+Patch the paramedic swapped her nail gun and nail spray for a **hacked defibrillator** (a jolt to the nearest zombie close in front, holding it in place for a moment) and **Code Blue** (a shock ring all round her), so the found nail gun has nails to itself. A one-round design review caught that the first plan couldn't reach the boss hanging from the ceiling and that its stun would have locked zombies in place forever, so the jolt got a reach box and its own short hold instead. The paddles are drawn by the game over her existing frames; [imagegen2](https://github.com/zeveck/imagegen2) made the two new weapon icons and [audiogen](https://github.com/zeveck/audiogen) the jolt and Code Blue sounds. She then had to beat every boss with each weapon before it shipped.
 
 ### The proof it can be finished
 
