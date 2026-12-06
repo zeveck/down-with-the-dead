@@ -23,8 +23,8 @@ import { drawMobFront, drawBossBar, drawBossCard } from '../mobsart.js';
 import { BOSSES } from '../mobs.js';
 import { bankRound } from '../respawn.js';
 import { radioIntel, intelText, drawFloorStrip } from './map.js';
-import { drawFloorConvoy, drawReadyPlate, spanner, PART_COL } from '../convoyart.js';
-import { playLine, commitReveal, carriedBy, SFX, VEHICLE_PAY, TUNE_S } from '../convoy.js';
+import { drawFloorConvoy, drawReadyPlate, drawStowCard, spanner, PART_COL } from '../convoyart.js';
+import { playLine, commitReveal, carriedBy, SFX, VEHICLE_PAY, TUNE_S, vehicleStatus } from '../convoy.js';
 import { drawOnAir, airing, STRIP_H, stripW } from '../onair.js';
 const CCTV_S = 4.5; // how long the cameras' feed stays up
 // the door-choices prompt expands only after this long standing still with
@@ -165,6 +165,7 @@ export class PlayScreen {
     this.radioHum();
     // the READY plate never covers someone's speech bubble: it waits (or steps aside) until the bubble has gone
     if (this.plate && !this.fx.bubbles.length && (this.plate.t += dt) >= this.plate.life) this.plate = null;
+    if (this.stowCard && (this.stowCard.t += dt) >= this.stowCard.life) this.stowCard = null;
     // the siege's last five seconds beep
     const sl = f.siegeLeft?.();
     if (sl !== null && sl !== undefined && sl <= 5 && sl > 0) { const n = Math.ceil(sl); if (n !== this.lastBeep) { this.lastBeep = n; audio.sfx('turret-beep', { vary: false, rate: n <= 2 ? 1.5 : 1.2, vol: 1.1 }); } }
@@ -199,7 +200,12 @@ export class PlayScreen {
   // strip is a later milestone), a save on stowing, the vehicle-ready plate.
   convoyEvent(e) {
     const T = this.tower, slot = this.app.slot;
-    if (e.t === 'partsStowed') { this.app.dj?.(playLine(T, slot, { t: 'stow', stowed: e.ids, ready: e.ready })); this.app.save?.(); }
+    if (e.t === 'partsStowed') {
+      this.app.dj?.(playLine(T, slot, { t: 'stow', stowed: e.ids, ready: e.ready })); this.app.save?.();
+      // issue #16: a small card shows the vehicle the part belongs to, its slot filling in
+      const vs = vehicleStatus(T).filter((v) => v.ids.some((id) => e.ids.includes(id)));
+      if (vs.length) this.stowCard = { v: vs[vs.length - 1], fresh: new Set(e.ids), banked: new Set(T.convoy.banked || []), t: 0, life: 3.4 };
+    }
     else if (e.t === 'vehicleReady') { this.plate = { vehicle: e.vehicle, text: e.text, sub: `+${VEHICLE_PAY} supplies`, t: 0, life: 3 }; this.fx.shake?.(2); } // (it steps aside for a speech bubble: update)
     else if (e.t === 'lastCall') this.app.dj?.(playLine(T, slot, { t: 'lastCall' }));
     else if (e.t === 'tuned') {
@@ -528,6 +534,7 @@ export class PlayScreen {
     this.drawHud();
     if (this.cctv) this.drawCctv();
     if (this.plate && this.plate.t > 0 && !this.fx.bubbles.length && !this.outro) drawReadyPlate(this.plate, view.W / 2, this.plate.y ?? 64, textWidth);
+    if (this.stowCard && !this.outro && !this.dying) drawStowCard(this.stowCard, this.app.touch ? (view.safeL || 0) + 4 : view.W - (view.safeR || 0) - 106, this.app.touch ? 72 : 52, this.app.touch ? 88 : 100); // (phones: left, under the HUD and the weapon box, clear of her wide strip)
     if (this.outro) this.drawOutro();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {

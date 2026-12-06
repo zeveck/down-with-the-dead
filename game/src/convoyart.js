@@ -130,3 +130,36 @@ export function drawReadyPlate(p, cx, y, textWidth) {
   text(p.sub, cx, y + 21, PAL.green, 'center', PAL.ink, 1);
   g.restore();
 }
+
+// Issue #16: the stow card. A part goes down the hatch: for a moment, top right
+// (clear of the hero, the toasts, her strip and the READY plate), the vehicle it
+// belongs to, small, with a slot per part, the new one filling in. c: { v (a
+// vehicleStatus entry, after the stow), fresh (the ids just stowed), t, life }.
+export function drawStowCard(c, x, y, w = 100) {
+  const g = ctx2d(), v = c.v, V = VEHICLES[v.id] || {}, col = V.colour || PAL.white;
+  const a = Math.max(0, Math.min(1, c.t / 0.2, (c.life - c.t) / 0.4)), h = 50;
+  g.save(); g.globalAlpha = a;
+  rect(x, y, w, h, 'rgba(10,13,22,0.9)'); frame(x, y, w, h, col); rect(x + 1, y + 1, w - 2, 1, col);
+  text((w < 100 ? V.tag || V.name || v.id : V.name || v.id).toUpperCase(), x + 4, y + 4, PAL.white);
+  text(`${v.have}/${v.need}`, x + w - 4, y + 4, v.done ? PAL.green : PAL.yellow, 'right');
+  // the vehicle, small, greyed until it's whole
+  const it = item(V.art);
+  if (it?.img) {
+    const s = Math.min(0.34, 44 / it.size[0]), vw = Math.round(it.size[0] * s), vh = Math.round(it.size[1] * s);
+    g.imageSmoothingEnabled = true;
+    if (!v.done) g.filter = 'grayscale(0.85) brightness(0.8)';
+    g.drawImage(it.img, x + 4, y + h - 5 - vh, vw, vh);
+    g.filter = 'none'; g.imageSmoothingEnabled = false;
+  }
+  // a slot per part: banked ones full, the new one filling in (and a flash), the rest empty
+  const n = v.ids.length, sw = 7, gap = 3, sx = x + w - 4 - n * (sw + gap) + gap, sy = y + h - 15;
+  v.ids.forEach((id, i) => {
+    const px = sx + i * (sw + gap), isNew = c.fresh.has(id);
+    const banked = c.banked ? c.banked.has(id) : i < v.have;
+    frame(px, sy, sw, 9, '#8a8f9c');
+    if (isNew) { const k = Math.min(1, Math.max(0, (c.t - 0.25) / 0.6)), fh = Math.round(7 * k); rect(px + 1, sy + 8 - fh, sw - 2, fh, PART_COL); if (k >= 1 && c.t < 1.2 && Math.floor(c.t * 10) % 2) frame(px - 1, sy - 1, sw + 2, 11, PAL.white); }
+    else if (banked) rect(px + 1, sy + 1, sw - 2, 7, PAL.green);
+  });
+  spanner(sx - 8, sy + 4, 1, PART_COL);
+  g.restore();
+}

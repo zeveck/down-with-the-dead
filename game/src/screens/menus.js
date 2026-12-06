@@ -288,8 +288,10 @@ export class RoofScreen {
     const app = this.app, l = roofLine(app.tower, app.slot);
     if (!l) return false;
     app.save();
-    const board = (b) => { app.open('convoy', { auto: true, onClose: () => { this.t = 0; this.lastPress = -1; } }); if (b.id) say(b); };
-    if (l.board) { board(l); return true; }
+    // issue #16: the board no longer opens by itself (it confused more than it showed); her line still plays,
+    // and progress shows in play as each part goes down the hatch (the stow card)
+    const board = (b) => { if (b.id) say(b); };
+    if (l.board) { board(l); return false; }
     // her reveal was cut short in play: she says it again here; once it has played through she has
     // introduced herself, and the board opens (if the Roof is still up)
     if (l.reveal) { say(l, { onEnd: (ok) => { if (!ok || !commitReveal(app.tower, app.slot)) return; const b = boardLine(app.tower); app.save(); if (b && app.screen === this) board(b); } }); return false; }
