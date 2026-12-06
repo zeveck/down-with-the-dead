@@ -642,6 +642,7 @@ export class Floor {
     const inVent = h.state === 'vent';
     // issue #10: in a duct the shot leaves the crawling hero's gun (the crawl frames hold it low and forward)
     const y = inVent ? DUCT_H - 4 : h.y - (h.crouch ? 9 : 17);
+    if (w.jolt) return this.defib(w, y, inVent); // Patch's paddles: no projectile, no muzzle
     h.hand ^= 1;
     const mx = h.x + h.face * (inVent ? 12 : 7);
     const x = inVent ? mx : this.muzzleX(mx, y);
@@ -706,6 +707,48 @@ export class Floor {
     this.zaps.push({ pts, t: 0.12 });
     this.emit({ t: 'zap', pts });
     for (const z of hit) this.damageZombie(z, w.dmg, Math.sign(z.x - h.x) || 1, true);
+  }
+
+  // Patch's paddles (requests 116-119). The defibrillator jolts the nearest zombie in a box
+  // w.jolt.ahead px in front of her and w.jolt.up px up and down from her chest; Code Blue
+  // jolts everything within w.jolt.ring px both ways (in a vent: only ahead, the one duct).
+  // A jolt is its own short hold (z.jolt), never a stun: no double damage, no cancelled
+  // wind-up, bosses only flash. A riot shield takes it from the front, like a shot.
+  // Is z's body inside the jolt's reach (the box ahead, or Code Blue's ring) from the hero now?
+  // (tools/mob-soak.mjs asks the same of each boss from the bot's standing spot)
+  inJolt(z, w, y = null, inVent = this.hero.state === 'vent') {
+    const h = this.hero, J = w.jolt, ring = !!J.ring;
+    if (y === null) y = inVent ? DUCT_H - 4 : h.y - (h.crouch ? 9 : 17);
+    if ((z.vent !== null) !== inVent || (inVent && z.vent !== h.ventIdx)) return false;
+    const dx = (z.x - h.x) * h.face, half = z.w / 2;
+    if (ring ? Math.abs(dx) - half > J.ring || (inVent && dx < -2) : dx < -half || dx - half > J.ahead) return false;
+    return inVent || (z.y >= y - J.up && z.y - z.h <= y + J.up && this.clearBetween(h.x, z.x));
+  }
+  defib(w, y, inVent) {
+    const h = this.hero, J = w.jolt, ring = !!J.ring;
+    const found = this.zombies.filter((z) => this.inJolt(z, w, y, inVent));
+    found.sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x));
+    const targets = ring ? found : found.slice(0, 1);
+    if (!w.silent) this.noise(this.roomAt(h.x), 1, 'shot');
+    this.sfx(w.sfx, { max: 2 });
+    const pts = [];
+    for (const z of targets) {
+      const dir = Math.sign(z.x - h.x) || h.face;
+      pts.push([z.x, z.y - z.h / 2]);
+      this.damageZombie(z, w.dmg, dir, true);
+      if (this._blocked) { this._blocked = false; continue; } // a riot shield up front
+      if (!this.zombies.includes(z) || z.boss) continue; // dead, or a boss: a hit flash only
+      const big = z.elite || z.type === 'brute' || z.type === 'mascot';
+      z.jolt = Math.max(z.jolt || 0, big ? J.elite : J.hold);
+      z.bite = 0; z.lunge = 0;
+      if (w.knock && !immovable(z) && !inVent) { z.vx = dir * w.knock; z.knock = Math.max(z.knock || 0, 0.15); } else z.vx = 0;
+    }
+    this.emit({ t: ring ? 'codeBlue' : 'jolt', x: h.x + h.face * (inVent ? 12 : 7), hx: h.x, y, face: h.face, r: J.ring || 0, pts, vent: inVent });
+    // "Clear!": about one jolt in six that lands, never within 4 s of the last, never over her takedown line
+    if (pts.length && !this.crew.persona && h.def.id === 'patch') {
+      this._joltN = (this._joltN || 0) + 1;
+      if (this._joltN % 6 === 0 && this.t - (this._clearLineT ?? -9) >= 4 && this.t - (this._tdLineT ?? -9) >= 1 && h.state !== 'takedown') { this._clearLineT = this.t; this.emit({ t: 'voice', hero: 'patch', kind: 'clear' }); }
+    }
   }
 
   // Found weapons (the Arsenal, flamethrower and rockets included): arsenalfloor.js
@@ -777,6 +820,7 @@ export class Floor {
     h.state = 'takedown'; h.stateT = 0; h.kickHit = false; h.crouch = false; h.h = HERO_H; h.vx = 0;
     h.tdZ = z; z.held = true; z.vx = 0;
     this.emit({ t: 'takedownStart', x: h.x, y: h.y, face: h.face, id: z.id, hero: h.def.id, zx: z.x, zy: z.y });
+    if (h.def.id === 'patch') this._tdLineT = this.t; // her "Clear!" plays: no jolt line over it
   }
   // The stomp lands 0.16 s in: a silent kill (a brute: a 2 s stun).
   takedownStep() {
@@ -1633,6 +1677,8 @@ export class Floor {
       if (z.ceiling) { this.bossStep(z, h, dt); continue; } // the Specimen hangs from the ceiling: nothing moves it
       if (this.arsenalZ(z, dt)) continue;
       if (z.boss) { this.bossStep(z, h, dt); continue; } // bosses in their arena (mobsfloor.js)
+      // jolted by Patch's paddles: held where it stands (a Code Blue shove still slides), no bite
+      if (z.jolt > 0) { z.jolt -= dt; if (z.knock > 0) { z.knock -= dt; z.vx *= 0.9; } else z.vx = 0; stepBody(z, this.world, dt); continue; }
       const T = ZT[z.type];
       const zr = this.roomAt(z.x);
       if (z.stun > 0) {
@@ -1806,6 +1852,7 @@ export class Floor {
     const v = this.vents[z.vent];
     const same = h.state === 'vent' && h.ventIdx === z.vent && !h.dead;
     if (z.stun > 0) { z.stun -= dt; return; }
+    if (z.jolt > 0) { z.jolt -= dt; return; }
     if (z.asleep) { if (same && Math.abs(h.x - z.x) < 40) this.wake(z, 'near'); return; }
     if (z.alert > 0) { z.alert -= dt; return; }
     if (!same) { z.vx = 0; return; }

@@ -7,7 +7,9 @@
 // special kinds: pierce (extra enemies a shot goes through), burst (shots
 // per trigger, burstGap s apart), lob (a grenade arc: fuse s, blast r),
 // cluster (splits into 3 small blasts), melee (reach px), chain (arc jumps),
-// homing (bats), heal (half-hearts per kill), sfx (sound id).
+// homing (bats), heal (half-hearts per kill), jolt (Patch's paddles: a
+// reach box or Code Blue's ring, no projectile), reach (bots close to it),
+// paddles (drawn holding paddles), sfx (sound id).
 import { hash } from './rng.js';
 export const WEAPONS = {
   pistols: { name: 'Dual pistols', cd: 0.14, dmg: 1, speed: 380, range: 230, pellets: 1, spread: 0, knock: 40, silent: false, shake: 0.6, alternate: true, auto: true, sfx: 'pistol-dual' },
@@ -18,8 +20,11 @@ export const WEAPONS = {
   smg: { name: 'Silenced SMG', cd: 0.1, dmg: 0.5, speed: 420, range: 210, pellets: 1, spread: 0.04, knock: 12, silent: true, unawareX2: true, shake: 0.25, auto: true, sfx: 'smg-silenced' },
   grenade: { name: 'Grenade launcher', cd: 0.9, dmg: 3, speed: 170, range: 400, pellets: 1, spread: 0, knock: 0, silent: false, shake: 1.2, auto: true, lob: { fuse: 1.2, r: 32, vy: -170 }, sfx: 'grenade-launch' },
   cluster: { name: 'Cluster launcher', cd: 1.0, dmg: 2, speed: 170, range: 400, pellets: 1, spread: 0, knock: 0, silent: false, shake: 1.2, auto: true, lob: { fuse: 1.2, r: 20, vy: -170, cluster: 3 }, sfx: 'grenade-launch' },
-  nailgun: { name: 'Nail gun', cd: 0.2, dmg: 1, speed: 360, range: 200, pellets: 1, spread: 0.02, knock: 30, silent: false, shake: 0.5, auto: true, sfx: 'nail-gun' },
-  nailSpray: { name: 'Nail spray', cd: 0.45, dmg: 1, speed: 320, range: 70, pellets: 5, spread: 0.32, knock: 60, silent: false, shake: 1, auto: true, sfx: 'nail-spray' },
+  // Patch's kit (requests 116-119): no projectile. jolt: the hold it puts on an ordinary zombie / an
+  // elite (s; bosses only flash), ahead/up: the reach box from her chest, ring: Code Blue's radius
+  // both ways. reach: how close the bots get before they fire (tools/route-brain.js, boss-brain.js).
+  defib: { name: 'Hacked defibrillator', cd: 0.3, dmg: 1.5, speed: 0, range: 100, reach: 100, pellets: 1, spread: 0, knock: 0, silent: false, shake: 0.6, auto: true, paddles: true, jolt: { hold: 0.25, elite: 0.15, ahead: 100, up: 45 }, sfx: 'defib-jolt' },
+  codeBlue: { name: 'Code Blue', cd: 0.8, dmg: 2.5, speed: 0, range: 70, reach: 70, pellets: 1, spread: 0, knock: 90, silent: false, shake: 1.4, auto: true, paddles: true, jolt: { hold: 0.6, elite: 0.3, ring: 70, up: 45 }, sfx: 'code-blue' },
   revolver: { name: 'Revolver and machine pistol', cd: 0.5, dmg: 1, speed: 400, range: 220, pellets: 1, spread: 0.03, knock: 40, silent: false, shake: 0.8, auto: true, burst: 3, burstGap: 0.07, sfx: 'revolver' },
   leverRifle: { name: 'Lever-action rifle', cd: 0.8, dmg: 2, speed: 460, range: 300, pellets: 1, spread: 0, knock: 70, silent: false, shake: 1.6, auto: true, pierce: 9, sfx: 'lever-rifle' },
   armLaser: { name: 'Arm laser', cd: 0.35, dmg: 1, speed: 600, range: 260, pellets: 1, spread: 0, knock: 20, silent: false, shake: 0.5, auto: true, pierce: 9, laser: true, sfx: 'arm-laser' },
@@ -65,7 +70,7 @@ export const HEROES = {
     bio: 'Demolitions expert. Yellow hard hat, bandolier.',
   },
   patch: {
-    id: 'patch', name: 'Patch', hearts: 4, weapon: 'nailgun', alt: 'nailSpray', special: 'patch', specialCd: 1, voice: 'f',
+    id: 'patch', name: 'Patch', hearts: 4, weapon: 'defib', alt: 'codeBlue', special: 'patch', specialCd: 1, voice: 'f',
     color: '#2a9a9a', accent: '#ffffff', skin: '#8a5a3a', hair: '#1a1010',
     lines: { out: 'Try not to bleed.', rescued: 'Who\'s hurt? Everyone? Great.', overload: 'Do not resuscitate.' },
     quips: ["Clear. Breathe.", "Doctor's orders.", "Nobody needs stitches. Good."], // text-only pop-ins after a big moment (m5)

@@ -1028,7 +1028,7 @@ export function drawHero(h, cam, oy, t, opts = {}) {
   // a found weapon in hand hides the hero's own gun (its mask); Swap puts the own gun back up
   const fw = opts.crew?.heavy && opts.crew.hand !== 'own' ? (typeof opts.crew.heavy === 'string' ? opts.crew.heavy : opts.crew.heavy.type) : null;
   if (fw) variant = 'bare';
-  const o = { variant };
+  const o = { variant, paddles: !fw }; // Patch's paddles go down while a found weapon is in hand (sprites.js)
   // hurt: flicker white instead of vanishing
   if (h.invuln > 0 && !h.dead && h.state !== 'roll' && Math.floor(t * 20) % 2) o.variant = 'white';
   if (h.dead) {

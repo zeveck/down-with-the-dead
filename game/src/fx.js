@@ -42,7 +42,9 @@ export class Fx {
   }
   camOffset() {
     const j = this.trauma * this.trauma * 3;
-    return { x: Math.round(this.kick.x + cr.range(-j, j)), y: Math.round(this.kick.y + cr.range(-j, j)) };
+    // a jolt's 1-frame screen tick (Patch's paddles): one pixel down for one frame
+    const tk = this.tickF > 0 && settings.shake ? 1 : 0;
+    return { x: Math.round(this.kick.x + cr.range(-j, j)), y: Math.round(this.kick.y + cr.range(-j, j)) + tk };
   }
 
   // ------------------------------------------------------------ events
@@ -126,6 +128,26 @@ export class Fx {
         return true;
       case 'flameStop': return true;
       case 'zap': this.bolts.push({ pts: e.pts, life: 0.14, max: 0.14, seed: cr.int(0, 999) }); for (const [x, y] of e.pts.slice(1)) for (let k = 0; k < 4; k++) this.part(x, y, cr.range(-60, 60), cr.range(-60, 20), 0.2, k % 2 ? PAL.cyan : PAL.white, 1, 100); return true;
+      // Patch's defibrillator: two short white-yellow arcs leap from the paddles to the one
+      // target, a big spark burst there, a 1-frame screen tick (never UNIT-9's long cyan chain)
+      case 'jolt': {
+        const [tx, ty] = e.pts[0] || [e.x + e.face * 14, e.y];
+        for (let b = 0; b < 2; b++) this.bolts.push({ pts: [[e.x + (b ? -e.face * 2 : 0), e.y + (b ? 2 : -1)], [tx, ty + (b ? 2 : -2)]], life: 0.09, max: 0.09, seed: cr.int(0, 999), c: [PAL.yellow, PAL.white], jag: 2 });
+        for (const [x, y] of e.pts) for (let k = 0; k < 9; k++) this.part(x, y, cr.range(-90, 90), cr.range(-100, 30), cr.range(0.12, 0.3), k % 3 ? PAL.yellow : PAL.white, 1, 220);
+        if (!e.pts.length) for (let k = 0; k < 3; k++) this.part(e.x + e.face * 3, e.y, e.face * cr.range(10, 40), cr.range(-30, 10), 0.12, PAL.yellow, 1, 0); // a dry snap
+        this.muzzle.push({ x: e.x + e.face * 2, y: e.y, face: e.face, life: 0.04, max: 0.04, quiet: true });
+        if (e.pts.length) this.tickF = 1;
+        return true;
+      }
+      // Code Blue: a white flash on her, an expanding white-yellow ring with sparks
+      case 'codeBlue': {
+        const cy = e.vent ? e.y : e.y + 2, cx = e.hx ?? e.x;
+        this.waves.push({ x: cx, y: cy, r0: 4, r1: e.r, t: 0, life: 0.28, flash: true, sy: e.vent ? 0.12 : 0.45 });
+        for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; this.part(cx + Math.cos(a) * 8, cy + Math.sin(a) * 6, Math.cos(a) * cr.range(120, 200), Math.sin(a) * cr.range(60, 120), cr.range(0.15, 0.3), k % 2 ? PAL.yellow : PAL.white, 1, 120); }
+        for (const [x, y] of e.pts) { this.bolts.push({ pts: [[e.x, e.y], [x, y]], life: 0.1, max: 0.1, seed: cr.int(0, 999), c: [PAL.yellow, PAL.white], jag: 3 }); for (let k = 0; k < 5; k++) this.part(x, y, cr.range(-70, 70), cr.range(-80, 20), cr.range(0.12, 0.25), k % 2 ? PAL.yellow : PAL.white, 1, 200); }
+        this.shake(1.4, Math.PI / 2); this.tickF = 1;
+        return true;
+      }
       case 'swipe': for (let k = 0; k < 5; k++) this.part(e.x + e.face * k * 2, e.y - 6 + k * 3, e.face * cr.range(30, 60), cr.range(-20, 20), 0.15, k % 2 ? '#ff4a6a' : PAL.white, 1, 0); return true;
       case 'acid': if (e.own) { for (let k = 0; k < 4; k++) this.part(e.x, e.y - 2, cr.range(-30, 30), cr.range(-50, -10), 0.4, k % 2 ? '#7bd84a' : '#c8ff9a', 1, 400, true); return true; } for (let k = 0; k < 14; k++) this.part(e.x, e.y - 14, cr.range(-90, 90), cr.range(-160, -40), cr.range(0.4, 0.9), k % 2 ? '#7bd84a' : '#c8ff9a', cr.chance(0.4) ? 2 : 1, 500, true); this.word(e.x, e.y - 40, cr.pick(['SPLORCH!', 'BLORP!', 'SPLAT!']), '#c8ff9a', 2); this.shake(2); return true;
       case 'tankBurst':
@@ -661,6 +683,7 @@ export class Fx {
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
     this.kick.x *= Math.pow(0.0005, dt); this.kick.y *= Math.pow(0.0005, dt);
     if (this.white > 0) this.white--;
+    if (this.tickF > 0) this.tickF--;
     this.alarmT = Math.max(0, (this.alarmT || 0) - dt);
     for (const g of this.glows) g.life -= dt;
     this.glows = this.glows.filter((g) => g.life > 0);
@@ -855,7 +878,8 @@ export class Fx {
     }
     for (const w of this.waves) {
       const k = w.t / w.life, r = w.r0 + (w.r1 - w.r0) * (1 - (1 - k) * (1 - k));
-      ring(X(w.x), Y(w.y), r, k < 0.35 ? PAL.white : k < 0.7 ? PAL.yellow : PAL.orange, 1, k < 0.5 ? 2 : 1);
+      if (w.flash && w.t >= 0 && k < 0.35) disc(X(w.x), Y(w.y) - 4, Math.max(2, Math.round(10 * (1 - k * 2))), 'rgba(255,252,230,0.7)'); // Code Blue: a white flash on her
+      ring(X(w.x), Y(w.y), r, k < 0.35 ? PAL.white : k < 0.7 ? PAL.yellow : PAL.orange, 1, k < 0.5 ? 2 : 1, w.sy || 1);
     }
     for (const b of this.beams) {
       const len = 240, x0 = X(b.x), y = Y(b.y);
@@ -868,10 +892,11 @@ export class Fx {
         const [ax, ay] = b.pts[i], [bx, by] = b.pts[i + 1];
         const n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 6));
         let px = ax, py = ay;
+        const [c0, c1] = b.c || [PAL.cyan, PAL.white], jg = b.jag ?? 4;
         for (let k = 1; k <= n; k++) {
-          const qx = ax + (bx - ax) * k / n, qy = ay + (by - ay) * k / n + (k < n ? cr.range(-4, 4) : 0);
+          const qx = ax + (bx - ax) * k / n, qy = ay + (by - ay) * k / n + (k < n ? cr.range(-jg, jg) : 0);
           const steps = Math.max(1, Math.round(Math.hypot(qx - px, qy - py)));
-          for (let s2 = 0; s2 <= steps; s2++) rect(X(px + (qx - px) * s2 / steps), Y(py + (qy - py) * s2 / steps), 1, 1, s2 % 3 ? PAL.cyan : PAL.white);
+          for (let s2 = 0; s2 <= steps; s2++) rect(X(px + (qx - px) * s2 / steps), Y(py + (qy - py) * s2 / steps), 1, 1, s2 % 3 ? c0 : c1);
           px = qx; py = qy;
         }
       }

@@ -248,6 +248,13 @@ export class CrewCardScreen {
     const step = Math.min(10, Math.floor(room / 3));
     const tag = weaponBars(w, tx, y0, step);
     if (tag) text(tag, tx + 168, y0 + 1, w.silent ? PAL.cyan : PAL.yellow);
+    // a short-reach weapon says so, with what it does (Patch's paddles)
+    const say = w.jolt && HERO_INFO[c.hero]?.[c.weapon === 'alt' ? 'altText' : 'sigText'];
+    if (say) {
+      const ls = wrap(`${say}.`, 230), yy = y0 + step * 3 + 1, bottom = (back ? back.y : 234) - 2;
+      if (yy + ls.length * 8 - 1 <= bottom) ls.forEach((l, k) => text(l, tx, yy + k * 8, /stay close/.test(l) ? PAL.yellow : PAL.white));
+      else text('Stay close', tx + 168, y0 + step + 1, PAL.yellow); // no room (a phone): the short reach at least
+    }
   }
 }
 // The Power / Rate / Range bars for a weapon (the crew card, and the Roof's
@@ -264,7 +271,7 @@ export function weaponBars(w, x, y0, step, { lw = 40, segs = 12, seg = 10, h = 6
     const n2 = Math.round(k * segs);
     for (let j = 0; j < n2; j++) rect(bx + j * seg, y, seg - 1, h, j >= segs * 0.75 ? PAL.yellow : PAL.orange);
   });
-  return w.silent ? 'Silent' : w.pierce ? 'Pierces' : w.lob ? 'Lobs' : w.pellets > 1 ? 'Spread' : w.chain ? 'Chains' : '';
+  return w.silent ? 'Silent' : w.pierce ? 'Pierces' : w.lob ? 'Lobs' : w.pellets > 1 ? 'Spread' : w.chain ? 'Chains' : w.jolt ? (w.jolt.ring ? 'Shock ring' : 'Jolts') : '';
 }
 // cached copies of a workshop icon: with a light rim (lit) or as one flat colour (shade)
 const cache = new Map();

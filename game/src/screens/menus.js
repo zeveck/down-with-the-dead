@@ -521,13 +521,14 @@ RoofScreen.prototype.cardRect = function () {
   if (266 - y < 44) return { x: W - 178, y, w: 172, h: Math.max(14, Math.min(18, 267 - y)), slim: 'mini' };
   return { x: W - 178, y, w: 172, h: Math.max(40, 266 - y), slim: true };
 };
-const ALT_ICON = { cannons: 'twin-cannons', doubleBarrel: 'double-barrel', smg: 'silenced-smg', cluster: 'cluster-launcher', nailSpray: 'nail-spray', leverRifle: 'lever-rifle', arcZapper: 'arc-zapper', bats: 'bat-swarm' };
+const ALT_ICON = { cannons: 'twin-cannons', doubleBarrel: 'double-barrel', smg: 'silenced-smg', cluster: 'cluster-launcher', codeBlue: 'code-blue', leverRifle: 'lever-rifle', arcZapper: 'arc-zapper', bats: 'bat-swarm' };
+const SIG_ICON = { defib: 'defibrillator' }; // a signature with its own icon (Patch's paddles aren't in the sheet)
 const HELD_ICON = { flamethrower: 'flamethrower-icon', rocket: 'rocket-launcher-icon' };
 // the weapon in a small box: the alternate's own icon, or the hero's hands
 // with the signature weapon (their shooting frame, cropped round the hand)
 function weaponIcon(c, def, alt, x, y, w, h) {
   rect(x, y, w, h, '#4a5068'); frame(x - 1, y - 1, w + 2, h + 2, '#2a3046');
-  const it = alt && item(`weapons/${ALT_ICON[def.alt]}`);
+  const it = alt ? item(`weapons/${ALT_ICON[def.alt]}`) : SIG_ICON[def.weapon] && item(`weapons/${SIG_ICON[def.weapon]}`);
   if (it?.img?.width) { img(it.img, Math.round(x + (w - it.img.width) / 2), Math.round(y + (h - it.img.height) / 2)); return; }
   // the signature gun alone (the sheet's weapon mask), cropped to its own pixels, at 2x when it fits,
   // centred on a lit well like the Workshop's so a dark gun reads
@@ -640,7 +641,7 @@ function loadoutCard(c, x, y, w, h, slim, t, canSwap = false, swapFocus = false)
     text('SWAP', ch.x + ch.w / 2, ch.y + 4, '#14161c', 'center', null);
     if (swapFocus) frame(weaponRow.x, weaponRow.y, weaponRow.w, weaponRow.h, PAL.yellow);
   }
-  const tag = wp ? (wp.silent ? 'silent' : wp.pierce ? 'pierces' : wp.lob ? 'lobs' : wp.pellets > 1 ? 'spread' : wp.chain ? 'chains' : wp.melee ? 'melee' : '') : '';
+  const tag = wp ? (wp.silent ? 'silent' : wp.pierce ? 'pierces' : wp.lob ? 'lobs' : wp.pellets > 1 ? 'spread' : wp.chain ? 'chains' : wp.melee ? 'melee' : wp.jolt ? 'stay close' : '') : '';
   if (slim) {
     const end = carried(c, weaponRow ? rx - 34 : rx, yy + 7);
     text(wname, ix + 27, yy + 1, alt ? PAL.green : PAL.white);

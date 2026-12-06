@@ -153,6 +153,13 @@
    "note": "take 2: three quick pops in the first 0.12 s"
   },
   {
+   "id": "code-blue",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/code-blue.mp3",
+   "duration": 0.633
+  },
+  {
    "id": "coffin-creak",
    "loop": false,
    "volume": 0.6,
@@ -179,6 +186,13 @@
    "volume": 0.75,
    "file": "assets/audio/sfx/death-male.mp3",
    "duration": 1.045
+  },
+  {
+   "id": "defib-jolt",
+   "loop": false,
+   "volume": 0.6,
+   "file": "assets/audio/sfx/defib-jolt.mp3",
+   "duration": 0.396
   },
   {
    "id": "door-creak",
@@ -367,20 +381,6 @@
    "volume": 0.55,
    "file": "assets/audio/sfx/mist-whoosh.mp3",
    "duration": 1.045
-  },
-  {
-   "id": "nail-gun",
-   "loop": false,
-   "volume": 0.6,
-   "file": "assets/audio/sfx/nail-gun.mp3",
-   "duration": 0.522
-  },
-  {
-   "id": "nail-spray",
-   "loop": false,
-   "volume": 0.6,
-   "file": "assets/audio/sfx/nail-spray.mp3",
-   "duration": 0.731
   },
   {
    "id": "overload-blast",

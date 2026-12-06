@@ -1976,6 +1976,24 @@
     31
    ]
   },
+  "weapons/defibrillator": {
+   "file": "items/weapons/defibrillator.png",
+   "size": [
+    22,
+    12
+   ],
+   "facing": "right",
+   "use": "Patch signature: hacked defibrillator paddles (icon)"
+  },
+  "weapons/code-blue": {
+   "file": "items/weapons/code-blue.png",
+   "size": [
+    22,
+    12
+   ],
+   "facing": "right",
+   "use": "Patch alt: Code Blue, paddles slammed together with a spark burst (icon)"
+  },
   "weapons/arc-zapper": {
    "file": "items/weapons/arc-zapper.png",
    "size": [
@@ -2055,15 +2073,6 @@
    ],
    "facing": "right",
    "use": "Nick alt: lever-action rifle (icon)"
-  },
-  "weapons/nail-spray": {
-   "file": "items/weapons/nail-spray.png",
-   "size": [
-    15,
-    12
-   ],
-   "facing": "right",
-   "use": "Patch alt: nail spray (icon)"
   },
   "weapons/rocket-launcher-held": {
    "file": "items/weapons/rocket-launcher-held.png",

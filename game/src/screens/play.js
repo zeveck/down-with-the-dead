@@ -236,6 +236,12 @@ export class PlayScreen {
         const m = fw ? muzzleAt(fw, hp, h.face) : null;
         if (m) { e.x = m.x; e.y = m.y; } else if (hp && e.t === 'shot') { e.x = hp.x + h.face * 2; e.y = hp.y; }
       }
+      // Patch's paddles: the shooting pose, the arcs leave the paddles' plates (not in a duct: the crawl frame holds them)
+      if ((e.t === 'jolt' || e.t === 'codeBlue') && !e.vent) {
+        h._shotT = f.t;
+        const hp = handPoint(h.def.id, h.crouch ? 'crouch-shoot' : 'shoot', 1, h.x, h.y, h.face);
+        if (hp) { e.x = hp.x + h.face * 3; e.y = hp.y; }
+      }
       if (e.t === 'fuseFlip' || e.t === 'rescue') h._victoryT = f.t; // a little victory pose
       if (e.t === 'horde') audio.music('music-z5');
     }

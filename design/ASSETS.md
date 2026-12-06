@@ -244,3 +244,17 @@ Its own $20 budget. Details per file: .gamegen/handoff/fixall-art.md.
 | Sounds: nail gun, nail impact, vending, grenade pickup | audio/sfx/*.mp3 | audiogen sfx | 4 | $0.48 |
 
 Fix-all total (flat rates): **$5.01 of $20**. Running total: $57.16 + $0.02 (dj-reveal-2 re-record) + $5.01 = **$62.19**
+
+## Patch's kit (2026-12-06, requests 116–119)
+
+Takes, scripts and checks: .gamegen/candidates/patch/ (proc.py reuses the Arsenal pipeline in arsenal/proc.py: cut, peel, box-downscale, k-means then palette.png limited to greys/whites/reds/yellows so the tinted handles don't turn brown, hard alpha, 1-px shadow outline; mkjolt.py builds the jolt sound).
+
+| Asset | File | Tool | Tries | Est. cost |
+|---|---|---|---|---|
+| Defibrillator + Code Blue icons (22×12 each) | items/weapons/defibrillator.png, code-blue.png | imagegen2 medium, one 2-item sheet (anchor-deuce + palette.png as refs) | 2 (first sheet's stacked paddles were square, 14×13 mush at 1x; second sheet drawn long and low) | $0.16 |
+| defib-jolt (0.40 s) | audio/sfx/defib-jolt.mp3 | audiogen sfx; final = rising whine from take 1 + snap from take 3, joined in numpy | 3 (take 1 whine with no snap, take 2 flat buzz, take 3 snap with no whine) | $0.36 |
+| code-blue (0.63 s) | audio/sfx/code-blue.mp3 | audiogen sfx | 1 | $0.12 |
+| Workshop card icon (24×24) | ui/workshop/weapon-patch.png (was the nail spray) | the Code Blue icon placed on the 24×24 canvas in Pillow | 0 | $0.00 |
+| Removed (stale) | items/weapons/nail-spray.png, audio/sfx/nail-gun.mp3, nail-spray.mp3 (Patch's old kit; the found Framing nail gun keeps arsenal-nail-gun.mp3) | | | |
+
+Patch's kit total (flat rates): **$0.64**. Running total: $62.19 + $0.64 = **$62.83**

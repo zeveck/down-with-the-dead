@@ -182,8 +182,9 @@ export function wrap(s, maxW, scale = 1) {
 export function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
 export function frame(x, y, w, h, c) { rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c); rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c); }
 export function panel(x, y, w, h, fill = 'rgba(10,13,22,0.88)', edge = PAL.orange) { rect(x, y, w, h, fill); frame(x, y, w, h, edge); }
-// A ring on the pixel grid (no smooth edges); frac draws an arc from 12 o'clock.
-export function ring(x, y, r, c, frac = 1, thick = 1) {
+// A ring on the pixel grid (no smooth edges); frac draws an arc from 12 o'clock;
+// sy < 1 squashes it into an oval (Code Blue's shock ring stays inside the room).
+export function ring(x, y, r, c, frac = 1, thick = 1, sy = 1) {
   if (r <= 0) return;
   g.fillStyle = c;
   const cx = Math.round(x), cy = Math.round(y);
@@ -191,7 +192,7 @@ export function ring(x, y, r, c, frac = 1, thick = 1) {
   let lx = null, ly = null;
   for (let k = 0; k <= n; k++) {
     const a = -Math.PI / 2 + (k / n) * frac * Math.PI * 2;
-    const px = Math.round(cx + Math.cos(a) * r), py = Math.round(cy + Math.sin(a) * r);
+    const px = Math.round(cx + Math.cos(a) * r), py = Math.round(cy + Math.sin(a) * r * sy);
     if (px === lx && py === ly) continue;
     lx = px; ly = py;
     g.fillRect(px - (thick >> 1), py - (thick >> 1), thick, thick);

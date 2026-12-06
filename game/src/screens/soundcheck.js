@@ -41,7 +41,7 @@ const RADIO_LABEL = { 'convoy-radio-tune': 'Tune in', 'convoy-part-pickup': 'Par
 const GUN = { // sound -> [hero, weapon look]
   'pistol-dual': ['deuce', 'pistols'], 'hand-cannon': ['deuce', 'cannon', 'alt'], shotgun: ['mags', 'shotgun'], 'double-barrel': ['mags', 'double', 'alt'],
   'silenced-shot': ['whisper', 'silenced'], 'smg-silenced': ['whisper', 'smg', 'alt'], 'grenade-launch': ['kaboom', 'grenade'], 'cluster-pop': ['kaboom', 'cluster', 'alt'],
-  'nail-gun': ['patch', 'nails'], 'nail-spray': ['patch', 'spray', 'alt'], revolver: ['nick', 'revolver'], 'lever-rifle': ['nick', 'rifle', 'alt'],
+  'defib-jolt': ['patch', 'jolt'], 'code-blue': ['patch', 'ring', 'alt'], revolver: ['nick', 'revolver'], 'lever-rifle': ['nick', 'rifle', 'alt'],
   'arm-laser': ['unit9', 'laser'], 'arc-zap': ['unit9', 'arc', 'alt'], 'claw-swipe': ['vesper', 'claw'], 'bat-swarm': ['vesper', 'bats', 'alt'],
   'turret-shot': [null, 'turret'], 'turret-beep': [null, 'turretBeep'], 'zombie-hit': [null, 'hit'],
 };
@@ -72,7 +72,7 @@ const NAMES = {
 };
 const LABEL = {
   'pistol-dual': 'Dual pistols', shotgun: 'Pump shotgun', 'double-barrel': 'Double-barrel', revolver: 'Revolver', flamethrower: 'Flamethrower', 'hand-cannon': 'Twin hand cannons', 'silenced-shot': 'Silenced pistol', 'smg-silenced': 'Silenced SMG', 'grenade-launch': 'Grenade launcher', 'cluster-pop': 'Cluster launcher',
-  'nail-gun': 'Nail gun', 'nail-spray': 'Nail spray', 'lever-rifle': 'Lever-action rifle', 'arm-laser': 'Arm laser', 'arc-zap': 'Arc zapper', 'claw-swipe': 'Claw swipe', 'bat-swarm': 'Bat swarm',
+  'defib-jolt': 'Hacked defibrillator', 'code-blue': 'Code Blue', 'lever-rifle': 'Lever-action rifle', 'arm-laser': 'Arm laser', 'arc-zap': 'Arc zapper', 'claw-swipe': 'Claw swipe', 'bat-swarm': 'Bat swarm',
   'empty-click': 'Empty click', 'rocket-launch': 'Rocket launcher', 'turret-shot': 'Turret shot', 'turret-beep': 'Turret beep', 'zombie-hit': 'Bullet hits',
   explosion: 'Explosion', 'overload-blast': 'Overload crack (layer)', 'overload-blast-big': 'Overload blast', 'overload-charge': 'Overload charge', 'overload-charge-loop': 'Overload hum', 'overload-scan': 'Overload scan', 'breach-beep': 'Breach charge', 'scan-pulse': 'Scan pulse', 'overload-whine': 'Overload whine',
   'zombie-groan': 'Groan', 'zombie-bite': 'Bite', 'runner-screech': 'Runner screech', 'screamer-shriek': 'Screamer shriek', 'bloater-pop': 'Bloater pop', 'acid-sizzle': 'Acid sizzle', 'brute-roar': 'Brute roar',
@@ -243,9 +243,10 @@ const word = (st, x, y, s, c = PAL.yellow, sc = 1) => st.fx.word(x, st.fy(y), s,
 const parts = (st, x, y, n, c, sp = 60, life = 0.5, grav = 200) => { for (let k = 0; k < n; k++) st.fx.part(x, st.fy(y), cr.range(-sp, sp), cr.range(-sp * 1.4, -sp * 0.2), cr.range(life * 0.6, life), typeof c === 'function' ? c(k) : c, 1, grav); };
 
 // ------------------------------------------------------------ shows
+const PADDLE_GAP = { jolt: 46, ring: 36 }; // Patch stands this close to the dummy (short range: stay close)
 function gunShow(pad) {
   const [hero, kind, mode] = GUN[pad.id];
-  const T = { pistols: [0.38, 0.5, 0.62, 0.74], cannon: [0.4, 0.75], shotgun: [0.4], double: [0.4, 0.5], silenced: [0.4, 0.75], smg: [0.38, 0.45, 0.52, 0.59, 0.66, 0.73, 0.8], grenade: [0.4], cluster: [0.4], nails: [0.38, 0.48, 0.58, 0.68, 0.78], spray: [0.4], revolver: [0.38, 0.55, 0.72], rifle: [0.45], laser: [0.4], arc: [0.4], claw: [0.55], bats: [0.4], flame: [0.4], rocket: [0.4], click: [0.45, 0.85], turret: [0.15, 0.3, 0.45], turretBeep: [], hit: [0.1, 0.35, 0.6] }[kind] || [0.4];
+  const T = { pistols: [0.38, 0.5, 0.62, 0.74], cannon: [0.4, 0.75], shotgun: [0.4], double: [0.4, 0.5], silenced: [0.4, 0.75], smg: [0.38, 0.45, 0.52, 0.59, 0.66, 0.73, 0.8], grenade: [0.4], cluster: [0.4], jolt: [0.55, 0.85, 1.15], ring: [0.6], revolver: [0.38, 0.55, 0.72], rifle: [0.45], laser: [0.4], arc: [0.4], claw: [0.55], bats: [0.4], flame: [0.4], rocket: [0.4], click: [0.45, 0.85], turret: [0.15, 0.3, 0.45], turretBeep: [], hit: [0.1, 0.35, 0.6] }[kind] || [0.4];
   const fired = new Set();
   const variant = mode === 'alt' ? 'alt' : mode === 'heavy' ? 'bare' : 'base';
   const heavyItem = kind === 'flame' ? 'weapons/flamethrower-held' : kind === 'rocket' || kind === 'click' ? 'weapons/rocket-launcher-held' : null;
@@ -255,18 +256,24 @@ function gunShow(pad) {
       for (let i = 0; i < T.length; i++) {
         if (fired.has(i) || t < T[i]) continue;
         fired.add(i);
-        const hx = kind === 'claw' ? st.tx - 16 : st.heroX;
+        const hx = kind === 'claw' ? st.tx - 16 : kind === 'jolt' || kind === 'ring' ? st.tx - PADDLE_GAP[kind] : st.heroX;
         const hp = hero ? handPoint(hero, 'shoot', 1, hx, FY, 1, true) : null;
         const mx = hp ? hp.x + 2 : st.x0, my = hp ? hp.y : FY - 18;
         const fy = st.fy(my);
-        const weaponFx = { pistols: 'pistols', cannon: 'shotgun', shotgun: 'shotgun', double: 'shotgun', silenced: 'silenced', smg: 'silenced', revolver: 'pistols', rifle: 'pistols', nails: 'silenced' }[kind];
+        const weaponFx = { pistols: 'pistols', cannon: 'shotgun', shotgun: 'shotgun', double: 'shotgun', silenced: 'silenced', smg: 'silenced', revolver: 'pistols', rifle: 'pistols' }[kind];
         if (weaponFx) st.fx.shot({ x: mx, y: fy, face: 1, weapon: weaponFx, shake: kind === 'cannon' || kind === 'double' || kind === 'shotgun' ? 2 : 0.5 });
-        if (['pistols', 'cannon', 'silenced', 'smg', 'revolver', 'rifle', 'nails'].includes(kind)) st.shots.push({ x: mx, y: my, vx: kind === 'rifle' ? 520 : 380, life: 1, color: kind === 'nails' ? '#c8c8d0' : undefined });
-        if (kind === 'shotgun' || kind === 'double' || kind === 'spray') for (let k = 0; k < 6; k++) st.shots.push({ x: mx, y: my, vx: 300 + k * 10, vy: cr.range(-40, 40), life: 0.6, color: kind === 'spray' ? '#c8c8d0' : undefined, hits: k === 0 ? undefined : false });
+        if (['pistols', 'cannon', 'silenced', 'smg', 'revolver', 'rifle'].includes(kind)) st.shots.push({ x: mx, y: my, vx: kind === 'rifle' ? 520 : 380, life: 1 });
+        if (kind === 'shotgun' || kind === 'double') for (let k = 0; k < 6; k++) st.shots.push({ x: mx, y: my, vx: 300 + k * 10, vy: cr.range(-40, 40), life: 0.6, hits: k === 0 ? undefined : false });
         if (kind === 'grenade' || kind === 'cluster') st.shots.push({ x: mx, y: my, vx: (st.tx - mx) / 0.6, vy: -110, g: 330, life: 0.62, hits: false, draw: (s2, b) => { rect(b.x - 1, b.y - 1, 3, 3, '#4a5a3a'); if (Math.floor(st.t * 12) % 2) rect(b.x, b.y - 2, 1, 1, PAL.red); }, onEnd: true, cluster: kind === 'cluster' });
         if (kind === 'laser') this.beam = { t: 0.18, x: mx, y: my, c: PAL.red };
         if (kind === 'arc') this.beam = { t: 0.3, x: mx, y: my, c: PAL.cyan, arc: true };
         if (kind === 'laser' || kind === 'arc') st.hitTarget(1);
+        // Patch's paddles: the floor's own jolt / Code Blue effects, from the paddles to the dummy
+        if (kind === 'jolt' || kind === 'ring') {
+          const pp = handPoint(hero, 'shoot', 1, hx, FY, 1), px = pp ? pp.x + 3 : hx + 8, py = st.fy(pp ? pp.y : FY - 17);
+          st.fx.more({ t: kind === 'jolt' ? 'jolt' : 'codeBlue', x: px, hx, y: py, face: 1, r: 70, pts: [[st.tx, st.fy(FY - 14)]] }, fakeFloor);
+          st.hitTarget(1);
+        }
         if (kind === 'claw') { st.hitTarget(1, 2); word(st, st.tx, FY - 40, 'SLASH!', PAL.red, 1); }
         if (kind === 'bats') for (let k = 0; k < 6; k++) st.shots.push({ x: mx, y: my - 4 + k, vx: 150 + k * 12, vy: cr.range(-30, 30), life: 1.2, hits: k === 0 ? undefined : false, draw: (s2, b) => { const f = Math.floor((st.t + k) * 10) % 2; rect(b.x - 2, b.y - f, 2, 1, '#2a1a2a'); rect(b.x + 1, b.y - f, 2, 1, '#2a1a2a'); rect(b.x, b.y, 1, 1, PAL.red); } });
         if (kind === 'rocket') st.shots.push({ x: mx, y: my, vx: 260, life: 1, draw: (s2, b) => { rect(b.x - 4, b.y - 1, 6, 3, '#8a8f9c'); rect(b.x + 2, b.y, 2, 1, PAL.red); st.fx.puffs.push({ x: b.x - 5, y: st.fy(b.y), r: cr.range(1, 3), vx: -10, vy: -6, life: 0.6, max: 0.6, delay: 0, smoke: true, grey: true }); }, onHit: (s2) => { for (let k = 0; k < 5; k++) s2.fx.puffs.push({ x: s2.tx, y: s2.fy(FY - 16), r: cr.range(4, 9), vx: cr.range(-10, 10), vy: -10, life: 0.5, max: 0.5, delay: k * 0.03 }); s2.fx.shake(3); } });
@@ -288,8 +295,8 @@ function gunShow(pad) {
         return;
       }
       if (!hero) { rect(st.x0, FY - 20, 2, 2, PAL.yellow); return; }
-      const toX = kind === 'claw' ? st.tx - 16 : st.heroX;
-      const w = walkIn(hero, -12, toX, t, kind === 'claw' ? 0.5 : 0.35);
+      const toX = kind === 'claw' ? st.tx - 16 : kind === 'jolt' || kind === 'ring' ? st.tx - PADDLE_GAP[kind] : st.heroX;
+      const w = walkIn(hero, -12, toX, t, kind === 'claw' || kind === 'jolt' || kind === 'ring' ? 0.5 : 0.35);
       const shooting = this.lastShot != null && t - this.lastShot < 0.12;
       const a = w.moving ? 'run' : kind === 'claw' && t > 0.5 && t < 0.8 ? 'kick' : shooting || (kind === 'flame' && t > 0.4 && t < 1.8) ? 'shoot' : 'idle';
       heroAt(hero, w.x - (shooting && kind !== 'claw' ? 1 : 0), t, { anim: a, frame: a === 'shoot' ? (shooting ? 1 : 0) : a === 'kick' ? Math.min(2, Math.floor((t - 0.5) * 10)) : undefined, variant });

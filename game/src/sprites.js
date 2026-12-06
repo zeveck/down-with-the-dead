@@ -1,11 +1,12 @@
 // sprites.js: characters from the sprite manifest, drawn on the 1x grid.
 // Frames face right (flip for left). Variants are made once per sheet:
 //   base, white (hit flash), bare (weapon pixels hidden, for held heavy
-//   weapons), alt (the reserved weapon ramp recoloured: the alternate weapon),
+//   weapons), barewhite (both: a paddle hero's hit flash), alt (the reserved weapon ramp recoloured: the alternate weapon),
 //   party0..3 (party-goer recolours of the shambler), dark (silhouette).
 import { A, im } from './assets.js';
 import { ctx2d } from './render.js';
 import { lookPixels, headMask, LOOKS } from './newcomers.js';
+import { HEROES, WEAPONS } from './crew.js';
 
 const WEAPON_RAMP = [[170, 182, 210], [100, 111, 140], [44, 50, 70]]; // hi, mid, lo
 // Alternate weapons: each hero's own ramp (hi, mid, lo).
@@ -14,7 +15,6 @@ const ALT_RAMP = {
   mags: [[208, 143, 98], [142, 86, 54], [62, 36, 22]],       // wood-stock double-barrel
   whisper: [[76, 82, 102], [44, 50, 70], [10, 13, 22]],      // black SMG
   kaboom: [[180, 207, 134], [116, 149, 79], [61, 85, 51]],   // olive cluster launcher
-  patch: [[255, 138, 42], [184, 82, 28], [74, 40, 20]],      // orange nail spray
   nick: [[208, 143, 98], [124, 69, 34], [62, 36, 22]],       // lever rifle wood
   unit9: [[111, 211, 224], [31, 125, 116], [28, 42, 76]],    // arc zapper
   vesper: [[224, 64, 74], [168, 34, 44], [92, 16, 24]],      // bat swarm crimson
@@ -66,7 +66,7 @@ export function sheetOf(id, variant = 'base') {
   const d = g.getImageData(0, 0, c.width, c.height);
   const px = d.data;
   let mask = null;
-  if ((variant === 'bare' || variant === 'alt') && def.maskSheet) {
+  if ((variant === 'bare' || variant === 'barewhite' || variant === 'alt') && def.maskSheet) {
     const m = im(`sprites/${def.maskSheet}`);
     if (m) { const mc = document.createElement('canvas'); mc.width = m.width; mc.height = m.height; const mg = mc.getContext('2d'); mg.drawImage(m, 0, 0); mask = mg.getImageData(0, 0, m.width, m.height).data; }
   }
@@ -77,6 +77,7 @@ export function sheetOf(id, variant = 'base') {
   for (let i = 0; i < px.length; i += 4) {
     if (px[i + 3] === 0) continue;
     const r = px[i], gg = px[i + 1], b = px[i + 2];
+    if (variant === 'barewhite') { if (mask && mask[i] > 0) px[i + 3] = 0; else { px[i] = 255; px[i + 1] = 252; px[i + 2] = 240; } continue; }
     if (variant === 'white') { px[i] = 255; px[i + 1] = 252; px[i + 2] = 240; continue; }
     if (variant === 'dark') { px[i] = 8; px[i + 1] = 10; px[i + 2] = 22; continue; }
     if (variant === 'bare' && mask && mask[i] > 0) { px[i + 3] = 0; continue; }
@@ -122,7 +123,11 @@ export function drawFrame(id, animName, fi, x, feetY, face = 1, o = {}) {
   const def = charDef(id);
   if (!def) return false;
   const an = def.animations[animName] || def.animations.idle;
-  const sheet = sheetOf(id, o.variant || 'base');
+  // a paddle hero (Patch): the sheet's gun hidden, paddles drawn at the hand point instead
+  // (base: plain, alt: Code Blue's brighter glow, white: the hit flash); 'bare' (a found
+  // weapon in hand) or o.paddles === false: no paddles
+  const v0 = o.variant || 'base', pad = PADDLE_HEROES.has(splitLook(id)[0]) && an.hand && o.paddles !== false && (v0 === 'base' || v0 === 'alt' || v0 === 'white') ? v0 : null;
+  const sheet = sheetOf(id, pad ? (pad === 'white' ? 'barewhite' : 'bare') : v0);
   if (!sheet) return false;
   const [fx, fy, fw, fh] = an.frames[Math.min(fi, an.frames.length - 1)];
   const ax = an.anchorX ?? fw / 2, fr = (an.floorRow ?? def.feetRow) + 1; // (a lying body's frame rests on its floorRow: issue #20)
@@ -130,7 +135,7 @@ export function drawFrame(id, animName, fi, x, feetY, face = 1, o = {}) {
   const k = Math.max(1, Math.round(o.scale || 1));
   const plain = !o.sx && !o.sy && !o.rot && (o.alpha ?? 1) === 1 && k === 1;
   const X = Math.round(x), Y = Math.round(feetY);
-  if (plain && face > 0 && !o.breathe) { g.drawImage(sheet, fx, fy, fw, fh, X - ax, Y - fr, fw, fh); return true; }
+  if (plain && face > 0 && !o.breathe && !pad) { g.drawImage(sheet, fx, fy, fw, fh, X - ax, Y - fr, fw, fh); return true; }
   g.save();
   g.globalAlpha = o.alpha ?? 1;
   g.translate(X, Y - (o.pivotY || 0) * k);
@@ -142,8 +147,35 @@ export function drawFrame(id, animName, fi, x, feetY, face = 1, o = {}) {
     g.drawImage(sheet, fx, fy + split, fw, fh - split, -ax, oy + split, fw, fh - split);
     g.drawImage(sheet, fx, fy, fw, split, -ax, oy + o.breathe, fw, split);
   } else g.drawImage(sheet, fx, fy, fw, fh, -ax, oy, fw, fh);
+  if (pad) {
+    const pt = an.hand[Math.min(fi, an.hand.length - 1)];
+    if (pt) drawPaddles(g, Math.round(pt[0] - ax), Math.round(oy + pt[1] + (o.breathe && pt[1] < Math.round(fh * 0.55) ? o.breathe : 0)), pad);
+  }
   g.restore();
   return true;
+}
+
+// Patch's kit (requests 116-119): the heroes whose signature weapon is held as paddles
+const PADDLE_HEROES = new Set(Object.values(HEROES).filter((h) => WEAPONS[h.weapon]?.paddles).map((h) => h.id));
+export const holdsPaddles = (id) => PADDLE_HEROES.has(splitLook(id)[0]);
+// Two defibrillator paddles and their coiled cable, drawn in the frame's own space (facing
+// right; the caller's transform flips, scales and turns them with the body) centred on the
+// hand point (hx, hy). kind: 'base', 'alt' (Code Blue: the plates glow) or 'white' (hit flash).
+function drawPaddles(g, hx, hy, kind) {
+  const W = kind === 'white', glow = kind === 'alt';
+  const C = W ? { ink: '#fffcf0', grip: '#fffcf0', gripLo: '#fffcf0', plate: '#fffcf0', plateHi: '#fffcf0', btn: '#fffcf0', cord: '#fffcf0', cordHi: '#fffcf0' }
+    : { ink: '#14161c', grip: '#e8e4dc', gripLo: '#8a8f9c', plate: glow ? '#fff6c0' : '#aab6d2', plateHi: glow ? '#ffffff' : '#e8ecf4', btn: glow ? '#ffd23f' : '#e03030', cord: '#2a2f3a', cordHi: '#5a6070' };
+  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  // the coiled cable: from the back paddle's grip down and back to her hip, a loop every 2 px
+  for (let i = 0; i < 7; i++) r(hx - 4 - i, hy + 2 + (i >> 1) + (i % 2 ? 1 : 0), 1, 1, i % 2 ? C.cordHi : C.cord);
+  const paddle = (x, y, back) => {
+    r(x - 3, y - 2, 5, 4, C.ink); r(x + 1, y - 4, 3, 8, C.ink); // the outline
+    r(x - 2, y - 1, 3, 2, back ? C.gripLo : C.grip); r(x - 1, y - 2, 1, 1, C.btn); // the grip and its button
+    r(x + 2, y - 3, 1, 6, back ? C.gripLo : C.plate); r(x + 1, y - 2, 1, 4, back ? C.gripLo : C.plateHi); // the plate
+  };
+  paddle(hx - 2, hy + 2, true);
+  paddle(hx, hy, false);
+  if (glow) { r(hx + 4, hy - 2, 1, 1, '#ffd23f'); r(hx + 4, hy + 1, 1, 1, '#ffd23f'); r(hx + 5, hy - 1, 1, 1, '#fffcf0'); } // Code Blue's charged edge
 }
 
 // The hand point (weapon-mask centre) of a frame, in screen space.
