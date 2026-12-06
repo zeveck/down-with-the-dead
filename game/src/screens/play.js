@@ -411,10 +411,8 @@ export class PlayScreen {
       case 'up': this.go(() => { this.leaveFloor(); this.enterFloor(n - 1, req.entry || 'up', req.x ?? null); }); break;
       case 'roof': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.toRoof(); }); break;
       case 'ride': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.elevator(n, 0, () => this.app.toRoof()); }, 0.3); break;
-      case 'shaft':
-        if (crew.hearts <= 2) { crew.hearts = 0; f.hero.dead = true; f.emit({ t: 'heroDie', x: f.hero.x, y: f.hero.y }); this.die('The fall'); break; }
-        crew.hearts -= 2;
-        this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'shaft', req.x ?? f.hero.x); this.toast('-1 heart: hard landing', 'bad'); this.floor.emit({ t: 'land', x: this.floor.hero.x, y: ROOM_H, v: 400 }); }, 0.25);
+      case 'shaft': // issue #17: a drop down a shaft doesn't hurt (a thump and a dust puff)
+        this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'shaft', req.x ?? f.hero.x); this.floor.emit({ t: 'land', x: this.floor.hero.x, y: ROOM_H, v: 400 }); }, 0.25);
         break;
       case 'fuse': {
         const banked = T.powerLanding(n);

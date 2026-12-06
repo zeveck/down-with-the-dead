@@ -100,7 +100,7 @@ while (t < LIMIT) {
   if (r.t === 'supplies') T.out.supplies += r.amount;
   else if (r.t === 'heal') c.hearts = Math.min(c.maxHearts ?? HEROES[c.hero].hearts * 2, c.hearts + r.amount);
   else if (r.t === 'down' || r.t === 'drop') { line('cleared'); enter(n + 1, r.entry || 'stairs', r.x ?? null); }
-  else if (r.t === 'shaft') { c.hearts -= 2; enter(n + 1, 'shaft', f.hero.x); }
+  else if (r.t === 'shaft') enter(n + 1, 'shaft', f.hero.x);
   else if (r.t === 'fuse') { T.powerLanding(n); f.ctx.landingPowered = true; line('landing powered'); }
   else if (r.t === 'win') { line('THE STREET'); won = true; break; }
   else if (r.t === 'death') {

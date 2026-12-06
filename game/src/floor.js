@@ -898,7 +898,7 @@ export class Floor {
       if (f.t === 'stairsDown') out.push({ k: 'down', f, label: 'Stairs down', d: dist });
       // the Street doors: a tap; with a vehicle still a part short, a hold (as a ride up), its prompt naming what's short
       if (f.t === 'exit') { const short = this.exitShort(); out.push(short ? { k: 'exit', f, label: `Revolving doors — ${short}`, d: dist, upward: true, hold: true } : { k: 'exit', f, label: 'Revolving doors', d: dist }); }
-      if (f.t === 'shaft' && f.drop) out.push({ k: 'shaft', f, label: c.hearts <= 2 ? 'Drop (fatal)' : 'Drop', d: dist });
+      if (f.t === 'shaft' && f.drop) out.push({ k: 'shaft', f, label: 'Drop', d: dist });
       if (f.t === 'fuse' && !this.ctx.landingPowered) out.push({ k: 'fuse', f, label: 'Flip fuse', d: dist }); // once on, nothing to do
       if (f.t === 'elevator' && this.ctx.landingPowered) out.push({ k: 'ride', f, label: 'Ride up', d: dist, upward: true, hold: true });
       if (f.t === 'elevator' && !this.ctx.landingPowered) out.push({ k: 'dead-elevator', f, label: 'No power', d: dist });
