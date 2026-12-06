@@ -4,7 +4,7 @@
 import { cosmetic as cr } from './rng.js';
 import { ROOM_H, FLOOR_PITCH } from './consts.js';
 import { rect, frame, ring, text, textWidth, PAL, FLOOR_Y, view, ctx2d, disc, img } from './render.js';
-import { drawFrame, charDef, zombieSprite, portrait } from './sprites.js';
+import { drawFrame, charDef, zombieSprite, portrait, faceCrop } from './sprites.js';
 import { item, A, ovImg, im } from './assets.js';
 import { artOf, drawIcon } from './arsenalart.js';
 import { TIER_COLOUR, ammoText } from './arsenal.js';
@@ -976,7 +976,7 @@ export class Fx {
       rect(x, y, w, 40, 'rgba(10,13,22,0.92)'); rect(x, y, w, 1, PAL.green); rect(x, y + 39, w, 1, PAL.green); rect(x + w - 1, y, 1, 40, PAL.green);
       const pi = portrait(sl.look || sl.hero);
       rect(x + 4, y + 4, 32, 32, PAL.ink);
-      if (pi) img(pi, x + 5, y + 5, { sx: 17, sy: 4, sw: 30, sh: 30 }); else rect(x + 5, y + 5, 30, 30, HEROES[sl.hero]?.color || PAL.grey);
+      if (pi) img(pi, x + 5, y + 5, faceCrop(sl.look || sl.hero, 30)); else rect(x + 5, y + 5, 30, 30, HEROES[sl.hero]?.color || PAL.grey);
       text(sl.secret ? `${sl.name} joins!` : `${sl.name} rescued`, x + 42, y + 6, PAL.white);
       text('+1 crew', x + w - 6, y + 6, PAL.green, 'right');
       // the line, wrapped to two rows

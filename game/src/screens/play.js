@@ -12,7 +12,7 @@ import { defOf, jobOf } from '../newcomers.js';
 import { HERO_INFO } from '../workshop.js';
 import { text, rect, frame, ring, PAL, view, FLOOR_Y, textWidth, snapshot, img, nine, beginWorld, ctx2d } from '../render.js';
 import { signBoxes, drawFloor, drawSlice, drawSlab, drawHero, drawZombie, drawCeilingHoles } from '../world.js';
-import { handPoint, portrait, anim, frameAt } from '../sprites.js';
+import { handPoint, portrait, anim, frameAt, faceCrop } from '../sprites.js';
 import { drawFloorArsenal, muzzleAt } from '../arsenalart.js';
 import { ARSENAL, TIER_COLOUR } from '../arsenal.js';
 import { ui } from '../assets.js';
@@ -726,7 +726,7 @@ export class PlayScreen {
     rect(2, 2, hw, 30, 'rgba(10,13,22,0.72)');
     const pi = portrait(def.sprite || def.id);
     rect(3, 3, 28, 28, PAL.ink);
-    if (pi) img(pi, 4, 4, { sx: 20, sy: 7, sw: 26, sh: 26 }); else rect(4, 4, 26, 26, def.color);
+    if (pi) img(pi, 4, 4, faceCrop(def.sprite || def.id, 26)); else rect(4, 4, 26, 26, def.color);
     frame(3, 3, 28, 28, crew.hearts <= 2 && Math.floor(f.t * 4) % 2 ? PAL.red : PAL.orange);
     text(crew.name || def.name, 36, 6, PAL.white);
     for (let i = 0; i < max / 2; i++) {

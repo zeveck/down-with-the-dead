@@ -158,6 +158,18 @@ export function handPoint(id, animName, fi, x, feetY, face = 1, front = false) {
   return { x: Math.round(x + (hx - ax) * face), y: Math.round(feetY - (def.feetRow + 1) + hy) };
 }
 
+// Where each portrait's face sits (issue #5: one fixed crop cut chins, beards and
+// noses off): the top-left of a 26 px square holding the whole face, brow to chin,
+// read off the 64 px portrait files. A bigger square grows round the same middle.
+const FACE = { deuce: [22, 9], mags: [22, 9], whisper: [20, 10], kaboom: [23, 8], patch: [22, 10], nick: [20, 11], unit9: [22, 6], vesper: [21, 10], kilowatt: [24, 11] };
+export function faceCrop(heroId, size = 26) {
+  const [base] = splitLook(heroId);
+  const [x, y] = FACE[base] || [20, 7];
+  // bigger: grows round the middle; smaller: keeps the front of the face and the chin (the back of the head goes)
+  if (size >= 26) { const d = Math.floor((size - 26) / 2); return { sx: x - d, sy: y - d, sw: size, sh: size }; }
+  return { sx: x + (26 - size) - 1, sy: y + (26 - size) - 2, sw: size, sh: size };
+}
+
 export function portrait(heroId) {
   const d = charDef(heroId);
   const src = d?.portrait ? im(d.portrait) : null;

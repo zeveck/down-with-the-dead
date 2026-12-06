@@ -5,7 +5,7 @@ import { input } from '../input.js';
 import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, keycapName, beginFrame, tapH, touchUI, TAP } from '../ui.js';
 import { controls, keyLabel, currentPreset } from '../input.js';
 import { bg, ui as uiArt, item, tile } from '../assets.js';
-import { drawFrame, portrait, anim, frameAt } from '../sprites.js';
+import { drawFrame, portrait, anim, frameAt, faceCrop } from '../sprites.js';
 import { drawHeroPose } from '../world.js';
 import { audio } from '../audio.js';
 import { prefs, saveSettings, HKEY, hintsOn, setHints, RESTOCK_LABEL } from '../settings.js';
@@ -231,7 +231,7 @@ export class TowerSelectScreen {
     drawPanel(r.x, r.y, r.w, r.h, f ? 1 : 0.85);
     if (f) frame(r.x, r.y, r.w, r.h, PAL.yellow);
     const pi = portrait(h);
-    if (pi) img(pi, r.x + 3, r.y + 3, { sx: 24, sy: 13, sw: 22, sh: 22 }); // the face, not the hair
+    if (pi) img(pi, r.x + 3, r.y + 3, faceCrop(h, 22)); // the face, not the hair (issue #5: per hero)
     text(this.crew.indexOf(h) < i ? 'Newcomer' : HERO_INFO[h].name.split(' ').pop(), r.x + 27, r.y + 8, f ? PAL.yellow : PAL.white);
     text(`${HERO_INFO[h].hearts + (this.app.slot.unlocks.kit.heart ? 1 : 0)} hearts`, r.x + 27, r.y + 17, PAL.grey);
   }
