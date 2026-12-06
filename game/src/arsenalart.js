@@ -150,6 +150,7 @@ export function drawFloorArsenal(floor, cam, oy, t) {
     const x = X(b.x), y = Y(b.y), d = Math.sign(b.vx) || 1;
     switch (b.kind) {
       case 'staples': rect(x - 1, y, 3, 1, '#c8ccd8'); break;
+      case 'nails': rect(x - 2, y, 4, 1, '#d8dce8'); rect(x - d * 3, y, 1, 1, '#8a8f9c'); break; // a nail: shank and head (issue #6)
       case 'cork': rect(x - 1, y - 1, 3, 2, '#c8905a'); rect(x - d * 2, y, 1, 1, '#fff6e0'); break;
       case 'pellet': rect(d > 0 ? x - 3 : x, y, 3, 1, 'rgba(255,210,63,0.6)'); rect(x, y, 1, 1, PAL.white); break;
       case 'crossbow': rect(d > 0 ? x - 7 : x, y, 8, 1, '#8a6a4a'); rect(x, y - 1, 1, 3, '#c8ccd8'); break;

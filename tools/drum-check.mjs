@@ -144,7 +144,7 @@ function openSpot(f) {
   check(lbl === 'Roll drum' && d.tipped && d.x > x + 60, `Use at a drum kicks it (prompt "${lbl}", ${Math.round(d.x - x - 14)} px)`);
 }
 // 7. the forced-movement Arsenal pushes drums: blower, hose, sax
-for (const w of ['leaf-blower', 'fire-hose', 'saxophone']) {
+for (const w of ['fire-hose', 'saxophone']) { // (the leaf blower went: issue #6)
   const f = floorAt(1);
   const d = bare(f, 0); const x = openSpot(f);
   d.x = x + 40; place(f, x, 1);

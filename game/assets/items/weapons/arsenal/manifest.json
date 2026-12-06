@@ -120,48 +120,6 @@
     ]
    }
   },
-  "leaf-blower": {
-   "name": "Leaf blower",
-   "tier": "common",
-   "icon": {
-    "file": "items/weapons/arsenal/leaf-blower-icon.png",
-    "size": [
-     24,
-     11
-    ]
-   },
-   "pickup": {
-    "file": "items/weapons/arsenal/leaf-blower-pickup.png",
-    "size": [
-     26,
-     13
-    ],
-    "anchor": [
-     13,
-     13
-    ]
-   },
-   "held": {
-    "file": "items/weapons/arsenal/leaf-blower-held.png",
-    "size": [
-     22,
-     10
-    ],
-    "hand": [
-     4,
-     4
-    ],
-    "muzzle": [
-     21,
-     6
-    ],
-    "handFront": [
-     11,
-     7
-    ]
-   },
-   "twoHanded": true
-  },
   "extinguisher": {
    "name": "Extinguisher",
    "tier": "common",
@@ -932,6 +890,44 @@
      2
     ]
    }
+  },
+  "nail-gun": {
+   "name": "Framing nail gun",
+   "tier": "common",
+   "icon": {
+    "file": "items/weapons/arsenal/nail-gun-icon.png",
+    "size": [
+     23,
+     16
+    ]
+   },
+   "pickup": {
+    "file": "items/weapons/arsenal/nail-gun-pickup.png",
+    "size": [
+     25,
+     18
+    ],
+    "anchor": [
+     12,
+     18
+    ]
+   },
+   "held": {
+    "file": "items/weapons/arsenal/nail-gun-held.png",
+    "size": [
+     13,
+     9
+    ],
+    "hand": [
+     3,
+     5
+    ],
+    "muzzle": [
+     11,
+     2
+    ]
+   },
+   "note": "issue #6: replaced the leaf blower (its files stay unused)"
   }
  },
  "props": {

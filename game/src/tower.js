@@ -8,6 +8,7 @@ import { mapClear, ensure, toBits, bits } from './blackbox.js';
 import { Rng, hash } from './rng.js';
 import { identityFor, makeNewcomer, migrateCrew } from './newcomers.js';
 import { newKindsFor } from './mobs.js';
+import { LEGACY, ARSENAL } from './arsenal.js';
 import { rules, respawnsActive, refillPlan, restockList, floorExempt, bankRound, respawn } from './respawn.js';
 import { newConvoy, restoreConvoy, noteArrival, dropSpot, stow, learn, carriedBy, genParts, whereIs, levelOf, moved } from './convoy.js';
 
@@ -311,7 +312,7 @@ export class Tower {
     const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors, mobs: s.mobs ? 1 : 0, drops: s.drops ? 1 : 0, parts: s.parts ? 1 : 0 });
     t.convoy = restoreConvoy(s.convoy); // a save from before the getaway: none (and no parts flag, so no parts)
     Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0, found: { ...t.found, ...(s.found || {}) }, lastSummary: s.lastSummary || null });
-    for (const c of t.crew) { c.keys ||= []; if (t.parts) c.parts ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; }
+    for (const c of t.crew) { c.keys ||= []; if (t.parts) c.parts ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; if (c.heavy && LEGACY[c.heavy.type]) c.heavy = { type: LEGACY[c.heavy.type], ammo: ARSENAL[LEGACY[c.heavy.type]].ammo }; } // issue #6: a leaf blower is a nail gun now (full)
     // a save written mid-death by an older build: the survivor out goes on with half a heart, not none
     const o = t.out && t.crew.find((c) => c.id === t.out.crewId);
     if (o && !(o.hearts > 0)) o.hearts = 1;
@@ -327,6 +328,9 @@ export class Tower {
       const seen = [];
       for (let i = 0; i < 16; i++) if (d.seen & (1 << i)) seen.push(i);
       t.floors[n] = { ...emptyDelta(), ...d, seen, known: bits(d.known), peek: bits(d.peek) };
+      // issue #6: a replaced weapon lying on a floor or carried by a risen body is the new one
+      for (const q of t.floors[n].items || []) if (q.kind === 'heavy' && LEGACY[q.type]) { q.type = LEGACY[q.type]; q.ammo = ARSENAL[q.type].ammo; }
+      for (const r of t.floors[n].risen || []) if (r.heavy && LEGACY[r.heavy.type]) r.heavy = { type: LEGACY[r.heavy.type], ammo: ARSENAL[LEGACY[r.heavy.type]].ammo };
       if (d.respawn) { const r = (t.floors[n].respawn = { ...d.respawn }); for (const [k, v] of Object.entries({ rooms: [], dead: [], woken: [], moved: {}, calm: [], taken: [], restocked: [], swept: [], heard: {}, lit: [] })) if (!(k in r)) r[k] = v; }
     }
     // an older save's duplicates ("Mags II") are newcomers now: their risen bodies and the radio's last report follow

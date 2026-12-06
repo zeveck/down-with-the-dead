@@ -320,7 +320,7 @@ export class Fx {
 
   shot(e) {
     // found weapons: the silent and quiet ones get a small flash and no casing
-    const F = e.found, soft = F && ['staples', 'crossbow', 'disc', 'tennis', 'harpoon', 'cork', 'bowling'].includes(F);
+    const F = e.found, soft = F && ['staples', 'nails', 'crossbow', 'disc', 'tennis', 'harpoon', 'cork', 'bowling'].includes(F);
     this.muzzle.push({ x: e.x + e.face * 2, y: e.y, face: e.face, life: 0.07, max: 0.07, big: e.weapon === 'shotgun' || F === 'sawedoff', quiet: e.weapon === 'silenced' || soft, shape: cr.int(0, 2) });
     if (F === 'cork') this.arsenalFx({ t: 'fizz', x: e.x, y: e.y });
     if (F === 'flare') for (let k = 0; k < 4; k++) this.part(e.x, e.y, e.face * cr.range(20, 60), cr.range(-30, 10), 0.3, '#ff6a4a', 1, 0);

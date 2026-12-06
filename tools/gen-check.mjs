@@ -154,6 +154,8 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         }
       }
       if (rares < 2) fail(`${hname} seed ${s}: only ${rares} rares`);
+      // issue #6: never two found weapons on one floor (a set piece's reward and a hidden room's own aside)
+      for (let f = 1; f <= H; f++) { const k = F[f].arsenal.filter((q) => !['siege', 'breach', 'atrium', 'hidden', 'handover'].includes(q.where)).length; if (k > 1) fail(`${hname} seed ${s} floor ${f}: ${k} found weapons`); r.weaponFloors = (r.weaponFloors || 0) + (k ? 1 : 0); }
       // ---- snacks (issue #11): about one a counted floor, at most 2, never 3 counted floors in a row with none,
       // each reachable and clear of other loot and items; a rebuild places the same
       {

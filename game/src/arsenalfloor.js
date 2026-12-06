@@ -16,6 +16,7 @@ import { stepBody, aabb } from './physics.js';
 import { ARSENAL, TIER_COLOUR, isMelee, sfxOf } from './arsenal.js';
 import { HEROES, maxHeartsOf } from './crew.js';
 import { immovable, bigOne } from './mobsfloor.js';
+const NAIL_PIN = 1.2; // s a nail holds a zombie to a wall (issue #6)
 
 const ACID_W = 28;
 const BOOM_R = 96, BOOM_CAP = 8, BOOM_T = 4;
@@ -417,6 +418,7 @@ export const arsenalMethods = {
     const S = (o) => this.shots.push({ kind: k, x, y, px: h.x, py: y, vx: h.face * (o.speed || 380), vy: o.vy || 0, dmg: 1, range: 300, travelled: 0, pierce: 0, hitSet: new Set(), bounce: 0, face: h.face, ...o });
     let cd = 0.3, shake = 0.6;
     switch (k) {
+      case 'nails': cd = 0.16; S({ dmg: 0.7, speed: 440, range: 210, nail: true, vy: R.range(-0.02, 0.02) * 440 }); shake = 0.25; break; // issue #6
       case 'staples': cd = 0.09; S({ dmg: 0.4, stun: 0.15, speed: 380, range: 170, vy: R.range(-0.04, 0.04) * 380 }); shake = 0.2; break;
       case 'cork': cd = 0.45; S({ dmg: 2, speed: 300, vy: -40, grav: 220, bounce: 2, range: 520 }); break;
       case 'sawedoff': cd = 0.8; for (let i = 0; i < 9; i++) S({ kind: 'pellet', dmg: 1, speed: 340, range: 72, vy: ((i / 8) - 0.5) * 0.7 * 340, knock: 220 }); shake = 2.6; break;
@@ -574,6 +576,8 @@ export const arsenalMethods = {
     this.damageZombie(z, b.dmg, dir, false);
     if (this._blocked || !this.zombies.includes(z)) return;
     if (b.stun) this.stunZ(z, b.stun);
+    // issue #6: a nail pins a zombie standing against a wall or a shut door (within 14 px behind it) for a moment
+    if (b.nail) { const yy = z.y - z.h / 2, w = this.shotSolid(z.x, yy, z.x + dir * (z.w / 2 + 14), yy); if (w && !brute(z)) { z.pin = Math.max(z.pin || 0, NAIL_PIN); z.vx = 0; z.bite = 0; z.lunge = 0; z.charge = null; this.emit({ t: 'pin', x: z.x, y: yy, face: dir }); this.sfx('nail-impact', { max: 2 }); } else this.stunZ(z, 0.08); }
     if (b.pin) { z.pin = brute(z) ? Math.min(2, b.pin) : b.pin; z.vx = 0; z.bite = 0; z.lunge = 0; z.charge = null; this.emit({ t: 'pin', x: z.x, y: z.y - z.h / 2, face: dir }); }
     if (b.burn) { z.burn = Math.max(z.burn || 0, b.burn); this.emit({ t: 'ignite', x: z.x, y: z.y - z.h / 2 }); }
     if (b.knock) { if (b.roll) this.shoveZ(z, dir * b.knock, 0.3, -120); else this.shoveZ(z, dir * b.knock, 0.12); }

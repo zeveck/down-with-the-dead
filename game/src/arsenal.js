@@ -27,7 +27,8 @@ export const ARSENAL = {
   'fire-axe': { name: 'Fire axe', short: 'Fire axe', tier: 'common', ammo: 8, unit: 'kills', noise: 'silent', kind: 'melee', reach: 22, desc: 'Break glass in case of undead. Knocks on doors very quietly.' },
   'golf-driver': { name: 'Golf driver', short: 'Golf driver', tier: 'common', ammo: 10, unit: 'kills', noise: 'quiet', kind: 'melee', reach: 24, desc: 'Fore! A long drive down the hall, through anyone in the way.' },
   'staple-gun': { name: 'Office staple gun', short: 'Staple gun', tier: 'common', ammo: 40, unit: 'shots', noise: 'silent', kind: 'staples', desc: 'Memo to the dead: you have been stapled. Please file accordingly.' },
-  'leaf-blower': { name: 'Leaf blower', short: 'Leaf blower', tier: 'common', ammo: 6, unit: 's', noise: 'loud', kind: 'blower', twoHanded: true, desc: 'Weekend yard war, indoors. Clears the room and the puddles.' },
+  // issue #6: the nail gun took the leaf blower's place (and slot: towers pick the same spots); old saves' blowers become nail guns (LEGACY)
+  'nail-gun': { name: 'Framing nail gun', short: 'Nail gun', tier: 'common', ammo: 30, unit: 'shots', noise: 'quiet', kind: 'nails', desc: 'Quick, quiet, thirty-penny. Stand one against a wall and it stays there a while.' },
   extinguisher: { name: 'Fire extinguisher', short: 'Extinguisher', tier: 'common', ammo: 5, unit: 's', noise: 'quiet', kind: 'extinguisher', desc: 'Pull pin, aim low. They do the moonwalk on the slick floor.' },
   'cork-cannon': { name: 'Champagne cork cannon', short: 'Cork cannon', tier: 'common', zones: [1], ammo: 6, unit: 'shots', noise: 'loud', kind: 'cork', desc: 'The party is over. The corks did not get the memo.' },
   'sawed-off': { name: 'Sawed-off double', short: 'Sawed-off', tier: 'common', ammo: 8, unit: 'shots', noise: 'loud', kind: 'sawedoff', desc: 'Two barrels, short temper, zero small talk.' },
@@ -52,6 +53,9 @@ export const ARSENAL = {
   rocket: { name: 'Rocket launcher', short: 'Rockets', tier: 'rare', ammo: 3, unit: 'shots', noise: 'loud', kind: 'rocket', env: 'rocket-launcher', desc: 'For when the problem is the room. Mind the blast.' },
 };
 export const ARSENAL_IDS = Object.keys(ARSENAL);
+// weapons that were replaced: an old save's id -> the one that took its place (issue #6)
+export const LEGACY = { 'leaf-blower': 'nail-gun' };
+export const currentId = (id) => LEGACY[id] || id;
 // the order the Gun Rack and the Sound Check list them in (the design's table)
 export const RACK_ORDER = ARSENAL_IDS.slice();
 export const weaponDef = (id) => ARSENAL[id] || null;
@@ -191,6 +195,23 @@ export function placeArsenal(seed, H, floors, zoneOf) {
     // a rescued survivor sometimes hands one over
     for (const v of fd.survivors) if (rng.chance(0.35)) { v.weapon = pickWeapon(rng, pool, z, 'handover'); add(v.weapon, 'handover', v.id); }
   }
+  // Issue #6: never two found weapons lying on one floor (a set piece's reward, a hidden room's own and a
+  // rescued survivor's hand-over don't count): the best one stays (higher tier, then a rack, a locker, a
+  // crate), the rest go (a locker then holds supplies)
+  const counted = (s) => !['siege', 'breach', 'atrium', 'hidden', 'handover'].includes(s.where);
+  const TIER_RANK = { legendary: 3, rare: 2, uncommon: 1, common: 0 }, WHERE_RANK = { cache: 5, armory: 4, locker: 3, crate: 2, handover: 1 };
+  for (let n = 1; n <= H; n++) {
+    const fd = floors[n], list = fd.arsenal.filter(counted);
+    if (list.length < 2) continue;
+    list.sort((a, b) => (TIER_RANK[ARSENAL[b.type].tier] - TIER_RANK[ARSENAL[a.type].tier]) || ((WHERE_RANK[b.where] || 0) - (WHERE_RANK[a.where] || 0)));
+    for (const s of list.slice(1)) {
+      if (s.where === 'locker') fd.lockers.find((q) => q.id === s.ref).heavy = null;
+      else fd.items = fd.items.filter((q) => q.id !== s.ref);
+      fd.arsenal = fd.arsenal.filter((q) => q !== s);
+      const k = all.findIndex((a) => a.s === s); if (k >= 0) all.splice(k, 1);
+    }
+  }
+  const armed = (n) => floors[n].arsenal.some(counted);
   // Every tower has at least two rares, pinned in zone 3 or deeper: upgrade
   // spots there, else add a weapons cache on a quiet floor.
   const trng = new Rng(hash(seed, 'arsenal', 'rares'));
@@ -207,7 +228,7 @@ export function placeArsenal(seed, H, floors, zoneOf) {
   const deep = trng.shuffle(all.filter((a) => a.z >= 2 && a.s.where !== 'handover' && ARSENAL[a.s.type].tier !== 'rare' && ARSENAL[a.s.type].tier !== 'legendary'));
   while (count() < 2 && deep.length) { const a = deep.pop(); set(a, trng.pick(rares.filter((id) => allowedAt(id, a.z, a.s.where)).length ? rares.filter((id) => allowedAt(id, a.z, a.s.where)) : rares)); }
   if (count() < 2) {
-    const quiet = trng.shuffle(floors.filter((fd) => fd && zoneOf(fd.n, H) >= 2 && fd.kind === 'gen' && !fd.landing && !fd.setPiece).map((fd) => fd.n));
+    const quiet = trng.shuffle(floors.filter((fd) => fd && zoneOf(fd.n, H) >= 2 && fd.kind === 'gen' && !fd.landing && !fd.setPiece && !armed(fd.n)).map((fd) => fd.n));
     for (const n of quiet) {
       if (count() >= 2) break;
       const fd = floors[n], z = zoneOf(n, H), reach = weaponReach(fd);
@@ -228,7 +249,7 @@ export function placeArsenal(seed, H, floors, zoneOf) {
     const erng = new Rng(hash(seed, 'arsenal', 'early'));
     // spread the finds: a floor with no rescue and no hidden room first
     const busy = (fd) => (fd.survivors.length || fd.rooms.some((r) => r.hidden) ? 1 : 0);
-    const opts = erng.shuffle(floors.filter((fd) => fd && fd.n >= EARLY_FROM && fd.n <= EARLY_N && fd.kind === 'gen' && !fd.landing && !fd.setPiece).map((fd) => fd.n)).sort((p, q) => busy(floors[p]) - busy(floors[q]));
+    const opts = erng.shuffle(floors.filter((fd) => fd && fd.n >= EARLY_FROM && fd.n <= EARLY_N && fd.kind === 'gen' && !fd.landing && !fd.setPiece && !armed(fd.n)).map((fd) => fd.n)).sort((p, q) => busy(floors[p]) - busy(floors[q]));
     for (const n of opts) {
       const fd = floors[n], z = zoneOf(n, H), reach = weaponReach(fd);
       const rooms = erng.shuffle(fd.rooms.filter((r) => !r.door && !r.safe && !r.start && !r.hidden).map((r) => r.i));
@@ -249,5 +270,26 @@ export function placeArsenal(seed, H, floors, zoneOf) {
     }
   }
   return { pool, spots: all.length, rares: count() };
+}
+// Issue #6: found weapons a little more common for a survivor without one. When a survivor
+// with no found weapon first comes onto a floor with none lying on it (set pieces, landings,
+// teaching floors and floor 1 aside), a seeded roll (hash(seed, 'arsenal', 'bonus', n)) may
+// put one there: a common or uncommon from the tower's pool, its zone allowing. Pure; the
+// floor saves the roll (delta.armsRoll) so it's made once.
+export const BONUS_P = 0.2;
+export function bonusWeapon(seed, fd, zone) {
+  if (!fd || fd.kind !== 'gen' || fd.n <= 1 || fd.landing || fd.setPiece || fd.hand || fd.boss) return null;
+  const rng = new Rng(hash(seed >>> 0, 'arsenal', 'bonus', fd.n));
+  if (!rng.chance(BONUS_P)) return null;
+  const pool = towerPool(seed).filter((id) => ['common', 'uncommon'].includes(ARSENAL[id].tier));
+  const reach = weaponReach(fd);
+  const rooms = rng.shuffle(fd.rooms.filter((r) => !r.door && !r.safe && !r.start && !r.hidden && !r.setPiece && r.tpl !== 'boss-arena').map((r) => r.i));
+  for (const ri of rooms) {
+    const x = spotIn(fd, ri, rng);
+    if (x == null || !reach(x)) continue;
+    const type = pickWeapon(rng, pool.length ? pool : ARSENAL_IDS.filter((id) => ARSENAL[id].tier === 'common'), zone, 'crate');
+    return { id: `${fd.n}-arx`, kind: 'heavy', type, x, room: ri, spot: 'bonus' };
+  }
+  return null;
 }
 void FLOOR_W;

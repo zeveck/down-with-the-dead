@@ -416,6 +416,18 @@ console.log(`save is ${JSON.stringify(s1).length} bytes; delta fields covered: $
   check(back === 0, `old save: ${back} taken things show again`);
   console.log(`issue #11, saves from before the snack pass: ${towers} towers, ${taken} things taken; on this build ${same} ids still name the same kind, ${gone} snacks the pass removed, 0 name another kind, ${back} come back`);
 }
+// ---- issue #6: an old save holding a leaf blower (carried, lying on a floor, on a risen body) loads with nail guns
+{
+  const Tl = new Tower({ seed: 4321, height: 25, templates, handFloors, crew: ['deuce', 'mags', 'whisper'] });
+  Tl.sendOut(Tl.crew[0].id); Tl.reachFloor(3);
+  const s0 = JSON.parse(JSON.stringify(Tl.serialise()));
+  s0.crew[0].heavy = { type: 'leaf-blower', ammo: 2.5 };
+  s0.floors[3] = { ...(s0.floors[3] || {}), items: [{ id: '3-it0-1', kind: 'heavy', type: 'leaf-blower', ammo: 4, roomId: 1, x: 300 }], risen: [{ id: 'risen-c9', crewId: 'c9', hero: 'mags', name: 'Mags', roomId: 2, x: 500, keys: [], heavy: { type: 'leaf-blower', ammo: 1 }, dead: false, seen: false }] };
+  const Tr = Tower.restore(s0, templates, handFloors);
+  check(Tr.crew[0].heavy.type === 'nail-gun' && Tr.crew[0].heavy.ammo === 30, `old save: carried leaf blower -> ${JSON.stringify(Tr.crew[0].heavy)}`);
+  check(Tr.floors[3].items[0].type === 'nail-gun' && Tr.floors[3].risen[0].heavy.type === 'nail-gun', 'old save: a lying leaf blower and a risen body\'s are nail guns');
+  console.log('issue #6: an old save\'s leaf blowers (carried, on the floor, on a risen body) load as full nail guns');
+}
 if (fails) { console.log(`FAILED (${fails})`); process.exit(1); }
 console.log('PASS (new zombies): a Tall tower with a hurt boss (delta boss), a burst swarm and a variant\'s drop round-trips, no adds saved, a sealed arena door saved as before the seal; restored, the boss keeps its damage and its arena waits unsealed; an old Tall save loads as mobs 0, the tower from before the new zombies.');
 console.log('PASS: save -> restore -> save identical; every delta field round-trips; floors rebuild the same; saving after a reload works; Arsenal: melee charges and the hand kept through a ride up, a risen body carries and drops a legendary, the Gun Rack fields round-trip, an old save (no hand, no rack) loads and fires.');

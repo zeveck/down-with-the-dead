@@ -880,15 +880,6 @@
    "weapon": "staple-gun"
   },
   {
-   "id": "arsenal-leaf-blower",
-   "loop": false,
-   "volume": 0.55,
-   "file": "assets/audio/sfx/arsenal-leaf-blower.mp3",
-   "duration": 1.414,
-   "note": "1.4 s rev + rush; retrigger or loop the last second while held",
-   "weapon": "leaf-blower"
-  },
-  {
    "id": "arsenal-extinguisher",
    "loop": false,
    "volume": 0.5,
@@ -1419,6 +1410,23 @@
    "file": "assets/audio/sfx/vending-buy.mp3",
    "duration": 0.947,
    "note": "issue #9: the Roof vending machine: coin in, snack drop clunk"
+  },
+  {
+   "id": "arsenal-nail-gun",
+   "loop": false,
+   "volume": 0.45,
+   "file": "assets/audio/sfx/arsenal-nail-gun.mp3",
+   "duration": 0.383,
+   "note": "issue #6: the nail gun's shot (pneumatic chk-thunk)",
+   "weapon": "nail-gun"
+  },
+  {
+   "id": "nail-impact",
+   "loop": false,
+   "volume": 0.5,
+   "file": "assets/audio/sfx/nail-impact.mp3",
+   "duration": 0.32,
+   "note": "issue #6: a nail pins a zombie to a wall"
   }
  ],
  "vo": [

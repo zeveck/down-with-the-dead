@@ -13,7 +13,7 @@ import { Rng, hash } from './rng.js';
 import { WEAPONS, HEROES, HEAVY, progress, weaponIdOf, maxHeartsOf, SECRET as SECRET_IDS } from './crew.js';
 import { blackbox, onSeen, onVisit, ensure, revealAll, revealPlans } from './blackbox.js';
 import { reachesExit, ducts, ceilOf, reachedFromEntries } from './graph.js';
-import { ARSENAL } from './arsenal.js';
+import { ARSENAL, bonusWeapon } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
 import { drumsMethods } from './drumsfloor.js';
@@ -253,6 +253,12 @@ export class Floor {
     // stay the same, but a floor neither draws it nor hurts anyone with it
     this.glass = [];
     this.lockers = (fd.lockers || []).map((q) => ({ ...q, open: sw.has(q.id) }));
+    // issue #6: a survivor with no found weapon, first on a floor with none lying there: a seeded roll may put one here (once)
+    if (T && !d.armsRoll && !(this.ctx.crew && this.ctx.crew.heavy && this.ctx.crew.heavy.ammo > 0) && !(fd.arsenal || []).some((s) => !['siege', 'breach', 'atrium', 'hidden', 'handover'].includes(s.where))) {
+      d.armsRoll = 1;
+      const b = bonusWeapon(this.ctx.seed, fd, fd.zone ?? 0);
+      if (b && !d.items.some((q) => q.id === b.id)) d.items.push({ id: b.id, kind: 'heavy', type: b.type, ammo: ARSENAL[b.type].ammo, roomId: b.room, x: b.x });
+    }
     this.items = [...(fd.items || []).filter((q) => !taken.has(q.id)), ...d.items.filter((q) => q.kind !== 'part').map((q) => ({ ...q, room: q.roomId, dropped: true }))];
     const rescued = new Set(d.rescued);
     this.survivors = (fd.survivors || []).filter((v) => !rescued.has(v.id)).map((v) => ({ ...v, hero: this.survivorHero(v) }));
@@ -2285,7 +2291,7 @@ export function emptyDelta() {
     seen: [], known: [], peek: [], intel: null, heard: {}, doors: {}, dead: [], woken: [], moved: {}, drift: [], loot: [],
     turretsOff: [], lockdownsOpen: [], switches: [], breaches: [], rescued: [], deaths: [],
     risen: [], items: [], setPiece: null, burst: [], drums: [], drumAt: {}, scorch: [], siegeAttempt: 0, wander: null,
-    boss: null, swarmDone: false, mobLoot: [],
+    boss: null, swarmDone: false, mobLoot: [], armsRoll: 0,
   };
 }
 

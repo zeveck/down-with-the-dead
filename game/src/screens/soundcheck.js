@@ -638,7 +638,7 @@ function uiShow(pad) {
 const AR_HEROES = ['deuce', 'mags', 'whisper', 'kaboom', 'patch', 'nick', 'unit9', 'vesper'];
 function arHero(type) { const h = AR_HEROES[Math.max(0, RACK_ORDER.indexOf(type)) % AR_HEROES.length]; return ARSENAL[type]?.noVesper && h === 'vesper' ? 'patch' : h; }
 // fire times per kind (s), how the shot looks
-const AR_T = { staples: [0.4, 0.48, 0.56, 0.64, 0.72, 0.8], cork: [0.4, 0.9], sawedoff: [0.45], crossbow: [0.45], flare: [0.45], disc: [0.4, 0.8], tennis: [0.4, 0.55, 0.7, 0.85], bowling: [0.45], bigiron: [0.42, 0.95], harpoon: [0.45], freeze: [0.42, 1.05], oneliner: [0.5], sax: [0.45], boombox: [0.45], gravity: [0.42], rocket: [0.42], melee: [0.6, 1.0] };
+const AR_T = { nails: [0.4, 0.56, 0.72, 0.88], staples: [0.4, 0.48, 0.56, 0.64, 0.72, 0.8], cork: [0.4, 0.9], sawedoff: [0.45], crossbow: [0.45], flare: [0.45], disc: [0.4, 0.8], tennis: [0.4, 0.55, 0.7, 0.85], bowling: [0.45], bigiron: [0.42, 0.95], harpoon: [0.45], freeze: [0.42, 1.05], oneliner: [0.5], sax: [0.45], boombox: [0.45], gravity: [0.42], rocket: [0.42], melee: [0.6, 1.0] };
 function arsenalShow(pad) {
   const type = pad.weapon, def = ARSENAL[type], hero = pad.hero || 'deuce';
   const mode = /pickup-(rare|legendary)/.test(pad.id) ? 'pickup' : /empty-drop|empty-click/.test(pad.id) ? 'drop' : pad.id === 'arsenal-minigun-spin' ? 'spin' : pad.id === 'arsenal-chainsaw-loop' ? 'idle-saw' : 'fire';
@@ -678,6 +678,7 @@ function arsenalShow(pad) {
         if (fired.has(i) || t < T[i]) continue;
         fired.add(i); this.lastShot = t;
         if (melee) { this.swingT = t; continue; }
+        if (k === 'nails') S(st, { x: mx, y: my, vx: 440, vy: 0, draw: (s2, b) => { rect(b.x - 2, b.y, 4, 1, '#d8dce8'); rect(b.x - 3, b.y, 1, 1, '#8a8f9c'); } });
         if (k === 'staples') S(st, { x: mx, y: my, vx: 380, vy: cr.range(-15, 15), draw: (s2, b) => rect(b.x - 1, b.y, 3, 1, '#c8ccd8') });
         if (k === 'cork') S(st, { x: mx, y: my, vx: 260, vy: -60, g: 160, draw: (s2, b) => rect(b.x - 1, b.y - 1, 3, 2, '#c8905a'), onHit: (s2) => FX(s2, { t: 'fizz', x: s2.tx - 4, y: FY - 18 }) });
         if (k === 'sawedoff') { for (let q = 0; q < 7; q++) S(st, { x: mx, y: my, vx: 320, vy: (q - 3) * 22, life: 0.5, hits: q === 3 ? undefined : false, draw: (s2, b) => rect(b.x, b.y, 2, 1, PAL.white) }); st.fx.shot({ x: mx, y: st.fy(my), face: 1, weapon: 'shotgun', shake: 2.4, found: 'sawedoff' }); }

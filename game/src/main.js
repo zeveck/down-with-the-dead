@@ -17,7 +17,7 @@ import { AppScreen, toastInput, drawToast } from './screens/app.js';
 import { ConvoyBoardScreen, ConvoySceneScreen } from './screens/convoy.js';
 import * as onair from './onair.js';
 import './pwa.js';
-import { ARSENAL, ARSENAL_IDS } from './arsenal.js';
+import { ARSENAL, ARSENAL_IDS, LEGACY } from './arsenal.js';
 import { pointer, beginFrame, buttonsShown } from './ui.js';
 import { HEROES } from './crew.js';
 import { linesOf, voiceOf } from './newcomers.js';
@@ -164,8 +164,10 @@ const app = {
     this.brokenTower = data.tower && !tower ? data.tower : null;
     delete slot.tower;
     // a slot from before the Arsenal: an empty Gun Rack
-    slot.rack = Array.isArray(data.rack) ? data.rack.filter((id) => ARSENAL[id]) : [];
-    slot.rackNew = Array.isArray(data.rackNew) ? data.rackNew.filter((id) => ARSENAL[id]) : [];
+    // issue #6: a replaced weapon in the Gun Rack hangs there as the one that took its place
+    const cur = (ids) => [...new Set(ids.map((id) => LEGACY[id] || id))].filter((id) => ARSENAL[id]);
+    slot.rack = Array.isArray(data.rack) ? cur(data.rack) : [];
+    slot.rackNew = Array.isArray(data.rackNew) ? cur(data.rackNew) : [];
     slotConvoy(slot); // a slot from before the getaway: nobody out yet
     this.slot = slot; this.slotId = Number(id); this.tower = tower; this.play = null; this.mapFlash = null;
     this.bankSynced = tower ? (data.tower.bankSynced ?? tower.stats.banked) : 0;
