@@ -25,7 +25,8 @@ function loadImage(path) {
 }
 
 // Loads manifests, then all images (in parallel, a few at a time) and the
-// audio the first screens need (audio.js owns decoding). onProgress(0..1).
+// sounds the title, the menus and the Roof can play (audio.js owns loading
+// and decoding; soundsets.js says which). onProgress(0..1).
 export async function loadAssets(onProgress, audioPreload) {
   const j = (p) => fetch(BASE + p).then((r) => r.json());
   const [sprites, env, aud] = await Promise.all([j('sprites/manifest.json'), j('env-manifest.json'), j('audio/manifest.json')]);

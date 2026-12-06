@@ -3,7 +3,7 @@
 // backgrounds made of shapes (milestone 2 brings the paintings).
 import { text, rect, frame, PAL, view, snapshot, ctx2d, textWidth, img, wrap, disc } from '../render.js';
 import { input } from '../input.js';
-import { Menu, Board, nearest, touchUI, TAP, button, pointer, hit, drawPanel, promptLine, buttonsShownPush, PressGate } from '../ui.js';
+import { Menu, Board, nearest, touchUI, TAP, button, pointer, hit, drawPanel, promptLine, buttonsShownPush, PressGate, waitDots } from '../ui.js';
 import { affordable, HERO_INFO, VEND_COST, vendBlocker, vendHalves } from '../workshop.js';
 import { bg, ui as uiArt, tile, item, im } from '../assets.js';
 import { drawFrame, portrait, anim, frameAt, charDef, sheetOf, handPoint } from '../sprites.js';
@@ -829,8 +829,12 @@ export class OverloadWarnScreen {
 // press skips either once it has been going 0.5 s.
 const DOOR = { x: 87, y: 142, w: 52, h: 90 }; // the stairwell door in roof-hub (painting px)
 export class RideScreen {
-  constructor(app, from, to, then) {
+  // need: the sounds the next screen can play; the ride (the shaft scrolling on, the
+  // floor counter at its floor) or the run (the stairwell dark) lasts until they're in
+  constructor(app, from, to, then, need = null) {
     this.app = app; this.name = 'elevator'; this.t = 0; this.from = from; this.to = to; this.then = then;
+    this.need = need; this.waited = 0;
+    if (need) audio.need(need);
     this.ride = !!(to || from);
     this.beat = this.ride && from === 0 ? 0.3 : 0; // setting out: the car waits a beat
     this.dur = this.ride ? 1.5 + this.beat : 2.9;
@@ -844,7 +848,8 @@ export class RideScreen {
       this.cue('land', 0.3, () => audio.sfx('land', { vol: 0.5 }));
       this.cue('creak', 1.55, () => audio.sfx('door-creak', { vol: 0.7 }));
     }
-    if (this.t >= this.dur || (this.t > 0.5 && (ACTIONS_ANY() || pointer.up))) {
+    if (this.t >= this.dur || (this.t > 0.5 && (ACTIONS_ANY() || pointer.up)) || this.ending) {
+      if (this.need && !audio.ready(this.need)) { this.ending = true; this.waited += dt; return; }
       if (this.ride) { audio.loop('elevator-hum', false); audio.sfx('elevator-ding'); }
       input.block(); this.then();
     }
@@ -877,6 +882,7 @@ export class RideScreen {
       rect(cx - 22, top - 22, 44, 14, '#08140e'); frame(cx - 22, top - 22, 44, 14, '#5a606e');
       text(fl === 0 ? 'ROOF' : `${fl}`, cx, top - 18, PAL.orange, 'center');
       rect(cx + 14, top - 19, 2, 2, Math.floor(this.t * 8) % 2 ? PAL.green : '#103010');
+      if (this.waited > 1) waitDots();
       return;
     }
     // across the roof to the stairwell door, the rest of the crew watching from the radio
@@ -926,6 +932,7 @@ export class RideScreen {
     const s = who ? `${who} takes the stairs down to floor 1` : 'Roof door: stairs down to floor 1';
     rect(view.W / 2 - textWidth(s) / 2 - 6, 244, textWidth(s) + 12, 13, 'rgba(10,13,22,0.85)');
     text(s, view.W / 2, 248, PAL.grey, 'center');
+    if (this.waited > 1) waitDots();
   }
 
 }

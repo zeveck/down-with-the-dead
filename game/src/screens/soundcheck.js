@@ -832,7 +832,10 @@ export class SoundCheckScreen {
     audio.music(null); audio.loop('horde-loop', false);
     audio.start();
     current = this;
+    this.wantTab();
   }
+  // this tab's pads load first; a pad not loaded yet shows as loading and can't be pressed
+  wantTab() { audio.need(this.padsHere.map((p) => p.id)); }
   leave() {
     audio.previewStop();
     current = null;
@@ -841,7 +844,7 @@ export class SoundCheckScreen {
     if (this.app.screen?.name === 'title') audio.loop('horde-loop', true, 0.45);
   }
   get padsHere() { return pads().filter((p) => p.tab === TABS[this.tab]); }
-  setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.board.focus = `tab${this.tab}`; audio.sfx('ui-move', { vary: false }); }
+  setTab(i) { this.tab = (i + TABS.length) % TABS.length; this.board.focus = `tab${this.tab}`; audio.sfx('ui-move', { vary: false }); this.wantTab(); }
   // pad area geometry
   get area() { const L = LY(), y = this.tab === 0 ? L.musicY + L.rowH + 4 : L.padsY; return { x: 30, y, w: view.W - 38, h: 268 - y }; }
   get cols() { return view.W >= 560 ? 5 : 4; }
@@ -896,7 +899,8 @@ export class SoundCheckScreen {
     return out;
   }
   press(p, o = {}) {
-    if (!o.keepTab && TABS[this.tab] !== p.tab) { this.tab = TABS.indexOf(p.tab); }
+    if (!o.keepTab && TABS[this.tab] !== p.tab) { this.tab = TABS.indexOf(p.tab); this.wantTab(); }
+    if (!audio.loaded(p.id)) return { id: p.id, label: p.label, ok: false, loading: true }; // lights up when it's in
     const n = p.variants;
     const v = this.takes.get(p.id) || 0;
     p._take = v;
@@ -920,6 +924,7 @@ export class SoundCheckScreen {
   chainReaction() {
     this.tab = TABS.indexOf('Booms');
     const list = pads().filter((p) => p.tab === 'Booms');
+    if (!audio.ready(list.map((p) => p.id))) { this.wantTab(); return; } // its pads still loading
     let at = 0;
     const st = this.stage;
     this.chain = list.map((p, k) => { at += k ? cr.range(0.12, 0.3) + (p.id === 'overload-whine' ? 0.2 : 0) : 0; return { at, p, k }; });
@@ -945,10 +950,10 @@ export class SoundCheckScreen {
       this.shuffleT -= dt;
       if (this.shuffleT <= 0) {
         this.shuffleT = 1.5;
-        const pool = pads().filter((p) => p.tab !== 'Music');
-        const p = pool[cr.int(0, pool.length - 1)];
-        this.press(p);
-        this.board.focus = p.id; this.keepVisible({ pad: p, idx: this.padsHere.indexOf(p) });
+        const pool = pads().filter((p) => p.tab !== 'Music' && audio.loaded(p.id));
+        const p = pool.length ? pool[cr.int(0, pool.length - 1)] : null;
+        if (p) this.press(p);
+        if (p) { this.board.focus = p.id; this.keepVisible({ pad: p, idx: this.padsHere.indexOf(p) }); }
       }
     }
     if (this.chain) {
@@ -1006,6 +1011,8 @@ export class SoundCheckScreen {
     lines.forEach((l, k) => text(l, r.x + 26, ly + k * 10, f ? PAL.yellow : PAL.white, 'left', PAL.ink));
     // the take that played last (the monitor's "take n of m"); take 1 before any
     if (p.variants > 1) { const nx = this.takes.get(p.id); const tk = nx == null ? 1 : ((nx - 1 + p.variants) % p.variants) + 1; text(`${tk}/${p.variants}`, r.x + r.w - 3, r.y + dy + r.h - 9, PAL.cyan, 'right', null); }
+    // still loading: dimmed, its icon swapped for ticking dots; it lights up when its file is in
+    if (!audio.loaded(p.id)) { rect(r.x, r.y + dy, r.w, r.h - 2, 'rgba(5,7,12,0.62)'); rect(ix - 1, iy - 3, 22, 21, '#141a28'); text('.'.repeat(1 + Math.floor(this.t * 3) % 3), ix + 4, iy + 6, PAL.yellow, 'left', null); }
     g.restore();
   }
   drawScrub(r, f) {

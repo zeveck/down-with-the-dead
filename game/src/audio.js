@@ -1,60 +1,106 @@
 // audio.js: Web Audio with the generated files (assets/audio/manifest.json).
-// Files are fetched during the loading bar and decoded with an offline
-// context (no gesture needed); the live AudioContext starts on the first
-// input. Music crossfades per zone and screen; effects use the suggested
-// volumes and cycle their variants; UNIT-9's lines go through a robot filter.
-// The code synth stays only as a fallback for a file that fails to load.
+// Files are fetched and decoded with an offline context (no gesture needed);
+// the live AudioContext starts on the first input. Music crossfades per zone
+// and screen; effects use the suggested volumes and cycle their variants;
+// UNIT-9's lines go through a robot filter.
+// Loading (soundsets.js says which screen needs what): the loading bar waits
+// only for what the title, the menus and the Roof can play; everything else
+// is fetched after the title is up, in the order it will be needed, and
+// decoded one file at a time. A screen that would play a sound opens only
+// once its sounds are in (audio.ready / audio.need), so nothing is ever
+// played late, skipped or stood in for. The code synth stays only as a
+// fallback for a file that can't be decoded at all.
 const KEY = 'dwtd-audio';
 let ac = null, anMusic = null, anSfx = null, master = null, sfxBus = null, musicBus = null, voiceBus = null, muffle = null, muffleBus = null, noiseBuf = null;
 const prefs = (() => { try { return { muted: false, sfx: 0.8, music: 0.6, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { muted: false, sfx: 0.8, music: 0.6 }; } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
 
 const entries = new Map();   // id -> { id, volume, loop, files: [path], kind, note }
-const raw = new Map();       // path -> ArrayBuffer (until decoded)
 const buffers = new Map();   // path -> AudioBuffer
-const failed = new Set();    // paths that failed (synth fallback)
+const failed = new Set();    // paths that can't be used (synth fallback)
 const cycle = new Map();     // id -> next variant index
 const voices = new Map();    // id -> count playing
 const loops = new Map();     // id -> { src, gain }
 const recent = [];           // last ids played (debug)
+const missed = [];           // sounds asked to play before they were loaded (must stay empty)
 let offline = null;
 let spectrumBuf = null;
 function level() {}
 const decodeCtx = () => (offline ||= new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 44100, 44100));
 
-function decode(path) {
-  if (buffers.has(path)) return Promise.resolve(buffers.get(path));
-  const ab = raw.get(path);
-  if (!ab) return Promise.resolve(null);
-  raw.delete(path);
-  return decodeCtx().decodeAudioData(ab).then((b) => { buffers.set(path, b); return b; }, () => { failed.add(path); return null; });
+// ---------------------------------------------------------------- loading
+// One queue for every file: six fetches at a time, in the queue's order,
+// and one decode at a time (a weak phone's title keeps its frame rate). A
+// screen waiting on a set moves that set to the front. A fetch that fails is
+// tried again (with a growing pause); the loading bar's files give up after a
+// few tries (the title still comes up, as before), the rest keep trying.
+const FETCHES = 6;
+const queue = [];            // paths waiting, in order
+const busy = new Set();      // paths being fetched or decoded
+const tries = new Map();     // path -> failed fetches so far
+const settled = new Map();   // path -> { p: Promise, done() }
+const patient = new Set();   // paths that keep retrying (not the loading bar's)
+let decoding = Promise.resolve();
+const waits = new Set();     // { paths, res }: need() promises
+const isIn = (p) => buffers.has(p) || failed.has(p);
+function settle(p) {
+  let s = settled.get(p);
+  if (!s) { let done; const pr = new Promise((r) => { done = r; }); s = { p: pr, done }; settled.set(p, s); }
+  return s;
 }
-function fetchFile(path) {
-  if (raw.has(path) || buffers.has(path)) return Promise.resolve();
-  return fetch(path).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    .then((ab) => { raw.set(path, ab); return decode(path); })
-    .catch(() => { failed.add(path); });
+function finished(p) {
+  busy.delete(p); settle(p).done();
+  for (const w of [...waits]) if (w.paths.every(isIn)) { waits.delete(w); w.res(); }
+  pump();
+}
+function pump() {
+  while (busy.size < FETCHES && queue.length) {
+    const p = queue.shift();
+    if (isIn(p) || busy.has(p)) continue;
+    busy.add(p);
+    load(p);
+  }
+}
+function load(p) {
+  fetch(p).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
+    // decode one at a time, a short breath between files
+    decoding = decoding.then(() => new Promise((r) => setTimeout(r, 0)))
+      .then(() => decodeCtx().decodeAudioData(ab))
+      .then((b) => { buffers.set(p, b); }, () => { failed.add(p); })
+      .then(() => finished(p));
+  }, () => {
+    const n = (tries.get(p) || 0) + 1; tries.set(p, n);
+    busy.delete(p);
+    if (!patient.has(p) && n >= 4) { failed.add(p); finished(p); return; }
+    setTimeout(() => { if (!isIn(p) && !busy.has(p)) { queue.unshift(p); pump(); } }, Math.min(10000, 500 * 2 ** n));
+    pump();
+  });
+}
+const pathsOf = (ids) => [...new Set(ids.flatMap((id) => entries.get(id)?.files || []))];
+// queue these sounds' files (front: before everything already waiting)
+function want(ids, front = false) {
+  const ps = pathsOf(ids).filter((p) => !isIn(p));
+  if (front) { const set = new Set(ps); for (let i = queue.length - 1; i >= 0; i--) if (set.has(queue[i])) queue.splice(i, 1); queue.unshift(...ps); }
+  else { const have = new Set(queue); for (const p of ps) if (!have.has(p)) queue.push(p); }
+  pump();
 }
 
-// Read the manifest; return the fetch jobs the loading bar waits on
-// (effects, voices, stings and the title music). Zone music loads after.
-export function preloadAudio(man) {
+// Read the manifest and start the loading bar's sounds; returns one promise
+// per file for the bar (each settles when its file is decoded, or gave up).
+export function preloadAudio(man, bootIds) {
   const add = (e, kind) => entries.set(e.id, { id: e.id, volume: e.volume ?? 0.7, loop: !!e.loop, kind, files: e.variants ? e.variants.map((v) => v.file) : [e.file], dur: e.duration || e.variants?.[0]?.duration, note: e.note || '', hero: e.hero, line: e.line });
   man.music.forEach((e) => add(e, 'music'));
   man.stings.forEach((e) => add(e, 'sting'));
   man.sfx.forEach((e) => add(e, 'sfx'));
   man.vo.forEach((e) => add(e, 'vo'));
-  // newcomers' lines load after the bar, with the zone music
-  // (so do Kilowatt's lines and the convoy's outro tune)
-  const first = [...entries.values()].filter((e) => (e.kind !== 'music' || e.id === 'music-title') && e.hero !== 'newcomer' && e.hero !== 'dj' && e.id !== 'music-convoy-outro');
-  return first.flatMap((e) => e.files.map(fetchFile));
+  const ids = typeof bootIds === 'function' ? bootIds([...entries.values()]) : bootIds;
+  want(ids);
+  return pathsOf(ids).map((p) => settle(p).p);
 }
-export function loadRestOfAudio() {
-  const late = (e) => (e.kind === 'music' && e.id !== 'music-title') || e.hero === 'newcomer' || e.id === 'music-convoy-outro';
-  // Kilowatt first (her fragment plays on the first Roof), then the zone music and the newcomers
-  const rest = [...[...entries.values()].filter((e) => e.hero === 'dj'), ...[...entries.values()].filter(late)];
-  // one at a time so the first floor's track is ready first
-  rest.reduce((p, e) => p.then(() => Promise.all(e.files.map(fetchFile))), Promise.resolve());
+// After the title is up: the rest, set by set in the order given (each a list of ids).
+export function loadRestOfAudio(sets) {
+  for (const p of pathsOf(sets.flat())) patient.add(p);
+  for (const ids of sets) want(ids);
 }
 
 function bufferOf(id, variant = null) {
@@ -80,7 +126,8 @@ const TAIL = { 'music-z5': 6.5, 'music-z3': 2.2 }; // fade early before a track'
 function musicStart(id, fadeIn = 1.5) {
   const { e, buf } = bufferOf(id);
   if (!e || !ac) return;
-  if (!buf) { // not decoded yet: try again shortly
+  if (!buf) { // not decoded yet (never, with the screens' gates): note it, try again shortly
+    miss(id);
     clearTimeout(music.timer);
     music.timer = setTimeout(() => { if (music.want === id) musicStart(id, fadeIn); }, 400);
     return;
@@ -134,7 +181,7 @@ function playFile(id, o = {}) {
   const { e, buf, failed: bad, path, i: vi, n: vn } = bufferOf(id, o.variant);
   if (!e) return false;
   lastPlay = { id, path, variant: vi, of: vn, ok: !!buf };
-  if (!buf) { if (bad || failed.has(e.files[0])) return 'fallback'; return true; } // still decoding: stay quiet
+  if (!buf) { if (bad || failed.has(e.files[0])) return 'fallback'; miss(id); return true; } // not loaded (never, with the screens' gates): noted
   const n = voices.get(id) || 0;
   if (n >= (o.max ?? 4)) return true;
   const t = ac.currentTime + (o.delay || 0);
@@ -156,6 +203,7 @@ function playFile(id, o = {}) {
   return true;
 }
 let lastPlay = null;
+function miss(id) { missed.push({ id, at: +(performance.now() / 1000).toFixed(2) }); if (missed.length > 200) missed.shift(); }
 // where the sound in a buffer starts and ends (past an mp3's silent padding), cached
 const trims = new WeakMap();
 function trimPoints(buf) {
@@ -169,7 +217,6 @@ function trimPoints(buf) {
   return out;
 }
 const recentPaths = [];
-const pending = new Set(); // preview fetches in flight
 // The Sound Check's music player: one track at a time from an offset, with
 // the game's music stopped while it plays.
 const preview = { id: null, src: null, gain: null, t0: 0, off: 0, dur: 0 };
@@ -238,7 +285,8 @@ export const audio = {
     this.djStop(0.05);
     dj.cut = 0;
     if (!ac || ac.state !== 'running') return false;
-    const { e, buf } = bufferOf(id);
+    const { e, buf, failed: bad } = bufferOf(id);
+    if (e && !buf && !bad) miss(id);
     if (!e || !buf) return false;
     const t = ac.currentTime, L = Math.max(0, Math.min(4, o.static || 0));
     const s = ac.createBufferSource(); s.buffer = buf;
@@ -286,8 +334,8 @@ export const audio = {
     if (!ac) return;
     const cur = loops.get(id);
     if (on && !cur) {
-      const { e, buf } = bufferOf(id);
-      if (!buf) return;
+      const { e, buf, failed: bad } = bufferOf(id);
+      if (!buf) { if (!bad) miss(id); return; }
       const s = ac.createBufferSource(); s.buffer = buf; s.loop = true;
       if (o.trim) { const [a, b] = trimPoints(buf); s.loopStart = Math.min(b - 0.05, Math.max(a, o.from || 0)); s.loopEnd = b; s.trimA = a; }
       const g = ac.createGain(); g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.linearRampToValueAtTime(e.volume * vol, ac.currentTime + 0.3);
@@ -314,6 +362,20 @@ export const audio = {
   },
   play(name, o = {}) { this.sfx(LEGACY[name] || name, o); },
   has: (id) => entries.has(id),
+  // ---- loading: is every file of these sounds in (decoded, or past saving)?
+  ready: (ids) => pathsOf(ids).every(isIn),
+  loaded: (id) => pathsOf([id]).every(isIn),
+  // wanted now: these sounds' files go to the front of the queue; resolves when they're in
+  need(ids) {
+    const paths = pathsOf(ids);
+    for (const p of paths) patient.add(p);
+    if (paths.every(isIn)) return Promise.resolve();
+    want(ids, true);
+    return new Promise((res) => waits.add({ paths, res }));
+  },
+  // the not-loaded log: sounds asked to play before their file was in (must stay empty)
+  missed: () => missed.slice(),
+  loading: () => ({ queued: queue.length, busy: busy.size, decoded: buffers.size, failed: failed.size }),
   entry: (id) => entries.get(id) || null,
   // Sound Check: play one entry's file (variant cycles unless given); returns what played.
   pad(id, o = {}) {
@@ -339,8 +401,8 @@ export const audio = {
       lastPlay = { id, path, variant: 0, of: 1, ok: false, failed: true };
       return { ...lastPlay };
     }
-    if (!buf) { // a zone track still loading: fetch it now, then start (once)
-      if (!pending.has(path)) { pending.add(path); fetchFile(path).then(() => { pending.delete(path); if (preview.id === id && !preview.src && buffers.has(path)) this.preview(id, offset); else if (preview.id === id && failed.has(path)) { preview.id = null; lastPlay = { id, path, variant: 0, of: 1, ok: false, failed: true }; } }); }
+    if (!buf) { // not loaded yet (the Sound Check shows its pad as loading and doesn't press it): noted, queued first
+      miss(id); want([id], true); preview.id = null;
       lastPlay = { id, path, variant: 0, of: 1, ok: false, loading: true };
       return { ...lastPlay };
     }

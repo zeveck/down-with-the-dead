@@ -5,7 +5,8 @@ import { Floor } from '../floor.js';
 import { Fx } from '../fx.js';
 import { soundEvents, audio } from '../audio.js';
 import { input, MOVES } from '../input.js';
-import { promptLine, pointer, keycap } from '../ui.js';
+import { promptLine, pointer, keycap, waitDots } from '../ui.js';
+import { floorSet, screenSet } from '../soundsets.js';
 import { hintsOn, setHints } from '../settings.js';
 import { HEROES } from '../crew.js';
 import { defOf, jobOf } from '../newcomers.js';
@@ -79,6 +80,7 @@ export class PlayScreen {
     audio.loop(SFX.hum, false);
     if (fd.setPiece === 'party') this.toast('Penthouse Party', 'zone');
     if (fd.setPiece === 'street') this.toast('The Street Doors', 'zone');
+    if (fd.setPiece === 'street') audio.need(screenSet.scene()); // the convoy scene follows this floor
     if (first && n === 1 && T.lifeNo === 1) this.stripT = 4;
     this.app.onFloorChange?.(n);
   }
@@ -102,7 +104,11 @@ export class PlayScreen {
     if (this.outro && !this.outro.gone) { this.updateOutro(dt); return; }
     if (this.trans) {
       this.trans.t += dt;
-      if (!this.trans.done && this.trans.t >= this.trans.mid) { this.trans.done = true; this.trans.go(); }
+      if (!this.trans.done && this.trans.t >= this.trans.mid) {
+        // the next floor's sounds aren't all in yet: the screen stays dark until they are
+        if (this.trans.need && !audio.ready(this.trans.need)) { this.trans.t = this.trans.mid; this.trans.waited += dt; }
+        else { this.trans.done = true; this.trans.go(); }
+      }
       if (this.trans.t >= this.trans.mid * 2) this.trans = null;
       this.fx.update(dt);
       return;
@@ -360,7 +366,8 @@ export class PlayScreen {
   // The Street Doors burst: a white-hot flash, the dawn light pouring in, the hero
   // frozen mid-stride with "THE STREET" over them, then the win screen.
   startOutro() {
-    this.outro = { t: 0, life: 1.9, x: this.floor.hero.x };
+    this.outro = { t: 0, life: 1.9, x: this.floor.hero.x, waited: 0 };
+    audio.need(screenSet.scene()); // the convoy scene's sounds, first in line
     audio.sfx('revolving-door'); audio.sfx('hero-sting', { vary: false, max: 1, vol: 1.4 });
     this.fx.shake(6);
     input.block(); input.setUse(null); input.setKickDoor(false);
@@ -369,6 +376,8 @@ export class PlayScreen {
     const o = this.outro;
     o.t += dt;
     this.fx.update(dt * 0.2);
+    // the convoy scene's sounds not all in yet: the outro holds on its last frame until they are
+    if (o.t >= o.life && !o.gone && !audio.ready(screenSet.scene())) { o.waited += dt; return; }
     if (o.t >= o.life && !o.gone) { o.gone = true; this.go(() => { this.leaveFloor(); this.app.win(); }, 0.25); }
   }
   drawOutro() {
@@ -418,14 +427,14 @@ export class PlayScreen {
       case 'heal': { const max = crew.maxHearts ?? (HEROES[crew.hero]?.hearts ?? 4) * 2; crew.hearts = Math.min(max, crew.hearts + req.amount); const hv = req.amount / 2; this.toast(`+${hv} ${hv === 1 ? 'heart' : 'hearts'}`, 'good'); break; }
       case 'drop': // breach hole, atrium balcony, escalator down
         if (req.dmg) crew.hearts = Math.max(0, crew.hearts - req.dmg);
-        this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, req.entry || 'drop', req.x ?? f.hero.x); }, 0.25);
+        this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, req.entry || 'drop', req.x ?? f.hero.x); }, 0.25, this.needOf(n + 1));
         break;
-      case 'down': this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'stairs', null); }); break;
-      case 'up': this.go(() => { this.leaveFloor(); this.enterFloor(n - 1, req.entry || 'up', req.x ?? null); }); break;
+      case 'down': this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'stairs', null); }, undefined, this.needOf(n + 1)); break;
+      case 'up': this.go(() => { this.leaveFloor(); this.enterFloor(n - 1, req.entry || 'up', req.x ?? null); }, undefined, this.needOf(n - 1)); break;
       case 'roof': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.toRoof(); }); break;
       case 'ride': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.elevator(n, 0, () => this.app.toRoof()); }, 0.3); break;
       case 'shaft': // issue #17: a drop down a shaft doesn't hurt (a thump and a dust puff)
-        this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'shaft', req.x ?? f.hero.x); this.floor.emit({ t: 'land', x: this.floor.hero.x, y: ROOM_H, v: 400 }); }, 0.25);
+        this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'shaft', req.x ?? f.hero.x); this.floor.emit({ t: 'land', x: this.floor.hero.x, y: ROOM_H, v: 400 }); }, 0.25, this.needOf(n + 1));
         break;
       case 'fuse': {
         const banked = T.powerLanding(n);
@@ -445,7 +454,9 @@ export class PlayScreen {
     }
   }
 
-  go(fn, mid = 0.22) { this.trans = { t: 0, mid, go: fn, done: false }; input.block(MOVES); }
+  go(fn, mid = 0.22, need = null) { this.trans = { t: 0, mid, go: fn, done: false, need, waited: 0 }; if (need) audio.need(need); input.block(MOVES); }
+  // every sound floor n can play for the survivor out
+  needOf(n) { const T = this.tower; return floorSet(T, n, T.crewById(T.out.crewId)); }
 
   die(killer, overload = false) {
     this.humming = false;
@@ -554,10 +565,12 @@ export class PlayScreen {
     }
     if (this.stowCard && !this.outro && !this.dying) this.stowCard.vs.forEach((v, i) => drawStowCard({ ...this.stowCard, v }, this.app.touch ? (view.safeL || 0) + 4 : view.W - (view.safeR || 0) - 106, (this.app.touch ? 72 : 52) + i * 53, this.app.touch ? 88 : 100)); // (phones: left, under the HUD and the weapon box, clear of her wide strip)
     if (this.outro) this.drawOutro();
+    if (this.outro && this.outro.waited > 1 && !this.trans) waitDots();
     if (this.outro && this.trans) { const k = this.trans.t / this.trans.mid; rect(0, 0, view.W, 270, `rgba(255,236,200,${Math.min(1, k).toFixed(3)})`); return; }
     if (this.trans) {
       const k = this.trans.t < this.trans.mid ? this.trans.t / this.trans.mid : 2 - this.trans.t / this.trans.mid;
       rect(0, 0, view.W, 270, `rgba(5,7,12,${Math.min(1, k).toFixed(3)})`);
+      if (this.trans.waited > 1) waitDots();
     }
   }
 

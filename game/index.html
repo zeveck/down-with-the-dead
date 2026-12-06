@@ -156,10 +156,7 @@
 </script>
 <div id="turn"><img src="icon-192.png" alt=""><span>Turn your phone sideways to&nbsp;play</span></div>
 <script type="module" src="src/main.js"></script>
-<script>
-  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  if ('serviceWorker' in navigator && (!local || new URLSearchParams(location.search).has('sw'))) window.__pwa.reg = navigator.serviceWorker.register('sw.js'); // pwa.js: updates
-</script>
+<!-- the offline copy (sw.js) is registered by src/pwa.js once the game is up and floor 1's sounds are in (src/main.js) -->
 <script type="module" src="vendor/gh-feedback.js"></script>
 <gh-feedback id="report" trigger="none" repo="zeveck/down-with-the-dead" template="bug.yml" heading="Report a bug" types="bug,feature" theme="dark" color="#ff8a2a"></gh-feedback>
 </body>

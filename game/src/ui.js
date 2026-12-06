@@ -30,6 +30,8 @@ export function beginFrame() { shown = []; }
 
 // Touch screens get tap targets at least 44 CSS px tall (in logical px).
 export const touchUI = () => input.touchSeen;
+// A screen waiting on its sounds for more than about a second: a small "…" in the bottom right.
+export function waitDots() { const x = view.W - (view.safeR || 0) - 8, y = 270 - (view.safeB || 0) - 12; rect(x - 12, y - 3, 14, 11, 'rgba(10,13,22,0.75)'); text('…', x - 5, y, PAL.grey, 'center', null); }
 export const TAP = () => Math.ceil(44 * (view.dpr || 1) / (view.scale || 1) - 0.05);
 export const tapH = (h) => (touchUI() ? Math.max(h, TAP()) : h);
 

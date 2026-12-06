@@ -16,9 +16,10 @@ import { GunRackScreen } from './screens/rack.js';
 import { AppScreen, toastInput, drawToast } from './screens/app.js';
 import { ConvoyBoardScreen, ConvoySceneScreen } from './screens/convoy.js';
 import * as onair from './onair.js';
-import './pwa.js';
+import { registerWorker } from './pwa.js';
+import { buildSets, tiers, floorOne, floorSet, screenSet } from './soundsets.js';
 import { ARSENAL, ARSENAL_IDS, LEGACY } from './arsenal.js';
-import { pointer, beginFrame, buttonsShown } from './ui.js';
+import { pointer, beginFrame, buttonsShown, waitDots } from './ui.js';
 import { HEROES } from './crew.js';
 import { linesOf, voiceOf } from './newcomers.js';
 import { prefs as settingsPrefs, noteDeepest, noteWin, HKEY } from './settings.js';
@@ -188,8 +189,10 @@ const app = {
     if (T && T.out) {
       // the survivor who was out goes on from the arrival stairs of their floor
       const n = Math.max(1, T.out.floor || 1);
-      this.play = new PlayScreen(this, { floor: n, entryKind: 'stairs', x: null });
-      this.setScreen(this.play);
+      this.afterSounds(floorSet(T, n, T.crewById(T.out.crewId)), () => {
+        this.play = new PlayScreen(this, { floor: n, entryKind: 'stairs', x: null });
+        this.setScreen(this.play);
+      });
     } else if (T) this.toRoof();
     else if (!this.slot.firstGameDone) this.startTower('short');
     else this.towerSelect();
@@ -256,10 +259,20 @@ const app = {
       this.play.startIntro(line); // the hero shot, then the set-out line
       audio.voice(voiceOf(c), 'setout');
     };
-    this.setScreen(new RideScreen(this, 0, landing, start));
+    // the ride (or the run to the stairwell) lasts until every sound the floor can play is in
+    this.setScreen(new RideScreen(this, 0, landing, start, floorSet(this.tower, landing || 1, c)));
   },
   onFloorChange() { this.save(); },
-  elevator(from, to, then) { this.setScreen(new RideScreen(this, from, to, then)); },
+  elevator(from, to, then, need = to ? floorSet(this.tower, to, this.tower.out && this.tower.crewById(this.tower.out.crewId)) : screenSet.roof()) { this.setScreen(new RideScreen(this, from, to, then, need)); },
+  // Screens open only once their sounds are in: go() now if they are, else the
+  // current screen stays up (input held off), a small "…" after about a second.
+  hold: null,
+  afterSounds(ids, go) {
+    if (audio.ready(ids)) { go(); return; }
+    const h = { ids, t: 0, go };
+    this.hold = h;
+    audio.need(ids);
+  },
   signalLost(sum) {
     this.setScreen(new SignalLostScreen(this, sum, snapshot()));
   },
@@ -292,7 +305,7 @@ const app = {
     this.play = null;
     this.save();
     // the convoy scene, then the stats (the slot is saved already: skipping or closing loses nothing)
-    this.setScreen(new ConvoySceneScreen(this, T.stats.convoy, () => this.setScreen(new EndScreen(this, true))));
+    this.afterSounds(screenSet.scene(), () => this.setScreen(new ConvoySceneScreen(this, T.stats.convoy, () => this.setScreen(new EndScreen(this, true)))));
   },
   // Kilowatt on the air (onair.js): her lines queue and never overlap; the screens draw the ON AIR strip
   air: onair.air,
@@ -315,7 +328,9 @@ const app = {
     const back = this.screen;
     const ret = () => this.setScreen(back);
     const S = { settings: SettingsScreen, credits: CreditsScreen, howto: HowToScreen, load: LoadScreen, workshop: WorkshopScreen, crewCard: CrewCardScreen, soundCheck: SoundCheckScreen, confirm: ConfirmScreen, controls: ControlsScreen, gunRack: GunRackScreen, app: AppScreen, convoy: ConvoyBoardScreen }[kind];
-    this.setScreen(new S(this, { back: ret, under: back, ...opts }));
+    // (the Sound Check opens at once: its pads show which are still loading)
+    const need = { workshop: screenSet.workshop, gunRack: screenSet.gunRack, convoy: screenSet.convoy }[kind]?.() || screenSet.title();
+    this.afterSounds(need, () => this.setScreen(new S(this, { back: ret, under: back, ...opts })));
   },
 };
 window.__app = app;
@@ -379,8 +394,14 @@ function boot() {
     } else text(`Loading ${Math.round(this.p * 100)}%`, view.W / 2, y + 16, PAL.grey, 'center');
   } };
   app.setScreen(boot);
-  Promise.all([loadData(), loadAssets((p) => { boot.p = p; }, preloadAudio)])
-    .then(([d]) => { app.data = d; setFavicon(); app.setScreen(new TitleScreen(app)); loadRestOfAudio(); })
+  // the bar: the art, and the sounds of the title, the menus and the Roof (soundsets.js)
+  Promise.all([loadData(), loadAssets((p) => { boot.p = p; }, (man) => preloadAudio(man, (list) => buildSets(list).boot))])
+    .then(([d]) => {
+      app.data = d; setFavicon(); app.setScreen(new TitleScreen(app));
+      // then everything else, floor 1's set first; the offline copy once that is in
+      loadRestOfAudio(tiers());
+      audio.need(floorOne()).then(() => registerWorker());
+    })
     .catch((e) => { console.warn('boot load failed', e); boot.failed = true; });
   let last = performance.now(), acc = 0;
   let drawn = false;
@@ -406,6 +427,13 @@ function setFavicon() {
 
 function tick() {
   input.update(STEP);
+  // a screen waiting on its sounds: the one up now keeps running, no presses through
+  const h = app.hold;
+  if (h) {
+    h.t += STEP;
+    if (audio.ready(h.ids)) { app.hold = null; h.go(); }
+    else { input.block(); pointer.down = pointer.up = null; }
+  }
   toastInput(app); // "Update ready: Restart" on calm screens
   onair.tick(STEP); // Kilowatt's line on the air, on any screen
   app.screen.update(STEP);
@@ -416,6 +444,7 @@ function draw() {
   checkSize();
   beginFrame();
   app.screen.draw();
+  if (app.hold && app.hold.t > 1) waitDots();
   drawToast(app);
   if (app.saveFailed) saveBanner();
   // a controller press can't start sound in a browser: ask for a key, click or tap
@@ -470,6 +499,15 @@ window.__game = {
   frames: () => frameLog,
   buttons: () => buttonsShown(),
   audioState: () => audio.state(),
+  // loading (dev checks): the not-loaded log (must stay empty), what is still to load, whether a set is in
+  soundsMissed: () => audio.missed(),
+  soundsLoading: () => audio.loading(),
+  soundLoaded: (id) => audio.loaded(id),
+  soundsReady(which = 'floor1', n = 1) {
+    const T = app.tower, c = T?.out ? T.crewById(T.out.crewId) : T?.nextUp?.();
+    const ids = which === 'floor' ? floorSet(T, n, c) : which === 'floor1' ? floorOne() : which === 'all' ? tiers().flat() : screenSet[which]?.() || [];
+    return audio.ready(ids);
+  },
   newTower({ seed = 1234, height = 25, first = false, mobs = 1 } = {}) {
     app.slot.firstGameDone = !first;
     if (!app.slotId) { const id = saves.create() ?? 1; app.slotId = id; }

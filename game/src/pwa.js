@@ -13,8 +13,14 @@
 // mid-play. Restart tells the worker to take over, then reloads once when it
 // does. Checks run at launch, when the game comes back into view (at most
 // every 30 minutes) and from Settings > App > Check for updates.
+//
+// The worker is registered (registerWorker, from main.js) once the game is on
+// screen and floor 1's sounds are in, so a first visit's offline copy never
+// competes with the loading bar, and reuses what the page already downloaded.
 const P = window.__pwa || (window.__pwa = {});
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+// a worker here: always on the web; on this machine only with ?sw
+const canWork = 'serviceWorker' in navigator && (!local || new URLSearchParams(location.search).has('sw'));
 const THROTTLE = 30 * 60 * 1000, CHECKED_KEY = 'dwtd-update-checked', HINT_KEY = 'dwtd-ios-hint', RELOAD_KEY = 'dwtd-update-reload';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -53,7 +59,7 @@ export const pwa = {
   // ---------------------------------------------------------------- updates
   // state: 'dev' (unstamped, or no service worker here), 'idle', 'checking',
   // 'current', 'offline', 'ready'; none when this browser has no service workers
-  state: P.reg ? 'idle' : local ? 'dev' : 'none',
+  state: canWork ? 'idle' : local ? 'dev' : 'none',
   version: null, // { version, built } from the worker serving this page
   get ready() { return this.state === 'ready'; },
   versionLine() {
@@ -136,7 +142,14 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); P.bip = e; 
 addEventListener('appinstalled', () => { P.bip = null; pwa.installed = true; pwa.notice('Installed!'); });
 if (P.installedEarly) pwa.installed = true;
 
-if (P.reg) {
+// register the worker (once) and follow it; window.__pwa.reg is the registration's promise
+export function registerWorker() {
+  if (!canWork || P.reg) return P.reg || null;
+  P.reg = navigator.serviceWorker.register('sw.js');
+  follow();
+  return P.reg;
+}
+function follow() {
   const sw = navigator.serviceWorker;
   P.reg.then((reg) => {
     pwa.reg = reg;
@@ -156,4 +169,6 @@ if (P.reg) {
     if (Date.now() - Number(stored(CHECKED_KEY) || 0) >= THROTTLE) pwa.check();
   });
 }
+if (P.reg) follow(); // registered by the page already
+else if (canWork && navigator.serviceWorker.controller) readVersion(); // a repeat visit: Settings > App's version line before the worker is registered again
 window.__pwaState = () => ({ state: pwa.state, version: pwa.version, line: pwa.versionLine(), canInstall: pwa.canInstall(), iosHint: pwa.iosHint(), titleHint: pwa.titleHint(), installed: pwa.installed, standalone: standalone() });
