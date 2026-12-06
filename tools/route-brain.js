@@ -7,7 +7,7 @@
 // path: graph.js route() from the hero to the stairs down, as node ids.
 // The rule: follow the route; at a closed door on it, kick it in; stop and
 // fire at the nearest awake enemy ahead (crouched for crawlers, jumping a
-// brute's charge); kick a sleeper in the way (silent finish); flip a relay
+// brute's charge; a short-reach weapon walks in first and fires only in reach); kick a sleeper in the way (silent finish); flip a relay
 // landing's fuse box on the way past; in a split room, play the recorded
 // traversal clip (design/solutions); climb to a grate by jumping straight up
 // from under it and pressing Use; take the stairs with Use.
@@ -144,7 +144,10 @@
       if ((ad < 22 || z.bite > 0) && level && z.stun <= 0 && h.state !== 'vent' && z.type !== 'brute' && !z.boss && z.type !== 'mascot') return { keys: [...keys, ...tap(mem, 'kick')], why: 'shove ' + z.type };
       if ((z.type === 'crawler' || z.type === 'swarm') && h.state !== 'vent') keys.push('down');
       if (z.type === 'bloater' && ad < 44 && h.onGround && h.state !== 'vent') return { keys: [dir > 0 ? 'left' : 'right'], why: 'back off the bloater (acid)' };
-      const drum = h.state !== 'vent' && drumNear(f, dir);
+      // a short-reach weapon (Patch's paddles, its `reach`): close to about 70 px (Code Blue nearer), fire only in reach;
+      // a jolt never lights a drum, so drums don't hold it back
+      const reach = !f.found() && f.weapon().reach;
+      const drum = h.state !== 'vent' && !reach && drumNear(f, dir);
       if (drum) {
         // a drum close by: get clear of its blast before shooting (or, if it's
         // beyond the target and we're already clear of it, shoot anyway)
@@ -159,6 +162,10 @@
       }
       // a claw has to be close: walk in (an exec keeps its distance)
       if (f.weapon().melee && !f.found() && ad > 18 && level && h.state !== 'vent') keys.push(dir > 0 ? 'right' : 'left');
+      if (reach) {
+        if (ad - z.w / 2 > Math.min(70, reach - 20) && (level || h.state === 'vent')) keys.push(dir > 0 ? 'right' : 'left');
+        if (f.inJolt && !(dir === h.face && f.inJolt(z, f.weapon()))) return { keys: [...new Set(keys)], why: 'close in on ' + z.type };
+      }
       keys.push('fire');
       return { keys: [...new Set(keys)], why: 'fire at ' + z.type };
     }

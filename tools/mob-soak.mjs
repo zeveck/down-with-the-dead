@@ -9,6 +9,8 @@
 //      from its grate only with the hero in the room)
 //   2. every boss x all 8 heroes, god OFF, by tools/boss-brain.js, within 90 s
 //      (the seal), twice: carrying a found weapon, and with the hero's own weapon only
+//   2b. Patch with each of her own weapons (defibrillator, Code Blue) against every
+//      boss: she wins, and the boss is in her reach box whenever the bot fires at it
 //   3. dying in the arena: the body rises outside its door, the boss keeps its
 //      damage, adds are gone, the next life meets it with the doors open
 //   4. Save and quit mid-boss: HP kept, adds cleared, back at the arrival
@@ -181,6 +183,8 @@ function fightBoss(n, hero, found, opts = {}) {
   for (const d of f.doors) if (d.kind !== 'arch' && d.kind !== 'wall' && d.kind !== 'cracked') { d.state = 'open'; d.panel.off = true; d.swing = 1; }
   const c = f.crew;
   if (found) { c.heavy = { type: FOUND, ammo: ARSENAL[FOUND].ammo }; c.hand = 'found'; }
+  if (opts.alt) c.weapon = 'alt';
+  const reach = { aimed: 0, in: 0, miss: [] }; // Patch's paddles: the boss in reach whenever the bot fires at it
   if (opts.hp) c.hearts = opts.hp;
   const away = f.fd.travel || 1;
   const h = f.hero; h.x = away > 0 ? a.x0 - 18 : a.x1 + 18; h.y = ROOM_H; h.face = away; h.invuln = 0;
@@ -190,7 +194,14 @@ function fightBoss(n, hero, found, opts = {}) {
     let keys;
     if (a.state === 'idle') keys = [away > 0 ? 'right' : 'left'];
     else if (opts.idle) keys = [];
-    else { const o = brain(f, mem); keys = o.keys; why[o.why] = (why[o.why] || 0) + 1; }
+    else {
+      const o = brain(f, mem); keys = o.keys; why[o.why] = (why[o.why] || 0) + 1;
+      const w = f.weapon();
+      if (w.jolt && !found && keys.includes('fire') && REACH_WHYS.includes(o.why) && f.zombies.includes(B0) && h.onGround) {
+        reach.aimed++;
+        if (f.inJolt(B0, w)) reach.in++; else if (reach.miss.length < 3) reach.miss.push(`${o.why} hero ${h.x.toFixed(0)},${h.y.toFixed(0)} boss ${B0.x.toFixed(0)},${B0.y.toFixed(0)} ${B0.w}x${B0.h}`);
+      }
+    }
     inp.set(keys); f.update(inp, STEP); t += STEP;
     if (a.state === 'on') sealed = true;
     f.events.length = 0;
@@ -199,8 +210,10 @@ function fightBoss(n, hero, found, opts = {}) {
     if (opts.stopAt && opts.stopAt(f)) break;
     if (process.env.TRACE && Math.floor(t * 2) !== Math.floor((t - STEP) * 2)) console.log(`    t ${t.toFixed(1)} hero ${h.x.toFixed(0)},${h.y.toFixed(0)} g${h.onGround ? 1 : 0} hp ${c.hearts} | boss ${B0.x.toFixed(0)} ${B0.hp.toFixed(1)} act ${B0.act?.k || '-'} ch ${B0.charge ? 1 : 0} | adds ${f.zombies.filter((z) => z.add).length} | ${JSON.stringify(mem)} | desk ${f.desk ? f.desk.x : '-'} arena ${a.x0}-${a.x1}`);
   }
-  return { f, t, won: !f.zombies.includes(B0), dead: h.dead, hearts: c.hearts, sealed, why, boss: B0, killer: h.killer };
+  return { f, t, won: !f.zombies.includes(B0), dead: h.dead, hearts: c.hearts, sealed, why, boss: B0, killer: h.killer, reach };
 }
+// the boss-brain decisions that fire at the boss itself from where the bot stands (not at an add, not at a charge coming in)
+const REACH_WHYS = ['sacs', 'fire down', 'fire', 'punish'];
 const closeLosses = [];
 const bosses = BOSS_IDS.filter((b) => !only('boss') || only('boss') === b);
 const heroes = HERO_IDS.filter((x) => !only('hero') || only('hero') === x);
@@ -228,6 +241,24 @@ for (const id of bosses) {
   const rs = results.filter((q) => q.id === id);
   const won = rs.filter((q) => q.won);
   console.log(`${id}: ${won.length}/${rs.length} won; time ${Math.min(...won.map((q) => q.t)).toFixed(1)}-${Math.max(...won.map((q) => q.t)).toFixed(1)} s; hearts left ${Math.min(...won.map((q) => q.hearts)) / 2}-${Math.max(...won.map((q) => q.hearts)) / 2}`);
+}
+
+// ------------------------------------------------------------ 2b. Patch's kit (requests 116-119)
+// Patch with each of her own weapons (the defibrillator and Code Blue, nothing found) against
+// every boss, god off: she has to win, and every time the bot fires at the boss from its
+// standing spot (the Specimen from the catwalk, the Middle Manager from his desk) the boss's
+// hittable body is inside the weapon's reach box (floor.inJolt, the same test the jolt makes).
+const patchRes = [];
+if (!only('hero') || only('hero') === 'patch') for (const id of bosses) {
+  const n = T.gen.floors.find((fd) => fd && fd.boss && fd.boss.type === id).n;
+  for (const alt of [false, true]) {
+    const r = fightBoss(n, 'patch', false, { alt });
+    const tag = `${id} vs Patch, ${alt ? 'Code Blue' : 'Hacked defibrillator'}`;
+    patchRes.push({ id, alt, ...r });
+    check(r.won && r.t <= 90, `${tag}: ${r.won ? `won in ${r.t.toFixed(1)} s` : r.dead ? `died at ${r.t.toFixed(1)} s (${r.killer}), boss ${r.boss.hp.toFixed(1)}/${r.boss.maxHp}` : `timed out, boss ${r.boss.hp.toFixed(1)}/${r.boss.maxHp}`}`);
+    check(r.reach.aimed > 0 && r.reach.in === r.reach.aimed, `${tag}: boss in reach on ${r.reach.in}/${r.reach.aimed} fire decisions ${r.reach.miss.join('; ')}`);
+    console.log(`  ${tag}: ${r.won ? 'WON' : 'LOST'} ${r.t.toFixed(1)} s, ${r.hearts / 2} hearts left, boss in reach ${r.reach.in}/${r.reach.aimed}${verbose ? ' ' + JSON.stringify(r.why) : ''}`);
+  }
 }
 
 // ------------------------------------------------------------ 3. dying in the arena, then the next life

@@ -7,6 +7,8 @@
 //   The Maitre d' / Santa  keep mid range, fire; step out from under a thrown bottle; clear adds close by
 //   The Middle Manager  up on the desk fortress (out of his reach, over his cover), fire down at him
 //   Melee (Vesper's claw) closes in, backs off from a swipe's wind-up
+//   Short reach (Patch's paddles: the weapon's `reach`) stands about 70 px off (Code Blue
+//   closer) and fires only with the boss inside its reach
 //
 //   __bossBrain(floor, mem) -> { keys: [actions held], why }
 (function (G) {
@@ -29,6 +31,9 @@
     const h = f.hero, B = f.bossZ && f.zombies.includes(f.bossZ) ? f.bossZ : null, a = f.arena;
     if (!B || !a || h.dead) return { keys: [], why: 'no fight' };
     const melee = !!(f.weapon().melee) && !f.found();
+    // a short-reach weapon (Patch's paddles): how close it has to be, and where it likes to stand
+    const reach = !melee && !f.found() && f.weapon().reach ? f.weapon().reach : 0;
+    const near = reach ? Math.min(70, reach - 20) : 0;
     const R = f.fd.rooms[a.room];
     const cat = R.props.find((p) => p.plat || (!p.solid && !p.decor && p.h >= 20));
     const onTop = h.onGround && h.y < ROOM_H - 10;
@@ -107,8 +112,8 @@
       case 'middle-manager': {
         const dk = f.desk;
         if (!dk) { // the desk is down: plain fight
-          if (adx < 40 && !melee) return { keys: toward(h, B.x - Math.sign(dx) * 80, 2), why: 'back off' };
-          if (adx > (melee ? 26 : lob ? 85 : 120)) return { keys: toward(h, B.x - Math.sign(dx) * (melee ? 20 : 70), 3), why: 'close in' };
+          if (adx < (reach ? near - 25 : 40) && !melee) return { keys: toward(h, B.x - Math.sign(dx) * (reach ? near : 80), 2), why: 'back off' };
+          if (adx > (melee ? 26 : lob ? 85 : reach ? near + 12 : 120)) return { keys: toward(h, B.x - Math.sign(dx) * (melee ? 20 : reach ? near : 70), 3), why: 'close in' };
           const fk = faceTo(h, B.x); if (fk.length) return { keys: fk, why: 'face' };
           fire(); return { keys, why: 'fire' };
         }
@@ -147,9 +152,17 @@
           fire(); return { keys, why: 'fire at charge' };
         }
         if (B.stun > 0) { // it reels: close in and pile on (double damage)
-          if (adx > (melee ? 22 : 50)) return { keys: toward(h, B.x - Math.sign(dx) * (melee ? 20 : 45), 3), why: 'close in' };
+          if (adx > (melee ? 22 : reach ? Math.min(50, near) : 50)) return { keys: toward(h, B.x - Math.sign(dx) * (melee ? 20 : 45), 3), why: 'close in' };
           const fk = faceTo(h, B.x); if (fk.length) return { keys: fk, why: 'face' };
           fire(); return { keys, why: 'punish' };
+        }
+        if (reach) { // short reach: stand in close and jolt; out of a swipe; never cornered
+          const away = Math.sign(h.x - B.x) || 1, behind = away > 0 ? a.x1 - 10 - h.x : h.x - a.x0 - 10, beyond = away > 0 ? B.x - a.x0 - 10 : a.x1 - 10 - B.x;
+          if (B.act && B.act.k === 'swipe' && adx < 46) return behind > 34 ? { keys: toward(h, h.x + away * 60, 2), why: 'swipe: back off' } : { keys: toward(h, B.x - away * 60, 2), why: 'swipe: slip past' };
+          if (behind < 44 && beyond > 80 && !B.act && B.cd > 0.9 && adx < 70) return { keys: toward(h, B.x - away * 60, 2), why: 'cornered: slip past' };
+          if (adx > near + 12) return { keys: toward(h, B.x - Math.sign(dx) * near, 3), why: 'in reach' };
+          const fk = faceTo(h, B.x); if (fk.length) return { keys: fk, why: 'face' };
+          fire(); return { keys, why: 'fire' };
         }
         if (B.act && B.act.k === 'swipe' && adx < 40) return { keys: toward(h, B.x - Math.sign(dx) * 70, 2), why: 'swipe: back off' };
         if (melee) {
@@ -166,8 +179,8 @@
       }
       default: { // the Maitre d' and the Mall Santa
         if (B.act && B.act.k === 'swipe' && adx < 46) return { keys: toward(h, B.x - Math.sign(dx) * 80, 2), why: 'swipe: back off' };
-        const want = melee ? 22 : lob ? 85 : 75;
-        if (adx > want + 45 || (melee && adx > want + 6)) return { keys: toward(h, B.x - Math.sign(dx) * want, 3), why: 'close' };
+        const want = melee ? 22 : lob ? 85 : reach ? near : 75;
+        if (adx > want + (reach ? 12 : 45) || (melee && adx > want + 6)) return { keys: toward(h, B.x - Math.sign(dx) * want, 3), why: 'close' };
         if (!melee && adx < want - 25) {
           const back = Math.min(a.x1 - 16, Math.max(a.x0 + 16, B.x - Math.sign(dx) * want));
           const cornered = Math.abs(back - (B.x - Math.sign(dx) * want)) > 30;
