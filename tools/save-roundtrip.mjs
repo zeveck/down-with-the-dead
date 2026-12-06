@@ -379,6 +379,43 @@ const T3 = Tower.restore(s2, templates, handFloors);
 T3.mapOf(6);
 try { JSON.stringify(T3.serialise()); } catch (e) { check(false, `save after reload throws: ${e.message}`); }
 console.log(`save is ${JSON.stringify(s1).length} bytes; delta fields covered: ${[...used].length}/${fields.length}`);
+// ---- issue #11: a save from before the snack pass (towergen without it) loads on this build: every loot
+// id it took still names the same kind of thing (or nothing), nothing it took shows again, and the
+// snacks it never saw are there to find
+{
+  let taken = 0, same = 0, gone = 0, wrong = 0, back = 0, towers = 0;
+  for (const [seed, H] of [[555, 25], [777, 25], [4242, 50], [9100, 100], [31337, 25]]) {
+    globalThis.__noSnackPass = true;
+    const To = new Tower({ seed, height: H, templates, handFloors, crew: ['deuce', 'mags', 'whisper'] });
+    const co = To.crew[0]; To.sendOut(co.id);
+    const kinds = {};
+    for (let n = 1; n <= Math.min(H - 1, 30); n++) {
+      To.reachFloor(n);
+      const fd = To.fd(n);
+      const f = new Floor(fd, To.delta(n), { seed: To.seed, lifeNo: To.lifeNo, crew: co, heroDef: HEROES[co.hero], map: To.mapOf(n), entryX: fd.arrivalX, entryKind: 'stairs', god: true, tower: To, kit: {} });
+      for (const l of f.loot.slice()) { if (n % 2) { kinds[l.id] = l.kind; f.doUse({ k: 'loot', l }); taken++; } }
+      f.captureDelta();
+    }
+    const s0 = JSON.parse(JSON.stringify(To.serialise()));
+    globalThis.__noSnackPass = false;
+    const Tn = Tower.restore(s0, templates, handFloors);
+    for (let n = 1; n <= Math.min(H - 1, 30); n++) {
+      const fd = Tn.fd(n);
+      for (const id of Tn.delta(n).loot) {
+        const l = fd.loot.find((q) => q.id === id);
+        if (!l) gone++; else if (l.kind === kinds[id]) same++; else wrong++;
+      }
+      const cr = Tn.crewById(Tn.out.crewId);
+      const g = new Floor(fd, Tn.delta(n), { seed: Tn.seed, lifeNo: Tn.lifeNo, crew: cr, heroDef: HEROES[cr.hero], map: Tn.mapOf(n), entryX: fd.arrivalX, entryKind: 'stairs', god: true, tower: Tn, kit: {} });
+      back += g.loot.filter((l) => kinds[l.id] && !l.restock).length;
+    }
+    towers++;
+  }
+  globalThis.__noSnackPass = false;
+  check(wrong === 0, `old save: ${wrong} taken loot ids now name another kind of thing`);
+  check(back === 0, `old save: ${back} taken things show again`);
+  console.log(`issue #11, saves from before the snack pass: ${towers} towers, ${taken} things taken; on this build ${same} ids still name the same kind, ${gone} snacks the pass removed, 0 name another kind, ${back} come back`);
+}
 if (fails) { console.log(`FAILED (${fails})`); process.exit(1); }
 console.log('PASS (new zombies): a Tall tower with a hurt boss (delta boss), a burst swarm and a variant\'s drop round-trips, no adds saved, a sealed arena door saved as before the seal; restored, the boss keeps its damage and its arena waits unsealed; an old Tall save loads as mobs 0, the tower from before the new zombies.');
 console.log('PASS: save -> restore -> save identical; every delta field round-trips; floors rebuild the same; saving after a reload works; Arsenal: melee charges and the hand kept through a ride up, a risen body carries and drops a legendary, the Gun Rack fields round-trip, an old save (no hand, no rack) loads and fires.');

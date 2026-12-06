@@ -12,6 +12,11 @@ import { createHash } from 'node:crypto';
 const ART_WAS = { 'common/box-stack': 'common/crate', 'common/gun-locker-open': 'common/gun-locker' };
 const roomOf = ({ _signs, _boxes, ...q }) => (q.props ? { ...q, props: q.props.map((p) => (ART_WAS[p.art] ? { ...p, art: ART_WAS[p.art] } : p)) } : q);
 
+// Snacks are placed by their own tower-wide pass (towergen.js placeSnacks, issue
+// #11), after everything else: both fingerprints leave them out, so the
+// baselines prove the pass moved nothing but snacks. gen-check checks the snack rules.
+const noSnacks = (fd) => (fd ? { ...fd, loot: (fd.loot || []).filter((q) => q.kind !== 'snack') } : fd);
+
 export function fingerprint(tw) {
   const strip = (fd) => {
     if (!fd) return null;
@@ -25,7 +30,7 @@ export function fingerprint(tw) {
     o.rooms = fd.rooms.map(roomOf);
     return o;
   };
-  const body = JSON.stringify({ seed: tw.seed, height: tw.height, elevatorX: tw.elevatorX, placements: tw.placements, floors: tw.floors.map(strip) }, (k, v) => (v === undefined ? undefined : v));
+  const body = JSON.stringify({ seed: tw.seed, height: tw.height, elevatorX: tw.elevatorX, placements: tw.placements, floors: tw.floors.map(noSnacks).map(strip) }, (k, v) => (v === undefined ? undefined : v));
   return createHash('sha1').update(body).digest('hex').slice(0, 16);
 }
 // the seeds gen-check uses (seed s of height H; even seeds on Short are first towers)
@@ -38,6 +43,6 @@ export const genFirst = (s, H) => H === 25 && s % 2 === 0;
 // from the build before the new zombies, commit 529136c).
 export function fullFingerprint(tw) {
   const clean = (fd) => (fd ? { ...fd, rooms: fd.rooms.map(roomOf) } : null);
-  const body = JSON.stringify({ seed: tw.seed, height: tw.height, firstTower: tw.firstTower, elevatorX: tw.elevatorX, spines: tw.spines, placements: tw.placements, arsenal: tw.arsenal, floors: tw.floors.map(clean) });
+  const body = JSON.stringify({ seed: tw.seed, height: tw.height, firstTower: tw.firstTower, elevatorX: tw.elevatorX, spines: tw.spines, placements: tw.placements, arsenal: tw.arsenal, floors: tw.floors.map(noSnacks).map(clean) });
   return createHash('sha1').update(body).digest('hex').slice(0, 16);
 }

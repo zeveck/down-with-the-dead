@@ -11,6 +11,7 @@
 // from its own floor seed with templates, then checked with graph.js.
 // A floor that fails is refilled from floor seed + n (n <= 20); after that
 // the zone's spine is re-rolled (spine seed + n) and the zone refilled.
+import { placeSnacks } from './snacks.js';
 import { streams, Rng, hash } from './rng.js';
 import {
   FLOOR_W, GRID, ROOM_MIN, ROOM_MAX, ROOMS_MIN, ROOMS_MAX, STAIR_MIN_APART,
@@ -848,6 +849,8 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
   // the getaway (tower.parts = 1): vehicle parts and reception radios, a last pass
   // on its own stream; kept at tower level, so no floor's data changes (convoy.js)
   const convoy = parts ? placeConvoy(seed, H, floors) : { parts: [], radios: [] };
+  // snacks evened out over the tower (issue #11): the very last pass, on its own stream (snacks.js)
+  if (!globalThis.__noSnackPass) placeSnacks(seed, H, floors, convoy); // (__noSnackPass: the build before it, for tools/save-roundtrip.mjs)
   return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats, arsenal, mobs: mobs ? 1 : 0, drops: drops ? 1 : 0, mob, parts: convoy.parts, radios: convoy.radios };
 }
 

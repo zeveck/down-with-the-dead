@@ -2,6 +2,7 @@
 // seeds at every height and checks what "Proof it can be finished" asks.
 //   node tools/gen-check.mjs [seedsPerHeight=5000] [--first] [--quiet]
 // Exit code 1 on any failure.
+import { snackFloor, SNACKS_MAX, SNACKS_DRY, ordinary as snackRoomOk } from '../game/src/snacks.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -153,6 +154,34 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         }
       }
       if (rares < 2) fail(`${hname} seed ${s}: only ${rares} rares`);
+      // ---- snacks (issue #11): about one a counted floor, at most 2, never 3 counted floors in a row with none,
+      // each reachable and clear of other loot and items; a rebuild places the same
+      {
+        let dry = 0, counted = 0, total = 0;
+        for (let f = 1; f <= H; f++) {
+          const fd = F[f];
+          if (!snackFloor(fd, H)) continue;
+          const sn = fd.loot.filter((q) => q.kind === 'snack'), reach = weaponReach(fd);
+          counted++; total += sn.length;
+          if (sn.length > SNACKS_MAX) fail(`${hname} seed ${s} floor ${f}: ${sn.length} snacks`);
+          dry = sn.length ? 0 : dry + 1;
+          if (dry > SNACKS_DRY) fail(`${hname} seed ${s} floor ${f}: ${dry} floors in a row with no snack`);
+          for (const q of sn) {
+            if (snackRoomOk(fd, fd.rooms[q.room]) && !reach(q.x)) fail(`${hname} seed ${s} floor ${f}: snack ${q.id} unreachable (${fd.rooms[q.room].tpl})`);
+            if (snackRoomOk(fd, fd.rooms[q.room]) && [...fd.loot, ...fd.items].some((o) => o !== q && Math.abs(o.x - q.x) < 8)) fail(`${hname} seed ${s} floor ${f}: snack ${q.id} on top of other loot`);
+            if (fd.rooms[q.room].safe) fail(`${hname} seed ${s} floor ${f}: snack in a safe room`);
+          }
+        }
+        r.snackFloors = (r.snackFloors || 0) + counted; r.snacks = (r.snacks || 0) + total;
+        const mean = total / Math.max(1, counted);
+        r.snackMeanMin = Math.min(r.snackMeanMin ?? 9, +mean.toFixed(2)); r.snackMeanMax = Math.max(r.snackMeanMax ?? 0, +mean.toFixed(2));
+        if (mean < 0.6 || mean > 1.6) fail(`${hname} seed ${s}: ${mean.toFixed(2)} snacks a floor`);
+        if (s % 10 === 1) {
+          const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1 });
+          const sk = (t) => JSON.stringify(t.floors.map((fd) => fd && fd.loot.filter((q) => q.kind === 'snack')));
+          if (sk(again) !== sk(tw)) fail(`${hname} seed ${s}: snacks differ on a rebuild`);
+        }
+      }
       r.minRares = Math.min(r.minRares ?? 99, rares);
       if (s % 10 === 1) {
         const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 });
@@ -432,5 +461,6 @@ console.log(`Traversals: ${solCache.size} edge files used by towergen, ${missing
 for (const [k, where] of [...missing].slice(0, 30)) fail(`no recorded traversal ${k} (first used: ${where})`);
 if (problems.length) { console.log(`\nFAILED (${problems.length}${problems.length > 40 ? '+' : ''}):`); for (const p of problems) console.log('  ' + p); process.exit(1); }
 console.log('\nPASS (new zombies): every Short tower is exactly as before them and every mobs:0 rebuild of a Tall or Skyscraper tower too (fingerprinted seeds); a mobs:1 rebuild places the same zombies, elites, swarms and bosses (every 10th seed); bosses on their fixed floors per height (Tall: the Specimen and the Doorman; Skyscraper: all five, the Doorman on H-1) in a duct-free arena of ordinary doors (passable, like the siege) that never shares a landing, set piece, rescue, Nick or secret floor; drops rare in zones 1-3, rare or legendary from zone 4; new kinds and elites only where the rules allow (none on Short; one elite a room at most); no swarm grate, burning or toxic elite within 48 px of a way in.');
+console.log(`\nPASS (snacks, issue #11): ${Object.entries(report).map(([k, v]) => `${k} ${(v.snacks / Math.max(1, v.snackFloors)).toFixed(2)} a floor (towers ${v.snackMeanMin}-${v.snackMeanMax})`).join(', ')}; never more than ${SNACKS_MAX} on a floor, never ${SNACKS_DRY + 1} counted floors in a row with none (generated floors; teaching floors, set pieces and the Street keep theirs), each in reach and clear of other loot, the same on a rebuild.`);
 console.log('\nPASS (the getaway): every tower has its parts in table order (Short A1 V1; Tall A1 V1 B1 V2 B2; Skyscraper all nine) and 2 / 3 / 5 reception radios, one a stretch of the plain floors (floors 4 to H-1 that are no landing, set piece, boss floor or the Street), each part in an ordinary room and reachable on foot by both movement kinds with no cracked wall, vault or locked door in the way (only the Skyscraper\'s diesel can may sit in a hidden room, a kick away), no radio in a part\'s room, a rebuild places the same (every 10th seed), a tower without the flag has none, and the pass changes no floor (both fingerprint baselines untouched).');
 console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; hidden rooms at a floor end behind a cracked wall, unreachable with it standing (except by vent), the floor passing with it broken; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries; every room edge towergen used has a recorded traversal in design/solutions/. Arsenal: at least 2 rares a tower, every weapon in a zone its tier allows (cork cannon zone 1 only, no Atrium legendary), every weapon spot reachable, a rebuild places the same weapons (every 10th seed), and every fingerprinted tower\'s non-weapon content is exactly as before the Arsenal.');
