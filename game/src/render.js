@@ -160,7 +160,11 @@ export function text(s, x, y, color = PAL.white, align = 'left', shadow = PAL.in
 // Word-wrap to a width; returns lines.
 export function wrap(s, maxW, scale = 1) {
   const out = []; let line = '';
-  for (const word of String(s).split(' ')) {
+  const words = [];
+  for (const w of String(s).split(' ')) { // "floor 6." stays together: a floor number never ends up alone on a line
+    if (words.length && /^floors?$/i.test(words[words.length - 1]) && /^\d+[.,;:!?]*$/.test(w)) words[words.length - 1] += ` ${w}`; else words.push(w);
+  }
+  for (const word of words) {
     const t = line ? `${line} ${word}` : word;
     if (textWidth(t, scale) > maxW && line) { out.push(line); line = word; } else line = t;
   }

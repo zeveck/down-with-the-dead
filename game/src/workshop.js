@@ -34,7 +34,7 @@ export const CATALOGUE = [
   { id: 'kit-medkit', tab: 'Kit', kit: 'medkit', cost: 100, icon: 'kit-medkit', name: 'Medkit', text: 'Every life starts with a medkit.' },
   { id: 'kit-fourth', tab: 'Kit', kit: 'fourth', cost: 450, icon: 'kit-fourth', name: 'Fourth survivor', text: 'Towers start with 4 survivors, not 3.' },
   // issue #14: bought again and again, one at a time, for the survivor picked on the Roof (up to 3 each)
-  { id: 'kit-grenade', tab: 'Kit', consumable: 'grenade', cost: GRENADE_COST, icon: 'kit-grenade', name: 'Grenade', text: `A hand grenade for the survivor picked on the Roof (${GRENADE_MAX} at most). Throw: G, or its button.` },
+  { id: 'kit-grenade', tab: 'Kit', consumable: 'grenade', cost: GRENADE_COST, icon: 'kit-grenade', name: 'Grenade', text: `A hand grenade for the survivor picked on the Roof.` },
 ];
 
 // Issue #9: the Roof's vending machine: supplies for a heart (two half-hearts) for the survivor picked on the
@@ -65,7 +65,7 @@ export function visible(slot, it) { return !it.needs || !!slot.found[it.needs]; 
 export function blocker(slot, it, wallet, who = null) {
   if (it.consumable) { // a grenade: for the survivor picked on the Roof
     if (!who) return 'Pick a survivor on the Roof';
-    if ((who.grenades || 0) >= GRENADE_MAX) return `${who.name} carries ${GRENADE_MAX}`;
+    if ((who.grenades || 0) >= GRENADE_MAX) return `${who.name} ${GRENADE_MAX}/${GRENADE_MAX}, full`;
     return wallet < it.cost ? `Need ${it.cost - wallet} more` : null;
   }
   if (owned(slot, it)) return 'Owned';

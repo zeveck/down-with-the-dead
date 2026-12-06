@@ -45,7 +45,7 @@ export class WorkshopScreen {
     });
     const s = this.sel || this.board.focused()?.cat || list[0];
     const why = s ? (visible(this.slot, s) ? blocker(this.slot, s, this.app.wallet(), this.who()) : 'Find this hero in a tower first') : 'Owned';
-    out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : s.consumable && / carries /.test(why) ? 'Full' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: T ? this.infoY + 10 : 158, w: 100, h: tapH(18), disabled: !!why, act: () => this.purchase(s) });
+    out.push({ id: 'buy', label: why ? (why === 'Owned' ? 'Owned' : s.consumable && /, full$/.test(why) ? 'Full' : 'Can\'t buy yet') : `Buy for ${s.cost}`, x: W - 112, y: T ? this.infoY + 10 : 158, w: 100, h: tapH(18), disabled: !!why, act: () => this.purchase(s) });
     out.push({ id: 'back', label: 'Back', x: 10, y: T ? 268 - TAP() : 248, w: 70, h: tapH(16), act: () => this.back() });
     return out;
   }
@@ -63,7 +63,7 @@ export class WorkshopScreen {
     if (T && c.tab === 'Weapons' && c.hero) for (const m of T.crew) if (m.hero === c.hero && m.status !== 'dead') { m.weapon = 'alt'; equipped = HERO_INFO[c.hero]?.name || equipped; }
     this.app.save();
     audio.sfx('workshop-buy', { vary: false });
-    this.flashT = 0.5; this.msg = { s: c.consumable && who ? `Grenade: ${who.name} carries ${who.grenades} of 3` : equipped ? `${c.name}: bought, and in ${equipped}'s hands!` : `${c.name}: bought!`, t: 3 };
+    this.flashT = 0.5; this.msg = { s: c.consumable && who ? `Grenade: ${who.name} ${who.grenades}/3` : equipped ? `${c.name}: bought, and in ${equipped}'s hands!` : `${c.name}: bought!`, t: 3 };
     const r = this.board.get(c.id);
     if (r) for (let k = 0; k < 24; k++) this.sparks.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, vx: cr.range(-90, 90), vy: cr.range(-120, -20), life: cr.range(0.4, 0.9), c: cr.pick([PAL.yellow, PAL.white, PAL.orange]) });
     this.board.setFocus(c.id);
@@ -105,15 +105,17 @@ export class WorkshopScreen {
     const whose = c.tab === 'Weapons' && c.hero && vis;
     if (whose) ownerBadge(c.hero, r.x + r.w - 17, r.y + r.h - 17);
     // names wrap at spaces only ("Double-barrel" stays whole): the line runs to 4 px inside the frame
-    const room = r.w - 38;
-    const nameLines = wrap(vis ? c.name : '???', room).slice(0, 2);
+    let room = r.w - 43; // a 9 px margin to the card's border
+    let nameLines = wrap(vis ? c.name : '???', room);
+    if (nameLines.length > 2) { room = r.w - 38; nameLines = wrap(vis ? c.name : '???', room); }
+    nameLines = nameLines.slice(0, 2);
     if (whose) { text(`${HERO_INFO[c.hero].name}'s`, r.x + 34, r.y + 6, PAL.orange); nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 14 + k * 7, f ? PAL.yellow : PAL.white)); }
     else nameLines.forEach((l, k) => text(l, r.x + 34, r.y + 8 + k * 8, f ? PAL.yellow : PAL.white));
     const coin = scIcon('coins');
-    if (c.consumable) { const w = this.who(); if (w) text((w.grenades || 0) >= 3 ? `${w.name}: full` : `${w.name} ${w.grenades || 0}/3`, r.x + 34, r.y + 22, (w.grenades || 0) >= 3 ? PAL.green : PAL.orange); }
+    if (c.consumable) { const w = this.who(); if (w) text(`${w.name} ${Math.min(3, w.grenades || 0)}/3`, r.x + 34, r.y + 22, (w.grenades || 0) >= 3 ? PAL.grey : PAL.white); } // one format in every state; full is neutral
     if (own) text('OWNED', r.x + 34, r.y + 31, PAL.green);
     else if (!vis) text('Secret hero', r.x + 34, r.y + 31, '#7a8098');
-    else { if (coin) img(coin, r.x + 31, r.y + 27); text(String(c.cost), r.x + 49, r.y + 31, why ? '#c86a5a' : PAL.green); }
+    else { if (coin) img(coin, r.x + 31, r.y + 27); text(String(c.cost), r.x + 49, r.y + 31, why ? (c.consumable && /, full$/.test(why) ? PAL.grey : '#c86a5a') : PAL.green); }
     // the owned check sits bottom right, clear of the name
     if (own) { const cy = r.y + r.h - 14, ox = whose ? -18 : 0; r = { ...r, w: r.w + ox }; rect(r.x + r.w - 12, cy, 7, 7, PAL.green); rect(r.x + r.w - 11, cy + 3, 2, 2, PAL.ink); rect(r.x + r.w - 9, cy + 4, 1, 1, PAL.ink); rect(r.x + r.w - 8, cy + 1, 1, 3, PAL.ink); }
   }
@@ -141,17 +143,21 @@ export class WorkshopScreen {
       const vis = visible(this.slot, s);
       text(vis ? s.name : 'A secret hero\'s weapon', 18, 154 + dy, PAL.yellow);
       const desc = vis ? s.text : `Appears once you find ${HERO_INFO[s.hero]?.name} in a tower.`;
-      wrap(desc, W - 150).slice(0, 2).forEach((l, k) => text(l, 18, 165 + dy + k * 9, PAL.white));
+      // a grenade names its control for the device in hand, on a line of its own (no orphan word)
+      const grenadeCtl = input.family() === 'touch' ? 'the grenade button' : input.label('grenade');
+      (vis && s.consumable ? [desc, `Up to 3 each. Throw it with ${grenadeCtl}.`] : wrap(desc, W - 150).slice(0, 2)).forEach((l, k) => text(l, 18, 165 + dy + k * 9, PAL.white));
       const why = vis ? blocker(this.slot, s, this.app.wallet(), this.who()) : null;
       // issue #13: whose it is, said on the buy line, so nobody buys one not knowing
       const only = s.tab === 'Weapons' && s.hero && vis && !owned(this.slot, s) ? `For ${HERO_INFO[s.hero].name} only (and ${HERO_INFO[s.hero].name}-type newcomers)` : null;
       if (only) { ownerBadge(s.hero, W - 136, 152 + dy); }
       if (only && !(why && why !== 'Owned')) text(only, 18, 185 + dy, PAL.orange);
-      else if (why && why !== 'Owned') text(only ? `${why} · ${HERO_INFO[s.hero].name} only` : why, 18, 185 + dy, '#c86a5a');
+      else if (why && why !== 'Owned') text(only ? `${why} · ${HERO_INFO[s.hero].name} only` : why, 18, 185 + dy, s.consumable && /, full$/.test(why) ? PAL.grey : '#c86a5a');
       else if (s.tab === 'Weapons' && owned(this.slot, s)) text('Owned. Swap it on the Roof: the SWAP chip on their panel', 18, 185 + dy, PAL.green);
     }
     this.board.draw();
-    for (const p of this.sparks) rect(p.x, p.y, 1, 1, p.c);
+    // sparks never over a card's text (the right of its icon well)
+    const cards = this.board.items.filter((i) => i.cat);
+    for (const p of this.sparks) if (!cards.some((i) => p.x > i.x + 33 && p.x < i.x + i.w && p.y > i.y && p.y < i.y + i.h)) rect(p.x, p.y, 1, 1, p.c);
     if (this.msg) { const mw = textWidth(this.msg.s) + 14; const my = this.infoY + 54; rect(W / 2 - mw / 2, my, mw, 13, 'rgba(10,13,22,0.92)'); frame(W / 2 - mw / 2, my, mw, 13, PAL.green); text(this.msg.s, W / 2, my + 4, PAL.green, 'center', null); }
   }
 }

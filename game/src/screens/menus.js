@@ -269,7 +269,7 @@ export class RoofScreen {
     const swap = sw ? [{ id: 'swap', label: `Swap to ${c.weapon === 'alt' ? HERO_INFO[c.hero].sig : HERO_INFO[c.hero].alt}`, x: sw.x, y: sw.y, w: sw.w, h: sw.h, act: () => this.swapWeapon(c), draw: () => {} }] : [];
     // issue #9: the vending machine on the roof: a tap (or focus and press) buys the picked survivor a heart
     const V = this.layout().vend, vb = vendBlocker(c, this.app.wallet());
-    const vend = [{ id: 'vend', label: vb ? `Snacks: ${vb}` : `Snacks: ${VEND_COST} a half heart`, x: V.x - 20, y: V.base - 66, w: 40, h: 66, act: () => this.vend(), draw: (r, f) => this.drawVend(r, f) }];
+    const vend = [{ id: 'vend', label: vb ? `Snacks: ${vb}` : `Snacks: ${VEND_COST} = ½ heart`, x: V.x - 20, y: V.base - 66, w: 40, h: 66, act: () => this.vend(), draw: (r, f) => this.drawVend(r, f) }];
     return [...this.cardItems(), ...swap, ...vend, ...defs];
   }
   // the radio screen's floors: the wheel or a drag scrolls them, a tap opens the Map there
@@ -298,10 +298,17 @@ export class RoofScreen {
     const it = item(this.vendT > 0 ? 'roof/vending-machine-on' : 'roof/vending-machine') || item('roof/vending-machine');
     if (f) frame(r.x - 2, r.y - 2, r.w + 4, r.h + 4, PAL.yellow);
     // the price on a tag on its front (or a red "full" / "not for me" while that's why)
-    const why = vendBlocker(this.picked(), this.app.wallet()), s = `${VEND_COST}/½`;
-    rect(r.x + r.w / 2 - 13, r.y + r.h - 13, 26, 9, 'rgba(10,13,22,0.9)');
+    const why = vendBlocker(this.picked(), this.app.wallet()), s = `${VEND_COST} = ½♥`; // one unit everywhere: 5 for a half heart
+    rect(r.x + r.w / 2 - 17, r.y + r.h - 13, 34, 9, 'rgba(10,13,22,0.9)');
     text(s, r.x + r.w / 2, r.y + r.h - 11, why ? '#c86a5a' : PAL.green, 'center', null);
-    if (f || this.vendMsg) { const m = this.vendMsg ? this.vendMsg.s : why || `${VEND_COST} a half heart`, w = textWidth(m) + 8, mx = Math.max(4, r.x + r.w - w) /* ends at the machine's right edge: the buttons are just right of it */; rect(mx, r.y + r.h + 2, w, 11, 'rgba(10,13,22,0.92)'); text(m, mx + 4, r.y + r.h + 4, this.vendMsg?.bad || (!this.vendMsg && why) ? '#c86a5a' : PAL.green, 'left', null); }
+    if (f || this.vendMsg) {
+      const m = this.vendMsg ? this.vendMsg.s : why || `${VEND_COST} = ½ heart`;
+      // ends at the machine's right edge (the buttons are just right of it); never starts on the crew cards: wraps to two lines instead
+      const left = Math.max(4, this.layout().stage.x0 - 2), lines = textWidth(m) + 8 > r.x + r.w - left ? wrap(m, r.x + r.w - left - 8).slice(0, 2) : [m];
+      const w = Math.max(...lines.map((l) => textWidth(l))) + 8, mx = Math.max(left, r.x + r.w - w), h = 3 + lines.length * 8;
+      rect(mx, r.y + r.h + 2, w, h, 'rgba(10,13,22,0.92)');
+      lines.forEach((l, k) => text(l, mx + 4, r.y + r.h + 4 + k * 8, this.vendMsg?.bad || (!this.vendMsg && why) ? '#c86a5a' : PAL.green, 'left', null));
+    }
     void it;
   }
   swapWeapon(c) {
@@ -508,8 +515,10 @@ export class RoofScreen {
 RoofScreen.prototype.cardRect = function () {
   const W = view.W;
   if (!touchUI()) return { x: W - 176, y: 20, w: 172, h: 109, slim: false };
-  const bs = (this.board.items.length ? this.board.items : this.items()).filter((i) => !i.card);
+  const bs = (this.board.items.length ? this.board.items : this.items()).filter((i) => !i.card && i.id !== 'swap'); // (the Swap chip sits on the card itself)
   const y = bs.reduce((m, i) => Math.max(m, i.y + i.h), 0) + 4;
+  // a phone with no room under the buttons for the slim card gets a one-line strip that ends inside the screen
+  if (266 - y < 44) return { x: W - 178, y, w: 172, h: Math.max(14, Math.min(18, 267 - y)), slim: 'mini' };
   return { x: W - 178, y, w: 172, h: Math.max(40, 266 - y), slim: true };
 };
 const ALT_ICON = { cannons: 'twin-cannons', doubleBarrel: 'double-barrel', smg: 'silenced-smg', cluster: 'cluster-launcher', nailSpray: 'nail-spray', leverRifle: 'lever-rifle', arcZapper: 'arc-zapper', bats: 'bat-swarm' };
@@ -587,6 +596,27 @@ function loadoutCard(c, x, y, w, h, slim, t, canSwap = false, swapFocus = false)
   const alt = c.weapon === 'alt', wp = WEAPONS[alt ? def.alt : def.weapon];
   drawPanel(x, y, w, h, 0.94);
   const ix = x + 7, rx = x + w - 7;
+  if (slim === 'mini') { // name, weapon, and the Swap chip (or the hearts): one line
+    const my = y + Math.round((h - 7) / 2) - 1, nm = c.name.toUpperCase(), wn = alt ? info.alt : info.sig;
+    text(nm, ix, my, PAL.yellow, 'left', PAL.ink);
+    const sx = ix + textWidth(nm) + 6;
+    let ex = rx;
+    weaponRow = null;
+    if (canSwap) {
+      const ch = { x: rx - 32, y: y + 2, w: 32, h: h - 4 }, rim = swapFocus || Math.floor(t * 2) % 2 === 0 ? PAL.white : PAL.ink;
+      weaponRow = { x: ix - 2, y: y + 1, w: rx - ix + 4, h: h - 2, chip: ch };
+      rect(ch.x, ch.y, ch.w, ch.h, PAL.yellow); frame(ch.x, ch.y, ch.w, ch.h, rim);
+      text('SWAP', ch.x + ch.w / 2, ch.y + Math.round((ch.h - 5) / 2), '#14161c', 'center', null);
+      if (swapFocus) frame(weaponRow.x, weaponRow.y, weaponRow.w, weaponRow.h, PAL.yellow);
+      ex = ch.x - 4;
+    } else {
+      const nh2 = Math.ceil((c.maxHearts ?? info.hearts * 2) / 2);
+      if (sx + textWidth(wn) + 6 + nh2 * 7 <= rx) { for (let k = 0; k < nh2; k++) smallHeart(rx - (nh2 - k) * 7 + 2, my + 1, Math.max(0, Math.min(2, c.hearts - k * 2))); ex = rx - nh2 * 7 - 4; }
+    }
+    let ws = wn; while (ws.length > 3 && sx + textWidth(ws) > ex) ws = ws.slice(0, -1);
+    text(ws, sx, my, alt ? PAL.green : PAL.white);
+    return;
+  }
   let yy = y + 6;
   text(c.name.toUpperCase(), ix, yy, PAL.yellow, 'left', PAL.ink);
   const nh = Math.ceil((c.maxHearts ?? info.hearts * 2) / 2);
