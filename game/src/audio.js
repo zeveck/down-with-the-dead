@@ -29,7 +29,7 @@ function level() {}
 const decodeCtx = () => (offline ||= new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 44100, 44100));
 
 // ---------------------------------------------------------------- loading
-// One queue for every file: six fetches at a time, in the queue's order,
+// One queue for every file: up to six fetches at a time (of the same rank, below), in the queue's order,
 // and one decode at a time (a weak phone's title keeps its frame rate). A
 // screen waiting on a set moves that set to the front. A fetch that fails is
 // tried again (with a growing pause); the loading bar's files give up after a
@@ -53,10 +53,18 @@ function finished(p) {
   for (const w of [...waits]) if (w.paths.every(isIn)) { waits.delete(w); w.res(); }
   pump();
 }
+// Each file has a rank (its set's place in the order; a set wanted now ranks before them all).
+// Only files of the best rank in flight or waiting are fetched, so a set wanted first gets the
+// whole connection (the title music doesn't share it with the Roof's clicks).
+const rank = new Map();
+let fronts = 0;
 function pump() {
-  while (busy.size < FETCHES && queue.length) {
+  for (let i = queue.length - 1; i >= 0; i--) if (isIn(queue[i]) || busy.has(queue[i])) queue.splice(i, 1);
+  let best = Infinity;
+  for (const p of busy) best = Math.min(best, rank.get(p) ?? 0);
+  if (queue.length) best = Math.min(best, rank.get(queue[0]) ?? 0);
+  while (busy.size < FETCHES && queue.length && (rank.get(queue[0]) ?? 0) <= best) {
     const p = queue.shift();
-    if (isIn(p) || busy.has(p)) continue;
     busy.add(p);
     load(p);
   }
@@ -72,16 +80,21 @@ function load(p) {
     const n = (tries.get(p) || 0) + 1; tries.set(p, n);
     busy.delete(p);
     if (!patient.has(p) && n >= 4) { failed.add(p); finished(p); return; }
-    setTimeout(() => { if (!isIn(p) && !busy.has(p)) { queue.unshift(p); pump(); } }, Math.min(10000, 500 * 2 ** n));
+    setTimeout(() => { if (!isIn(p) && !busy.has(p)) { queue.push(p); queue.sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0)); pump(); } }, Math.min(10000, 500 * 2 ** n));
     pump();
   });
 }
 const pathsOf = (ids) => [...new Set(ids.flatMap((id) => entries.get(id)?.files || []))];
 // queue these sounds' files (front: before everything already waiting)
-function want(ids, front = false) {
+function want(ids, front = false, r = 0) {
   const ps = pathsOf(ids).filter((p) => !isIn(p));
-  if (front) { const set = new Set(ps); for (let i = queue.length - 1; i >= 0; i--) if (set.has(queue[i])) queue.splice(i, 1); queue.unshift(...ps); }
-  else { const have = new Set(queue); for (const p of ps) if (!have.has(p)) queue.push(p); }
+  if (front) r = -1e6 - ++fronts; // the newest wanted-now set first
+  const set = new Set(ps);
+  for (let i = queue.length - 1; i >= 0; i--) if (set.has(queue[i]) && (rank.get(queue[i]) ?? 0) > r) queue.splice(i, 1);
+  const have = new Set(queue);
+  for (const p of ps) if (!have.has(p) && !busy.has(p)) { rank.set(p, r); queue.push(p); }
+  for (const p of ps) if (busy.has(p) && (rank.get(p) ?? 0) > r) rank.set(p, r);
+  queue.sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0)); // stable: in order within a rank
   pump();
 }
 
@@ -100,7 +113,7 @@ export function preloadAudio(man, bootIds) {
 // After the title is up: the rest, set by set in the order given (each a list of ids).
 export function loadRestOfAudio(sets) {
   for (const p of pathsOf(sets.flat())) patient.add(p);
-  for (const ids of sets) want(ids);
+  sets.forEach((ids, i) => want(ids, false, i + 1));
 }
 
 function bufferOf(id, variant = null) {
@@ -373,6 +386,10 @@ export const audio = {
     want(ids, true);
     return new Promise((res) => waits.add({ paths, res }));
   },
+  // resolves when these sounds are in, without moving them up the queue
+  when(ids) { const paths = pathsOf(ids); return paths.every(isIn) ? Promise.resolve() : new Promise((res) => waits.add({ paths, res })); },
+  // wanted soon (the Roof's picked survivor, the next floor down): to the front of the queue, nothing waits
+  prefetch(ids) { for (const p of pathsOf(ids)) patient.add(p); want(ids, true); },
   // the not-loaded log: sounds asked to play before their file was in (must stay empty)
   missed: () => missed.slice(),
   loading: () => ({ queued: queue.length, busy: busy.size, decoded: buffers.size, failed: failed.size }),

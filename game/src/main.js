@@ -81,17 +81,19 @@ const app = {
     if (prev && this.screen !== s) onair.hush(0.25);
     if (s && s._shown && this.screen !== s) s.onReturn?.(); // back on a screen from one it opened (the Roof's focus: review round 2)
     if (s) s._shown = true;
+    this.hold = null; // a screen change makes any screen still waiting to open stale
     this.screen = s; input.block(); pointer.down = pointer.up = null;
     // music per screen (play sets its zone's track on each floor)
     const n = s.name;
     audio.duck(n === 'pause' || (n === 'map' && !!this.play));
-    if (n === 'title' || n === 'roof' || (n === 'map' && !this.play)) audio.music('music-title');
+    // (the title asks for its music itself, once it's in: TitleScreen holds its prompt till then)
+    if ((n === 'title' && audio.ready(screenSet.title())) || n === 'roof' || (n === 'map' && !this.play)) audio.music('music-title');
     if (n === 'signalLost') audio.music(null);
     if (n === 'fallen') audio.sting('sting-fallen');
     if (n === 'street') audio.sting('sting-win');
     if (n === 'convoyScene') audio.sting('music-convoy-outro'); // the "Radio Free Downtown" outro, once
     if (n === 'play' && prev !== 'pause' && prev !== 'map' && this.play?.floor) audio.music(`music-z${this.play.floor.fd.zone + 1}`);
-    if (n === 'title') audio.loop('horde-loop', true, 0.45);
+    if (n === 'title' && audio.ready(screenSet.title())) audio.loop('horde-loop', true, 0.45);
     else if (n !== 'play' && n !== 'pause' && n !== 'map') { audio.loop('horde-loop', false); audio.loop('vent-crawl', false); }
     else if (prev === 'title') audio.loop('horde-loop', false);
     if (n !== 'play') audio.loop('vent-crawl', false); // play turns it back on while crawling
@@ -237,7 +239,11 @@ const app = {
     if (this.slot.unlocks.kit.fourth) { const extra = unlockedHeroes(this.slot).filter((h) => !ids.includes(h)); ids.push(extra[0] || 'deuce'); }
     return ids;
   },
-  toRoof() { this.play = null; this.setScreen(new RoofScreen(this)); },
+  // the Roof opens once its sounds and the line Kilowatt will say there are in (now: the debug hooks)
+  toRoof(now = false) {
+    const go = () => { this.play = null; this.setScreen(new RoofScreen(this)); };
+    if (now) go(); else this.afterSounds(() => screenSet.roof(this.tower, this.slot), go);
+  },
   toTitle() { this.play = null; this.mapFlash = null; this.setScreen(new TitleScreen(this)); this.screen.started = true; },
   // a refused save asks first: quitting then loses what wasn't saved
   saveAndQuit() {
@@ -263,22 +269,23 @@ const app = {
     this.setScreen(new RideScreen(this, 0, landing, start, floorSet(this.tower, landing || 1, c)));
   },
   onFloorChange() { this.save(); },
-  elevator(from, to, then, need = to ? floorSet(this.tower, to, this.tower.out && this.tower.crewById(this.tower.out.crewId)) : screenSet.roof()) { this.setScreen(new RideScreen(this, from, to, then, need)); },
+  elevator(from, to, then, need = to ? floorSet(this.tower, to, this.tower.out && this.tower.crewById(this.tower.out.crewId)) : screenSet.roof(this.tower, this.slot)) { this.setScreen(new RideScreen(this, from, to, then, need)); },
   // Screens open only once their sounds are in: go() now if they are, else the
   // current screen stays up (input held off), a small "…" after about a second.
   hold: null,
+  // (ids: a list, or a function giving it for the state when it opens: the Roof's line)
   afterSounds(ids, go) {
-    if (audio.ready(ids)) { go(); return; }
-    const h = { ids, t: 0, go };
-    this.hold = h;
-    audio.need(ids);
+    const need = typeof ids === 'function' ? ids : () => ids;
+    if (audio.ready(need())) { go(); return; }
+    this.hold = { need, t: 0, go };
+    audio.need(need());
   },
   signalLost(sum) {
     this.setScreen(new SignalLostScreen(this, sum, snapshot()));
   },
   afterSignalLost(sum) {
     const T = this.tower;
-    if (T.fallen) { this.slot.firstGameDone = true; this.play = null; this.save(); this.setScreen(new EndScreen(this, false)); return; }
+    if (T.fallen) { this.slot.firstGameDone = true; this.play = null; this.save(); this.afterSounds(screenSet.fallen(), () => this.setScreen(new EndScreen(this, false))); return; }
     const showTip = !this.slot.firstDeathShown;
     this.slot.firstDeathShown = true;
     this.save();
@@ -339,7 +346,7 @@ function boot() {
   app.g = initCanvas(document.getElementById('screen'));
   input.init({ touchRoot: document.getElementById('touch') });
   input.onAnyInput = () => audio.start();
-  audio.onUnlock = () => { if (app.screen?.name === 'title') audio.loop('horde-loop', true, 0.45); };
+  audio.onUnlock = () => { if (app.screen?.name === 'title' && audio.ready(screenSet.title())) audio.loop('horde-loop', true, 0.45); };
   input.onDisconnect = () => { if (app.screen && app.screen.name === 'play') { app.padLost = true; app.pause(); if (app.screen?.name !== 'pause') app.padLost = false; } };
   const cv = document.getElementById('screen');
   cv.addEventListener('pointerdown', (e) => { if (window.gameReport?.isOpen?.()) return; audio.start(); pointer.down = toLogical(e.clientX, e.clientY); pointer.x = pointer.down.x; pointer.y = pointer.down.y; pointer.held = true; input.last = e.pointerType === 'touch' ? 'touch' : (input.last === 'gamepad' ? 'keyboard' : input.last); });
@@ -400,7 +407,7 @@ function boot() {
       app.data = d; setFavicon(); app.setScreen(new TitleScreen(app));
       // then everything else, floor 1's set first; the offline copy once that is in
       loadRestOfAudio(tiers());
-      audio.need(floorOne()).then(() => registerWorker());
+      audio.when(floorOne()).then(() => registerWorker());
     })
     .catch((e) => { console.warn('boot load failed', e); boot.failed = true; });
   let last = performance.now(), acc = 0;
@@ -431,7 +438,7 @@ function tick() {
   const h = app.hold;
   if (h) {
     h.t += STEP;
-    if (audio.ready(h.ids)) { app.hold = null; h.go(); }
+    if (audio.ready(h.need())) { app.hold = null; h.go(); }
     else { input.block(); pointer.down = pointer.up = null; }
   }
   toastInput(app); // "Update ready: Restart" on calm screens
@@ -503,9 +510,12 @@ window.__game = {
   soundsMissed: () => audio.missed(),
   soundsLoading: () => audio.loading(),
   soundLoaded: (id) => audio.loaded(id),
+  soundsNotIn(which = 'floor', n = 1) { const T = app.tower, c = T?.out ? T.crewById(T.out.crewId) : T?.nextUp?.(); return (which === 'floor' ? floorSet(T, n, c) : screenSet[which]?.() || []).filter((id) => !audio.loaded(id)); },
+  // move a set to the front of the loading queue (tests: reach a scene the gated way)
+  soundsNeed(which = 'floor', n = 1) { const T = app.tower, c = T?.out ? T.crewById(T.out.crewId) : T?.nextUp?.(); audio.need(which === 'floor' ? floorSet(T, n, c) : screenSet[which]?.() || []); return true; },
   soundsReady(which = 'floor1', n = 1) {
     const T = app.tower, c = T?.out ? T.crewById(T.out.crewId) : T?.nextUp?.();
-    const ids = which === 'floor' ? floorSet(T, n, c) : which === 'floor1' ? floorOne() : which === 'all' ? tiers().flat() : screenSet[which]?.() || [];
+    const ids = which === 'floor' ? floorSet(T, n, c) : which === 'floor1' ? floorOne() : which === 'all' ? tiers().flat() : which === 'roof' ? screenSet.roof(T, app.slot) : screenSet[which]?.() || [];
     return audio.ready(ids);
   },
   newTower({ seed = 1234, height = 25, first = false, mobs = 1 } = {}) {
@@ -514,7 +524,7 @@ window.__game = {
     app.tower = new Tower({ seed, height, firstTower: first, mobs, ...app.data });
     for (const c of app.tower.crew) { c.maxHearts = kitHearts(c, app.slot.unlocks.kit); c.hearts = c.maxHearts; }
     app.bankSynced = 0;
-    app.toRoof();
+    app.toRoof(true);
     return { seed, height, floors: height, elevatorX: app.tower.gen.elevatorX, stats: app.tower.gen.stats };
   },
   goto(floor, room = null) {
@@ -567,19 +577,19 @@ window.__game = {
   say(id, tag = '', stat = 0) { return LINES[id] ? app.dj({ id, tag, text: LINES[id], static: stat }) : null; },
   hush() { onair.hush(0); return true; },
   // the Roof as after an arrival: kind 'new' | 'alive' | 'death' (crewId for a death), stowed / ready lists
-  roofArrival(a = { kind: 'alive' }) { need(); if (app.tower.out) app.tower.backOnRoof(); noteArrival(app.tower, a); app.toRoof(); return this.state().screen; },
+  roofArrival(a = { kind: 'alive' }) { need(); if (app.tower.out) app.tower.backOnRoof(); noteArrival(app.tower, a); app.toRoof(true); return this.state().screen; },
   // bank parts straight down the hatch (ids, or how many; default all), power a landing, reveal
   bankParts(which = null) { need(); const T = app.tower; let ids = genParts(T).map((q) => q.id).filter((id) => whereIs(T, id).at === 'spot'); if (Array.isArray(which)) ids = ids.filter((id) => which.includes(id)); else if (typeof which === 'number') ids = ids.slice(0, which); for (const id of ids) T.convoy.banked.push(id); moved(T); return T.convoy.banked.slice(); },
   powerLanding(n = 5, reveal = true) { need(); const T = app.tower; if (!T.landingsPowered.includes(n)) T.landingsPowered.push(n); T.deepest = Math.max(T.deepest, n); if (reveal && T.parts) { T.convoy.revealed = true; app.slot.convoy.met = true; } return T.landingsPowered.slice(); },
   // the next survivor dies on `floor` (in room `room`) carrying parts (ids; default the first still at its spot): a risen body with them
   dieWithParts(floor = 6, room = 2, ids = null) { need(); const T = app.tower; if (app.play) { app.play.leaveFloor(); app.play = null; } if (!T.out) T.sendOut(T.nextUp().id); const c = T.crewById(T.out.crewId); ids = ids || genParts(T).filter((q) => whereIs(T, q.id).at === 'spot').slice(0, 1).map((q) => q.id); (c.parts ||= []).push(...ids); moved(T); const r = T.fd(floor).rooms[room]; T.reachFloor(floor); T.death({ floor, roomId: room, x: (r.x0 + r.x1) / 2, killer: 'Runner' }); const rz = T.floors[floor].risen.at(-1); return { floor, room: rz.roomId, x: rz.x, parts: rz.parts }; },
-  openBoard(page = 0) { need(); if (app.screen?.name !== 'roof') app.toRoof(); app.open('convoy', { page }); return this.state().screen; },
+  openBoard(page = 0) { need(); if (app.screen?.name !== 'roof') app.toRoof(true); app.open('convoy', { page }); return this.state().screen; },
   // the ending from here: stows nothing more, plays the convoy scene then the stats
   winNow() { need(); const T = app.tower; if (!T.out) T.sendOut(T.nextUp().id); app.win(); return this.state().screen; },
   // the whole crew down: Tower Fallen
   fallNow() { need(); const T = app.tower; for (const c of T.crew) { c.status = 'dead'; c.hearts = 0; } T.fallen = true; T.out = null; app.afterSignalLost({ name: 'Debug', floor: 1, newRooms: [] }); return this.state().screen; },
   // a tower as saved before the getaway (no parts flag) from the current one
-  oldTower() { need(); const s = JSON.parse(JSON.stringify(app.tower.serialise())); delete s.parts; delete s.convoy; for (const c of s.crew) delete c.parts; app.tower = Tower.restore(s, app.data.templates, app.data.handFloors); app.play = null; app.toRoof(); return app.tower.parts; },
+  oldTower() { need(); const s = JSON.parse(JSON.stringify(app.tower.serialise())); delete s.parts; delete s.convoy; for (const c of s.crew) delete c.parts; app.tower = Tower.restore(s, app.data.templates, app.data.handFloors); app.play = null; app.toRoof(true); return app.tower.parts; },
   scene() { const s = app.screen; return s?.name === 'convoyScene' ? { t: +s.t.toFixed(2), step: s.step, count: s.count, rolled: s.rolled, canSkip: s.canSkip(), final: !!s.final, gate: !!s.gate?.armed, vehicles: s.vehicles.map((v) => ({ id: v.id, done: v.done, gone: v.gone, heads: v.heads.length })), crewIn: s.crew.filter((c) => c.in).length } : null; },
   // stand the hero at x (kept inside room ri's walls), lights on
   place(x, ri = null) { const f = app.play?.floor; if (!f) return null; const r = f.fd.rooms[ri ?? f.roomAt(x)]; f.hero.x = Math.max(r.x0 + 10, Math.min(r.x1 - 10, x)); f.hero.vx = 0; f.hero.lastRoom = -1; app.play.cam.x = f.hero.x - app.play.viewW() / 2; return f.hero.x; },

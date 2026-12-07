@@ -81,6 +81,7 @@ export class PlayScreen {
     if (fd.setPiece === 'party') this.toast('Penthouse Party', 'zone');
     if (fd.setPiece === 'street') this.toast('The Street Doors', 'zone');
     if (fd.setPiece === 'street') audio.need(screenSet.scene()); // the convoy scene follows this floor
+    else if (n < T.height) audio.prefetch(floorSet(T, n + 1, crew)); // the next floor down, next in line
     if (first && n === 1 && T.lifeNo === 1) this.stripT = 4;
     this.app.onFloorChange?.(n);
   }
@@ -431,7 +432,7 @@ export class PlayScreen {
         break;
       case 'down': this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'stairs', null); }, undefined, this.needOf(n + 1)); break;
       case 'up': this.go(() => { this.leaveFloor(); this.enterFloor(n - 1, req.entry || 'up', req.x ?? null); }, undefined, this.needOf(n - 1)); break;
-      case 'roof': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.toRoof(); }); break;
+      case 'roof': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.toRoof(); }, undefined, screenSet.roof()); break;
       case 'ride': this.go(() => { this.leaveFloor(); T.backOnRoof(); this.app.elevator(n, 0, () => this.app.toRoof()); }, 0.3); break;
       case 'shaft': // issue #17: a drop down a shaft doesn't hurt (a thump and a dust puff)
         this.go(() => { this.leaveFloor(); this.enterFloor(n + 1, 'shaft', req.x ?? f.hero.x); this.floor.emit({ t: 'land', x: this.floor.hero.x, y: ROOM_H, v: 400 }); }, 0.25, this.needOf(n + 1));

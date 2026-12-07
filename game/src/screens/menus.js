@@ -19,6 +19,7 @@ import { cosmetic as cr } from '../rng.js';
 import { respawnsActive } from '../respawn.js';
 import { titleCorner, drawTitleCorner } from './app.js';
 import { roofLine, fallenLine, carriedBy, commitReveal, boardLine } from '../convoy.js';
+import { floorSet, screenSet } from '../soundsets.js';
 import { say, drawOnAir, STRIP_W, STRIP_H } from '../onair.js';
 import { spanner, PART_COL } from '../convoyart.js';
 
@@ -81,7 +82,7 @@ const ACTIONS_ANY = () => ['confirm', 'jump', 'fire', 'kick', 'use', 'left', 'ri
 
 export class TitleScreen {
   constructor(app) {
-    this.app = app; this.name = 'title'; this.t = 0; this.started = false;
+    this.app = app; this.name = 'title'; this.t = 0; this.started = false; this.musicOn = false;
     const last = app.saves.last();
     const sm = last ? app.saves.list().find((r) => r.id === last)?.summary : null;
     const items = [];
@@ -107,7 +108,14 @@ export class TitleScreen {
       if (ok) { audio.play('select'); c.act(); }
     }
     if (!pointer.held) this.cornerDown = null;
+    // the title music (and the crowd under the logo) start the moment they're in; until then the
+    // prompt waits (a browser plays nothing before the first press anyway), "…" after about a second
+    if (!this.musicOn && audio.ready(screenSet.title())) {
+      this.musicOn = true;
+      if (this.app.screen === this) { audio.music('music-title'); audio.loop('horde-loop', true, 0.45); }
+    }
     if (!this.started) {
+      if (!this.musicOn) { this.waitT = (this.waitT || 0) + dt; pointer.up = null; return; }
       if (ACTIONS_ANY() || pointer.up) { this.started = true; audio.start(); input.block(); pointer.up = null; }
       return;
     }
@@ -141,7 +149,8 @@ export class TitleScreen {
     g.fillStyle = 'rgba(5,7,12,0.55)'; g.fillRect(0, 0, view.W, 72);
     g.fillStyle = 'rgba(5,7,12,0.3)'; g.fillRect(0, 72, view.W, 10);
     logo(24, T);
-    if (!this.started) {
+    if (!this.started && !this.musicOn) { if (this.waitT > 1) waitDots(); }
+    else if (!this.started) {
       const s = this.app.touch ? 'Tap to start' : 'Press any key or button';
       if (!this.app.touch && input.padConnected === false) { /* browsers reveal a controller only after a press */ }
       const w = textWidth(s) + 16;
@@ -337,6 +346,9 @@ export class RoofScreen {
   }
   update(dt) {
     this.t += dt; this.vendT = Math.max(0, (this.vendT || 0) - dt); if (this.vendMsg && (this.vendMsg.t -= dt) <= 0) this.vendMsg = null;
+    // the picked survivor's first floor loads next (Send waits for it)
+    const pk = this.picked();
+    if (pk && pk.id !== this.prefetched) { this.prefetched = pk.id; audio.prefetch(floorSet(this.app.tower, this.landings[this.land] || 1, pk)); }
     if (!this.aired) { this.aired = true; if (this.goOnAir()) return; }
     if (this.stats) { if (['confirm', 'back', 'pause', 'jump', 'kick'].some((a) => input.pressed(a)) || pointer.up) { this.stats = false; input.block(); pointer.up = null; } return; }
     if (!this.ready.length) return;
