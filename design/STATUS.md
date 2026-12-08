@@ -149,6 +149,7 @@
 124. (typed, approving the loading fix and publishing) Yes.
 125. (typed) Is this double download bug particular to Down or is it common / a problem with how gamegen sets things up?
 126. (typed, approving filing a gamegen issue about the offline download once this game's fix is proven) Yes.
+127. (typed, approving the gamegen issue about the offline copy) yes file that
 
 ## Settings
 
@@ -249,3 +250,4 @@ After the Arsenal, new zombies and the way back. Full list in .gamegen/review/bu
 - [x] Change (requests 120-126), 2026-12-07: faster start. Sounds load by screen: the bar waits for pictures + UI clicks only; the title holds its "Press any key" until its music is ready (browsers can't play before that press anyway); New Game/Continue wait for the Roof's sounds; each floor waits for the sent survivor's kit + what that floor can hold; the rest streams in the background in need order, one decode at a time. No sound ever plays late, skipped or as a stand-in (a dev-only not-loaded log stayed empty in every throttled play-through). The offline copy registers once the game is on screen, reuses the page's downloads, and updates fetch only changed files (conditional requests; the Pages workflow now dates files by their last commit so ETags stay stable). Commits c918daf, 9057d72, e88f94e, 7299997, 48d117b. A real bug found on the way (a waiting Roof could open with a stale line) fixed.
   - Measured at 1.6 Mbps / 150 ms, CPU 4x: first visit title 103.7 s / 20.5 MB -> 25.2 s / 2.6 MB ("Press any key" at 35.9 s); repeat visit 3.6 s -> 2.8 s; Roof 0.9 s; floor 1 waits ~10 s only if sent within seconds on that slow link (zone-1 music, 1.9 MB). Update test: only sw.js + the changed file downloaded (1,521 x 304); failed install leaves no cache; offline play works. Node tests pass.
   - Updates: the first version (file dating) didn't work on GitHub Pages, which stamps every file with the deploy time; replaced by content hashes stamped into sw.js (090b1dd): an update copies unchanged files from the old offline copy and downloads only changed ones. The first update after 090b1dd refetches everything once (older copies have no hash list). Checked live: a second deploy's update installed in 0.7 s with all 1,523 entries (05cdf5d).
+- [x] Filed gamegen issue https://github.com/zeveck/gamegen/issues/62 (offline copy: double download on first visit, full download on every update; proposal from this game's fix), 2026-12-08.
