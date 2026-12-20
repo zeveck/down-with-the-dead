@@ -12,6 +12,7 @@ import { blackbox } from '../game/src/blackbox.js';
 import { variantOf } from '../game/src/mobs.js';
 import { rules } from '../game/src/respawn.js';
 import { fullFingerprint } from './lib/fingerprint.mjs';
+import { liveFloor } from './lib/sim.mjs';
 import * as CV from '../game/src/convoy.js';
 import { existsSync } from 'node:fs';
 
@@ -171,7 +172,7 @@ for (const n of [6, 8, 11]) {
   if (swN) { const h = new Floor(TT2.fd(swN), TT2.delta(swN), { seed: TT2.seed, lifeNo: TT2.lifeNo, crew: c2, heroDef: HEROES[c2.hero], map: TT2.mapOf(swN), entryX: TT2.fd(swN).arrivalX, entryKind: 'stairs', god: true, tower: TT2 }); check(!h.swarm && h.zombies.filter((q) => q.type === 'swarm').length === 5, 'restored: the swarm stays burst, its 5 crawlers saved'); }
   // a Tall save from before the bosses' drops differed (no drops field): the same rewards as then
   {
-    const od = JSON.parse(JSON.stringify(a1)); delete od.drops;
+    const od = JSON.parse(JSON.stringify(a1)); delete od.drops; delete od.arms;
     const Td = Tower.restore(od, templates, handFloors);
     const then = generateTower({ seed: TT.seed, height: 50, templates, handFloors, firstTower: false, mobs: 1, drops: 0 });
     const rw = (g) => g.floors.filter((fd) => fd && fd.boss).map((fd) => fd.boss.reward).join(',');
@@ -180,7 +181,7 @@ for (const n of [6, 8, 11]) {
   }
   // an old Tall save: written before the new zombies (no mobs, no boss fields)
   const old = JSON.parse(JSON.stringify(a1));
-  delete old.mobs;
+  delete old.mobs; delete old.arms;
   for (const d of Object.values(old.floors)) { delete d.boss; delete d.swarmDone; delete d.mobLoot; }
   let To = null;
   try { To = Tower.restore(old, templates, handFloors); } catch (e) { check(false, `an old Tall save throws: ${e.message}`); }
@@ -427,6 +428,49 @@ console.log(`save is ${JSON.stringify(s1).length} bytes; delta fields covered: $
   check(Tr.crew[0].heavy.type === 'nail-gun' && Tr.crew[0].heavy.ammo === 30, `old save: carried leaf blower -> ${JSON.stringify(Tr.crew[0].heavy)}`);
   check(Tr.floors[3].items[0].type === 'nail-gun' && Tr.floors[3].risen[0].heavy.type === 'nail-gun', 'old save: a lying leaf blower and a risen body\'s are nail guns');
   console.log('issue #6: an old save\'s leaf blowers (carried, on the floor, on a risen body) load as full nail guns');
+}
+// ---- issue #21: towers already being played keep the weapons they have. Saves written by the build
+// before it (tools/fixtures/pre-variety-weapons.json) load on this one with the same weapon at the same
+// spot on every floor (bonus rolls not made yet too), stay that way when saved again, and a new tower
+// of the same seed has no repeats
+{
+  const fx = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-variety-weapons.json'), 'utf8'));
+  const seeArms = (T) => { const out = []; for (let n = 1; n <= T.height; n++) { const f = liveFloor(T, n); out.push([f.items.filter((q) => q.kind === 'heavy').map((q) => `${q.type}@${q.x}`), f.lockers.map((q) => q.heavy || null), f.survivors.map((q) => q.weapon || null), f.siege?.reward || null, f.fd.boss?.reward || null]); } return out; };
+  let floors = 0, changed = 0;
+  for (const { save, weapons } of fx.saves) {
+    check(!('arms' in save), 'the fixture save is from before the arms flag');
+    const To = Tower.restore(JSON.parse(JSON.stringify(save)), templates, handFloors);
+    const again = JSON.parse(JSON.stringify(To.serialise()));
+    const got = seeArms(To); floors += got.length;
+    check(To.arms === 0 && again.arms === 0, `an old save stays arms 0 (${To.arms}, ${again.arms})`);
+    got.forEach((g, i) => check(JSON.stringify(g) === JSON.stringify(weapons[i]), `seed ${save.seed}/${save.height} floor ${i + 1}: an old save's weapons changed (${JSON.stringify(weapons[i])} -> ${JSON.stringify(g)})`));
+    check(JSON.stringify(seeArms(Tower.restore(again, templates, handFloors))) === JSON.stringify(weapons), `seed ${save.seed}: saved again by this build and reloaded, the weapons changed`);
+    const Tn = new Tower({ seed: save.seed, height: save.height, firstTower: save.firstTower, templates, handFloors, crew: ['deuce', 'mags', 'whisper'] });
+    const sn = JSON.parse(JSON.stringify(Tn.serialise())), types = (T) => JSON.stringify(T.gen.floors.map((fd) => fd && fd.arsenal));
+    check(sn.arms === 1 && types(Tower.restore(sn, templates, handFloors)) === types(Tn), `seed ${save.seed}: a new tower's save rebuilds its weapons`);
+    check(Tn.gen.floors.every((fd) => !fd || new Set(fd.arsenal.map((q) => q.type)).size === fd.arsenal.length), `seed ${save.seed}: a new tower has no repeat on a floor`);
+    Tn.gen.floors.forEach((fd, n) => fd && fd.arsenal.forEach((q, k) => { if (q.type !== To.gen.floors[n].arsenal[k].type) changed++; }));
+  }
+  // a dropped weapon is the survivor's own: it stays, and the bonus roll steers round it and round a body's
+  let rolled = 0;
+  for (let seed = 1; seed <= 60 && rolled < 12; seed++) {
+    const mk = () => { const t = new Tower({ seed, height: 25, templates, handFloors, crew: ['deuce', 'mags', 'whisper'] }); t.sendOut(t.crew[0].id); return t; };
+    const T0 = mk();
+    for (let n = 2; n < 25; n++) {
+      const b = liveFloor(T0, n).items.find((q) => String(q.id).endsWith('-arx'));
+      if (!b) continue;
+      rolled++;
+      const T1 = mk(); // the same roll, but a body on this floor carries that weapon
+      for (let k = 2; k < n; k++) liveFloor(T1, k);
+      const body = { id: 'risen-cx', crewId: 'cx', hero: 'mags', name: 'Mags', roomId: 1, x: T1.fd(n).rooms[1].x0 + 30, keys: [], heavy: { type: b.type, ammo: 3 }, dead: false, seen: false };
+      T1.delta(n).risen.push(body);
+      const c = liveFloor(T1, n).items.find((q) => String(q.id).endsWith('-arx'));
+      check(c && c.type !== b.type && c.x === b.x && body.heavy.type === b.type, `seed ${seed} floor ${n}: the bonus steers round a body's ${b.type} (${c && c.type}), same spot, and the body keeps its own`);
+      break;
+    }
+  }
+  check(rolled >= 12, `bonus rolls tried: ${rolled}`);
+  console.log(`issue #21: ${fx.saves.length} saves from before it, ${floors} floors: every weapon where and what it was (loaded, and saved again and reloaded); new towers of those seeds differ at ${changed} spots, with no repeat on a floor; ${rolled} bonus rolls steered round a body's weapon`);
 }
 if (fails) { console.log(`FAILED (${fails})`); process.exit(1); }
 console.log('PASS (new zombies): a Tall tower with a hurt boss (delta boss), a burst swarm and a variant\'s drop round-trips, no adds saved, a sealed arena door saved as before the seal; restored, the boss keeps its damage and its arena waits unsealed; an old Tall save loads as mobs 0, the tower from before the new zombies.');

@@ -10,13 +10,31 @@ import { generateTower, zoneOf, zoneFirst, isLanding, SET_PIECES, SPINE_REROLLS,
 import { checkFloor, buildGraph, regionAt, ducts } from '../game/src/graph.js';
 import { existsSync, readFileSync as readF } from 'node:fs';
 import { claimedEdges, traversalFile } from './lib/edges.mjs';
-import { ARSENAL, allowedAt, weaponReach, EARLY_FROM, EARLY_N } from '../game/src/arsenal.js';
-import { fingerprint, fullFingerprint, genSeed } from './lib/fingerprint.mjs';
+import { Tower } from '../game/src/tower.js';
+import { liveFloor } from './lib/sim.mjs';
+import { ARSENAL, bonusWeapon, NEAR, allowedAt, weaponReach, EARLY_FROM, EARLY_N } from '../game/src/arsenal.js';
+import { fingerprint, fullFingerprint, weaponPrint, genSeed } from './lib/fingerprint.mjs';
 import { bossFloors, waysIn, HAZARD_CLEAR, BOSS_IDS } from '../game/src/mobs.js';
 import { TOWER_PARTS, TOWER_RADIOS, PARTS, stretches } from '../game/src/convoy.js';
 // the whole tower before the new zombies (tools/mobs-baseline.mjs at 529136c): Short towers and every mobs:0 rebuild must match it
 const mobsFile = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-mobs-fingerprints.json');
 const mobsBase = existsSync(mobsFile) ? JSON.parse(readFileSync(mobsFile, 'utf8')).towers : {};
+// every weapon of the build before issue #21 (tools/variety-baseline.mjs at 203f398): an arms:0 rebuild (a tower already being played) must match it
+const variFile = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-variety-weapons.json');
+const variBase = existsSync(variFile) ? JSON.parse(readFileSync(variFile, 'utf8')).towers : {};
+// how often a weapon repeats: on one floor, and on a floor with weapons whose nearest k floors up have some too (every source, boss drops with them)
+function repeats(tw, r, key) {
+  const c = (r[key] ||= { floors: 0, same: 0, next: 0, nextOf: 0, near: 0, nearOf: 0 });
+  const L = tw.floors.map((fd) => (fd ? [...fd.arsenal.map((q) => q.type), ...(fd.boss ? [fd.boss.reward] : [])] : []));
+  for (let f = 1; f < L.length; f++) {
+    c.floors++;
+    if (new Set(L[f]).size < L[f].length) c.same++;
+    if (!L[f].length) continue;
+    const up = L[f - 1], near = L.slice(Math.max(0, f - NEAR), f).flat();
+    if (up.length) { c.nextOf++; if (L[f].some((t) => up.includes(t))) c.next++; }
+    if (near.length) { c.nearOf++; if (L[f].some((t) => near.includes(t))) c.near++; }
+  }
+}
 const baseFile = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pre-arsenal-fingerprints.json');
 const baseline = existsSync(baseFile) ? JSON.parse(readFileSync(baseFile, 'utf8')).towers : {};
 const weaponsOf = (tw) => JSON.stringify(tw.floors.slice(1).map((fd) => [fd.arsenal, fd.items.filter((q) => q.kind === 'heavy'), fd.lockers.map((q) => q.heavy), fd.survivors.map((q) => q.weapon || null), fd.siege?.reward || null]));
@@ -66,16 +84,19 @@ function needTraversal(rm, fd, where) {
     if (!ok) { const k = `${fn}${rm.regions.length > 1 ? ` (w${rm.w}${rm.flip ? ' flipped' : ''})` : ''}`; if (!missing.has(k)) missing.set(k, where); }
   }
 }
+// a part of the run: --from=S starts at seed S, --only=short|tall|sky does one height (to split a long run)
+const FROM = Number((args.find((a) => a.startsWith('--from=')) || '').slice(7)) || 1, ONLY = (args.find((a) => a.startsWith('--only=')) || '').slice(7);
 const report = {};
 const t0 = Date.now();
 for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
+  if (ONLY && hname !== ONLY) continue;
   const r = { towers: 0, floors: 0, maxFloorRerolls: 0, maxSpineRerolls: 0, spinesOver2: 0, floorRerollsTotal: 0, shafts: 0, vents: 0, ductBridges: 0, oneWayRooms: 0, ms: 0 };
   const ts = Date.now();
-  for (let s = 1; s <= N; s++) {
+  for (let s = FROM; s <= N; s++) {
     // The first tower on a slot (teaching floors) is always Short; check it there.
     const firstTower = H === 25 && s % 2 === 0;
     let tw;
-    try { tw = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1 }); }
+    try { tw = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1, arms: 1 }); }
     catch (e) { fail(`${hname} seed ${s}: ${e.message}`); continue; }
     r.towers++;
     r.maxFloorRerolls = Math.max(r.maxFloorRerolls, tw.stats.maxFloorRerolls);
@@ -179,20 +200,50 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         r.snackMeanMin = Math.min(r.snackMeanMin ?? 9, +mean.toFixed(2)); r.snackMeanMax = Math.max(r.snackMeanMax ?? 0, +mean.toFixed(2));
         if (mean < 0.6 || mean > 1.6) fail(`${hname} seed ${s}: ${mean.toFixed(2)} snacks a floor`);
         if (s % 10 === 1) {
-          const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1 });
+          const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1, arms: 1 });
           const sk = (t) => JSON.stringify(t.floors.map((fd) => fd && fd.loot.filter((q) => q.kind === 'snack')));
           if (sk(again) !== sk(tw)) fail(`${hname} seed ${s}: snacks differ on a rebuild`);
         }
       }
+      // ---- issue #21: never the same weapon twice on a floor, every source counted (the boss's drop too);
+      // the nearby repeats before (arms: 0) and after; a tower from before keeps every weapon it had
+      {
+        for (let f = 1; f <= H; f++) { const l = [...F[f].arsenal.map((q) => q.type), ...(F[f].boss ? [F[f].boss.reward] : [])]; if (new Set(l).size < l.length) fail(`${hname} seed ${s} floor ${f}: the same weapon twice (${l.join(', ')})`); }
+        repeats(tw, r, 'weaponRepeats');
+        const vb = variBase[`${H}:${s}`];
+        if (vb) {
+          const was = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1 });
+          repeats(was, r, 'weaponRepeatsBefore');
+          r.oldWeapons = (r.oldWeapons || 0) + 1;
+          if (weaponPrint(was, bonusWeapon) !== vb) fail(`${hname} seed ${s}: a tower from before issue #21 has different weapons`);
+          if (fingerprint(was) !== fingerprint(tw)) fail(`${hname} seed ${s}: the weapon change moved something else`);
+          const spots = (t) => JSON.stringify(t.floors.map((fd) => fd && [fd.arsenal.map((q) => [q.where, q.ref]), fd.items.filter((q) => q.kind === 'heavy').map((q) => [q.id, q.x])]));
+          if (spots(was) !== spots(tw) || JSON.stringify([was.parts, was.radios]) !== JSON.stringify([tw.parts, tw.radios])) fail(`${hname} seed ${s}: a weapon spot, part or radio moved`);
+        }
+        // walked by survivors who always arrive without one: the bonus roll steers round what the floor, and those near it, hold
+        if (s % 20 === 1) {
+          const T = new Tower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower });
+          for (let f = 1; f < H; f++) {
+            const g = liveFloor(T, f); g.captureDelta(); T.syncSeen();
+            const bonus = g.items.find((q) => String(q.id).endsWith('-arx'));
+            if (!bonus) continue;
+            r.bonus = (r.bonus || 0) + 1;
+            const here = [...F[f].arsenal.map((q) => q.type), ...(F[f].boss ? [F[f].boss.reward] : [])];
+            if (here.includes(bonus.type)) fail(`${hname} seed ${s} floor ${f}: the bonus weapon repeats the floor's ${bonus.type}`);
+            if ([f - 1, f + 1].some((k) => F[k] && (F[k].arsenal.some((q) => q.type === bonus.type) || T.floors[k]?.armsRoll === bonus.type))) r.bonusNext = (r.bonusNext || 0) + 1;
+            if (!allowedAt(bonus.type, zoneOf(f, H), 'crate')) fail(`${hname} seed ${s} floor ${f}: bonus ${bonus.type} not allowed there`);
+          }
+        }
+      }
       r.minRares = Math.min(r.minRares ?? 99, rares);
       if (s % 10 === 1) {
-        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 });
+        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, arms: 1 });
         if (weaponsOf(again) !== weaponsOf(tw)) fail(`${hname} seed ${s}: a rebuild placed different weapons`);
         r.rebuilt = (r.rebuilt || 0) + 1;
       }
       // ---- the new zombies: Short stays exactly as before them; a mobs:0 rebuild of a
       // Tall or Skyscraper tower (an old save) is the tower from before them
-      const t0 = H === 25 ? tw : (mobsBase[`${H}:${s}`] || baseline[`${H}:${s}`] ? generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 0 }) : null);
+      const t0 = H === 25 ? (mobsBase[`${H}:${s}`] || baseline[`${H}:${s}`] ? generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 0 }) : null) : (mobsBase[`${H}:${s}`] || baseline[`${H}:${s}`] ? generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 0 }) : null);
       const mb = mobsBase[`${H}:${s}`];
       if (mb) {
         r.mobsFingerprinted = (r.mobsFingerprinted || 0) + 1;
@@ -201,7 +252,7 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
       const base = baseline[`${H}:${s}`];
       if (base && t0) { r.fingerprinted = (r.fingerprinted || 0) + 1; if (fingerprint(t0) !== base) fail(`${hname} seed ${s}: non-weapon content differs from the build before the Arsenal`); }
       if (s % 10 === 1 && H > 25) {
-        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 });
+        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, arms: 1 });
         if (fullFingerprint(again) !== fullFingerprint(tw)) fail(`${hname} seed ${s}: a rebuild placed different zombies, elites, swarms or bosses`);
         r.mobRebuilt = (r.mobRebuilt || 0) + 1;
       }
@@ -441,10 +492,10 @@ for (const [hname, H] of [['short', 25], ['tall', 50], ['sky', 100]]) {
         for (const kind of ['std', 'u9']) if (!reachable(fd, q.x, kind)) fail(`${at} unreachable (${kind})`);
       });
       if (s % 10 === 1) {
-        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1 });
+        const again = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, parts: 1, arms: 1 });
         if (JSON.stringify([again.parts, again.radios]) !== JSON.stringify([tw.parts, tw.radios])) fail(`${hname} seed ${s}: a rebuild placed different parts or radios`);
         // a tower without the flag (a save from before the getaway): none, and every floor exactly the same
-        const none = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1 });
+        const none = generateTower({ seed: s * 7919 + H, height: H, templates, handFloors, firstTower, mobs: 1, arms: 1 });
         if (none.parts.length || none.radios.length) fail(`${hname} seed ${s}: parts on a tower without the flag`);
         if (fullFingerprint(none) !== fullFingerprint(tw)) fail(`${hname} seed ${s}: the parts pass changed a floor`);
         r.partsRebuilt = (r.partsRebuilt || 0) + 1;
@@ -464,5 +515,9 @@ for (const [k, where] of [...missing].slice(0, 30)) fail(`no recorded traversal 
 if (problems.length) { console.log(`\nFAILED (${problems.length}${problems.length > 40 ? '+' : ''}):`); for (const p of problems) console.log('  ' + p); process.exit(1); }
 console.log('\nPASS (new zombies): every Short tower is exactly as before them and every mobs:0 rebuild of a Tall or Skyscraper tower too (fingerprinted seeds); a mobs:1 rebuild places the same zombies, elites, swarms and bosses (every 10th seed); bosses on their fixed floors per height (Tall: the Specimen and the Doorman; Skyscraper: all five, the Doorman on H-1) in a duct-free arena of ordinary doors (passable, like the siege) that never shares a landing, set piece, rescue, Nick or secret floor; drops rare in zones 1-3, rare or legendary from zone 4; new kinds and elites only where the rules allow (none on Short; one elite a room at most); no swarm grate, burning or toxic elite within 48 px of a way in.');
 console.log(`\nPASS (snacks, issue #11): ${Object.entries(report).map(([k, v]) => `${k} ${(v.snacks / Math.max(1, v.snackFloors)).toFixed(2)} a floor (towers ${v.snackMeanMin}-${v.snackMeanMax})`).join(', ')}; never more than ${SNACKS_MAX} on a floor, never ${SNACKS_DRY + 1} counted floors in a row with none (every snack on every generated floor, set pieces and special rooms included; teaching floors and the Street aside), each in reach and clear of other loot, the same on a rebuild.`);
+{
+  const pc = (a, b) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`, line = (c) => (c ? `${c.same} of ${c.floors} floors with a weapon twice; ${pc(c.next, c.nextOf)} of neighbouring armed floors share one; ${pc(c.near, c.nearOf)} repeat one from the ${NEAR} floors above` : 'not measured');
+  console.log(`\nPASS (weapon variety, issue #21): never the same found weapon twice on a floor, every source counted (lockers, racks, crates, hidden rooms, caches, set-piece rewards, hand-overs, boss drops, the bonus roll).\n${Object.entries(report).map(([k, v]) => `  ${k}: now ${line(v.weaponRepeats)}\n  ${' '.repeat(k.length)}  before (seeds to ${Math.max(0, ...Object.keys(variBase).map((q) => +q.split(':')[1]))}) ${line(v.weaponRepeatsBefore)}\n  ${' '.repeat(k.length)}  ${v.oldWeapons || 0} towers rebuilt as saved before it: every weapon and bonus roll as that build placed them, nothing else moved; ${v.bonus || 0} bonus weapons rolled live, ${v.bonusNext || 0} the same as a neighbouring floor's`).join('\n')}`);
+}
 console.log('\nPASS (the getaway): every tower has its parts in table order (Short A1 V1; Tall A1 V1 B1 V2 B2; Skyscraper all nine) and 2 / 3 / 5 reception radios, one a stretch of the plain floors (floors 4 to H-1 that are no landing, set piece, boss floor or the Street), each part in an ordinary room and reachable on foot by both movement kinds with no cracked wall, vault or locked door in the way (only the Skyscraper\'s diesel can may sit in a hidden room, a kick away), no radio in a part\'s room, a rebuild places the same (every 10th seed), a tower without the flag has none, and the pass changes no floor (both fingerprint baselines untouched).');
 console.log('\nPASS: every floor of every tower: every entry reaches the stairs down for both movement kinds, no sealed pockets, spine lined up, set pieces/landings/teaching floors/street in place, rescues one per block, Nick/robot/vault placed, spines re-rolled at most twice; keycard before the robot bay, vault key before the vault (reachable without it), the vault at a floor end and never reachable unopened, the floor passing with it open; hidden rooms at a floor end behind a cracked wall, unreachable with it standing (except by vent), the floor passing with it broken; trap rooms with a survivor and a reachable outside switch per door; landing survivors; siege/breach/atrium rooms; atrium pairs aligned with both escalator ends and the balcony landing as entries; every room edge towergen used has a recorded traversal in design/solutions/. Arsenal: at least 2 rares a tower, every weapon in a zone its tier allows (cork cannon zone 1 only, no Atrium legendary), every weapon spot reachable, a rebuild places the same weapons (every 10th seed), and every fingerprinted tower\'s non-weapon content is exactly as before the Arsenal.');

@@ -50,7 +50,7 @@ function roomPay(base, k, rng) {
 // One run. Returns { total, parts } (supplies banked, rounded).
 function run(seed, H, kf, mode) {
   const first = mode === 'short';
-  const g = generateTower({ seed, height: H, ...DATA, firstTower: first, mobs: 1, parts: 1 });
+  const g = generateTower({ seed, height: H, ...DATA, firstTower: first, mobs: 1, parts: 1, arms: 1 });
   const rng = new Rng(hash(seed, 'balance', H, Math.round(kf * 100)));
   const parts = { crates: 0, floors: 0, landings: 0, kills: 0, elites: 0, bosses: 0, drops: 0, respawned: 0, swept: 0, restock: 0, overload: 0, setpiece: 0, win: 0, convoy: 0 };
   const dead = {}, taken = {};

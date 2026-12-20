@@ -9,7 +9,8 @@
 // It only writes weapon fields: fd.items of kind 'heavy' (type = weapon id),
 // what a gun locker holds (q.heavy), a rescued survivor's hand-over
 // (fd.survivors[i].weapon), the siege's reward (fd.siege.reward), and
-// fd.arsenal (the list of spots, for the map and gen-check).
+// fd.arsenal (the list of spots, for the map and gen-check). varyArsenal then
+// takes out the repeats (towers with arms: 1; issue #21).
 import { Rng, hash } from './rng.js';
 import { FLOOR_W } from './consts.js';
 import { buildGraph, regionAt } from './graph.js';
@@ -217,14 +218,7 @@ export function placeArsenal(seed, H, floors, zoneOf) {
   const trng = new Rng(hash(seed, 'arsenal', 'rares'));
   const rares = pool.filter((id) => ARSENAL[id].tier === 'rare');
   const count = () => all.filter((a) => ARSENAL[a.s.type].tier === 'rare').length;
-  const set = (a, type) => {
-    const fd = floors[a.n];
-    a.s.type = type;
-    if (a.s.where === 'locker') fd.lockers.find((q) => q.id === a.s.ref).heavy = type;
-    else if (a.s.where === 'handover') fd.survivors.find((q) => q.id === a.s.ref).weapon = type;
-    else if (a.s.where === 'siege') fd.siege.reward = type;
-    else fd.items.find((q) => q.id === a.s.ref).type = type;
-  };
+  const set = (a, type) => setSpot(floors[a.n], a.s, type);
   const deep = trng.shuffle(all.filter((a) => a.z >= 2 && a.s.where !== 'handover' && ARSENAL[a.s.type].tier !== 'rare' && ARSENAL[a.s.type].tier !== 'legendary'));
   while (count() < 2 && deep.length) { const a = deep.pop(); set(a, trng.pick(rares.filter((id) => allowedAt(id, a.z, a.s.where)).length ? rares.filter((id) => allowedAt(id, a.z, a.s.where)) : rares)); }
   if (count() < 2) {
@@ -271,13 +265,84 @@ export function placeArsenal(seed, H, floors, zoneOf) {
   }
   return { pool, spots: all.length, rares: count() };
 }
+// ---------------------------------------------------------------- variety
+// Issue #21: the same found weapon never turns up twice on one floor, and not
+// again within NEAR floors as far as the tower's pool allows. A last pass, after
+// the bosses have their drops, on a stream of its own (hash(seed, 'arsenal',
+// 'vary', n, spot)): it only changes which weapon a spot holds, never where the
+// spots are, so nothing else in the tower moves. Towers already being played
+// (no `arms` flag in their save) skip it and keep the weapons they have.
+// Top to bottom, a spot whose weapon was used too close by picks again: the
+// furthest window first, its own tier before another, and for a repeat on the
+// floor itself any weapon of its zone if the pool has no other.
+export const NEAR = 3;
+function setSpot(fd, s, type) {
+  s.type = type;
+  if (s.where === 'locker') fd.lockers.find((q) => q.id === s.ref).heavy = type;
+  else if (s.where === 'handover') fd.survivors.find((q) => q.id === s.ref).weapon = type;
+  else if (s.where === 'siege') fd.siege.reward = type;
+  else fd.items.find((q) => q.id === s.ref).type = type;
+}
+// the candidates not used within the widest window that has any: used[k] is what's
+// k floors away (used[0]: this floor). from: the nearest window worth having.
+function freshest(list, used, from = 0) {
+  for (let k = NEAR; k >= from; k--) {
+    const c = list.filter((id) => !used.slice(0, k + 1).some((u) => u.has(id)));
+    if (c.length) return { c, k };
+  }
+  return null;
+}
+export function varyArsenal(seed, H, floors, zoneOf, arsenal) {
+  const pool = arsenal.pool, boss = (n) => floors[n]?.boss?.reward || null;
+  const tierOf = (id) => ARSENAL[id].tier;
+  let rares = arsenal.rares;
+  for (let n = 1; n <= H; n++) {
+    const fd = floors[n], z = zoneOf(n, H), done = new Set(boss(n) ? [boss(n)] : []);
+    for (const s of fd.arsenal) {
+      const used = [new Set(done)];
+      for (let k = 1; k <= NEAR; k++) used.push(new Set([...(floors[n - k]?.arsenal || []).map((q) => q.type), boss(n - k), boss(n + k)].filter(Boolean)));
+      const now = used.findIndex((u) => u.has(s.type)); // how far off its nearest twin is (-1: none near)
+      if (now >= 0) {
+        for (const q of fd.arsenal) if (q !== s) used[0].add(q.type); // (not what another spot here holds either)
+        const ok = (list) => list.filter((id) => allowedAt(id, z, s.where));
+        const mine = (list) => list.filter((id) => tierOf(id) === tierOf(s.type));
+        const pinned = tierOf(s.type) === 'rare' && rares <= 2; // the tower's two rares stay rares
+        const from = pinned ? mine(ok(pool)) : ok(pool);
+        let best = freshest(from, used, now);
+        if (!best && now === 0) best = freshest(mine(ok(ARSENAL_IDS)), used) || freshest(ok(ARSENAL_IDS), used);
+        if (best) {
+          const own = mine(best.c), rng = new Rng(hash(seed, 'arsenal', 'vary', n, `${s.where}:${s.ref}`));
+          const type = pickWeapon(rng, own.length ? own : best.c, z, s.where);
+          rares += (tierOf(type) === 'rare') - (tierOf(s.type) === 'rare');
+          setSpot(fd, s, type);
+        }
+      }
+      done.add(s.type);
+    }
+  }
+  return { ...arsenal, rares };
+}
+// What's k floors (0 to NEAR) from floor n in a live tower, found weapons only: its
+// placed spots and boss drops, and those lying or carried by a body there (a
+// survivor's own: new ones steer round them). For bonusWeapon.
+export function armsNear(T, n) {
+  const at = (m) => {
+    const fd = T.gen.floors[m], d = T.floors[m];
+    if (!fd) return [];
+    return [...(fd.arsenal || []).map((q) => q.type), fd.boss?.reward, typeof d?.armsRoll === 'string' ? d.armsRoll : null,
+      ...(d?.items || []).filter((q) => q.kind === 'heavy').map((q) => q.type), ...(d?.risen || []).filter((r) => !r.dead && r.heavy).map((r) => r.heavy.type)].filter(Boolean);
+  };
+  return Array.from({ length: NEAR + 1 }, (_, k) => new Set(k ? [...at(n - k), ...at(n + k)] : at(n)));
+}
 // Issue #6: found weapons a little more common for a survivor without one. When a survivor
 // with no found weapon first comes onto a floor with none lying on it (set pieces, landings,
 // teaching floors and floor 1 aside), a seeded roll (hash(seed, 'arsenal', 'bonus', n)) may
 // put one there: a common or uncommon from the tower's pool, its zone allowing. Pure; the
 // floor saves the roll (delta.armsRoll) so it's made once.
+// near (issue #21): armsNear's list, what this floor and those around it hold already; the
+// roll steers round it. None for a tower from before: the roll it would always have made.
 export const BONUS_P = 0.2;
-export function bonusWeapon(seed, fd, zone) {
+export function bonusWeapon(seed, fd, zone, near = null) {
   if (!fd || fd.kind !== 'gen' || fd.n <= 1 || fd.landing || fd.setPiece || fd.hand || fd.boss) return null;
   const rng = new Rng(hash(seed >>> 0, 'arsenal', 'bonus', fd.n));
   if (!rng.chance(BONUS_P)) return null;
@@ -287,7 +352,9 @@ export function bonusWeapon(seed, fd, zone) {
   for (const ri of rooms) {
     const x = spotIn(fd, ri, rng);
     if (x == null || !reach(x)) continue;
-    const type = pickWeapon(rng, pool.length ? pool : ARSENAL_IDS.filter((id) => ARSENAL[id].tier === 'common'), zone, 'crate');
+    const commons = ARSENAL_IDS.filter((id) => ARSENAL[id].tier === 'common'), ok = (list) => list.filter((id) => allowedAt(id, zone, 'crate'));
+    const from = near && (freshest(ok(pool), near) || freshest(ok(commons), near));
+    const type = pickWeapon(rng, from ? from.c : pool.length ? pool : commons, zone, 'crate');
     return { id: `${fd.n}-arx`, kind: 'heavy', type, x, room: ri, spot: 'bonus' };
   }
   return null;

@@ -15,12 +15,13 @@ import { newConvoy, restoreConvoy, noteArrival, dropSpot, stow, learn, carriedBy
 export class Tower {
   // mobs: 1 = the new zombies (every new tower); a save without it is mobs 0 and keeps the old mix
   // parts: 1 = the getaway's vehicle parts and reception radios (every new tower); a save without it has none
-  constructor({ seed, height, firstTower, templates, handFloors, crew = null, mobs = 1, drops = 1, parts = 1 }) {
+  constructor({ seed, height, firstTower, templates, handFloors, crew = null, mobs = 1, drops = 1, parts = 1, arms = 1 }) {
     this.seed = seed >>> 0; this.height = height; this.firstTower = !!firstTower;
     this.mobs = mobs ? 1 : 0;
     this.drops = drops ? 1 : 0;  // 1: the bosses' drops differ (a save without it keeps its old drops)
     this.parts = parts ? 1 : 0;
-    this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, parts: this.parts });
+    this.arms = arms ? 1 : 0;    // 1: no found weapon twice on a floor (issue #21; a save without it keeps the weapons it has)
+    this.gen = generateTower({ seed: this.seed, height, templates, handFloors, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, parts: this.parts, arms: this.arms });
     this.convoy = newConvoy();     // the getaway: banked parts, what the box knows of each, used radios, Kilowatt's lines (convoy.js)
     noteArrival(this, { kind: 'new' });
     this.lifeNo = 0;
@@ -300,7 +301,7 @@ export class Tower {
       };
     }
     return {
-      seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, parts: this.parts, lifeNo: this.lifeNo, deepest: this.deepest,
+      seed: this.seed, height: this.height, firstTower: this.firstTower, mobs: this.mobs, drops: this.drops, parts: this.parts, arms: this.arms, lifeNo: this.lifeNo, deepest: this.deepest,
       landingsPowered: this.landingsPowered.slice(), stats: { ...this.stats },
       crew: this.crew.map((c) => ({ ...c, keys: c.keys.slice(), heavy: c.heavy ? { ...c.heavy } : null, ...(c.parts ? { parts: c.parts.slice() } : {}) })), out: this.out ? { ...this.out } : null,
       floors, streetAttempts: this.streetAttempts, found: { ...this.found }, spare: this.spare ? { ...this.spare } : null, rodeUp: this.rodeUp ? { ...this.rodeUp, reached: this.rodeUp.reached.slice() } : null, respawnV: 1, genV: 2, // genV 2: the rooms after the uv-lab's removal (issue #19)
@@ -309,7 +310,7 @@ export class Tower {
     };
   }
   static restore(s, templates, handFloors) {
-    const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors, mobs: s.mobs ? 1 : 0, drops: s.drops ? 1 : 0, parts: s.parts ? 1 : 0 });
+    const t = new Tower({ seed: s.seed, height: s.height, firstTower: s.firstTower, templates, handFloors, mobs: s.mobs ? 1 : 0, drops: s.drops ? 1 : 0, parts: s.parts ? 1 : 0, arms: s.arms ? 1 : 0 });
     t.convoy = restoreConvoy(s.convoy); // a save from before the getaway: none (and no parts flag, so no parts)
     Object.assign(t, { lifeNo: s.lifeNo, deepest: s.deepest, landingsPowered: s.landingsPowered, stats: s.stats, crew: s.crew, out: s.out, streetAttempts: s.streetAttempts || 0, found: { ...t.found, ...(s.found || {}) }, lastSummary: s.lastSummary || null });
     for (const c of t.crew) { c.keys ||= []; if (t.parts) c.parts ||= []; if (c.heavy && typeof c.heavy === 'string') c.heavy = { type: c.heavy, ammo: 1 }; if (c.heavy && LEGACY[c.heavy.type]) c.heavy = { type: LEGACY[c.heavy.type], ammo: ARSENAL[LEGACY[c.heavy.type]].ammo }; } // issue #6: a leaf blower is a nail gun now (full)

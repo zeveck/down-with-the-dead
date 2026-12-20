@@ -46,3 +46,13 @@ export function fullFingerprint(tw) {
   const body = JSON.stringify({ seed: tw.seed, height: tw.height, firstTower: tw.firstTower, elevatorX: tw.elevatorX, spines: tw.spines, placements: tw.placements, arsenal: tw.arsenal, floors: tw.floors.map(noSnacks).map(clean) });
   return createHash('sha1').update(body).digest('hex').slice(0, 16);
 }
+
+// Every found weapon of a tower (issue #21): what each spot holds, the items and
+// rewards themselves, the bosses' drops, and what each floor's bonus roll would put
+// there. bonus: arsenal.js's bonusWeapon. gen-check and save-roundtrip compare a
+// tower as saved before issue #21 with tools/fixtures/pre-variety-weapons.json
+// (tools/variety-baseline.mjs, written from the build before it, 203f398).
+export function weaponPrint(tw, bonus) {
+  const rows = tw.floors.slice(1).map((fd) => [fd.arsenal, fd.items.filter((q) => q.kind === 'heavy'), fd.lockers.map((q) => q.heavy || null), fd.survivors.map((q) => q.weapon || null), fd.siege ? [fd.siege.reward, fd.siege.rewardX] : null, fd.boss ? fd.boss.reward : null, bonus(tw.seed, fd, fd.zone ?? 0)]);
+  return createHash('sha1').update(JSON.stringify(rows)).digest('hex').slice(0, 16);
+}

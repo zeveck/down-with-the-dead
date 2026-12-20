@@ -92,7 +92,7 @@ Eight heroes, each with their own gun, special move and one-liners: Deuce (dual 
 
 ### The Arsenal
 
-Every tower hides **found weapons**: 26 of them, from a fire axe and an office staple gun to a freeze ray, a chainsaw, a saxophone blaster, a boombox and the One-Liner. Each tower picks its own 10 to 14 (always at least two rares) and puts them in gun lockers, armory labs, hidden rooms, beside supply crates, as set-piece rewards and in the hands of the survivors you rescue. A found weapon rides on top of your own gun until it runs dry (shots, seconds of fuel, or, for melee, kills), then drops with a click. **Swap weapon** (Q or /, R3 or a tap of L1, or tap the weapon in the top-left corner on a phone) switches between it and your own gun, so you can save a legendary or stay quiet. A fallen survivor's body rises still carrying theirs. Everything you've ever picked up hangs in the **Gun Rack** (a Roof button, and in Settings), with a "New!" badge on the Roof after a find.
+Every tower hides **found weapons**: 26 of them, from a fire axe and an office staple gun to a freeze ray, a chainsaw, a saxophone blaster, a boombox and the One-Liner. Each tower picks its own 10 to 14 (always at least two rares) and puts them in gun lockers, armory labs, hidden rooms, beside supply crates, as set-piece rewards and in the hands of the survivors you rescue. The same one never turns up twice on a floor, and rarely again close by. A found weapon rides on top of your own gun until it runs dry (shots, seconds of fuel, or, for melee, kills), then drops with a click. **Swap weapon** (Q or /, R3 or a tap of L1, or tap the weapon in the top-left corner on a phone) switches between it and your own gun, so you can save a legendary or stay quiet. A fallen survivor's body rises still carrying theirs. Everything you've ever picked up hangs in the **Gun Rack** (a Roof button, and in Settings), with a "New!" badge on the Roof after a find.
 
 | | |
 |---|---|
@@ -258,6 +258,13 @@ One needed a question first (did items come back while the same survivor went ba
 
 A script tried twelve ways back to a floor with one survivor (4,320 checks) and nothing came back, so #8 was closed. The other sixteen became the changes above: crouch-walking, whole faces in the portraits, the nail gun in place of the leaf blower, a clearer map, snacks spread about one a floor, the vending machine, ambushers behind desks, gentler runners, grenades and drums that come back, the Overload warning, no Convoy board between lives (a card when you stow a part instead), safe shaft drops, Nick met only once, Vesper's new weakness with the UV lamps gone, and dead zombies that lie like bodies.
 
+A third round, from playing it some more:
+
+> Let's fix all the Clear ones.
+
+- [#21](https://github.com/zeveck/down-with-the-dead/issues/21): The same weapon turns up again and again on a floor
+- [#24](https://github.com/zeveck/down-with-the-dead/issues/24): Gray box around the grenade
+
 ### What gamegen did
 
 gamegen wrote a brief and a full design, then had review agents (a player, a builder, and an art and sound director) pick it apart over two rounds: 29 findings, then 22, all worked into the design before anything was built. It made picture mockups of every character and each zone, shared the plan as a page, then made the art, animation, music and sound with these plugins, built the game in five milestones, play-tested it, and ran two final review rounds and a fresh-eyes polish pass on every screen at desktop and two phone sizes.
@@ -326,7 +333,7 @@ Patch the paramedic swapped her nail gun and nail spray for a **hacked defibrill
 
 A procedural tower is only fair if no floor can trap you, so gamegen proved it:
 
-- `tools/gen-check.mjs` runs the game's own tower generator over thousands of seeds at every height and fails on any floor with a sealed pocket, a key behind its own door, or a room edge without a recorded way across.
+- `tools/gen-check.mjs` runs the game's own tower generator over thousands of seeds at every height and fails on any floor with a sealed pocket, a key behind its own door, the same found weapon twice, or a room edge without a recorded way across.
 - `tools/find-traversals.mjs` searched out a way across every room template in every direction (398 recordings in `design/solutions/`), and `tools/replay-traversals.js` replays all 724 cases in the real game, twice, and checks they end the same.
 - `tools/play-route.js` played a whole 25-floor tower by real key presses and clicks, from New Game to the street in one session (`design/solutions/route-run-10-seed555-WON.txt`, and after the latest fixes `design/solutions/route-run-fixall-seed555-WON.txt`).
 - `tools/mob-soak.mjs` spawns every zombie kind with every elite it can wear and checks its rules, then has every one of the 8 heroes beat every boss with god mode off inside the 90-second seal (with a found weapon, and with their own gun only), dies in an arena to check the next life, and saves and quits mid-fight. `tools/gen-check.mjs` also proves Short towers and old saves come out exactly as before the new zombies, and `tools/play-route.js` beat the Specimen and the Doorman by real key presses.

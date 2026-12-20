@@ -18,7 +18,7 @@ import {
   COL_SPANS, DOOR_SPACING, FEATURE_HALF, WALL_W, SLEEP_CHANCE,
 } from './consts.js';
 import { checkFloor, buildGraph, regionAt } from './graph.js';
-import { placeArsenal } from './arsenal.js';
+import { placeArsenal, varyArsenal } from './arsenal.js';
 import { bossFloors, mobsPass } from './mobs.js';
 import { placeConvoy } from './convoy.js';
 
@@ -788,7 +788,8 @@ function buildHandFloor(ctx, fl, def, z, rng) {
 
 // ---------------------------------------------------------------- tower
 // drops: 1 = bosses never drop the same weapon twice (towers saved before it are 0)
-export function generateTower({ seed, height, templates, handFloors, firstTower = false, mobs = 0, drops = 1, parts = 0 }) {
+// arms: 1 = no found weapon twice on a floor, nor again close by as far as it can (issue #21; towers saved before it are 0)
+export function generateTower({ seed, height, templates, handFloors, firstTower = false, mobs = 0, drops = 1, parts = 0, arms = 0 }) {
   const H = height;
   const trng = streams.tower(seed, 0);
   const elevatorX = onGrid(trng.range(320, 1120)) ;
@@ -840,16 +841,18 @@ export function generateTower({ seed, height, templates, handFloors, firstTower 
   if (stats.failures.length > 50) stats.failures.length = 50;
   // the Arsenal: found weapons on their own seeded streams, after every floor
   // is built (so nothing above draws differently; arsenal.js)
-  const arsenal = placeArsenal(seed, H, floors, zoneOf);
+  let arsenal = placeArsenal(seed, H, floors, zoneOf);
   // the new zombies (tower.mobs = 1): kind swaps, elites, swarms, bosses, on
   // their own streams after everything else (Short: nothing; mobs.js)
   const mob = mobs ? mobsPass(seed, H, floors, { drops }) : null;
+  // the same weapon again and again (issue #21): the spots stay, the repeats change (arsenal.js)
+  if (arms) arsenal = varyArsenal(seed, H, floors, zoneOf, arsenal);
   // the getaway (tower.parts = 1): vehicle parts and reception radios, a last pass
   // on its own stream; kept at tower level, so no floor's data changes (convoy.js)
   const convoy = parts ? placeConvoy(seed, H, floors) : { parts: [], radios: [] };
   // snacks evened out over the tower (issue #11): the very last pass, on its own stream (snacks.js)
   if (!globalThis.__noSnackPass) placeSnacks(seed, H, floors, convoy); // (__noSnackPass: the build before it, for tools/save-roundtrip.mjs)
-  return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats, arsenal, mobs: mobs ? 1 : 0, drops: drops ? 1 : 0, mob, parts: convoy.parts, radios: convoy.radios };
+  return { seed, height: H, firstTower, elevatorX, spines, floors, placements, stats, arsenal, mobs: mobs ? 1 : 0, drops: drops ? 1 : 0, arms: arms ? 1 : 0, mob, parts: convoy.parts, radios: convoy.radios };
 }
 
 export { hash };

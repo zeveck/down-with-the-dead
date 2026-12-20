@@ -13,7 +13,7 @@ import { Rng, hash } from './rng.js';
 import { WEAPONS, HEROES, HEAVY, progress, weaponIdOf, maxHeartsOf, SECRET as SECRET_IDS } from './crew.js';
 import { blackbox, onSeen, onVisit, ensure, revealAll, revealPlans } from './blackbox.js';
 import { reachesExit, ducts, ceilOf, reachedFromEntries } from './graph.js';
-import { ARSENAL, bonusWeapon } from './arsenal.js';
+import { ARSENAL, bonusWeapon, armsNear } from './arsenal.js';
 import { arsenalMethods } from './arsenalfloor.js';
 import { mobsMethods, immovable } from './mobsfloor.js';
 import { drumsMethods } from './drumsfloor.js';
@@ -255,7 +255,8 @@ export class Floor {
     // issue #6: a survivor with no found weapon, first on a floor with none lying there: a seeded roll may put one here (once)
     if (T && !d.armsRoll && !(this.ctx.crew && this.ctx.crew.heavy && this.ctx.crew.heavy.ammo > 0) && !(fd.arsenal || []).some((s) => !['siege', 'breach', 'atrium', 'hidden', 'handover'].includes(s.where)) && !d.items.some((q) => q.kind === 'heavy')) { // (nor one dropped here: review round 2)
       d.armsRoll = 1;
-      const b = bonusWeapon(this.ctx.seed, fd, fd.zone ?? 0);
+      const b = bonusWeapon(this.ctx.seed, fd, fd.zone ?? 0, T.arms ? armsNear(T, this.n) : null);
+      if (b) d.armsRoll = b.type; // (remembered once it's taken, so the next floors' rolls steer round it: issue #21)
       if (b && !d.items.some((q) => q.id === b.id)) d.items.push({ id: b.id, kind: 'heavy', type: b.type, ammo: ARSENAL[b.type].ammo, roomId: b.room, x: b.x });
     }
     this.items = [...(fd.items || []).filter((q) => !taken.has(q.id)), ...d.items.filter((q) => q.kind !== 'part').map((q) => ({ ...q, room: q.roomId, dropped: true }))];
