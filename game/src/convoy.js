@@ -366,6 +366,8 @@ export const EXTRA_REACH = 10;
 const worth = (q) => HEAD_START[q.landing ? 'landing' : q.what];
 const roomSeen = (T, n, ri) => (T.map[n] ? T.map[n].seen.has(ri) : (T.floors[n]?.seen || []).includes(ri));
 const tipped = (T, id) => cv(T).tips.some((q) => q.id === id);
+// a few hidden rooms sit past a one-way ledge no kick reaches: those are never tipped
+const canEnter = (fd, r) => { const reach = weaponReach(fd); return [r.x0 + 8, (r.x0 + r.x1) / 2, r.x1 - 8].some(reach); };
 export function leads(T) {
   const out = [];
   for (let n = 1; n <= T.height; n++) {
@@ -382,7 +384,7 @@ export function leads(T) {
       if (q) add('weapon', q.id, q.room, q.x, { type: s.type });
     }
     const told = (ri) => cv(T).tips.some((q) => q.n === n && q.room === ri) || genParts(T).some((p) => p.n === n && p.room === ri && levelOf(T, p.id) >= 2); // (a tip to what's in it gave the room away)
-    for (const r of fd.rooms) if (r.hidden && !known.has(r.i) && !told(r.i)) add('hidden', `${n}-hidden${r.i}`, r.i, (r.x0 + r.x1) / 2);
+    for (const r of fd.rooms) if (r.hidden && !known.has(r.i) && !told(r.i) && canEnter(fd, r)) add('hidden', `${n}-hidden${r.i}`, r.i, (r.x0 + r.x1) / 2);
   }
   for (const p of genParts(T)) {
     const w = whereIs(T, p.id);
@@ -445,7 +447,12 @@ export function tuneIn(T, radioId, n) {
 }
 // The tips still to follow up on floor n, for the map: from the moment their room is seen, the map
 // shows what's in it as usual.
-export const tipsOnMap = (T, n) => ((T.convoy && T.convoy.tips) || []).filter((q) => q.n === n && !roomSeen(T, n, q.room) && !(T.floors[n]?.rescued || []).includes(q.id));
+// (a survivor or hidden room the sensors show by themselves has their mark: no second one)
+export const tipsOnMap = (T, n) => {
+  const m = T.map[n], d = T.floors[n], intel = (m && m.intel) || (d && d.intel) || {};
+  const shown = (q) => (q.what === 'survivor' && intel.survivors) || (q.what === 'hidden' && (m && m.known ? m.known.has(q.room) : (d?.known || []).includes(q.room)));
+  return ((T.convoy && T.convoy.tips) || []).filter((q) => q.n === n && !roomSeen(T, n, q.room) && !(d?.rescued || []).includes(q.id) && !shown(q));
+};
 
 // ---------------------------------------------------------------- Kilowatt on the air
 // The subtitle is the recording, word for word (GAME_DESIGN.md "Voice: Kilowatt").

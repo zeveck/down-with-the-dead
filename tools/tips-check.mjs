@@ -12,7 +12,7 @@
 //   node tools/tips-check.mjs [seedsPerHeight=60] [--list]
 import { Tower } from '../game/src/tower.js';
 import { loadData } from './lib/sim.mjs';
-import { ARSENAL } from '../game/src/arsenal.js';
+import { ARSENAL, weaponReach } from '../game/src/arsenal.js';
 import { blackbox, onVisit } from '../game/src/blackbox.js';
 import { Rng } from '../game/src/rng.js';
 import { textWidth } from '../game/src/render.js';
@@ -91,7 +91,7 @@ for (const H of [25, 50, 100]) for (let s = 1; s <= N; s++) for (const [stage, d
     else if (res.what === 'key') { const q = fd.items.find((o) => o.id === res.id); check(q && q.kind === 'key' && q.room === res.room, `${at}: key there`); name = q && q.type === 'keycard' ? 'Keycard' : 'Vault key'; }
     else if (res.what === 'part') { const w = CV.whereIs(T, res.part), p = CV.partById(T, res.part); check(w.at === 'spot' && w.n === res.n && w.room === res.room && (lv[res.part] || 0) < 2 && CV.levelOf(T, res.part) === 2, `${at}: part at its spot, not on the map before, on it now`); name = `${CV.PARTS[p.type].name} for the ${CV.VEHICLES[p.vehicle].lower}`; }
     else if (res.what === 'weapon') { const q = fd.items.find((o) => o.id === res.id) || fd.lockers.find((o) => o.id === res.id), id = q && (q.type in ARSENAL ? q.type : q.heavy), w = ARSENAL[id]; check(w && q.room === res.room && ['rare', 'legendary'].includes(w.tier), `${at}: a rare weapon there (${id})`); name = w && `${w.tier === 'rare' ? 'Rare' : 'Legendary'} weapon (${w.short})`; }
-    else { check(res.what === 'hidden' && r.hidden && !(T.map[res.n] && T.map[res.n].known.has(res.room)), `${at}: a hidden room nobody knows of`); check(!marks.has(`${res.n}:${res.room}`), `${at}: a hidden room already marked (${res.text})`); name = 'Hidden room'; }
+    else { check(res.what === 'hidden' && r.hidden && !(T.map[res.n] && T.map[res.n].known.has(res.room)), `${at}: a hidden room nobody knows of`); check(!marks.has(`${res.n}:${res.room}`), `${at}: a hidden room already marked (${res.text})`); check([r.x0 + 8, (r.x0 + r.x1) / 2, r.x1 - 8].some(weaponReach(fd)), `${at}: a hidden room no kick reaches (${res.text})`); name = 'Hidden room'; }
     if (res.what === 'weapon' || res.what === 'hidden') check(res.n >= R.n && res.n <= R.n + CV.EXTRA_REACH, `${at}: a weapon or hidden room only here or a few floors down (${res.text})`);
     // the words: the prize first, then the way there, never a room's name
     const roomOf = (x) => fd.rooms.find((q) => x >= q.x0 && x < q.x1).i, up = res.n < R.n, base = res.n === R.n ? R.room : roomOf(up ? fd.downX : fd.arrivalX), k = res.room - base, cnt = `${WORDS[Math.abs(k)]} room${Math.abs(k) === 1 ? '' : 's'}`;
@@ -114,6 +114,24 @@ for (const H of [25, 50, 100]) for (let s = 1; s <= N; s++) for (const [stage, d
   }
 }
 blackbox.setLevel(1);
+// hidden rooms past a one-way ledge (about 2%) are never tipped: 25-floor towers known to have one
+for (const [seed, n] of [[188047, 8], [344732, 13], [940135, 7], [2256289, 7]]) {
+  const T = new Tower({ seed, height: 25, ...D }), fd = T.fd(n), bad = fd.rooms.filter((r) => r.hidden && ![r.x0 + 8, (r.x0 + r.x1) / 2, r.x1 - 8].some(weaponReach(fd)));
+  T.sendOut(T.crew[0].id);
+  check(bad.length > 0, `seed ${seed}: floor ${n} has a hidden room no kick reaches`);
+  check(!CV.leads(T).some((q) => q.what === 'hidden' && q.n === n && bad.some((r) => r.i === q.room)), `seed ${seed}: that room is never tipped`);
+}
+// one mark per thing: a tip's goes once the sensors or blueprints show the same survivor or hidden room
+{
+  const T = new Tower({ seed: 188047, height: 25, ...D }); T.sendOut(T.crew[0].id);
+  for (const what of ['survivor', 'hidden']) {
+    const q = CV.leads(T).find((o) => o.what === what); T.convoy.tips.push({ ...q });
+    const m = T.mapOf(q.n), on = () => CV.tipsOnMap(T, q.n).some((o) => o.id === q.id);
+    check(on(), `a ${what} tip is on the map`);
+    if (what === 'survivor') (m.intel ||= {}).survivors = true; else m.known.add(q.room);
+    check(!on(), `a ${what} tip's mark goes once the sensors show it`);
+  }
+}
 for (const [k, l] of Object.entries(samples)) for (const t of LIST ? l : l.slice(0, 2)) console.log(`  ${k.padEnd(19)} ${t}`);
 for (const [H, t] of Object.entries(tally)) { const all = Object.values(t).reduce((a, b) => a + b, 0); console.log(`${H} floors: ${Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((100 * v) / all)}%`).join(', ')}`); }
 for (const [k, t] of Object.entries(stages)) console.log(`${k}: ${Object.entries(t).sort((a, b) => b[1] - a[1]).map(([q, v]) => `${q} ${v}`).join(', ')}`);
