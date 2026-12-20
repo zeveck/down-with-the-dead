@@ -103,6 +103,15 @@ function rimOf(i, col) {
   m.set(k, c); return c;
 }
 
+// the hand grenade at the size it's thrown (14 x 17), cached, so its outline is a true 1 px
+let bigNade = null;
+function thrownGrenade(i) {
+  if (bigNade) return bigNade;
+  const c = document.createElement('canvas'); c.width = 14; c.height = 17;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0, 14, 17);
+  return (bigNade = c);
+}
+
 function drawPropArt(p, zone, cam, oy, flip) {
   const a = propArt(zone, p);
   const X0 = sx(p.x0, cam), w = p.x1 - p.x0;
@@ -616,10 +625,11 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     if (g.thrown) { // a thrown hand grenade: its own sprite, a little bigger than the launcher's, with a short trail while it flies
       const gi = item('common/grenade'), g2 = ctx2d();
       if (!g.rest) for (let k = 4; k >= 1; k--) { const tx = X - Math.round(g.vx * 0.022 * k), ty = Y - Math.round(g.vy * 0.022 * k); rect(tx - 1, ty - 1, 3 - (k > 2 ? 1 : 0), 3 - (k > 2 ? 1 : 0), k > 2 ? 'rgba(244,239,230,0.35)' : 'rgba(255,210,63,0.7)'); }
-      rect(X - 8, Y - 9, 16, 16, 'rgba(10,13,22,0.35)');
-      if (gi?.img) { g2.save(); g2.imageSmoothingEnabled = false; g2.translate(X, Y - 1); if (!g.rest) g2.rotate(floor.t * 9 * Math.sign(g.vx || 1)); g2.drawImage(gi.img, -7, -8, 14, 17); g2.restore(); }
-      else { rect(X - 4, Y - 5, 8, 8, '#4a5a30'); frame(X - 4, Y - 5, 8, 8, PAL.ink); }
-      if (Math.floor(g.t * (g.t < 0.4 ? 20 : 8)) % 2) rect(X - 1, Y - 8, 3, 3, PAL.red);
+      // (issue #24: it stands out by a pale 1 px outline that follows its shape and turns with it, never a box behind it; on the room's floor it stands on it)
+      const cy = Math.min(Y - 1, oy + F - 9);
+      if (gi?.img) { const big = thrownGrenade(gi.img); g2.save(); g2.imageSmoothingEnabled = false; g2.translate(X, cy); if (!g.rest) g2.rotate(floor.t * 9 * Math.sign(g.vx || 1)); g2.drawImage(rimOf(big, '#f4efe6'), -8, -9); g2.drawImage(big, -7, -8); g2.restore(); }
+      else { rect(X - 4, cy - 4, 8, 8, '#4a5a30'); frame(X - 4, cy - 4, 8, 8, PAL.ink); }
+      if (Math.floor(g.t * (g.t < 0.4 ? 20 : 8)) % 2) rect(X - 1, cy - 7, 3, 3, PAL.red);
       continue;
     }
     rect(X - 2, Y - 2, 4, 4, '#3a4030'); rect(X - 1, Y - 3, 2, 1, '#6a7050'); if (Math.floor(g.t * (g.t < 0.4 ? 20 : 8)) % 2) rect(X - 1, Y - 1, 2, 2, PAL.red);
@@ -694,7 +704,8 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     if (!vis(it.x - 16, it.x + 16) || !litAt(it.x)) continue;
     const X = sx(it.x, cam), bob = Math.floor(t * 3 + it.x) % 2;
     if (it.kind === 'heavy') continue; // found weapons: drawn last, over the doors (drawFoundWeapons)
-    const id = it.type === 'keycard' ? 'common/keycard' : 'common/vault-key';
+    const id = it.kind === 'grenade' ? 'common/grenade' : it.type === 'keycard' ? 'common/keycard' : 'common/vault-key'; // (issue #24: a grenade on the floor was drawn as a vault key)
+    if (it.kind === 'grenade') { const gi = item(id); if (gi?.img) img(rimOf(gi.img, '#f4efe6'), Math.round(X - gi.anchor[0]) - 1, Math.round(oy + F - 1 - bob - gi.anchor[1]) - 1); } // the same pale outline
     const a = itemAt(id, X, oy + F - 1 - bob);
     glint(X, oy + F - (a ? a.size[1] : 8) - 4 - bob, t, it.x);
   }
