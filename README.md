@@ -65,7 +65,7 @@ There's a reason to reach the street now. **Kilowatt**, the DJ of the pirate sta
 - **Stow them** at any relay landing: step into the landing's room and everything you're carrying goes down the elevator's parcel hatch to Kilowatt, safe for the rest of the tower. Riding up to the Roof or walking out of the street doors stows them too.
 - **Die carrying parts** and they stay on your risen body (a spanner floats over it, and marks it on the map). The next survivor has to go and ask for them back.
 - **Each vehicle finished carries more people out:** the ambulance seats 6, the ice-cream van 10 and the city bus 40. A Low-rise has the ambulance and the van to fix (one part each); a High-rise and a Skyscraper have all three, and need more parts. A finished vehicle also pays +15 supplies.
-- **Reception radios** (a transistor radio on a milk crate) sit here and there: stand by one and press Use to **Tune in**, and a caller tips you off to the room and floor of the nearest part. Your black-box sensors and the Overload's scan find parts too, and put them on the map.
+- **Reception radios** (a transistor radio on a milk crate) sit here and there: stand by one and press Use to **Tune in**, and a caller tips you off to something worth knowing that you don't know yet: a trapped survivor, a key, a vehicle part, sometimes a rare weapon or a hidden room, with the floor, the way there and a mark on your map. Your black-box sensors and the Overload's scan find parts too, and put them on the map.
 - **The Convoy board**, a button on the Roof, shows each vehicle, the parts it has and where the rest are: a range of floors, a floor, a room, "carried by Mags", "on Deuce's body, floor 9".
 
 Walking out on foot is still a win, and no harder than before; the street doors just make you hold Use while the convoy is short, and say what's missing. Then the convoy scene: everyone climbs aboard, the vehicles you fixed roll out one by one, and the tally counts up the **People out of the city** (the seats of every finished vehicle plus your crew still alive). The game keeps that total across towers, and each height's best convoy shows on Tower Select.
@@ -263,6 +263,7 @@ A third round, from playing it some more:
 > Let's fix all the Clear ones.
 
 - [#21](https://github.com/zeveck/down-with-the-dead/issues/21): The same weapon turns up again and again on a floor
+- [#22](https://github.com/zeveck/down-with-the-dead/issues/22): Radio tips should be worth hearing: survivors, keys, never the room you're in
 - [#24](https://github.com/zeveck/down-with-the-dead/issues/24): Gray box around the grenade
 
 ### What gamegen did
@@ -340,6 +341,7 @@ A procedural tower is only fair if no floor can trap you, so gamegen proved it:
 - `tools/arsenal-soak.mjs` fires all 26 found weapons at a shambler (until each runs dry and drops), a brute (never moved; only the One-Liner kills one outright), a fuel drum, a closed door and inside the siege room, and checks each makes the noise the design says.
 - `tools/respawn-check.mjs` regenerates every refill a tower could ever get (5,000 Short, 500 Tall and 250 Skyscraper seeds, every floor, lives 1 to 5) and checks each respawned zombie stands at least 64 px from every way in, never in a safe room, arena or trap room, never more than the room first held, and the same every time; then it plays out the rules (the deepest floor kept, the last death's floor spared, one refill a life, Respawns off, the gentle first tower). `tools/balance.mjs` simulates whole runs with kill pay at three kill rates and checks the Workshop's prices: a beaten Short tower buys 5 or 6 things, everything takes a beaten Tall tower and 2 or 3 Skyscraper tries.
 - `tools/parts-check.mjs` plays the getaway's rules through the game's own code (more than 11,000 checks): pick a part up, die with it, kill the risen body, take it back, stow it, finish a vehicle, tune in, win with the right tally; every line Kilowatt can say on the Roof and in play; every caption and tag measured against the strip on phones and desktop; and a soak that kills a part carrier every way there is (an Overload, as UNIT-9, in a vent, in a boss arena, against both outer walls) over many seeds and checks every part can still be collected. `tools/gen-check.mjs` proves every part can be reached on foot by every hero with no locked door, vault or cracked wall in the way (only a Skyscraper's last bus part may sit in a hidden room), and that towers from before the getaway come out exactly as they did. `tools/balance.mjs` checks the Workshop's prices still hold with the convoy's pay.
+- `tools/tips-check.mjs` tunes in at every radio of many towers, at four points in a run, and checks each tip is worth hearing: never the radio's own room, never something already seen, marked, taken or rescued, and really there, where the words say.
 - With the getaway in, all the room crossings were replayed again, and `tools/play-route.js` played a whole 25-floor tower by real key presses once more, this time collecting parts: three lives, both vehicles finished, 19 people out of the city (`design/solutions/route-run-getaway-seed555-WON.txt`). `tools/getaway-tour.js` set up every getaway screen (the Roof on air, both pages of the Convoy board, stowing, the reveal, tuning in, the map, the convoy scene on foot, part-full and full, Tower Fallen, the Radio tab) at desktop and two phone sizes, 59 screenshots a size, each scanned for clipped or overlapping text.
 - `tools/screen-tour.js` opened every screen at desktop and two phone sizes, screenshotted each and scanned it for clipped or overlapping text.
 
@@ -350,6 +352,7 @@ Every room crossing has a recorded solution in `design/solutions/`. To check the
     node tools/gen-check.mjs 2000
     node tools/save-roundtrip.mjs
     node tools/arsenal-soak.mjs
+    node tools/tips-check.mjs
     node tools/mob-soak.mjs
     node tools/respawn-check.mjs
     node tools/balance.mjs

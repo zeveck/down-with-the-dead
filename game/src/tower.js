@@ -10,7 +10,7 @@ import { identityFor, makeNewcomer, migrateCrew } from './newcomers.js';
 import { newKindsFor } from './mobs.js';
 import { LEGACY, ARSENAL } from './arsenal.js';
 import { rules, respawnsActive, refillPlan, restockList, floorExempt, bankRound, respawn } from './respawn.js';
-import { newConvoy, restoreConvoy, noteArrival, dropSpot, stow, learn, carriedBy, genParts, whereIs, levelOf, moved } from './convoy.js';
+import { newConvoy, restoreConvoy, noteArrival, dropSpot, stow, learn, carriedBy, genParts, whereIs, levelOf, moved, tipsOnMap } from './convoy.js';
 
 export class Tower {
   // mobs: 1 = the new zombies (every new tower); a save without it is mobs 0 and keeps the old mix
@@ -285,6 +285,7 @@ export class Tower {
     }
     return out;
   }
+  tipsOnMap(n) { return tipsOnMap(this, n); } // a reception radio's other tips (issue #22)
   partsHinted(n) { return genParts(this).filter((p) => { const w = whereIs(this, p.id); return w.at === 'spot' && w.n === n && levelOf(this, p.id) === 1; }).length; }
 
   // ------------------------------------------------------------ saving

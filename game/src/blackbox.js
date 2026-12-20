@@ -134,3 +134,24 @@ export function drawMapParts(T, n, x, y, w, h, opts = {}) {
     if (p.level < 3) text('?', px + 3 * s, y + h - 1 - 6 * s, COL.part, 'left', PAL.ink, s, false);
   }
 }
+
+// A reception radio's tips (issue #22), until their room is seen: the room's outline
+// (flashing the first time the map opens after it) with the thing's icon and a "?" at
+// its left edge, like a part known by its room. A hidden room is outlined in dashes.
+const TIP_ICON = { survivor: ['survivor', COL.survivor], key: ['key', COL.key], weapon: ['heavy', COL.heavy], hidden: [null, PAL.yellow] };
+export function drawMapTips(T, n, x, y, w, h, opts = {}) {
+  const fd = T.fd(n), list = fd && T.tipsOnMap ? T.tipsOnMap(n) : [];
+  const k = w / FLOOR_W, small = !!opts.small, s = small ? 1 : opts.s || 1, put = {};
+  for (const q of list) {
+    const r = fd.rooms[q.room], [ic, col] = TIP_ICON[q.what], i = (put[r.i] = (put[r.i] ?? -1) + 1);
+    const rx = x + r.x0 * k, rw = r.w * k;
+    if (!(opts.flash && opts.flash.has(`${n}:${r.i}`)) || Math.floor((opts.t || 0) * 4) % 2) {
+      if (r.hidden) for (let xx = 0; xx < rw; xx += 3) { rect(rx + xx, y, 1, 1, col); rect(rx + xx, y + h - 1, 1, 1, col); }
+      else frame(rx, y, rw, h, col);
+    }
+    const px = rx + (3 + 9 * i) * s + 1;
+    if (small) { rect(rx + 1 + 5 * i, y, 5, 5, PAL.ink); rect(rx + 2 + 5 * i, y + 1, 3, 3, col); continue; }
+    if (ic) icon(ic, px, y + h - 1, s, col);
+    text('?', px + (ic ? 3 * s : 0), y + h - 1 - 6 * s, col, 'left', PAL.ink, s, false);
+  }
+}

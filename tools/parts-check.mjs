@@ -109,8 +109,11 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   check(CV.playLine(T, slot, { t: 'fuse' }) === null, 'the reveal plays once');
   check(CV.vehicleStatus(T).find((v) => v.id === 'amb').done && CV.tally(T).people === 6 + T.alive().length, `tally: 6 seats + crew alive (${JSON.stringify(CV.tally(T))})`);
   leave(T, f);
-  // reception radio: Tune in is Use, a 1 s ring; moving away cancels; the pointer is the nearest part left
+  // reception radio: Tune in is Use, a 1 s ring; moving away cancels; the only thing left to tell of is a part
   const [R0, R1] = T.gen.radios;
+  // (the crew has seen every other room worth a tip: tools/tips-check.mjs covers what a tip picks)
+  const seeAll = () => { let q; while ((q = CV.leads(T).find((o) => o.what !== 'part')) && !(q.n === V1.n && q.room === V1.room)) T.mapOf(q.n).seen.add(q.room); };
+  seeAll();
   check(!T.gen.parts.some((p) => p.n === R0.n && p.room === R0.room) && !T.gen.parts.some((p) => p.n === R1.n && p.room === R1.room), 'no radio in a part\'s room');
   f = stand(T, R0.n, R0.x - 6);
   step(f, [], 3);
@@ -128,9 +131,9 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   check(tuned && tuned.res.kind === 'tip' && tuned.res.part === V1.id && tuned.res.n === V1.n, `the ring completes: a pointer to the fan belt (${JSON.stringify(tuned && tuned.res)})`);
   check(T.convoy.radiosUsed.includes(R0.id) && CV.levelOf(T, V1.id) >= 2 && f.radios[0].used, 'the spot is spent; the part is at least level 2');
   check(T.partsOnMap(V1.n).some((p) => p.id === V1.id), 'the map places the pointed part in its room');
-  check(tuned.res.text === `fan belt, ${CV.roomIn(T, V1.n, V1.room)}, floor ${V1.n}` && !/:/.test(tuned.res.text), `the tip toast's words: one colon in all ("Radio tip: ${tuned.res.text}, on the map")`);
+  check(new RegExp(`^Fan belt for the ice-cream van on floor ${V1.n}, .*stairs`).test(tuned.res.text) && ev.some((e) => e.t === 'toast' && e.text === tuned.res.text) && ev.some((e) => e.t === 'toast' && e.text === 'Marked on your map'), `the tip's toast: the prize, then the way there ("${tuned.res.text}")`);
   const tl = CV.playLine(T, slot, { t: 'tune', res: tuned.res });
-  check(tl && /^tip-[12]$/.test(tl.id) && tl.tag === `${CV.roomName(T, V1.n, V1.room)}, floor ${V1.n}`, `tip line and tag (${JSON.stringify(tl)})`);
+  check(tl && /^tip-[12]$/.test(tl.id) && tl.tag === `Belt: floor ${V1.n}`, `tip line and tag (${JSON.stringify(tl)})`);
   check(!f.useTargets().some((t) => t.k === 'tune'), 'a used radio offers nothing');
   leave(T, f);
   // the other part, then a ride up: the ride stows it, the Roof hears the van is ready
@@ -139,6 +142,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   check(c2.parts.includes(V1.id), 'the fan belt is taken');
   leave(T, f);
   // the second radio with nothing left to find: +3
+  seeAll();
   f = stand(T, R1.n, R1.x - 5);
   const s1 = T.out.supplies;
   step(f, [], 2); step(f, ['use'], 1); ev = step(f, [], 70);
@@ -341,7 +345,7 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
     Tb.powerLanding(5);
     check(CV.slotStatus(Tb, a1.id).line === `floors ${st[0]}-${st[1]}`, `level 0, signal clear: its stretch (${CV.slotStatus(Tb, a1.id).line})`);
     CV.learn(Tb, a1.id, 1); check(CV.slotStatus(Tb, a1.id).line === `floor ${a1.n}` && CV.slotStatus(Tb, a1.id).state === 'known', 'level 1: its floor');
-    CV.learn(Tb, a1.id, 2); check(CV.slotStatus(Tb, a1.id).line === `${CV.roomIn(Tb, a1.n, a1.room)}, floor ${a1.n}` && /^(an?|the|security) /.test(CV.slotStatus(Tb, a1.id).line), `level 2: its room, the same phrase the tip toast uses (${CV.slotStatus(Tb, a1.id).line})`);
+    CV.learn(Tb, a1.id, 2); check(CV.slotStatus(Tb, a1.id).line === `${CV.roomIn(Tb, a1.n, a1.room)}, floor ${a1.n}` && /^(an?|the|security) /.test(CV.slotStatus(Tb, a1.id).line), `level 2: its room, in a phrase (${CV.slotStatus(Tb, a1.id).line})`);
     CV.learn(Tb, a1.id, 3); check(/, on the map$/.test(CV.slotStatus(Tb, a1.id).line), 'level 3: on the map');
     const c = Tb.crew[0]; Tb.sendOut(c.id); c.parts = [a1.id]; CV.moved(Tb); // (a test's own change of hands: tell the place map)
     check(CV.slotStatus(Tb, a1.id).line === 'carried by Deuce', 'carried by Deuce');
@@ -455,16 +459,13 @@ const roomAt = (fd, x) => fd.rooms.find((r) => x >= r.x0 && x < r.x1) || fd.room
   const names = new Set(Object.values(HEROES).map((h) => h.name));
   for (let s = 1; s <= 30; s++) { const Tn = makeTower(s * 31 + 7, 25); for (const h of ['deuce', 'mags', 'whisper', 'deuce', 'mags', 'whisper', 'deuce', 'mags']) names.add(Tn.addCrew(h, 'ready', `k${s}${names.size}`).name); }
   for (const nm of names) tags.push(`For ${nm}`, `Last one: ${nm}`);
-  const { templates } = loadData();
-  const roomTags = templates.map((t) => `${CV.roomTag(t.id)}, floor 100`);
+  // a radio tip's: every part, and the other kinds
+  for (const p of T.gen.parts) tags.push(CV.tipTag({ what: 'part', type: p.type, n: 100 }));
+  for (const q of [{ what: 'survivor' }, { what: 'key', type: 'keycard' }, { what: 'key', type: 'vaultKey' }, { what: 'weapon' }, { what: 'hidden' }]) tags.push(CV.tipTag({ ...q, n: 100 }));
   let worst = ['', 0];
   for (const t of tags) { const w = w1(t); if (w > worst[1]) worst = [t, w]; check(w <= W, `tag "${t}" is ${w} px (at most ${W})`); }
-  let worstRoom = ['', 0];
-  const over = [];
-  for (const t of roomTags) { const w = w1(t); if (w > worstRoom[1]) worstRoom = [t, w]; if (w > W) over.push(`${t} (${w})`); }
-  check(over.length === 0, `room tags over ${W} px: ${over.join('; ')}`);
   for (const w of warns) console.log(`   note: ${w}`);
-  console.log(`3. captions: 38 lines; longest "${longest[0]}" ${longest[1]} characters, ${longest[2]} px, ${longest[3]} lines; ${tags.length} tags (${names.size} names), widest "${worst[0]}" ${worst[1]} px; ${roomTags.length} room tags, widest "${worstRoom[0]}" ${worstRoom[1]} px (cap ${W}).`);
+  console.log(`3. captions: 38 lines; longest "${longest[0]}" ${longest[1]} characters, ${longest[2]} px, ${longest[3]} lines; ${tags.length} tags (${names.size} names), widest "${worst[0]}" ${worst[1]} px (cap ${W}).`);
 }
 
 // ------------------------------------------------------------------ 4. the drop soak

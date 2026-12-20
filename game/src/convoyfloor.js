@@ -122,10 +122,11 @@ export const convoyMethods = {
     if (res.kind === 'found') {
       this.sfx('pickup-supplies');
       this.emit({ t: 'pickup', x: q.x, y: ROOM_H - 30, text: `+${res.pay} supplies` });
-      this.toast(`Radio: nothing left to find. +${res.pay} supplies`, 'good', 3);
+      this.toast(`Radio: ${res.all ? 'nothing left to find' : 'nothing new to tell'}. +${res.pay} supplies`, 'good', 3);
     } else {
       this.sfx('map-open');
-      this.toast(`Radio tip: ${res.text}, on the map`, 'good', 4);
+      this.toast(res.text, 'good', 5); // the prize first, then the way there (issue #22)
+      this.toast('Marked on your map', 'info', 5);
     }
     this.emit({ t: 'tuned', res, x: q.x });
   },

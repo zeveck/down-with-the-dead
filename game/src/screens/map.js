@@ -124,6 +124,7 @@ export function drawFloorStrip(app, n, x, y, w, h, opts = {}) {
   }
   if (bbox?.drawMapExtras) { try { bbox.drawMapExtras(app.tower, n, x, y, w, h, opts); } catch (e) { if (!drawFloorStrip.warned) { drawFloorStrip.warned = true; console.warn('drawMapExtras', e); } } }
   if (bbox?.drawMapParts) bbox.drawMapParts(app.tower, n, x, y, w, h, opts); // the getaway's parts, whatever else is known of the floor
+  if (bbox?.drawMapTips) bbox.drawMapTips(app.tower, n, x, y, w, h, opts); // what a reception radio tipped (issue #22)
   if (opts.small) { // the Roof monitor's little map: dots
     for (const dx of v.drums) rect(x + dx * k - 1, Y(1), 2, 2, PAL.orange);
     for (const l of v.loot) rect(x + l.x * k - 1, Y(1), 2, 2, l.k === 'crate' ? PAL.green : COL.food);

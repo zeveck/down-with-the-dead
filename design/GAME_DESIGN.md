@@ -519,7 +519,7 @@ The elevator still jumps you to the deepest powered landing (never more than 4 f
 | Crew entry | `c.parts: [id]` (carried; any number) |
 | Risen body | `risen.parts: [id]` |
 | Dropped on a floor | a `d.items` entry `{ kind:'part', id, roomId, x }` |
-| Tower (serialised) | `T.convoy = { banked:[id], known:{id:level}, radiosUsed:[id], boardShown, revealed, lastCall, lastLine }` |
+| Tower (serialised) | `T.convoy = { banked:[id], known:{id:level}, radiosUsed:[id], tips:[{ what, id, n, room }], boardShown, revealed, lastCall, lastLine }` |
 | Tower flag | `parts: 1` |
 | Slot | `convoy: { saved, best:{ short, tall, sky }, vehicles:[ids ever finished], met, mourned:[hero] }`; each best is `{ people, vehicles, of }` |
 
@@ -549,7 +549,7 @@ One saved level per part, `T.convoy.known[id]`: **0** unknown, **1** floor known
 | Mk V: the first step into a zone | 1 for every part in that zone |
 | Overload scan | 3 for every part on the floor, hidden too; Deep Pulse also the floors above and below |
 | Security cameras | 3 for parts in the rooms they mark seen |
-| Tune in at a reception spot | 2 for the part it points to |
+| Tune in at a reception spot | 2, when its tip is a part |
 | A part moved by a death (on a body, dropped) | always 3 at its new place: the black box saw it |
 | Blueprints; buying a sensor later | nothing (blueprints show no parts; a new sensor doesn't back-fill) |
 
@@ -560,8 +560,11 @@ One saved level per part, `T.convoy.known[id]`: **0** unknown, **1** floor known
 A **transistor radio on a milk crate with a long bent aerial** (about 14×22), with a code-drawn blinking cyan light and radio-wave arcs, and a quiet positional hum (loudest beside it, silent past 96 px or outside the room).
 
 - **Tune in uses Use.** A tap starts a 1 s ring in the existing Use-hold ring style (play.js:526), cyan; moving away or being hit cancels it; the spot is spent only when the ring completes. "Tune in" is added to the touch Use button's verbs (play.js:785) and to the key prompts.
-- **What she gives.** A pointer to the nearest part that is neither banked nor carried, **in either direction**, by floor distance (ties go to the lower floor), including parts lying dropped or held by a risen body. Its level becomes at least 2, the map flashes, a toast says it ("Radio tip: fan belt, the storage room, floor 14, on the map"), and the caption's tag names it ("Storage, floor 14"). The recorded line is generic (`tip-1`, `tip-2`).
-- **Nothing left to find:** an "all found" line (`found-1`, `found-2`; not a dedication) and **+3 supplies** into `out.supplies`.
+- **What she gives (issue #22): the most useful thing the crew doesn't know yet.** Worth a tip: a survivor to rescue, a key (keycard, vault key), a vehicle part, a rare or legendary weapon lying somewhere, a hidden room. Never the radio's own room, and never anything already known: its room seen (cameras count), marked by a sensor or an earlier tip, taken, opened, rescued, carried or banked. The nearest by floors wins, with a head start by worth: a part or a key 9 floors, a survivor 6 (one waiting at a relay landing 3), a weapon or a hidden room none; a floor above counts double (the way is down); ties go to the lower floor. Weapons and hidden rooms only on this floor or up to 10 below: nobody climbs back for one.
+- **How it reads:** the prize first, then the way there, in one toast: "Survivor trapped on floor 14, two rooms left of the stairs", "Fan belt for the ice-cream van on floor 9, by the stairs", "Vault key on this floor, three rooms to the right" (from the radio), "Rare weapon (Freeze ray) on floor 12, in a hidden room at the far left end", with "Marked on your map" under it. Rooms are counted from the stairs you arrive by (on a floor above, its stairs down). Never a room's name: "the turret hall" read as a tip about a turret. The caption's tag: "Survivor: floor 14". The recorded line is generic (`tip-1`, `tip-2`), so it fits them all.
+- **On the map:** a part's level becomes at least 2, as before; anything else is kept in `T.convoy.tips` (`{ what, id, n, room }`) and drawn the same way (its room outlined, its icon with a "?"; a hidden room in gold dashes) until the room is seen. The map opens on that floor with the outline flashing, once.
+- **Nothing worth a tip:** **+3 supplies** into `out.supplies`. With every part banked or in hand, an "all found" line (`found-1`, `found-2`; not a dedication) and "nothing left to find"; otherwise no line, and "Radio: nothing new to tell".
+- `tools/tips-check.mjs` tunes every radio of many towers at four points in a run and checks all of this.
 - Each spot works once (`radiosUsed`). There are no radio parts to collect.
 
 #### Kilowatt on the air

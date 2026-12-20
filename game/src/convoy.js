@@ -12,7 +12,7 @@
 // before this change (no `parts` flag) rebuilds exactly as it was, with none.
 import { Rng, hash } from './rng.js';
 import { buildGraph, regionAt } from './graph.js';
-import { spotIn, weaponReach } from './arsenal.js';
+import { spotIn, weaponReach, ARSENAL } from './arsenal.js';
 import { blackbox } from './blackbox.js';
 
 // ---------------------------------------------------------------- tables
@@ -157,13 +157,13 @@ export function dropSpot(fd, roomId, x) {
 }
 
 // ---------------------------------------------------------------- state
-export const newConvoy = () => ({ banked: [], known: {}, radiosUsed: [], boardShown: false, revealed: false, lastCall: false, lastLine: null, said: {}, quiet: 0, arrival: null, firstMeet: false });
+export const newConvoy = () => ({ banked: [], known: {}, radiosUsed: [], tips: [], boardShown: false, revealed: false, lastCall: false, lastLine: null, said: {}, quiet: 0, arrival: null, firstMeet: false });
 export const newSlotConvoy = () => ({ saved: 0, best: { short: null, tall: null, sky: null }, vehicles: [], met: false, mourned: [], walked: false });
 // a save's convoy (or none: a tower or slot from before the getaway)
 export function restoreConvoy(s) {
   const c = newConvoy();
   if (!s) return c;
-  return { ...c, ...s, banked: (s.banked || []).slice(), known: { ...(s.known || {}) }, radiosUsed: (s.radiosUsed || []).slice(), said: { ...(s.said || {}) }, arrival: s.arrival ? { ...s.arrival } : null };
+  return { ...c, ...s, banked: (s.banked || []).slice(), known: { ...(s.known || {}) }, radiosUsed: (s.radiosUsed || []).slice(), tips: (s.tips || []).map((q) => ({ ...q })), said: { ...(s.said || {}) }, arrival: s.arrival ? { ...s.arrival } : null };
 }
 export function slotConvoy(slot) {
   const f = newSlotConvoy(), c = slot.convoy || {};
@@ -299,17 +299,7 @@ export function stowText(T, ids) {
   return ids.length === 1 ? `${partDef(T, ids[0]).name} sent down ${to}` : `${ids.length} parts sent down ${to}`;
 }
 export const readyText = (v) => `${VEHICLES[v].name.toUpperCase()} READY: +${VEHICLES[v].seats} SEATS`;
-// "Storage, floor 14": a room's name for a tag, short enough that the tag fits
-// the ON AIR strip (118 px at 1x with ", floor 100")
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const ROOM_TAG = {
-  'lab-corridor': 'Corridor', 'hotel-corridor': 'Corridor', 'secure-corridor': 'Corridor', 'security-desk': 'Security', 'security-office': 'Security', 'security-hq': 'Security',
-  'corner-office': 'Office', 'penthouse-kitchen': 'Kitchen', 'glass-walkway': 'Walkway', 'server-lasers': 'Servers', 'server-row': 'Servers', 'records-room': 'Records',
-  'fountain-court': 'Fountain', 'vending-nook': 'Vending', 'luggage-room': 'Luggage', 'restroom-crawlers': 'Restroom', 'elevator-bank': 'Elevators', 'loading-dock': 'Loading',
-  'vampire-vault': 'Vault', 'atrium-upper': 'Atrium', 'atrium-lower': 'Atrium', 'hidden-stash': 'Hidden room', 'hidden-armory': 'Hidden room', 'hidden-vent-stash': 'Hidden room',
-};
-export const roomTag = (tpl) => ROOM_TAG[tpl] || cap(String(tpl).replace(/^set-/, '').replace(/-/g, ' '));
-// A room in a sentence, for the board's status line and the radio tip's toast alike:
+// A room in a sentence, for the board's status line:
 // "the server room", "an office", "the elevator bank".
 const ROOM_PHRASE = {
   office: 'an office', storage: 'the storage room', breakroom: 'the break room', hallway: 'a hallway', conference: 'the conference room', restroom: 'the restroom',
@@ -326,7 +316,6 @@ const ROOM_PHRASE = {
 };
 export const roomPhrase = (tpl) => ROOM_PHRASE[tpl] || `the ${String(tpl).replace(/^set-/, '').replace(/-/g, ' ')}`;
 export const roomIn = (T, n, ri) => { const r = T.fd(n)?.rooms[ri]; return r ? roomPhrase(r.tpl) : 'a room'; };
-export const roomName = (T, n, ri) => { const r = T.fd(n)?.rooms[ri]; return r ? roomTag(r.tpl) : 'Room'; };
 // the last call's tag: "Bus: 1 part short" (the ambulance's drops a word to fit)
 export const shortTag = (v, n) => (v === 'amb' ? `Ambulance: ${n} short` : `${VEHICLES[v].tag}: ${n} ${n === 1 ? 'part' : 'parts'} short`);
 
@@ -362,29 +351,101 @@ export function needsText(T, v) {
 }
 
 // ---------------------------------------------------------------- reception spots
-// Tune in at a spot (its ring is done). A pointer to the nearest part that is
-// neither banked nor carried, in either direction by floor distance (ties go
-// to the lower floor), parts dropped or on a risen body included; its level
-// becomes at least 2. Nothing left to find: +3 supplies.
+// Tune in at a spot (its ring is done): a tip about the most useful thing the crew
+// doesn't already know (issue #22). leads() lists everything worth one: a survivor
+// to rescue, a key, a vehicle part, a rare or legendary weapon, a hidden room. Not
+// in it: anything in a room already seen, marked by an earlier tip or the sensors,
+// taken, opened or rescued (a thing a death left behind is in a room the box saw).
+// The nearest wins, each kind with a head start in floors by how much it's worth (the
+// few parts and keys ahead of survivors, who turn up every few floors; one at a relay
+// landing is on the way anyway), and a floor above counts double: the way is down.
+// Ties go to the lower floor. Weapons and hidden rooms only here or a few floors down:
+// nobody climbs back for one.
+export const HEAD_START = { part: 9, key: 9, survivor: 6, landing: 3, weapon: 0, hidden: 0 };
+export const EXTRA_REACH = 10;
+const worth = (q) => HEAD_START[q.landing ? 'landing' : q.what];
+const roomSeen = (T, n, ri) => (T.map[n] ? T.map[n].seen.has(ri) : (T.floors[n]?.seen || []).includes(ri));
+const tipped = (T, id) => cv(T).tips.some((q) => q.id === id);
+export function leads(T) {
+  const out = [];
+  for (let n = 1; n <= T.height; n++) {
+    const fd = T.fd(n), d = T.floors[n], m = T.map[n];
+    const intel = (m && m.intel) || (d && d.intel) || {}, known = m && m.known ? m.known : new Set(d?.known || []);
+    const gone = new Set([...(d?.loot || []), ...(d?.switches || []), ...(d?.rescued || [])]);
+    const add = (what, id, room, x, more = {}) => { if (!gone.has(id) && !tipped(T, id) && !roomSeen(T, n, room)) out.push({ what, id, n, room, x, ...more }); };
+    if (!intel.survivors) for (const v of fd.survivors) add('survivor', v.id, v.room, v.x, { landing: v.why === 'landing' });
+    for (const q of fd.items) if (q.kind === 'key') add('key', q.id, q.room, q.x, { type: q.type });
+    for (const s of fd.arsenal || []) {
+      const tier = ARSENAL[s.type].tier;
+      if (tier !== 'rare' && tier !== 'legendary') continue;
+      const q = s.where === 'locker' ? fd.lockers.find((o) => o.id === s.ref) : fd.items.find((o) => o.id === s.ref); // (not a hand-over's or a lockdown's reward: there's nothing lying there)
+      if (q) add('weapon', q.id, q.room, q.x, { type: s.type });
+    }
+    const told = (ri) => cv(T).tips.some((q) => q.n === n && q.room === ri) || genParts(T).some((p) => p.n === n && p.room === ri && levelOf(T, p.id) >= 2); // (a tip to what's in it gave the room away)
+    for (const r of fd.rooms) if (r.hidden && !known.has(r.i) && !told(r.i)) add('hidden', `${n}-hidden${r.i}`, r.i, (r.x0 + r.x1) / 2);
+  }
+  for (const p of genParts(T)) {
+    const w = whereIs(T, p.id);
+    if (levelOf(T, p.id) < 2 && w.at === 'spot' && !roomSeen(T, w.n, w.room)) out.push({ what: 'part', id: p.id, n: w.n, room: w.room, x: w.x, type: p.type });
+  }
+  return out;
+}
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const rooms = (k) => `${COUNT[k] || k} room${k === 1 ? '' : 's'}`;
+// The way to a tip's room: counted from the stairs you come in by (for a floor above,
+// its stairs down), or from the radio itself on this floor.
+export function wayTo(T, q, from) {
+  const fd = T.fd(q.n), r = fd.rooms[q.room], at = (x) => fd.rooms.findIndex((o) => x >= o.x0 && x < o.x1);
+  if (r.hidden) return `${q.what === 'hidden' ? '' : 'in a hidden room '}at the far ${r.i === 0 ? 'left' : 'right'} end`;
+  if (q.landing) return 'at the relay landing';
+  if (q.n === from.n) { const k = q.room - from.room; return `${rooms(Math.abs(k))} to the ${k < 0 ? 'left' : 'right'}`; }
+  const up = q.n < from.n, k = q.room - at(up ? fd.downX : fd.arrivalX), stairs = up ? 'the stairs down' : 'the stairs';
+  return k === 0 ? `by ${stairs}` : `${rooms(Math.abs(k))} ${k < 0 ? 'left' : 'right'} of ${stairs}`;
+}
+// the prize, first and plain: "Survivor trapped", "Vault key", "Fan belt for the ice-cream van"
+function prize(q) {
+  if (q.what === 'survivor') return q.landing ? 'Survivor waiting' : 'Survivor trapped';
+  if (q.what === 'key') return q.type === 'keycard' ? 'Keycard' : 'Vault key';
+  if (q.what === 'part') return `${PARTS[q.type].name} for the ${VEHICLES[PARTS[q.type].vehicle].lower}`;
+  if (q.what === 'weapon') return `${ARSENAL[q.type].tier === 'rare' ? 'Rare' : 'Legendary'} weapon (${ARSENAL[q.type].short})`;
+  return 'Hidden room';
+}
+// the caption's tag: "Survivor: floor 14"
+export const tipTag = (q) => `${{ survivor: 'Survivor', key: q.type === 'keycard' ? 'Keycard' : 'Vault key', part: q.what === 'part' ? PARTS[q.type].tag : '', weapon: 'Weapon', hidden: 'Hidden room' }[q.what]}: floor ${q.n}`;
+// "Survivor trapped on floor 14, two rooms left of the stairs"
+export const tipText = (T, q, from) => `${prize(q)} on ${q.n === from.n ? 'this floor' : `floor ${q.n}`}, ${wayTo(T, q, from)}`;
+export function bestLead(T, from) {
+  const cost = (q) => (q.n < from.n ? 2 * (from.n - q.n) : q.n - from.n) - worth(q);
+  let best = null;
+  for (const q of leads(T)) {
+    if (q.n === from.n && q.room === from.room) continue; // never the radio's own room
+    if ((q.what === 'weapon' || q.what === 'hidden') && (q.n < from.n || q.n > from.n + EXTRA_REACH)) continue;
+    const c = cost(q);
+    if (!best || c < best.c || (c === best.c && (q.n > best.q.n || (q.n === best.q.n && worth(q) > worth(best.q))))) best = { q, c };
+  }
+  return best && best.q;
+}
+// Tune in. The tip goes on the map (a part: its level becomes 2; anything else: T.convoy.tips,
+// tipsOnMap). Nothing worth one: +3 supplies, and Kilowatt's "that's every last piece" only
+// when it is.
 export function tuneIn(T, radioId, n) {
   const c = cv(T);
   if (c.radiosUsed.includes(radioId)) return null;
   c.radiosUsed.push(radioId);
-  let best = null;
-  for (const p of genParts(T)) {
-    const w = whereIs(T, p.id);
-    if (w.at === 'banked' || w.at === 'carried') continue;
-    const d = Math.abs(w.n - n);
-    if (!best || d < best.d || (d === best.d && w.n > best.w.n)) best = { p, w, d };
-  }
-  if (!best) {
+  const from = { n, room: genRadios(T).find((q) => q.id === radioId)?.room ?? -1 };
+  const q = bestLead(T, from);
+  if (!q) {
     if (T.out) T.out.supplies += RADIO_PAY;
-    return { kind: 'found', pay: RADIO_PAY, line: c.revealed ? vary(T, 'found', 2) : null, tag: 'All found' };
+    const all = genParts(T).every((p) => ['banked', 'carried'].includes(whereIs(T, p.id).at));
+    return { kind: 'found', pay: RADIO_PAY, all, line: c.revealed && all ? vary(T, 'found', 2) : null, tag: 'All found' };
   }
-  learn(T, best.p.id, 2);
-  // the toast: "Radio tip: fan belt, the storage room, floor 18, on the map"
-  return { kind: 'tip', part: best.p.id, n: best.w.n, room: best.w.room, at: best.w.at, line: c.revealed ? vary(T, 'tip', 2) : null, tag: `${roomName(T, best.w.n, best.w.room)}, floor ${best.w.n}`, text: `${PARTS[best.p.type].name.toLowerCase()}, ${roomIn(T, best.w.n, best.w.room)}, floor ${best.w.n}` };
+  if (q.what === 'part') learn(T, q.id, 2);
+  else c.tips.push({ what: q.what, id: q.id, n: q.n, room: q.room });
+  return { kind: 'tip', what: q.what, id: q.id, ...(q.what === 'part' ? { part: q.id } : {}), n: q.n, room: q.room, line: c.revealed ? vary(T, 'tip', 2) : null, tag: tipTag(q), text: tipText(T, q, from) };
 }
+// The tips still to follow up on floor n, for the map: from the moment their room is seen, the map
+// shows what's in it as usual.
+export const tipsOnMap = (T, n) => ((T.convoy && T.convoy.tips) || []).filter((q) => q.n === n && !roomSeen(T, n, q.room) && !(T.floors[n]?.rescued || []).includes(q.id));
 
 // ---------------------------------------------------------------- Kilowatt on the air
 // The subtitle is the recording, word for word (GAME_DESIGN.md "Voice: Kilowatt").

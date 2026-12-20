@@ -329,7 +329,7 @@ for (const n of [6, 8, 11]) {
   const where = (TT) => JSON.stringify(TT.gen.parts.map((p) => CV.whereIs(TT, p.id)));
   const w0 = JSON.parse(where(G)).map((w) => w.at).join();
   check(w0 === 'banked,risen,dropped,carried,spot', `one part in each place (${w0})`);
-  check(CV.levelOf(G, p1) === 3 && CV.levelOf(G, p2) === 3 && CV.levelOf(G, tip.part) >= 2, 'knowledge levels set by the deaths and the radio');
+  check(CV.levelOf(G, p1) === 3 && CV.levelOf(G, p2) === 3 && (tip.part ? CV.levelOf(G, tip.part) >= 2 : G.tipsOnMap(tip.n).some((q) => q.id === tip.id)), 'knowledge levels set by the deaths and the radio');
   const cvs = G.convoy;
   check(cvs.revealed && cvs.boardShown && cvs.lastCall && cvs.lastLine && cvs.radiosUsed.length === 1, `Kilowatt's flags are set (${JSON.stringify({ r: cvs.revealed, b: cvs.boardShown, l: cvs.lastCall, ll: cvs.lastLine })})`);
   const v1 = JSON.stringify(G.serialise()), j1 = JSON.parse(v1);
@@ -451,6 +451,22 @@ console.log(`save is ${JSON.stringify(s1).length} bytes; delta fields covered: $
     check(Tn.gen.floors.every((fd) => !fd || new Set(fd.arsenal.map((q) => q.type)).size === fd.arsenal.length), `seed ${save.seed}: a new tower has no repeat on a floor`);
     Tn.gen.floors.forEach((fd, n) => fd && fd.arsenal.forEach((q, k) => { if (q.type !== To.gen.floors[n].arsenal[k].type) changed++; }));
   }
+  // issue #22: those saves know nothing of tips (and one had a part tipped the old way): they load with none, what was
+  // on the map stays, their unused radios give the new ones, and the saves go on round-tripping
+  let tuned = 0;
+  for (const { save } of fx.saves) {
+    const s0 = JSON.parse(JSON.stringify(save));
+    check(s0.parts === 1 && !('tips' in s0.convoy), 'the fixture save is from before the radio tips changed');
+    const To = Tower.restore(s0, templates, handFloors), [r0, r1] = To.gen.radios, p = To.gen.parts.find((q) => CV.levelOf(To, q.id) === 0);
+    s0.convoy.radiosUsed = [r0.id]; if (p) s0.convoy.known[p.id] = 2;
+    const Tt = Tower.restore(s0, templates, handFloors);
+    check(Array.isArray(Tt.convoy.tips) && !Tt.convoy.tips.length && CV.tuneIn(Tt, r0.id, r0.n) === null && (!p || Tt.partsOnMap(p.n).some((q) => q.id === p.id)), `seed ${save.seed}: no tips, the used radio stays used, the old tip's part stays on the map`);
+    const tip = CV.tuneIn(Tt, r1.id, r1.n); tuned++;
+    check(tip && tip.kind === 'tip' && tip.id !== (p && p.id), `seed ${save.seed}: the next radio gives a new tip (${tip && tip.text})`);
+    const b1 = JSON.stringify(Tt.serialise()), b2 = JSON.stringify(Tower.restore(JSON.parse(b1), templates, handFloors).serialise());
+    check(b1 === b2, `seed ${save.seed}: round-trips with the tip`);
+  }
+  console.log(`issue #22: ${tuned} saves from before the new radio tips load, keep what was on the map, and their next radio gives one`);
   // a dropped weapon is the survivor's own: it stays, and the bonus roll steers round it and round a body's
   let rolled = 0;
   for (let seed = 1; seed <= 60 && rolled < 12; seed++) {
