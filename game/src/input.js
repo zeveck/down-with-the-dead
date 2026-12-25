@@ -188,6 +188,8 @@ let scriptHeld = null;
 function rawHeld(a) { if (scriptHeld) return scriptHeld.has(a); return !!(src.key[a] || src.touch[a] || src.pad[a]); }
 function mark(type) {
   input.last = type;
+  // a key or a controller puts the touch buttons and layouts away; a touch brings them back
+  if (type !== 'touch' && input.touchSeen) { input.touchSeen = false; src.touch = {}; document.body.classList.remove('touch'); }
   input.onAnyInput?.(type);
 }
 
@@ -234,7 +236,9 @@ function init({ touchRoot }) {
 // ---------------------------------------------------------------- touch
 function initTouch(root) {
   const show = () => { if (!input.touchSeen) { input.touchSeen = true; document.body.classList.add('touch'); } };
-  if (matchMedia('(pointer: coarse)').matches) show();
+  // an arcade page that opened the game says what it was picked with in the frame's name
+  // (and a Windows computer starts without them, whatever its browser says about touch)
+  if (matchMedia('(pointer: coarse)').matches && !/Windows NT/.test(navigator.userAgent) && !/^arcade:(gamepad|keyboard|mouse)$/.test(window.name)) show();
   addEventListener('touchstart', () => { if (reportOpen()) return; show(); mark('touch'); }, { passive: true });
   const zone = root.querySelector('#stick-zone');
   const ring = root.querySelector('#stick-ring');

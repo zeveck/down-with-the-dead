@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Windows is a computer, whatever its browser says about touch (Chrome there can claim a touchscreen that isn't there, and no mouse): the style rules for phones skip html.pc -->
+<script>if (/Windows NT/.test(navigator.userAgent)) document.documentElement.classList.add('pc');</script>
 <script>
 // load-retry.js: when the host refuses a file. GitHub Pages (and other hosts) now and then answer a request
 // with an error (a 503, mostly just after an update, about 1 file in 100), and a game that loads many files
@@ -228,7 +230,7 @@
   #turn { flex-direction: column; gap: 14px; z-index: 50; }
   #turn span { text-wrap: balance; max-width: 16em; line-height: 1.5; }
   #turn img { width: 96px; height: 96px; image-rendering: pixelated; }
-  @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+  @media (orientation: portrait) and (pointer: coarse) { html:not(.pc) #turn { display: flex; } }
   /* shown from the first byte until the game's own loading bar takes over (slow networks) */
   /* the first paint: the canvas loader's own layout, placed by the script below in game pixels (--k css px each),
      so the hand-over is seamless: the same pixel font, title, empty bar and "Loading 0%" in the same spots */

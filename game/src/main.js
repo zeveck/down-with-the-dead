@@ -377,7 +377,7 @@ function boot() {
   }
   // turning the phone upright covers the game ("Turn your phone sideways"): pause it
   const upright = matchMedia('(orientation: portrait) and (pointer: coarse)');
-  const onTurn = () => { if (upright.matches && app.screen?.name === 'play') app.pause(); };
+  const onTurn = () => { if (upright.matches && !/Windows NT/.test(navigator.userAgent) && app.screen?.name === 'play') app.pause(); };
   upright.addEventListener?.('change', onTurn);
   addEventListener('resize', onTurn);
   document.addEventListener('visibilitychange', () => { if (document.hidden && app.screen?.name === 'play') app.pause(); });
