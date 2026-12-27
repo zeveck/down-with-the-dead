@@ -159,7 +159,8 @@ The tower is split into **five zones**, each a fixed share of its height (5 floo
 
 A closed door shows the room behind it dimmed: you see the layout (walls, platforms, furniture) but not who's in it or what's lying around.
 
-- **Listen (crouch at a closed door, 1 s):** muffled groans and a toast: "Groans: 3, 1 awake" (or "Quiet"). The count goes on the map as a number on that door, at every sensor level, and is sent home like anything else the box records.
+- **Listen (crouch at a closed door, 1 s):** muffled groans and a toast: "Groans: 3, 1 awake" (or "Quiet"). The count goes on the map as a number on that door, at every sensor level, and is sent home like anything else the box records. **Outlines (issue #25):** as the listen lands, a pulse runs through the dark room from the door and leaves each zombie's outline where it was heard, in its own shape and pose: red awake, cyan asleep. They stay put and are gone in about 2.4 s; for a fresh look, listen again. The Mk II sensor is still worth buying: it shows the rooms on both sides at once, moving, without stopping to crouch, and puts them on the map (with it, the outlines keep to their zombies). Quiet: the pulse alone. A listen wakes nothing (tools/listen-check.mjs).
+- **Through an open doorway (issue #25):** an open door folds back to its frame and the rooms show through it, and through an open vault door or a broken wall. If the room beyond is dark, its zombies show from next door in cool greys, moving, with no "Zzz", "!" or loot. That happens where a doorway has no door left to shut: one kicked in earlier onto a room that has since refilled, and arches.
 - **Quiet open, the peek (Use):** a 0.6 s creak while the door swings ajar; you can't shoot during it. The whole room is revealed (and recorded). While you stay in the doorway, sleepers stay asleep and facing-away zombies don't turn; you're noticed when you step through, when you shoot unsilenced, or by an awake zombie facing the door (it acts after 0.5 s). Back away and the room stays revealed.
 - **Kick:** 0.25 s. The door flies off. Everything within 48 px of the doorway is stunned for 1 s (stars over its head) and takes double damage while stunned. The noise wakes this room and the rooms on either side.
 - **Sleepers:** each zombie in an unopened room is asleep ("Zzz" over it) with a chance of 50% in zone 1, 40%, 30%, 25%, 20% in zone 5. Awake ones face away half the time.
@@ -861,7 +862,7 @@ Nice:
 - Blood decals on walls (cartoonish, dark red, no gory close-ups).
 - A slow-motion beat when the last zombie in a room dies.
 - Squash and stretch on landing.
-- With Mk II sensors, zombie silhouettes moving behind dimmed room glass (a hint, not a reveal).
+- With Mk II sensors, zombies as flat slate-blue shapes moving in the dimmed rooms next door, slumped if they sleep (a hint, not a reveal; light enough to see against every zone's walls, issue #25).
 
 ## Art direction
 

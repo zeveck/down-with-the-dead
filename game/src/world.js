@@ -5,9 +5,9 @@
 // slump, stun stars). Cosmetic wobble reads only the clock, never gameplay
 // random streams.
 import { ROOM_H, SLAB, DOOR_TOP, DUCT_H, FLOOR_W, WALL_W, HERO_H, RUN } from './consts.js';
-import { ctx2d, rect, frame, text, textWidth, ring, img, PAL, view, FLOOR_Y, sx } from './render.js';
+import { ctx2d, rect, frame, text, textWidth, ring, img, PAL, view, FLOOR_Y, sx, drawInto } from './render.js';
 import { tile, item, bg, im } from './assets.js';
-import { drawFrame, anim, frameAt, charDef, zombieSprite, handPoint } from './sprites.js';
+import { drawFrame, sheetOf, anim, frameAt, charDef, zombieSprite, handPoint } from './sprites.js';
 import { HEAVY } from './crew.js';
 import { artOf, drawHeld, drawSwing, drawPickup, zombieOverlay, zombieLook } from './arsenalart.js';
 import { ARSENAL, TIER_COLOUR } from './arsenal.js';
@@ -542,20 +542,92 @@ export function drawFloor(floor, cam, fx, opts = {}) {
     }
   }
   // Mk II sensors: zombie silhouettes moving behind the dimmed rooms next door
+  const into = floor.seenInto().filter((i) => floor.rooms[i].fade <= 0.02); // (seen plainly enough through an open door)
   if (floor.map.peek) for (const zb of floor.zombies) {
     const ri = floor.roomAt(zb.x), r = floor.rooms[ri];
-    if (r.fade > 0.02 || !floor.map.peek.has(ri) || zb.vent !== null || !vis(zb.x - 20, zb.x + 20)) continue;
+    if (r.fade > 0.02 || !floor.map.peek.has(ri) || into.includes(ri) || zb.vent !== null || !vis(zb.x - 20, zb.x + 20)) continue;
     if (zb.ceiling) continue;
     // lab coats glow faintly in the dark (Tall and up)
     if (zb.variant === 'lab' && floor.H >= 50) { const g = ctx2d(); g.globalAlpha = 0.18 + 0.08 * Math.sin(t * 3 + zb.x); rect(sx(zb.x, cam) - 7, oy + Math.round(zb.y) - 26, 14, 26, '#9af06a'); g.globalAlpha = 1; }
-    drawFrame(zombieSprite(zb), 'idle', 0, sx(zb.x, cam), oy + Math.round(zb.y), zb.face, { variant: 'dark', alpha: 0.55 });
+    drawShade(zb, zb.x, zb.y, cam, oy, t, 'sensed', 0.34);
   }
+  drawBeyond(floor, into, cam, oy, vis, t);
   // walls between rooms, doors behind their frames
   drawDoors(floor, fd, cam, oy, vis);
   drawDuctEnds(fd, cam, oy, vis);
   for (const d of floor.drums) if (atDoor(d) && litAt(d.x) && vis(d.x - 70, d.x + 70)) drawDrum(d);
   drawOverDoors(floor, fd, cam, oy, vis, t);
   drawFoundWeapons(floor, cam, oy, vis, litAt, t);
+}
+
+// A zombie in a dark room, drawn plainly in one of the sheet's tinted copies:
+// slumped if it sleeps, walking if it moves, with none of a lit one's trimmings.
+function drawShade(z, x, y, cam, oy, t, variant, alpha, s = z) {
+  const id = zombieSprite(z), hsh = zh(z.id), o = { variant, alpha };
+  if (z.ceiling) { // the Specimen hangs from the ceiling: its picture starts at the top of the room
+    const an = anim(id, 'idle'), sheet = sheetOf(id, variant), g = ctx2d();
+    if (!an || !sheet) return;
+    const [fx, fy, fw, fh] = an.frames[frameAt(an, t)];
+    g.save(); g.globalAlpha = alpha; g.translate(sx(x, cam), oy); g.scale(s.face < 0 ? -1 : 1, 1); g.drawImage(sheet, fx, fy, fw, fh, -an.anchorX, 0, fw, fh); g.restore();
+    return;
+  }
+  let a = 'idle', fi = 0;
+  if (s.asleep) { o.sy = 0.78 + (Math.floor(t * 0.8 + (hsh % 7) / 7) % 2) * 0.03; o.rot = 0.22; o.sx = 1.05; }
+  else if (Math.abs(s.vx) > 3) {
+    a = charDef(id)?.animations?.walk ? 'walk' : 'run';
+    fi = frameAt(anim(id, a), t * Math.min(2.2, Math.abs(s.vx) / 25) + (hsh % 13) / 13);
+  }
+  drawFrame(id, a, fi, sx(x, cam), oy + Math.round(y), s.face, o);
+}
+
+// One heard zombie: a 1 px outline round a dark body, traced after the pose is
+// tilted and squashed (so a sleeper's line has no gaps), then faded as a whole.
+const HEARD_W = 176, HEARD_H = 128;
+let heardC = null;
+export function drawHeard(z, s, X, Y, t, alpha) {
+  if (!heardC) { heardC = document.createElement('canvas'); heardC.width = HEARD_W; heardC.height = HEARD_H; heardC.getContext('2d').imageSmoothingEnabled = false; }
+  const c = heardC.getContext('2d'), cx = HEARD_W / 2, top = z.ceiling ? 4 : 0, fy = z.ceiling ? 0 : HEARD_H - 8, no = { x: 0 };
+  c.clearRect(0, 0, HEARD_W, HEARD_H);
+  drawInto(c, () => {
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawShade(z, cx + dx, fy, no, top + dy, t, s.asleep ? 'heard-asleep' : 'heard-awake', 1, s);
+    c.globalCompositeOperation = 'destination-out'; drawShade(z, cx, fy, no, top, t, 'dark', 1, s);
+    c.globalCompositeOperation = 'source-over'; drawShade(z, cx, fy, no, top, t, 'dark', 0.6, s);
+  });
+  img(heardC, X - cx, Y - fy - top, { alpha }); // (Y: its feet; for the one on the ceiling, the ceiling)
+}
+
+// Issue #25: who's in the dark room next door.
+// Through an open door: them, in greys. After a listen: a pulse runs through
+// the room from the door and leaves each one's outline where it was heard, red
+// awake and cyan asleep, gone about 2 seconds later. (With Mk II sensors, which
+// show them moving anyway, the outline keeps to its zombie.)
+export const ECHO_T = 2.4;
+const ECHO_V = 620; // the pulse, px a second
+function drawBeyond(floor, into, cam, oy, vis, t) {
+  const dark = (i) => floor.rooms[i].fade <= 0.02;
+  if (into.length) for (const z of floor.zombies) {
+    if (z.vent !== null || !vis(z.x - 20, z.x + 20) || !into.includes(floor.roomAt(z.x))) continue;
+    drawShade(z, z.x, z.y, cam, oy, t, 'grey', 0.8);
+  }
+  const e = floor.echo;
+  if (!e) return;
+  const age = t - e.at;
+  if (age < 0 || age > ECHO_T || !dark(e.room)) return;
+  const r = floor.fd.rooms[e.room], dir = e.from <= r.x0 + 1 ? 1 : -1, far = age * ECHO_V;
+  const g = ctx2d();
+  if (far < r.w + 40 && !hiddenShut(floor, r)) {
+    g.save(); g.beginPath(); g.rect(sx(r.x0, cam), oy, r.w, ROOM_H); g.clip();
+    for (let k = 0; k < 4; k++) rect(sx(e.from + dir * (far - k * 9), cam), oy, 2, ROOM_H, `rgba(92,225,255,${(0.4 - k * 0.09).toFixed(2)})`);
+    g.restore();
+  }
+  const live = floor.map.peek?.has(e.room);
+  for (const w of e.who) {
+    const s = live && floor.zombies.includes(w.z) ? w.z : w;
+    if (!vis(s.x - 20, s.x + 20)) continue;
+    const since = age - Math.abs(w.x - e.from) / ECHO_V;
+    if (since < 0) continue;
+    drawHeard(w.z, s, sx(s.x, cam), w.z.ceiling ? oy : oy + Math.round(s.y), s === w ? e.at : t, Math.min(1, (ECHO_T - age) / 0.9));
+  }
 }
 
 // Found weapons (request 83): never hidden. Drawn after the doors and walls,
@@ -780,6 +852,27 @@ export function drawBulkhead(X, yTop, yBot, shut, t, jx = 0) {
   rect(x0 - 3, yBot - 1, w + 6, 1, 'rgba(0,0,0,0.55)'); // where it meets the floor
 }
 
+// The open vault door's picture with the dark in the middle of its ring cut out,
+// so the rooms show through it like any open door (issue #25).
+let holedC = null;
+function holed(i) {
+  if (holedC) return holedC;
+  const c = document.createElement('canvas'), w = (c.width = i.width), h = (c.height = i.height), g = c.getContext('2d');
+  g.drawImage(i, 0, 0);
+  const d = g.getImageData(0, 0, w, h), px = d.data, at = (k) => px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2], mid = Math.floor(h / 2) * w + Math.floor(w / 2) - 1, dark = at(mid), todo = [mid];
+  while (todo.length) {
+    const k = todo.pop();
+    if (px[k * 4 + 3] === 0 || at(k) !== dark) continue;
+    px[k * 4 + 3] = 0;
+    if (k % w) todo.push(k - 1);
+    if (k % w < w - 1) todo.push(k + 1);
+    if (k >= w) todo.push(k - w);
+    if (k < w * (h - 1)) todo.push(k + w);
+  }
+  g.putImageData(d, 0, 0);
+  return (holedC = c);
+}
+
 // Doors that aren't ordinary: lockdown shutters (trap rooms, a sealed siege),
 // the vault door. Drawn over the frame like a shutter.
 function drawOverDoors(floor, fd, cam, oy, vis, t) {
@@ -788,7 +881,7 @@ function drawOverDoors(floor, fd, cam, oy, vis, t) {
     const X = sx(d.x, cam);
     if (d.kind === 'vault') {
       const it = item(d.state === 'closed' ? 'common/vault-door' : 'common/vault-door-open');
-      if (it?.img) img(it.img, X - it.anchor[0], oy + ROOM_H - it.anchor[1]);
+      if (it?.img) img(d.state === 'closed' ? it.img : holed(it.img), X - it.anchor[0], oy + ROOM_H - it.anchor[1]);
       continue;
     }
     if (d.kind === 'lockdown' || d.sealed) {
@@ -837,23 +930,40 @@ function drawDoors(floor, fd, cam, oy, vis) {
     if (!vis(d.x - 20, d.x + 20)) continue;
     const X = sx(d.x, cam);
     const top = d.kind === 'arch' ? DOOR_TOP - 12 : DOOR_TOP;
-    // the wall column (full height behind a door; above the opening for an arch)
-    if (st?.img) img(st.img, X - WALL_W / 2, oy, { sw: WALL_W, sh: d.kind === 'arch' ? top : ROOM_H });
-    else rect(X - WALL_W / 2, oy, WALL_W, d.kind === 'arch' ? top : ROOM_H, '#141826');
-    if (d.kind === 'arch') { rect(X - WALL_W / 2 - 1, oy + top - 2, WALL_W + 2, 2, '#4a3a38'); continue; }
-    if (d.kind === 'cracked') { drawCracked(d, X, oy, floor); continue; }
     const op = fr?.opening || { x: 9, y: 8, w: 17, h: 34 };
     const fx = X - (fr ? fr.anchor[0] : 17), fy = oy + ROOM_H - (fr ? fr.anchor[1] : 42);
-    // the opening: a dark passage when open
-    rect(fx + op.x, fy + op.y, op.w, op.h, '#07090f');
+    // an open doorway is a real opening: the rooms show through it (issue #25)
+    const swung = d.state === 'open' ? 1 : d.state === 'ajar' ? Math.min(1, floor.hero.stateT / 0.6) : 0;
+    const through = d.kind !== 'arch' && (d.state === 'kicked' || swung >= 0.35);
+    // the wall column (full height behind a door; above the opening for an arch)
+    const colH = d.kind === 'arch' ? top : !through ? ROOM_H : d.kind === 'cracked' ? ROOM_H - 36 : d.kind === 'vault' ? ROOM_H - 38 : fy + op.y - oy;
+    if (st?.img) img(st.img, X - WALL_W / 2, oy, { sw: WALL_W, sh: colH });
+    else rect(X - WALL_W / 2, oy, WALL_W, colH, '#141826');
+    if (d.kind === 'arch') { rect(X - WALL_W / 2 - 1, oy + top - 2, WALL_W + 2, 2, '#4a3a38'); continue; }
+    if (d.kind === 'cracked') { drawCracked(d, X, oy, floor); continue; }
+    if (d.kind === 'vault' && through) continue; // (its own round door, drawn over: drawOverDoors)
+    // shut (or just starting to swing): the dark behind the panel. Open: the
+    // rooms themselves, with a little shade under the lintel and by the jambs
+    if (!through) rect(fx + op.x, fy + op.y, op.w, op.h, '#07090f');
+    else {
+      rect(fx + op.x, fy + op.y, op.w, 2, 'rgba(5,7,12,0.55)');
+      rect(fx + op.x, fy + op.y + 2, 1, op.h - 2, 'rgba(5,7,12,0.45)'); rect(fx + op.x + op.w - 1, fy + op.y + 2, 1, op.h - 2, 'rgba(5,7,12,0.45)');
+    }
     const ox = fx + op.x + op.w / 2, oyb = fy + op.y + op.h;
     if (d.state === 'closed') {
       if (dImg?.img) img(dImg.img, Math.round(ox - dImg.anchor[0]), oyb - dImg.anchor[1]);
     } else if (d.state === 'ajar' || d.state === 'open') {
       // swings open: the ajar sprite slides in as the creak plays
-      const k = d.state === 'open' ? 1 : Math.min(1, floor.hero.stateT / 0.6);
-      if (k < 0.35 && dImg?.img) img(dImg.img, Math.round(ox - dImg.anchor[0]), oyb - dImg.anchor[1]);
-      else if (ajar?.img) img(ajar.img, Math.round(ox - ajar.anchor[0]), oyb - ajar.anchor[1], { flip: floor.hero.x > d.x });
+      if (d.state === 'ajar') d.hinge = floor.hero.x > d.x; // it keeps the side it swung to
+      if (!through && dImg?.img) img(dImg.img, Math.round(ox - dImg.anchor[0]), oyb - dImg.anchor[1]);
+      else if (ajar?.img && d.state === 'ajar') { img(ajar.img, Math.round(ox - ajar.anchor[0]), oyb - ajar.anchor[1], { flip: d.hinge }); d.leaf = 14; }
+      else if (ajar?.img) {
+        // open: the panel folds back to the frame, so the doorway is clear
+        const w = (d.leaf = Math.max(4, (d.leaf ?? 4) - 1)), g = ctx2d(), h = ajar.img.height, y = oyb - ajar.anchor[1];
+        g.save(); g.translate(d.hinge ? fx + op.x + op.w : fx + op.x, y); if (d.hinge) g.scale(-1, 1);
+        g.drawImage(ajar.img, 2, 0, 14, h, 0, 0, w, h); g.restore();
+        rect(d.hinge ? fx + op.x + op.w - w - 1 : fx + op.x + w, fy + op.y + 2, 1, op.h - 2, 'rgba(5,7,12,0.6)');
+      }
     }
     if (fr?.img) img(fr.img, fx, fy);
     // listen count recorded on the door
@@ -883,14 +993,12 @@ function drawCracked(d, X, oy, floor) {
     if (known && Math.floor(floor.t * 2) % 2) rect(X - 1, F - 42, 3, 3, PAL.yellow);
     return;
   }
-  // the hole: dark with ragged edges, rubble heaped at its foot
-  const g = ctx2d();
-  rect(X - 7, F - 34, 14, 34, '#07090f');
+  // the hole, ragged at its edges with rubble heaped at its foot: the rooms show through it (issue #25)
+  rect(X - 6, F - 34, 12, 2, 'rgba(5,7,12,0.55)');
   for (let y = F - 36; y < F; y += 3) { const j = ((y * 7) % 5) - 2; rect(X - 8 + (j > 0 ? 1 : 0), y, 2, 3, '#2a2420'); rect(X + 6 - (j < 0 ? 1 : 0), y, 2, 3, '#2a2420'); }
   rect(X - 6, F - 37, 12, 3, '#2a2420');
   for (const [dx, w, h] of [[-12, 6, 3], [-6, 5, 4], [0, 7, 5], [6, 5, 3], [10, 4, 2]]) rect(X + dx, F - h, w, h, '#6a6258');
   for (const [dx, h] of [[-10, 2], [-3, 3], [4, 4], [9, 1]]) rect(X + dx, F - h - 1, 2, 1, '#9a9286');
-  void g;
 }
 
 // Breach holes blown through the floor above show in this floor's ceiling:

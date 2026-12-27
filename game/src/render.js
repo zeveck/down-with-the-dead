@@ -31,6 +31,8 @@ export function initCanvas(el) {
   return g;
 }
 export const ctx2d = () => g;
+// run fn with every drawing call going to another canvas's context
+export function drawInto(ctx, fn) { const was = g; g = ctx; try { fn(); } finally { g = was; } }
 
 // Scaling: in device pixels. The largest whole-number scale for 270 rows;
 // if that fills < 85% of the height, the exact fractional scale instead.

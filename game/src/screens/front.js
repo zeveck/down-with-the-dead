@@ -6,7 +6,7 @@ import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, 
 import { controls, keyLabel, currentPreset } from '../input.js';
 import { bg, ui as uiArt, item, tile } from '../assets.js';
 import { drawFrame, portrait, anim, frameAt, faceCrop } from '../sprites.js';
-import { drawHeroPose } from '../world.js';
+import { drawHeroPose, drawHeard } from '../world.js';
 import { audio } from '../audio.js';
 import { prefs, saveSettings, HKEY, hintsOn, setHints, RESTOCK_LABEL } from '../settings.js';
 import { RESTOCKS } from '../respawn.js';
@@ -391,7 +391,7 @@ export class HowToScreen {
     rect(x + 4, y + 4, w - 8, fy - y - 4, '#3a2a22');
     rect(x + 4, fy, w - 8, 3, '#1a1210');
     const door = item('common/door')?.img, ajar = item('common/door-ajar')?.img;
-    const dx = x + w / 2 + 6;
+    const dx = x + w / 2 + (i === 0 ? -9 : 6); // (Listen keeps room for who's heard)
     const touch = input.family() === 'touch';
     const cap = [
       ['LISTEN', touch ? 'Stick down: listen' : 'Hold {down}: listen'],
@@ -406,7 +406,12 @@ export class HowToScreen {
       drawFrame('deuce', 'crouch-shoot', 0, dx - 16, fy, 1);
       const k = (t % 2) / 1.2;
       ring(dx - 1, fy - 26, 6, PAL.cyan, Math.min(1, k), 2);
-      if (k >= 1) text('Groans: 2', x + w - 7, y + 9, PAL.cyan, 'right');
+      if (k >= 1) { // the outlines a listen leaves: red awake, cyan asleep
+        const a = Math.min(1, (1.667 - k) / 0.25);
+        drawHeard({ type: 'shambler', id: 1 }, { asleep: true, face: -1, vx: 0 }, dx + 21, fy, 0, a);
+        drawHeard({ type: 'shambler', id: 2 }, { asleep: false, face: -1, vx: 0 }, dx + 41, fy, 0, a);
+        text('Red: awake', x + w - 7, y + 9, '#ff6a5a', 'right');
+      }
     } else if (i === 1) { // the door creaks ajar, a cone of light
       const k = (t % 2.4) / 2.4;
       if (k < 0.4) { if (door) img(door, dx - 11, fy - 36); } else if (ajar) img(ajar, dx - 11, fy - 39);

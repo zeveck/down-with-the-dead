@@ -1249,9 +1249,24 @@ export class Floor {
       this.map.heard[d.id] = [inRoom.length, awake];
       const rs = this.d.respawn;
       if (rs && rs.on && rs.life === this.ctx.lifeNo) { rs.heard ||= {}; rs.heard[room] = inRoom.filter((z) => z.rsOf && !z.asleep).length; }
+      // where each was when you heard it: outlines that fade (drawEcho, issue #25)
+      this.echo = { room, from: d.x, at: this.t, who: inRoom.map((z) => ({ z, x: z.x, y: z.y, face: z.face, asleep: z.asleep, vx: z.vx })) };
       this.toast(inRoom.length ? `Groans: ${inRoom.length}, ${awake} awake` : 'Quiet', 'listen');
       this.emit({ t: 'listenDone', count: inRoom.length, awake });
     }
+  }
+  // The dark rooms you can see into from where you stand: next door, through a
+  // door that's open (or kicked in, or an arch). Mostly rooms that filled up
+  // again behind a door kicked in earlier (issue #25).
+  seenInto() {
+    const at = this.roomAt(this.hero.x), out = [];
+    for (const d of this.doors) {
+      if (d.panel && !d.panel.off && d.kind !== 'arch') continue;
+      if (d.kind === 'cracked' && d.state === 'closed') continue;
+      const i = d.rooms[0] === at ? d.rooms[1] : d.rooms[1] === at ? d.rooms[0] : -1;
+      if (i >= 0 && !this.rooms[i].lit) out.push(i);
+    }
+    return out;
   }
   beyond(d) { return this.hero.x < d.x ? d.rooms[1] : d.rooms[0]; }
 

@@ -176,7 +176,7 @@
     {
      "x": 60,
      "y": 32,
-     "text": "Awake? Kick it in {kick}"
+     "text": "Red = awake: kick {kick}"
     }
    ]
   },

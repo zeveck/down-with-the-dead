@@ -12,10 +12,14 @@ import { createHash } from 'node:crypto';
 const ART_WAS = { 'common/box-stack': 'common/crate', 'common/gun-locker-open': 'common/gun-locker' };
 const roomOf = ({ _signs, _boxes, ...q }) => (q.props ? { ...q, props: q.props.map((p) => (ART_WAS[p.art] ? { ...p, art: ART_WAS[p.art] } : p)) } : q);
 
+// A sign reworded since (issue #25: floor 2's says what a listen shows), hashed under its old words.
+const SIGN_WAS = { 'Red = awake: kick {kick}': 'Awake? Kick it in {kick}' };
+const signsWere = (fd) => (fd.signs ? { signs: fd.signs.map((q) => (SIGN_WAS[q.text] ? { ...q, text: SIGN_WAS[q.text] } : q)) } : {});
+
 // Snacks are placed by their own tower-wide pass (towergen.js placeSnacks, issue
 // #11), after everything else: both fingerprints leave them out, so the
 // baselines prove the pass moved nothing but snacks. gen-check checks the snack rules.
-const noSnacks = (fd) => (fd ? { ...fd, loot: (fd.loot || []).filter((q) => q.kind !== 'snack') } : fd);
+const noSnacks = (fd) => (fd ? { ...fd, ...signsWere(fd), loot: (fd.loot || []).filter((q) => q.kind !== 'snack') } : fd);
 
 export function fingerprint(tw) {
   const strip = (fd) => {

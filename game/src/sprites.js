@@ -51,6 +51,8 @@ function lookSheet(id) {
 }
 
 // The sheet for a character in a variant (a canvas, built once).
+// one flat colour: the outlines a listen leaves (world.js drawHeard, issue #25)
+const HEARD = { 'heard-awake': [255, 74, 74], 'heard-asleep': [92, 225, 255], sensed: [104, 126, 178] }; // (sensed: the Mk II sensors' flat shapes)
 export function sheetOf(id, variant = 'base') {
   const key = `${id}|${variant}`;
   if (cache.has(key)) return cache.get(key);
@@ -79,7 +81,10 @@ export function sheetOf(id, variant = 'base') {
     const r = px[i], gg = px[i + 1], b = px[i + 2];
     if (variant === 'barewhite') { if (mask && mask[i] > 0) px[i + 3] = 0; else { px[i] = 255; px[i + 1] = 252; px[i + 2] = 240; } continue; }
     if (variant === 'white') { px[i] = 255; px[i + 1] = 252; px[i + 2] = 240; continue; }
+    if (HEARD[variant]) { [px[i], px[i + 1], px[i + 2]] = HEARD[variant]; continue; }
     if (variant === 'dark') { px[i] = 8; px[i + 1] = 10; px[i + 2] = 22; continue; }
+    // seen across a dark room: its own shading, but only in cool greys
+    if (variant === 'grey') { const l = r * 0.3 + gg * 0.55 + b * 0.15; px[i] = 26 + l * 0.42; px[i + 1] = 31 + l * 0.46; px[i + 2] = 48 + l * 0.5; continue; }
     if (variant === 'bare' && mask && mask[i] > 0) { px[i + 3] = 0; continue; }
     if (variant === 'alt' && ramp) {
       for (let k = 0; k < 3; k++) {
