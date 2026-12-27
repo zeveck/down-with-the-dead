@@ -319,7 +319,7 @@ export class Floor {
       }
       if (x !== null) { z.x = x; placed.push(x); }
       z.room = this.roomAt(z.x);
-      z.aware = false; z.alert = 0; z.lost = 0; z.notice = 0; z.stun = 0; z.charge = null;
+      z.aware = false; z.alert = 0; z.lost = 0; z.notice = 0; z.stun = 0; z.skid = z.down = 0; z.charge = null;
       z.face = rng.chance(0.5) ? 1 : -1;
       z.wanderDir = rng.chance(0.6) ? z.face : 0; z.wanderT = rng.range(0.5, 2); z.turnT = rng.range(1.5, 4);
     }
@@ -792,6 +792,7 @@ export class Floor {
   // dazed or looking for you counts as aware and only gets shoved.
   canTakedown(z) {
     const h = this.hero;
+    if (z.down > 0 && z.vent === null) return true; // flat on its back on the extinguisher's foam: anyone can be stomped there
     if (z.horde || z.wave || z.boss) return false;
     if (z.asleep) return true;
     if (z.aware || z.alert > 0 || z.bite > 0 || z.lunge > 0 || z.charge || z.lost > 0 || z.shriek > 0 || z.stun > 0 || z.knock > 0 || z.notice > 0.2) return false;

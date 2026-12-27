@@ -18,6 +18,7 @@ import { HEROES } from '../game/src/crew.js';
 import { ARSENAL, ARSENAL_IDS } from '../game/src/arsenal.js';
 import { stepBody } from '../game/src/physics.js';
 import { ROOM_H } from '../game/src/consts.js';
+import { immovable } from '../game/src/mobsfloor.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'game', 'data');
 const ids = JSON.parse(readFileSync(join(root, 'rooms', 'index.json'), 'utf8'));
@@ -223,6 +224,67 @@ for (const type of ARSENAL_IDS) {
   f.doUse(t);
   check(!c.heavy, 'Vesper picked up the holy water');
 }
+// The extinguisher's foam (issue #23): a crowd goes down in a pile, hurt, open to a takedown, and gets up again; every kind
+// of zombie takes a fall without an error and only the big ones keep their feet; the empty canister flies, floors what
+// it meets, leaves a drum and the hero alone, never passes a shut door, and is gone in a few seconds, foam and all.
+for (const kinds of [['shambler', 'shambler', 'runner', 'shambler', 'shambler', 'bloater'], ['shambler', 'runner', 'screamer', 'crawler', 'riot', 'exec', 'janitor', 'swarm'], ['brute', 'shambler', 'shambler']]) {
+  const tag = `extinguisher at ${kinds.join(', ')}`;
+  try {
+    const f = floorFor(plainFloor), r = stage(f), hx = r.x0 + 30;
+    for (const d of f.doors) { d.state = 'closed'; d.panel.off = false; }
+    placeHero(f, hx, 1);
+    const crowd = kinds.map((k, i) => spawn(f, k, Math.min(r.x1 - 10, hx + 34 + i * 14)));
+    const big = crowd.filter((z) => immovable(z)), hp = big.map((z) => z.hp + 20);
+    give('extinguisher');
+    for (const z of crowd) z.hp += 20; // nobody dies of it here, so the whole pile can be watched
+    const full = crowd.map((z) => z.hp);
+    let most = 0, open = 0, fell = new Set();
+    const look = () => { const down = crowd.filter((z) => z.down > 0); down.forEach((z) => fell.add(z)); most = Math.max(most, down.length); open = Math.max(open, down.filter((z) => f.canTakedown(z)).length); };
+    for (let i = 0; i < 60; i++) { const x = big.map((z) => z.x); step(f, ['fire']); big.forEach((z, k) => check(!(z.skid > 0 || z.down > 0) && (z.stun <= 2.001) && Math.abs(z.x - x[k]) < 3, `${tag}: the big one lost its feet`)); placeHero(f, hx, 1); look(); }
+    for (let i = 0; i < 60; i++) { step(f, []); placeHero(f, hx, 1); look(); }
+    check([...fell].every((z) => z.hp <= full[crowd.indexOf(z)] - 1), `${tag}: a fall hurt nobody`);
+    check(most >= Math.min(3, kinds.length - big.length) && open === most, `${tag}: only ${most} down at once, ${open} open to a takedown`);
+    check(big.every((z, k) => z.hp >= hp[k] - 0.01), `${tag}: a skidding one hurt the big one`);
+    for (let i = 0; i < 60 * 3 && crowd.some((z) => z.down > 0); i++) { step(f, []); placeHero(f, hx, 1); f.foam.length = 0; }
+    check(crowd.every((z) => !(z.down > 0 || z.skid > 0)), `${tag}: one never got up`);
+    // the empty canister
+    f.drums.push({ id: 'soak-can', x: hx + 60, room: r.i, y: ROOM_H, w: 12, h: 16, state: 'ok', fuse: 0, chain: 0 });
+    c.heavy.ammo = 0.05;
+    const hearts = c.hearts;
+    let flew = 0, floored = 0, gone = 0;
+    for (let i = 0; i < 60 * 15 && !gone; i++) {
+      step(f, i < 10 ? ['fire'] : []); placeHero(f, hx, 1);
+      const can = f.shots.find((b) => b.can);
+      if (can) { flew++; check(can.x > r.x0 - 8 && can.x < r.x1 + 8, `${tag}: the canister left a shut room (${can.x.toFixed(0)}, room ${r.x0}-${r.x1})`); }
+      if (flew && crowd.some((z) => z.down > 0 || !f.zombies.includes(z))) floored = 1;
+      if (flew && !can && !f.foam.length) gone = 1;
+    }
+    check(flew > 20 && flew < 60 * 5, `${tag}: the canister flew ${flew} steps`);
+    check(floored, `${tag}: the canister floored nobody`);
+    check(gone, `${tag}: foam still there after 15 s`);
+    check(f.drums.every((d) => d.state === 'ok'), `${tag}: the canister lit a drum`);
+    check(c.hearts === hearts, `${tag}: the canister hurt the hero`);
+    lines.push(`${tag}: ${most} down at once, ${fell.size} fell; canister ${(flew / 60).toFixed(1)} s`);
+  } catch (e) { check(false, `${tag}: threw ${e.stack}`); }
+  c.heavy = null;
+}
+// ... and the small print: one that slides at the hero goes down at their feet, never through them; a janitor floored
+// mid-slide doesn't get up and finish it; the canister flies the other way when it's let go against a shut door.
+try {
+  const f = floorFor(plainFloor), r = stage(f), hx = r.x0 + 90;
+  for (const d of f.doors) { d.state = 'closed'; d.panel.off = false; }
+  placeHero(f, hx, 1); f.layFoam(hx + 26); f.layFoam(hx + 40);
+  const z = spawn(f, 'shambler', hx + 60, { face: -1 }); z.hp += 9; // (a runner leaps the foam)
+  let nearest = 99, fell = false;
+  for (let i = 0; i < 300; i++) { step(f, []); placeHero(f, hx, 1); nearest = Math.min(nearest, z.x - hx); if (z.down > 0) fell = true; if (fell) break; }
+  check(fell && nearest > 6, `extinguisher: a shambler on the foam slid through the hero (fell ${fell}, ${nearest.toFixed(1)} px)`);
+  const j = spawn(f, 'janitor', hx + 60); j.hp += 9; j.act = { k: 'slide', t: 0.3, dir: -1 };
+  f.skidZ(j, 1); check(!j.act, 'extinguisher: a floored janitor still has its slide to finish');
+  f.zombies.length = 0; f.foam.length = 0; f.shots.length = 0;
+  placeHero(f, r.x1 - 8, 1); f.launchCanister();
+  let flew = 0; for (let i = 0; i < 120 && f.shots.some((b) => b.can); i++) { step(f, []); flew++; }
+  check(flew > 20, `extinguisher: the canister let go at a shut door burst after ${flew} steps`);
+} catch (e) { check(false, `extinguisher, the small print: ${e.message}`); }
 if (verbose || fails) for (const l of lines) console.log(l);
 if (fails) { console.log(`FAILED (${fails})`); process.exit(1); }
 console.log(`PASS: all ${ARSENAL_IDS.length} found weapons fired on seed ${SEED} at a shambler (to empty and dropped), a brute (never moved, only the One-Liner kills outright), a drum, a closed door (nothing crossed; the axe chops silently, the flare lights the room behind) and inside the siege room (waves stay in); noise as the table; Swap toggles; Vesper refuses holy water.`);

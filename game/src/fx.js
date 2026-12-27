@@ -31,7 +31,7 @@ export class Fx {
     this.beams = []; this.bolts = []; this.slides = []; this.floor = null; this.decals = []; this.glows = [];
     this.warns = []; this.chain = { n: 0, t: -9, best: 0 }; this.banner = null; this.chainShow = null; this.arcs = [];
     this.oscan = null; this.oblast = null; this.sliceShake = 0; this.longShake = 0; this.chargeT = 0; this.chargeDemo = null;
-    this.drops = []; this.anims = []; // the Arsenal: weapons falling empty, effect frames (freeze shatter)
+    this.jet = []; this.drops = []; this.anims = []; // the Arsenal: weapons falling empty, effect frames (freeze shatter)
   }
 
   shake(mag, dirAng = null) {
@@ -226,22 +226,35 @@ export class Fx {
     const P = (n, x, y, vx0, vx1, vy0, vy1, life, cols, size = 1, grav = 300, bounce = false) => { for (let k = 0; k < n; k++) this.part(x, y, cr.range(vx0, vx1), cr.range(vy0, vy1), cr.range(life * 0.6, life), cols[k % cols.length], size, grav, bounce); };
     switch (e.t) {
       case 'swap': P(4, e.x, e.y, -30, 30, -50, -10, 0.3, [PAL.white, PAL.yellow], 1, 0); return true;
-      case 'weaponDrop': this.drops.push({ type: e.type, x: e.x, y: e.y, vx: e.face * cr.range(20, 40), vy: -90, rot: 0, va: e.face * cr.range(6, 10), life: 1.6, landed: false, broke: e.broke }); this.texts.push({ x: e.x, y: e.y - 10, s: 'click', c: PAL.grey, life: 0.7, max: 0.7 }); return true;
+      case 'weaponDrop': if (e.flies) return true; this.drops.push({ type: e.type, x: e.x, y: e.y, vx: e.face * cr.range(20, 40), vy: -90, rot: 0, va: e.face * cr.range(6, 10), life: 1.6, landed: false, broke: e.broke }); this.texts.push({ x: e.x, y: e.y - 10, s: 'click', c: PAL.grey, life: 0.7, max: 0.7 }); return true;
       case 'swingStart': return true;
       case 'swingHit': if (e.hit && e.type === 'fire-axe') this.word(e.x + e.face * 6, e.y - 16, 'CHOP', PAL.white, 1); if (e.hit) this.shake(1.4, e.face > 0 ? 0 : Math.PI); return true;
       case 'launch': this.word(e.x, e.y - 20, cr.pick(['FORE!', 'THWACK!', 'DRIVE!']), PAL.yellow, 2); P(6, e.x, e.y, -40, 40, -80, -20, 0.3, [PAL.white, PAL.yellow], 1, 200); return true;
       case 'doorChop': this.doorKick({ ...e, blast: true }); this.word(e.x, 40, 'CHOP!', '#c8ccd8', 1); return true;
       case 'cone': {
+        if (e.kind === 'extinguisher') { // a thick white jet, fattening as it goes, that ends where the foam does (or at a wall)
+          for (let k = 0; k < 7; k++) this.jet.push({ x: e.x + e.face * cr.range(0, 3), y: e.y + cr.range(-1, 1), vx: e.face * cr.range(190, 250), vy: cr.range(-14, 26), r: cr.range(1.4, 2.2), grow: cr.range(11, 17), life: cr.range(0.3, 0.42), delay: k / 70, end: e.x + e.face * e.reach, face: e.face });
+          if (cr.chance(0.6)) this.part(e.x + e.face * cr.range(20, Math.max(21, e.reach)), e.y + 4, e.face * cr.range(10, 60), cr.range(-20, 30), 0.5, PAL.white, 1, 300);
+          return true;
+        }
         const n = e.kind === 'hose' ? 4 : 3;
         for (let k = 0; k < n; k++) {
           const d = cr.range(4, e.reach * 0.5), sp = cr.range(140, 240);
           if (e.kind === 'blower') { this.part(e.x + e.face * d, e.y + cr.range(-6, 6), e.face * sp, cr.range(-30, 20), cr.range(0.25, 0.45), cr.pick(['#c8a060', '#8a7a4a', '#b0a898', '#7bd84a']), 1, 60); }
           else if (e.kind === 'hose') { this.part(e.x + e.face * d * 0.4, e.y + cr.range(-1, 1), e.face * sp * 1.2, cr.range(-40, 10), cr.range(0.2, 0.4), cr.pick(['#bfe8ff', '#6fd3e0', PAL.white]), cr.chance(0.3) ? 2 : 1, 300); }
-          else this.puffs.push({ x: e.x + e.face * d * 0.6, y: e.y + cr.range(-3, 3), r: cr.range(3, 6), vx: e.face * cr.range(60, 110), vy: cr.range(-8, 4), life: cr.range(0.4, 0.7), max: 0.7, delay: 0, smoke: true, grey: true });
         }
         if (e.kind === 'hose' && cr.chance(0.25)) this.part(e.x + e.face * e.reach, ROOM_H - 2, cr.range(-60, 60), cr.range(-120, -50), 0.5, '#bfe8ff', 1, 500, true);
         return true;
       }
+      // the extinguisher (issue #23)
+      case 'slip': if (e.how === 'big') this.word(e.x, e.y - 8, 'WHOA!', PAL.white, 1); else if (cr.chance(0.5)) this.word(e.x, e.y - 6, cr.pick(e.how === 'bowled' ? ['OOF!', 'HEY!', 'BONK!'] : ['WHOOPS!', 'SLIP!', 'WOAH!']), '#bfe8ff', 1); P(4, e.x, ROOM_H - 2, -50, 50, -50, -10, 0.35, [PAL.white, '#dfe9f2'], 1, 300); return true;
+      case 'flop':
+        this.dust(e.x, ROOM_H, 3); P(6, e.x, ROOM_H - 2, -70, 70, -80, -20, 0.4, [PAL.white, '#dfe9f2'], 1, 400); this.shake(1);
+        if (e.pile === 3) { this.word(e.x, ROOM_H - 44, 'PILE-UP!', PAL.yellow, 2); this.shake(2); } else if (e.pile === 6) { this.word(e.x, ROOM_H - 50, 'STRIKE!', PAL.yellow, 2); this.shake(2.5); }
+        return true;
+      case 'canister': this.word(e.x + e.face * 14, ROOM_H - 40, 'PSSSHHT!', PAL.white, 2); this.shake(1.5, e.face > 0 ? 0 : Math.PI); return true;
+      case 'canisterTrail': this.puffs.push({ x: e.x - e.face * 6, y: e.y + cr.range(-2, 2), r: cr.range(2, 5), vx: -e.face * cr.range(10, 50), vy: cr.range(-14, 2), life: cr.range(0.4, 0.8), max: 0.8, delay: 0, smoke: true, grey: true }); return true;
+      case 'canisterBurst': this.word(e.x, ROOM_H - 40, 'POP!', PAL.white, 2); this.shake(2); P(16, e.x, e.y, -130, 130, -150, -10, 0.6, [PAL.white, '#dfe9f2', '#c03028'], 1, 400, true); for (let k = 0; k < 9; k++) this.puffs.push({ x: e.x + cr.range(-10, 10), y: e.y + cr.range(-8, 4), r: cr.range(4, 9), vx: cr.range(-70, 70), vy: cr.range(-30, 0), life: cr.range(0.5, 0.9), max: 0.9, delay: 0, smoke: true, grey: true }); return true;
       case 'acidClear': this.dust(e.x, ROOM_H, 3); return true;
       case 'fizz': P(7, e.x, e.y, -25, 25, -70, -20, 0.6, ['#fff6e0', PAL.yellow, PAL.white], 1, -20); return true;
       case 'splash': P(4, e.x, e.y, -40, 40, -60, -10, 0.35, ['#bfe8ff', '#6fd3e0'], 1, 400); return true;
@@ -714,6 +727,8 @@ export class Fx {
     if (this.parts.length > 900) this.parts.splice(0, this.parts.length - 900);
     for (const p of this.puffs) { if (p.delay > 0) { p.delay -= dt; continue; } p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.smoke) p.r *= 1 + dt * 1.2; else p.r *= 1 + dt * 0.25; }
     this.puffs = this.puffs.filter((p) => p.life > 0);
+    for (const p of this.jet) { if (p.delay > 0) { p.delay -= dt; continue; } p.life -= dt; p.x += p.vx * dt; p.y = Math.min(ROOM_H - 2, p.y + p.vy * dt); p.vy += 70 * dt; p.r += p.grow * dt; if ((p.end - p.x) * p.face <= 0) { p.x = p.end; p.vx = 0; p.life = Math.min(p.life, 0.08); } }
+    this.jet = this.jet.filter((p) => p.life > 0);
     for (const d of this.drops) { d.life -= dt; if (d.landed) continue; d.vy += 600 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.va * dt; if (d.y >= ROOM_H - 3) { d.y = ROOM_H - 3; d.landed = true; d.rot = Math.round(d.rot / Math.PI) * Math.PI; } }
     this.drops = this.drops.filter((d) => d.life > 0);
     for (const a of this.anims) a.t += dt;
@@ -848,6 +863,9 @@ export class Fx {
       disc(X(p.x), Y(p.y), Math.round(p.r * (p.smoke ? 1 : (1 - age * 0.3))), c);
       if (!p.smoke && age < 0.4) disc(X(p.x), Y(p.y), Math.round(p.r * 0.5), FIRE[0]);
     }
+    // the extinguisher's jet: one white mass, its underside in shade
+    for (const p of this.jet) if (p.delay <= 0) disc(X(p.x), Y(p.y) + 1, Math.round(p.r * Math.min(1, p.life / 0.1)), '#a9bdd0');
+    for (const p of this.jet) if (p.delay <= 0) disc(X(p.x), Y(p.y), Math.round(p.r * Math.min(1, p.life / 0.1)) - (p.r > 4 ? 1 : 0), p.r > 4.5 ? '#eaf1f7' : PAL.white);
     for (const p of this.parts) {
       const a = p.stay ? Math.min(1, p.life / 0.6) : 1;
       if (a < 1 && Math.floor(p.life * 20) % 2) continue;

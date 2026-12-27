@@ -162,6 +162,10 @@ export function drawFloorArsenal(floor, cam, oy, t) {
       case 'harpoon': rect(d > 0 ? x - 9 : x, y, 10, 1, '#8a8f9c'); rect(x + d, y - 1, 1, 3, PAL.white); break;
       case 'acid': rect(x, y, 2, 2, Math.floor(b.spin * 20) % 2 ? '#7bd84a' : '#c8ff9a'); break;
       case 'water': rect(x, y, 2, 1, '#bfe8ff'); rect(x, y + 1, 1, 1, '#6fd3e0'); break;
+      case 'canister': { // the empty extinguisher, end over end down the hall
+        const i = artOf('extinguisher')?.held; if (!i) { rect(x - 5, y - 3, 10, 6, '#c03028'); break; }
+        const g = ctx2d(); g.save(); g.translate(x, y - 1 - Math.round(Math.abs(Math.sin(b.spin * 12)) * 6)); g.rotate(b.spin * 15 * d); g.drawImage(i, -Math.round(i.width / 2), -Math.round(i.height / 2)); g.restore(); break;
+      }
       case 'mini': rect(d > 0 ? x - 4 : x, y, 4, 1, 'rgba(255,210,63,0.55)'); rect(x, y, 1, 1, PAL.white); break;
       default: rect(x - 1, y, 2, 1, PAL.white);
     }

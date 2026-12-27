@@ -19,6 +19,11 @@ import { immovable, bigOne } from './mobsfloor.js';
 const NAIL_PIN = 1.2; // s a nail holds a zombie to a wall (issue #6)
 
 const ACID_W = 28;
+// The extinguisher (issue #23). Foam lies slick on the floor; a zombie that steps in it, or is sprayed, skids, takes
+// the ones it slides into with it, and lands flat on its back, open to a takedown. Every fall wears the foam out.
+// Empty, the canister goes off down the hall. Brutes, bosses and the mascot only lose their footing (never moved).
+const FOAM_REACH = 60, FOAM_W = 24, FOAM_S = 9, FOAM_MAX = 9, FOAM_WEAR = 2.2;
+const SKID_T = 0.45, SKID_MAX = 1.1, SKID_V = 135, DOWN_T = 2.4, UP_CD = 1.1, FOAMED_T = 6;
 const BOOM_R = 96, BOOM_CAP = 8, BOOM_T = 4;
 // brute rules (never moved; stuns and pins capped at 2 s) cover the new zombies' bosses
 // and the mascot too; only brutes and bosses shrug off a one-hit axe and freeze (bigOne)
@@ -43,6 +48,7 @@ export const arsenalMethods = {
     this.props = [];     // placed boomboxes
     this.wells = [];     // gravity grenades pulling
     this.beams = [];     // freeze ray / One-Liner lines (look)
+    this.foam = [];      // the extinguisher's slick patches
   },
   // the found weapon in hand (null when the hero's own gun is up, or none is carried)
   found() {
@@ -147,10 +153,12 @@ export const arsenalMethods = {
     if (!hv) return;
     const def = ARSENAL[hv.type];
     this.releaseFire();
+    const flies = def?.kind === 'extinguisher'; // the empty canister takes off by itself
+    if (flies) this.launchCanister();
     c.heavy = null; c.hand = 'found'; h.swing = null; h.saw = 0; h.spin = 0;
     h.fireCd = Math.max(h.fireCd, 0.35);
     this.sfx('arsenal-empty-drop');
-    this.emit({ t: 'weaponDrop', type: hv.type, x: h.x + h.face * 6, y: h.y - 14, face: h.face, broke });
+    this.emit({ t: 'weaponDrop', type: hv.type, x: h.x + h.face * 6, y: h.y - 14, face: h.face, broke, flies });
     // a one-shot weapon (the One-Liner) says nothing: its quip is the moment
     if (!(def && def.ammo === 1 && !broke)) this.toast(def ? (broke || def.unit === 'kills' ? `${def.short} broke` : `${def.short}: empty`) : 'Empty', 'bad');
     this.emit({ t: 'heavyGone' });
@@ -285,25 +293,118 @@ export const arsenalMethods = {
     this.useAmmo(1);
   },
 
-  // ---- cones: the leaf blower (shoves, clears acid), extinguisher (stuns, slips), fire hose (shoves hard, puts out fires)
+  // ---- cones: the leaf blower (shoves, clears acid), extinguisher (sends them skidding, foams the floor), fire hose (shoves hard, puts out fires)
   coneStep(def, x, y) {
     const h = this.hero;
     const k = def.kind;
-    const reach = k === 'blower' ? 72 : k === 'hose' ? 84 : 52;
+    const reach = k === 'blower' ? 72 : k === 'hose' ? 84 : FOAM_REACH;
     h.fireCd = 0.1;
     this.loopSound(sfxOf(this.crew.heavy.type), k === 'blower' ? 0.4 : k === 'extinguisher' ? 0.15 : 0.1);
-    this.emit({ t: 'cone', kind: k, x, y, face: h.face, reach });
+    this.emit({ t: 'cone', kind: k, x, y, face: h.face, reach: k === 'extinguisher' ? Math.max(4, Math.abs(this.muzzleX(h.x + h.face * (reach + 12), y) - x)) : reach });
     this.noiseOf(def);
     for (const z of this.inFront(reach, 24, y)) {
       if (k === 'blower') this.shoveZ(z, h.face * 150, 0.25);
       else if (k === 'hose') { this.shoveZ(z, h.face * 240, 0.3); this.stunZ(z, 0.2); z.burn = 0; }
-      else { this.stunZ(z, 2); z.burn = 0; if (!brute(z)) { z.vx += h.face * 25; z.slip = 0.5; } }
+      else { z.burn = 0; z.foamT = this.t + FOAMED_T; if (brute(z)) this.stunZ(z, 2); else this.skidZ(z, h.face); }
     }
     if (k === 'blower' || k === 'hose') this.pushDrums(reach, k === 'hose' ? 170 : 110); // fuel drums roll away too
     const lo = Math.min(h.x, h.x + h.face * reach), hi = Math.max(h.x, h.x + h.face * reach);
     if (k === 'blower') { const n = this.acid.length; this.acid = this.acid.filter((a) => !(a.x > lo && a.x < hi && this.clearBetween(h.x, a.x))); if (this.acid.length < n) this.emit({ t: 'acidClear', x: (lo + hi) / 2 }); }
-    if (k === 'hose') for (const d of this.drums) if (d.state === 'fuse' && d.x > lo && d.x < hi && this.clearBetween(h.x, d.x)) { d.state = 'ok'; d.fuse = 0; this.emit({ t: 'fizz', x: d.x, y: d.y - 10 }); this.sfx('acid-sizzle', { rate: 1.4, max: 1 }); }
+    if (k === 'extinguisher') { // the foam lands a step further each time, then starts again at the hero's feet
+      this.foamN = ((this.foamN ?? -1) + 1) % 4;
+      const fx = h.x + h.face * (18 + this.foamN * 14);
+      if (this.clearBetween(h.x, fx)) this.layFoam(fx);
+    }
+    if (k === 'hose' || k === 'extinguisher') for (const d of this.drums) if (d.state === 'fuse' && d.x > lo && d.x < hi && this.clearBetween(h.x, d.x)) { d.state = 'ok'; d.fuse = 0; this.emit({ t: 'fizz', x: d.x, y: d.y - 10 }); this.sfx('acid-sizzle', { rate: 1.4, max: 1 }); }
     this.useAmmo(0.1);
+  },
+  layFoam(x) {
+    const near = this.foam.find((f) => Math.abs(f.x - x) < 10);
+    if (near) { near.t = FOAM_S; return; }
+    if (this.foam.length >= FOAM_MAX) this.foam.shift();
+    this.foam.push({ x: Math.round(x), t: FOAM_S });
+  },
+  foamUnder(z) { return z.y >= ROOM_H - 1 ? this.foam.find((f) => Math.abs(f.x - z.x) < FOAM_W / 2) : null; },
+  // feet gone: it slides (backwards, when it's sprayed: the moonwalk) until it runs out of foam
+  skidZ(z, dir, how = 'slip') {
+    if (brute(z) || z.ceiling || z.vent !== null || z.skid > 0 || z.down > 0 || z.frozen > 0 || z.pin > 0) return false;
+    z.skid = how === 'slip' ? SKID_T : SKID_T * 0.6; z.skidT = 0; z.skidDir = dir; z.skidV = Math.max(SKID_V, Math.abs(z.vx));
+    z.asleep = false; z.aware = true; z.alert = 0; z.bite = 0; z.lunge = 0; z.charge = null; z.act = null; z.shriek = 0; z.knock = 0; z.stun = 0; // (whatever it was doing, it isn't now)
+    z.foamT = this.t + FOAMED_T; // it's covered in the stuff, however it got there
+    this.emit({ t: 'slip', x: z.x, y: z.y - z.h, how });
+    this.sfx('janitor-squeak', { max: 2, vol: 0.6, rate: 1.2 });
+    return true;
+  },
+  // a crash or a fall: no shield helps, and it can be the last one. True if it's still going.
+  bump(z, dmg, dir) {
+    this._blast = true; this.damageZombie(z, dmg, dir, false); this._blast = false;
+    return this.zombies.includes(z);
+  },
+  // flat on its back: open to a takedown (Use or Kick), and hit twice as hard, as any stunned zombie
+  fallZ(z) {
+    z.skid = 0; z.vx *= 0.5;
+    const f = this.foamUnder(z);
+    if (f) f.t -= FOAM_WEAR;
+    const p = (this.pile = this.t - (this.pile?.t ?? -9) < 1.2 ? this.pile : { n: 0 });
+    p.n++; p.t = this.t;
+    this.emit({ t: 'flop', x: z.x, y: z.y, pile: p.n });
+    this.sfx('land', { max: 2, rate: 0.8 });
+    if (!this.bump(z, z.hitWall ? 2 : 1, z.skidDir)) return;
+    z.down = z.stun = DOWN_T; z.alert = 0;
+  },
+  // the empty canister: off down the hall along the floor, bouncing off walls and shut doors
+  launchCanister() {
+    const h = this.hero, y = ROOM_H - 6, x = this.muzzleX(h.x + h.face * 10, y);
+    this.shots.push({ kind: 'canister', can: true, roll: true, x, y, px: h.x, py: y, vx: h.face * 330, vy: 0, dmg: 2, range: 900, travelled: 0, pierce: 99, hitSet: new Set(), bounce: 4, face: h.face });
+    this.emit({ t: 'canister', x, y, face: h.face });
+    this.sfx('rocket-launch', { vol: 0.8, rate: 1.5 });
+  },
+  burstCanister(b) {
+    this.emit({ t: 'canisterBurst', x: b.x, y: ROOM_H - 8 });
+    this.sfx('gas-hiss', { rate: 1.3 }); this.sfx('explosion', { variant: 2, vol: 0.55, rate: 1.4, max: 2 }); // (the small one)
+    for (const dx of [-14, 0, 14]) if (this.clearBetween(b.x, b.x + dx)) this.layFoam(b.x + dx);
+    for (const z of this.zombies) if (Math.abs(z.x - b.x) < 36 && Math.abs(z.y - ROOM_H) < 24 && this.clearBetween(b.x, z.x)) this.skidZ(z, Math.sign(z.x - b.x) || 1);
+    this.noise(this.roomAt(b.x), 0, 'shot');
+  },
+  // zombies on the foam: anything walking loses its feet; the big ones stagger, once every few seconds
+  foamStep(dt) {
+    for (const f of this.foam) f.t -= dt;
+    this.foam = this.foam.filter((f) => f.t > 0);
+    if (this.foam.length) for (const z of this.zombies) {
+      if (z.vent !== null || z.ceiling || z.skid > 0 || z.down > 0 || z.slipCd > 0 || Math.abs(z.vx) < 6) continue;
+      const f = this.foamUnder(z);
+      if (!f) continue;
+      if (!brute(z)) { this.skidZ(z, Math.sign(z.vx)); continue; }
+      z.slipCd = 5; f.t -= FOAM_WEAR;
+      this.stunZ(z, 1.5);
+      this.emit({ t: 'slip', x: z.x, y: z.y - z.h, how: 'big' });
+      this.sfx('janitor-squeak', { max: 2, rate: 0.7 });
+    }
+  },
+  // a zombie skidding or down: true when that took its step
+  skidStep(z, dt) {
+    if (z.skid > 0) {
+      z.skidT += dt;
+      z.skid = this.foamUnder(z) && z.skidT < SKID_MAX ? Math.max(z.skid - dt, 0.1) : z.skid - dt;
+      z.vx = z.skidDir * z.skidV;
+      stepBody(z, this.world, dt); this.keepInSiege(z);
+      for (const o of this.zombies) {
+        if (o === z || o.vent !== null || o.down > 0 || o.skid > 0 || Math.abs(o.x - z.x) > (o.w + z.w) / 2 || Math.abs(o.y - z.y) > 20) continue;
+        if (brute(o)) { if ((o.x - z.x) * z.skidDir > 0) z.skid = 0; continue; } // it slides into something that doesn't budge
+        if (this.bump(o, 1, z.skidDir)) this.skidZ(o, z.skidDir, 'bowled');
+      }
+      // one sliding at the hero goes down at their feet, never through them
+      const h = this.hero, into = !h.dead && h.state !== 'vent' && Math.abs(h.y - z.y) < 24 && (h.x - z.x) * z.skidDir > 0 && Math.abs(h.x - z.x) < 15;
+      if (z.hitWall || into || z.skid <= 0) this.fallZ(z);
+      return true;
+    }
+    if (z.down > 0) {
+      z.down = Math.max(0, z.down - dt); z.stun = z.down; z.vx *= 0.88;
+      stepBody(z, this.world, dt); this.keepInSiege(z);
+      if (z.down <= 0) z.slipCd = UP_CD;
+      return true;
+    }
+    return false;
   },
   // ---- streams: acid (leaves puddles), holy water (burns them fast)
   streamStep(def, x, y) {
@@ -441,6 +542,7 @@ export const arsenalMethods = {
     const h = this.hero;
     this.swingStep(dt);
     this.updateShots(dt);
+    this.foamStep(dt);
     for (const f of this.flares) f.t -= dt;
     this.flares = this.flares.filter((f) => f.t > 0);
     for (const b of this.beams) b.t -= dt;
@@ -480,7 +582,7 @@ export const arsenalMethods = {
   // a zombie under an Arsenal effect: true when that took its step
   arsenalZ(z, dt) {
     if (z.slow > 0) z.slow -= dt;
-    if (z.slip > 0) z.slip -= dt;
+    if (z.slipCd > 0) z.slipCd -= dt;
     if (z.burn > 0) {
       z.burn -= dt; z.burnT = (z.burnT || 0) + dt;
       if (z.burnT >= 0.25) { z.burnT = 0; this.damageZombie(z, 0.25, 1, false); if (!this.zombies.includes(z)) return true; }
@@ -504,6 +606,7 @@ export const arsenalMethods = {
       stepBody(z, this.world, dt); this.keepInSiege(z);
       return true;
     }
+    if (this.skidStep(z, dt)) return true;
     if (z.launch > 0) {
       z.launch -= dt;
       // a driven zombie bowls over the ones it flies into
@@ -549,7 +652,7 @@ export const arsenalMethods = {
         if (b.harpoon || b.flare) { dead = true; break; }
         if (b.hitSet.size > b.pierce) { dead = true; break; }
       }
-      if (!dead) { const d = this.drumOnShot(ox, oy, b, wall); if (d) { this.lightDrum(d, 0.1, 0); if (b.kind !== 'water' && b.kind !== 'acid') dead = true; } }
+      if (!dead && !b.can) { const d = this.drumOnShot(ox, oy, b, wall); if (d) { this.lightDrum(d, 0.1, 0); if (b.kind !== 'water' && b.kind !== 'acid') dead = true; } }
       if (!dead) for (const t of this.turrets) if (t.on && Math.abs(b.x - t.box) < 5 && Math.abs(b.y - (ROOM_H - 26)) < 7) { this.turretOff(t); dead = true; break; }
       if (!dead && wall) {
         b.x = wall.x - Math.sign(b.vx) * 1; b.y = wall.y;
@@ -563,8 +666,11 @@ export const arsenalMethods = {
           else { b.vx = -b.vx; b.x = wall.x + Math.sign(b.vx) * 1.5; b.face = Math.sign(b.vx); }
           b.hitSet = new Set();
           this.emit({ t: 'bounce', x: b.x, y: b.y, kind: b.kind });
+          if (b.can) this.sfx('shield-clang', { max: 2, rate: 1.3 });
         } else { dead = true; this.emit({ t: 'spark', x: b.x, y: b.y, dir: -Math.sign(b.vx) }); if (b.kind === 'cork') this.emit({ t: 'fizz', x: b.x, y: b.y }); }
       }
+      if (b.can && !dead && Math.floor(b.travelled / 12) !== Math.floor((b.travelled - Math.abs(b.vx) * dt) / 12)) this.emit({ t: 'canisterTrail', x: b.x, y: b.y, face: Math.sign(b.vx) });
+      if (b.can && dead) this.burstCanister(b);
       if (!dead) out.push(b);
     }
     this.shots = out;
@@ -573,8 +679,11 @@ export const arsenalMethods = {
     const h = this.hero, dir = Math.sign(b.vx) || 1;
     if (b.kind === 'water') { this.emit({ t: 'steam', x: z.x, y: z.y - z.h / 2 }); z.burn = 0; }
     if (b.kind === 'cork') this.emit({ t: 'fizz', x: z.x, y: z.y - z.h / 2 });
+    if (b.can) this._blast = true; // no shield stops a flying canister
     this.damageZombie(z, b.dmg, dir, false);
+    if (b.can) this._blast = false;
     if (this._blocked || !this.zombies.includes(z)) return;
+    if (b.can) { if (brute(z)) this.stunZ(z, 2); else this.skidZ(z, dir, 'bowled'); this.hitStop = Math.max(this.hitStop, 0.04); return; }
     if (b.stun) this.stunZ(z, b.stun);
     // issue #6: a nail pins a zombie standing against a wall or a shut door (within 14 px behind it) for a moment
     if (b.nail) { const yy = z.y - z.h / 2, w = this.shotSolid(z.x, yy, z.x + dir * (z.w / 2 + 14), yy); if (w && !brute(z)) { z.pin = Math.max(z.pin || 0, NAIL_PIN); z.vx = 0; z.bite = 0; z.lunge = 0; z.charge = null; this.emit({ t: 'pin', x: z.x, y: yy, face: dir }); this.sfx('nail-impact', { max: 2 }); } else this.stunZ(z, 0.08); }

@@ -38,6 +38,7 @@ const SCENE = /^(convoy-(engine-|siren|bus-horn|van-toot|jingle|pull-away|cheer|
 const CONVOY_FLOOR = /^(convoy-(radio-tune|part-pickup|hatch|radio-hum)$|dj-(tip|found|last|stow|ready)-|dj-reveal-1$|dj-opener$)/;
 // the found weapons (arsenal.js sfxOf: arsenal-<id>, their loops, pickups and the empty drop)
 const FOUND = /^arsenal-/;
+const FOAM = ['janitor-squeak', 'gas-hiss']; // the extinguisher's: feet going, the empty canister bursting
 // a boss floor's sting and roars (mobs.js BOSSES)
 const BOSS = /^(boss-|maitre-d-roar$|specimen-shriek$|santa-roar$|doorman-roar$)/;
 // the new zombies' own sounds (mobsfloor.js: towers of 50 floors and up only)
@@ -62,7 +63,7 @@ export function buildSets(list) {
   SETS.title = only(['music-title', 'horde-loop']);
   SETS.roofBase = only(ROOF_BASE);
   SETS.roofDj = pick(ROOF_DJ);
-  SETS.found = pick(FOUND); SETS.boss = pick(BOSS); SETS.convoyFloor = pick(CONVOY_FLOOR); SETS.newcomer = pick(NEWCOMER); SETS.scene = pick(SCENE);
+  SETS.found = [...pick(FOUND), ...only(FOAM)]; SETS.boss = pick(BOSS); SETS.convoyFloor = pick(CONVOY_FLOOR); SETS.newcomer = pick(NEWCOMER); SETS.scene = pick(SCENE);
   SETS.mobs = only(MOBS); SETS.fallen = pick(FALLEN);
   SETS.kit = {}; SETS.lines = {};
   for (const [h, d] of Object.entries(HEROES)) {

@@ -611,6 +611,18 @@ function drawMechanics(floor, fd, cam, oy, vis, litAt, t) {
     }
     if (Math.floor(t * 6 + a.x) % 4 === 0) rect(X + ((Math.floor(t * 13) % 20) - 10), oy + F - 4, 1, 1, '#c8ff9a');
   }
+  // the extinguisher's foam: a low white bank of bubbles, wearing thin as it goes (issue #23)
+  for (const f of floor.foam || []) {
+    if (!vis(f.x - 16, f.x + 16)) continue;
+    const X = sx(f.x, cam), left = Math.min(1, f.t / 5), w = 6 + Math.round(8 * left);
+    for (let dx = -w; dx <= w; dx++) {
+      const n = Math.imul((f.x + dx) | 0, 2654435761) >>> 28, hgt = 1 + (Math.abs(dx) < w - 2 ? 1 : 0) + (Math.abs(dx) < w - 4 && n > 6 ? 1 : 0) + (Math.abs(dx) < w - 6 && n > 12 ? 1 : 0);
+      if (left < 0.6 && n < 5) continue;
+      rect(X + dx, oy + F - hgt, 1, hgt, '#dfe9f2'); rect(X + dx, oy + F - hgt, 1, 1, PAL.white);
+      if (n === 3) rect(X + dx, oy + F - 1, 1, 1, '#9fb4c8');
+    }
+    if (Math.floor(t * 3 + f.x) % 3 === 0) rect(X + ((Math.floor(t * 3 + f.x) * 7) % (w * 2)) - w, oy + F - 4, 1, 1, PAL.white);
+  }
   // breach holes stay: a dark gap in the floor with broken edges
   for (const hole of floor.holes) {
     if (!vis(hole.x - 14, hole.x + 14)) continue;
@@ -1107,6 +1119,41 @@ export function drawAmbusher(a, cam, oy, t, tell = 0.6, rise = 0.3) {
   g.restore();
 }
 
+// On the extinguisher's foam (issue #23): feet going, body leaning back; then flat on its back with its legs still
+// at it, and up again at the end. A crawler, already low, ends up belly up instead.
+const LYING = 5; // half a body's thickness: how far a lying one's middle is off the floor
+function drawSlipped(z, id, X, Y, f, t, hsh, o) {
+  const def = charDef(id), an = def?.animations, low = z.h < 14, legs = an?.walk ? 'walk' : an?.run ? 'run' : 'idle';
+  const step = (rate) => (an?.[legs] ? frameAt(anim(id, legs), t * rate + (hsh % 13) / 13) : 0);
+  if (z.skid > 0) {
+    const back = z.skidDir !== f; // sent backwards: the moonwalk
+    drawFrame(id, legs, step(2.6), X, Y - (Math.floor(t * 16) % 2), f, { ...o, rot: low ? 0 : (back ? 0.16 : -0.42) + Math.sin(t * 22 + hsh) * 0.08 });
+    return;
+  }
+  const since = 2.4 - z.down, hop = since < 0.35 ? Math.round(Math.sin(since / 0.35 * Math.PI) * 5) : 0, stir = since > 0.5 && Math.floor(t * 7 + hsh) % 9 === 0 ? 1 : 0;
+  if (z.down < 0.35) { const k = 1 - z.down / 0.35; drawFrame(id, 'idle', 0, X + (Math.floor(t * 20) % 2), Y, f, { ...o, sy: 0.45 + 0.55 * k, sx: 1.25 - 0.25 * k }); } // picking itself up
+  else if (an?.dead) drawFrame(id, 'dead', 0, X + stir, Y - hop, f, { ...o, rot: hop && since < 0.2 ? (0.2 - since) * 3 : 0 }); // the lying-down picture it already has
+  else drawFrame(id, legs, step(since < 0.9 ? 2.2 : 0.7), X + Math.round(f * z.h / 2), Y - LYING - hop, f, { ...o, rot: -Math.PI / 2 });
+  // stars go round over it
+  const hx = X, hy = Y - 15;
+  for (let i = 0; i < 3; i++) {
+    const g = t * 8 + i * 2.1, x = Math.round(hx + Math.cos(g) * 6), y = Math.round(hy + Math.sin(g) * 2);
+    rect(x, y - 1, 1, 3, PAL.yellow); rect(x - 1, y, 3, 1, PAL.yellow);
+  }
+}
+
+// Foam that stuck to it: blobs over the body, wherever it lies, dripping off one by one.
+function drawFoamed(z, X, Y, t, hsh) {
+  const left = (z.foamT || 0) - t;
+  if (left <= 0) return;
+  const flat = z.down > 0.35, n = Math.min(14, 5 + Math.round(z.w * z.h / 70)), half = flat ? z.h / 2 : z.w / 2 - 1, tall = flat ? 9 : z.h - 3;
+  for (let i = 0; i < Math.ceil(n * Math.min(1, left / 3)); i++) {
+    const a = Math.imul(hsh + i * 7919, 2654435761) >>> 0, u = (a & 255) / 255, v = ((a >>> 8) & 255) / 255, r = 1 + ((a >>> 16) % 3 ? 1 : 0) + (i % 5 === 0 ? 1 : 0);
+    const x = Math.round(X + (u * 2 - 1) * half), y = Math.round(Y - 2 - v * tall);
+    rect(x - r + 1, y - r, r * 2 - 1, r * 2, '#b4c6d8'); rect(x - r, y - r + 1, r * 2 + 1, Math.max(1, r * 2 - 2), '#eaf1f7'); rect(x - r + 1, y - r, r * 2 - 1, r, PAL.white);
+  }
+}
+
 export function drawZombie(z, cam, oy, t) {
   if (z.ceiling) return drawSpecimen(z, cam, oy, t);
   const id = zombieSprite(z);
@@ -1127,6 +1174,7 @@ export function drawZombie(z, cam, oy, t) {
     if (zt > 0.35) text('Z', X + 10 + zt * 4, top - zt * 7, '#c8d8ff', 'left', PAL.ink);
     return;
   }
+  if (z.skid > 0 || z.down > 0) { drawSlipped(z, id, X, Y, f, t, hsh, o); drawFoamed(z, X, Y, t, hsh); return; }
   let a = 'idle', fi = 0;
   const an = def?.animations;
   if (z.stun > 0) { o.rot = Math.sin(t * 14 + hsh) * 0.12; }
@@ -1153,6 +1201,7 @@ export function drawZombie(z, cam, oy, t) {
   if (look?.rot) { o.rot = (o.rot || 0) + look.rot; }
   drawFrame(id, a, fi, X, Y - (look?.hop || 0), f, o);
   zombieOverlay(z, X, Y, t);
+  drawFoamed(z, X, Y, t, hsh);
   if (z.elite || z.type === 'riot') mobOverlay(z, X, Y, t);
   if (z.alert > 0) {
     const pop = z.alert > 0.5 ? 3 : 2;

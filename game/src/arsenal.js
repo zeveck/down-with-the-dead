@@ -30,7 +30,7 @@ export const ARSENAL = {
   'staple-gun': { name: 'Office staple gun', short: 'Staple gun', tier: 'common', ammo: 40, unit: 'shots', noise: 'silent', kind: 'staples', desc: 'Memo to the dead: you have been stapled. Please file accordingly.' },
   // issue #6: the nail gun took the leaf blower's place (and slot: towers pick the same spots); old saves' blowers become nail guns (LEGACY)
   'nail-gun': { name: 'Framing nail gun', short: 'Nail gun', tier: 'common', ammo: 30, unit: 'shots', noise: 'quiet', kind: 'nails', desc: 'Quick, quiet, thirty-penny. Stand one against a wall and it stays there a while.' },
-  extinguisher: { name: 'Fire extinguisher', short: 'Extinguisher', tier: 'common', ammo: 5, unit: 's', noise: 'quiet', kind: 'extinguisher', desc: 'Pull pin, aim low. They do the moonwalk on the slick floor.' },
+  extinguisher: { name: 'Fire extinguisher', short: 'Extinguisher', tier: 'common', ammo: 3, unit: 's', noise: 'quiet', kind: 'extinguisher', desc: 'Pull pin, aim low. They moonwalk, they pile up. The empty has plans of its own.' },
   'cork-cannon': { name: 'Champagne cork cannon', short: 'Cork cannon', tier: 'common', zones: [1], ammo: 6, unit: 'shots', noise: 'loud', kind: 'cork', desc: 'The party is over. The corks did not get the memo.' },
   'sawed-off': { name: 'Sawed-off double', short: 'Sawed-off', tier: 'common', ammo: 8, unit: 'shots', noise: 'loud', kind: 'sawedoff', desc: 'Two barrels, short temper, zero small talk.' },
   crossbow: { name: 'Crossbow', short: 'Crossbow', tier: 'uncommon', ammo: 6, unit: 'shots', noise: 'silent', kind: 'crossbow', desc: 'Old school. No bang, no echo, and it sticks the landing.' },
