@@ -244,7 +244,7 @@ const app = {
     const go = () => { this.play = null; this.setScreen(new RoofScreen(this)); };
     if (now) go(); else this.afterSounds(() => screenSet.roof(this.tower, this.slot), go);
   },
-  toTitle() { this.play = null; this.mapFlash = null; this.setScreen(new TitleScreen(this)); this.screen.started = true; },
+  toTitle() { window.gameReport?.resumed(); this.play = null; this.mapFlash = null; this.setScreen(new TitleScreen(this)); this.screen.started = true; },
   // a refused save asks first: quitting then loses what wasn't saved
   saveAndQuit() {
     if (this.save() || !this.slotId) { this.toTitle(); return; }

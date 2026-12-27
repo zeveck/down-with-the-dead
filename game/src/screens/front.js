@@ -1,7 +1,7 @@
 // screens/front.js: Load (3 slots), Tower Select, Settings, Credits, How to
 // play, and a yes/no prompt. Every one works by mouse, touch, keys and pad.
 import { text, rect, frame, PAL, view, ctx2d, textWidth, img, wrap, ring } from '../render.js';
-import { input } from '../input.js';
+import { input, padName } from '../input.js';
 import { Board, pointer, drawPanel, drawButton, drawSlider, promptLine, keycap, keycapName, beginFrame, tapH, touchUI, TAP } from '../ui.js';
 import { controls, keyLabel, currentPreset } from '../input.js';
 import { bg, ui as uiArt, item, tile } from '../assets.js';
@@ -473,6 +473,7 @@ export class HowToScreen {
     return [
       ['Move', '{move}'], ['Jump', '{jump}'], ['Fire', '{fire}'], ['Kick / takedown', '{kick}'], ['Use', '{use}'], ['Special', '{special}'],
       ['Crouch / listen', 'hold {down}'], ['Way up', 'hold {use}'], ['Swap weapon', '{swap} / tap {overload}'], ['Grenade', '{grenade}'], ['Overload', '{overload}'], ['Map', '{map}'], ['Pause', '{pause}'],
+      ...(window.gameReport?.shown?.() ? [['Report a bug', `hold ${padName(fam, 8)}`]] : []),
     ];
   }
   // The keyboard: the two layouts side by side, from the live bindings.

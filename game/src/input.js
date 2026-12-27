@@ -145,6 +145,21 @@ let navRepeat = { dir: null, t: 0 };
 let navOut = null;
 let padPrev = [];
 
+// The controller in use: the last one with a button down or a stick moved, not the first listed. Some
+// computers list one controller twice, and only one of the two ever changes.
+let padIndex = null;
+const lastAxes = {};
+export function activePad() {
+  let pads = [];
+  try { pads = [...(navigator.getGamepads?.() || [])].filter((p) => p?.connected); } catch { /* not allowed here */ }
+  // A stick counts when it moves, not where it rests (one can rest off-center).
+  const used = pads.find((p) => p.buttons.some((b) => b.pressed)
+    || p.axes.some((a, i) => Math.abs(a - (lastAxes[p.index]?.[i] ?? a)) > 0.5));
+  for (const p of pads) if (!lastAxes[p.index] || p === used) lastAxes[p.index] = [...p.axes];
+  if (used) padIndex = used.index;
+  return pads.find((p) => p.index === padIndex) || pads[0] || null;
+}
+
 export const input = {
   last: 'keyboard', padId: '', padConnected: false, touchSeen: false, inPlay: false, // inPlay: only presses in play switch the shown layout
   onDisconnect: null, onAnyInput: null, onMute: null,
@@ -172,8 +187,8 @@ export const input = {
     if (!input.vibration || input.last !== 'gamepad') return false;
     input.rumbles++;
     try {
-      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-      for (const p of pads) if (p && p.connected) { p.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); return true; }
+      const p = activePad();
+      if (p) { p.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); return true; }
     } catch {}
     return false;
   },
@@ -309,16 +324,22 @@ function setKickDoor(on) {
 }
 
 // ---------------------------------------------------------------- update
+const mapOnCreate = () => controls?.padAction(8) === 'map';
 function readPad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  let pad = null;
-  for (const p of pads) if (p && p.connected) { pad = p; break; }
+  const pad = activePad();
   src.pad = {};
   padStick = { x: 0, y: 0 };
-  if (!pad) return;
+  if (!pad) { readPad.b8 = readPad.mapDown = false; return; }
   input.padConnected = true; input.padId = pad.id;
   const open = reportOpen(), wasOpen = readPad.wasOpen;
   readPad.wasOpen = open;
+  // The map on Create (button 8) acts as it's let go: held for a second, Create reports a bug instead
+  // (vendor/report.js). Anything else a player puts on Create, and the map anywhere else, acts at once.
+  const b8 = !!pad.buttons[8]?.pressed, fresh8 = b8 && !readPad.b8;
+  readPad.b8 = b8;
+  if (open || wasOpen || input.capture) readPad.mapDown = false;
+  else if (fresh8 && mapOnCreate()) readPad.mapDown = true;
+  else if (!b8 && readPad.mapDown) { readPad.mapDown = false; queue.add('map'); }
   if (open || wasOpen) { // the form (or its closing press) owns the pad this frame
     const b1 = !!(pad.buttons[1] && pad.buttons[1].pressed);
     if (open && b1 && !readPad.b1) window.gameReport.close();
@@ -345,7 +366,7 @@ function readPad() {
   padPrev = now;
   now.forEach((on, i) => {
     const acts = on ? padActs(i) : [];
-    if (acts.length) { for (const a of acts) src.pad[a] = true; any = true; } else if (on) any = true;
+    if (acts.length) { for (const a of acts) if (!(i === 8 && a === 'map')) src.pad[a] = true; any = true; } else if (on) any = true;
   });
   const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
   if (Math.hypot(x, y) > 0.25) { padStick = { x, y }; any = true; }

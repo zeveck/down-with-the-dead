@@ -4,7 +4,7 @@
 // only once the press that chose it is released; a controller button binds
 // when it's released (holding the back button 1 s cancels, so does Escape).
 import { text, rect, frame, PAL, view, wrap } from '../render.js';
-import { input, controls, BINDINGS, PRESETS, currentPreset, applyPreset, keyLabel, padName, padFamily } from '../input.js';
+import { input, activePad, controls, BINDINGS, PRESETS, currentPreset, applyPreset, keyLabel, padName, padFamily } from '../input.js';
 import { Board, pointer, drawPanel, drawButton, psShape, tapH, touchUI, TAP } from '../ui.js';
 import { audio } from '../audio.js';
 import { backdrop } from './front.js';
@@ -200,6 +200,6 @@ export class ControlsScreen {
     // wrapped inside the panel: one line sits in the middle of the two-line space
     const tl = wrap(tip, g.W - 8).slice(0, 2);
     tl.forEach((l, i) => text(l, view.W / 2, my + (tl.length === 1 ? 4 : i * 8), this.msg ? this.msgCol : PAL.grey, 'center', PAL.ink));
-    if (input.padConnected && !/standard/i.test(navigator.getGamepads?.()?.[0]?.mapping || 'standard')) text('Controllers work best in Chrome or Edge', view.W / 2, 2, PAL.grey, 'center');
+    if (input.padConnected && !/standard/i.test(activePad()?.mapping || 'standard')) text('Controllers work best in Chrome or Edge', view.W / 2, 2, PAL.grey, 'center');
   }
 }

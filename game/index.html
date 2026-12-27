@@ -287,6 +287,8 @@
 <script type="module" src="src/main.js"></script>
 <!-- the offline copy (sw.js) is registered by src/pwa.js once the game is up and floor 1's sounds are in (src/main.js) -->
 <script type="module" src="vendor/gh-feedback.js" data-optional></script>
-<gh-feedback id="report" trigger="none" repo="zeveck/down-with-the-dead" template="bug.yml" heading="Report a bug" types="bug,feature" theme="dark" color="#ff8a2a"></gh-feedback>
+<gh-feedback id="report" trigger="none" repo="zeveck/down-with-the-dead" template="bug.yml" voice gamepad
+  endpoint="https://gamegen-feedback.royal-firefly-5112.workers.dev/feedback" send-screenshot labels="player-report"
+  heading="Report a bug" types="bug,feature" theme="dark" color="#ff8a2a"></gh-feedback>
 </body>
 </html>

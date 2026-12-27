@@ -136,7 +136,7 @@ E (Use) and Space (Jump) work in both layouts. **Takedown:** walk up to a sleepi
 - **Overload** asks once: the first time on a save, a full hold stops at a panel that says what it does (the black box scans the whole floor for the next survivor, then blows, and this survivor dies); hold again to go through with it.
 - The game saves by itself, in three save slots: every new floor, every death, every Workshop purchase and every part stowed.
 
-Found a bug? Pause and pick "Report a bug", or press Ctrl+Shift+F (you'll need a GitHub account).
+Found a bug? Pause and pick "Report a bug", press Ctrl+Shift+F, or hold Create on a controller for a second.
 
 ## How it was made
 
